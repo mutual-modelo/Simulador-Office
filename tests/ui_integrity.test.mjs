@@ -71,3 +71,9 @@ test('Fase R3 Operación Pesada: breadcrumbs, acordeones Firmas/Carteras y Quick
   assert.match(indexHtml, /function\s+abrirDrawerResumenCrm\b/, 'Falta función abrirDrawerResumenCrm para Vista Rápida');
   assert.match(indexHtml, /class="ui-breadcrumb"/, 'Faltan breadcrumbs contextuales en vistas CRM/Operación');
 });
+
+test('Fase R4 Móvil y Portales: Bottom Tab Bar, FAB y respeto de rol Comercializador', () => {
+  assert.match(indexHtml, /id="mobileBottomTabBar"/, 'Falta Tab Bar móvil #mobileBottomTabBar');
+  assert.match(indexHtml, /id="mobileFabNuevaSolicitud"/, 'Falta FAB móvil #mobileFabNuevaSolicitud');
+  assert.match(indexHtml, /id="mobileTabAuditoria"/, 'Falta #mobileTabAuditoria con control por rol');
+});

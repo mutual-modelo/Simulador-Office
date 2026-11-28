@@ -294,7 +294,7 @@
                 <label for="input-tarjeta-sidecreer" class="form-label" style="margin-bottom:0;"><span>Nro de Tarjeta</span></label>
                 <div class="currency-input-wrap">
                   <span class="currency-prefix" style="font-size:1rem;left:0.75rem;">💳</span>
-                  <input type="text" id="input-tarjeta-sidecreer" class="sidecreer-card-input" inputmode="numeric" autocomplete="off" maxlength="19" placeholder="0000 0000 0000 0000"/>
+                  <input type="text" id="input-tarjeta-sidecreer" class="sidecreer-card-input" inputmode="numeric" autocomplete="off" maxlength="19" placeholder="0000 0000 0000 0000" oninput="if(window.validarCampoEnLineaAmmer)window.validarCampoEnLineaAmmer(this,'sidecreer')"/>
                 </div>
                 <button type="button" id="btn-consultar-sidecreer" style="margin-top:0.1rem;width:100%;padding:0.6rem 0.9rem;border-radius:8px;border:1px solid var(--color-brand-blue);background:var(--color-brand-blue);color:#ffffff;font-family:var(--font-sans);font-size:0.82rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 3px 8px rgba(19,85,150,0.22);transition:background-color 0.15s ease;">
                   <span>🔍 Consultar</span>
@@ -334,7 +334,7 @@
               </label>
               <div class="currency-input-wrap">
                 <span class="currency-prefix">$</span>
-                <input type="text" id="amountInput" class="input-currency" value="100.000" autocomplete="off" inputmode="decimal" oninput="handleAmountInput(this.value)"/>
+                <input type="text" id="amountInput" class="input-currency" value="100.000" autocomplete="off" inputmode="decimal" oninput="handleAmountInput(this.value)" aria-label="Monto neto a entregar o cuota objetivo"/>
               </div>
               <div class="quick-chips">
                 <button type="button" class="chip-btn" onclick="setQuickAmount(50000)">$50.000</button>
@@ -671,9 +671,9 @@
 
               <div class="filter-date-group">
                 <span class="date-label">Desde</span>
-                <input type="date" id="filtroComercialFechaDesde" class="filter-date-input" onchange="filtrarGestionesComercializador()"/>
+                <input type="date" id="filtroComercialFechaDesde" class="filter-date-input" onchange="filtrarGestionesComercializador()" aria-label="Filtrar gestiones desde fecha"/>
                 <span class="date-label">Hasta</span>
-                <input type="date" id="filtroComercialFechaHasta" class="filter-date-input" onchange="filtrarGestionesComercializador()"/>
+                <input type="date" id="filtroComercialFechaHasta" class="filter-date-input" onchange="filtrarGestionesComercializador()" aria-label="Filtrar gestiones hasta fecha"/>
               </div>
 
               <div class="filter-select-box" id="wrapFiltroComercialAsesor" style="display:none;">
@@ -851,9 +851,9 @@
 
               <div class="filter-date-group">
                 <span class="date-label">Desde</span>
-                <input type="date" id="filtroMutualPropiasFechaDesde" class="filter-date-input" onchange="filtrarGestionesMutualPropias()"/>
+                <input type="date" id="filtroMutualPropiasFechaDesde" class="filter-date-input" onchange="filtrarGestionesMutualPropias()" aria-label="Filtrar mis gestiones desde fecha"/>
                 <span class="date-label">Hasta</span>
-                <input type="date" id="filtroMutualPropiasFechaHasta" class="filter-date-input" onchange="filtrarGestionesMutualPropias()"/>
+                <input type="date" id="filtroMutualPropiasFechaHasta" class="filter-date-input" onchange="filtrarGestionesMutualPropias()" aria-label="Filtrar mis gestiones hasta fecha"/>
               </div>
 
               <div class="filter-select-box">
@@ -1023,9 +1023,9 @@
 
               <div class="filter-date-group">
                 <span class="date-label">Desde</span>
-                <input type="date" id="filtroMutualFechaDesde" class="filter-date-input" onchange="filtrarGestionesMutual()"/>
+                <input type="date" id="filtroMutualFechaDesde" class="filter-date-input" onchange="filtrarGestionesMutual()" aria-label="Filtrar red comercial desde fecha"/>
                 <span class="date-label">Hasta</span>
-                <input type="date" id="filtroMutualFechaHasta" class="filter-date-input" onchange="filtrarGestionesMutual()"/>
+                <input type="date" id="filtroMutualFechaHasta" class="filter-date-input" onchange="filtrarGestionesMutual()" aria-label="Filtrar red comercial hasta fecha"/>
               </div>
 
               <div class="filter-select-box">
@@ -1484,7 +1484,7 @@
               </div>
               <div class="audit20-actions" style="flex:1 1 auto;justify-content:flex-end;">
                 <input id="inputBuscarFichaPadron" type="text" placeholder="Buscar por DNI o Apellido/Nombre..." onkeydown="if(event.key==='Enter'){event.preventDefault();buscarPadronFichasAsociados();}" class="audit20-input" style="flex:1 1 230px;min-width:210px;max-width:300px;" />
-                <select id="selectFiltroEstadoFichaPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:auto;min-width:160px;">
+                <select id="selectFiltroEstadoFichaPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:auto;min-width:160px;" aria-label="Filtrar estado en padrón">
                   <option value="TODOS">Todos los perfiles</option>
                   <option value="APTO">Apto</option>
                   <option value="OBSERVADO">Observado</option>
@@ -1743,7 +1743,7 @@
                     <div style="font-size:0.84rem;font-weight:800;color:#5b21b6;margin-bottom:3px;">🏛️ Sello Oficial Institucional (PNG transparente)</div>
                     <div style="font-size:0.74rem;color:#6d28d9;margin-bottom:0.6rem;">Esta plantilla incluye espacio para el sello de Mutual Modelo. Subilo una vez y podés recordarlo en este navegador.</div>
                     <div class="firmas-sello-controls">
-                      <input type="file" id="inpFirmaSelloPngFile" class="firmas-file-input" style="width:auto;max-width:260px;" accept="image/png,image/*" onchange="onArchivoSelloPngSeleccionado(event)"/>
+                      <input type="file" id="inpFirmaSelloPngFile" class="firmas-file-input" style="width:auto;max-width:260px;" accept="image/png,image/*" onchange="onArchivoSelloPngSeleccionado(event)" aria-label="Subir imagen PNG del sello o firma"/>
                       <label class="firmas-check-pill firmas-check-pill--compact">
                         <input type="checkbox" id="chkRecordarSelloOficial" checked/>
                         <span>Recordar sello en navegador</span>
@@ -2119,7 +2119,7 @@
             <h3 style="margin:0;font-size:1rem;font-weight:700;color:#0f172a;">Registro de Auditorías y Alertas</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <input id="carterasFiltroTexto" type="text" placeholder="Buscar ID o Titular..." oninput="window.cargarAuditoriasCarteras && window.cargarAuditoriasCarteras()" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;" />
-              <select id="carterasFiltroEstado" onchange="window.cargarAuditoriasCarteras && window.cargarAuditoriasCarteras()" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;">
+              <select id="carterasFiltroEstado" onchange="window.cargarAuditoriasCarteras && window.cargarAuditoriasCarteras()" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;" aria-label="Filtrar auditorías de cartera por estado">
                 <option value="TODOS">Todos los estados</option>
                 <option value="APROBADO">Aprobados</option>
                 <option value="OBSERVADO">Observados</option>
@@ -2203,7 +2203,7 @@
             </div>
             <div id="modalDetalleCarteraBody" style="font-size:0.85rem;color:#334155;max-height:360px;overflow-y:auto;margin-bottom:14px;padding:12px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;"></div>
             <div style="display:grid;gap:10px;">
-              <select id="modalCarteraEstado" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;">
+              <select id="modalCarteraEstado" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;" aria-label="Estado de la auditoría de cartera">
                 <option value="APROBADO">APROBADO</option>
                 <option value="OBSERVADO">OBSERVADO</option>
                 <option value="RECHAZADO">RECHAZADO</option>
@@ -2293,7 +2293,7 @@
                     <span>Línea WhatsApp Emisora</span>
                     <span id="waComposerLineStatusBadge" style="font-size:0.68rem;font-weight:800;color:#64748b;">—</span>
                   </div>
-                  <select id="selWaBotTestSession" class="wa-line-select" onchange="window.onWaComposerSessionChange()"></select>
+                  <select id="selWaBotTestSession" class="wa-line-select" onchange="window.onWaComposerSessionChange()" aria-label="Seleccionar sesión de prueba del simulador"></select>
                   <div id="wa24hWindowPill" style="display:none;margin-top:6px;padding:4px 8px;border-radius:7px;font-size:0.69rem;font-weight:700;line-height:1.3;"></div>
                 </div>
 
@@ -2462,7 +2462,7 @@
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                     <div style="font-size:0.78rem;font-weight:800;color:#0f2744;">Botones / Encuesta Interactiva para el Destinatario</div>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <select id="selWaButtonsMode" style="padding:0.32rem 0.55rem;border-radius:7px;border:1px solid #cbd5e1;font-size:0.73rem;font-weight:700;background:#fff;">
+                      <select id="selWaButtonsMode" style="padding:0.32rem 0.55rem;border-radius:7px;border:1px solid #cbd5e1;font-size:0.73rem;font-weight:700;background:#fff;" aria-label="Modo de botones interactivos WhatsApp">
                         <option value="encuesta">Interactivo (Encuesta QR / Botones API Meta)</option>
                         <option value="texto_numerado">Opciones numeradas en mensaje (1, 2, 3)</option>
                       </select>
@@ -2810,7 +2810,7 @@
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                     <label class="wa-360-label" for="txtWaCampanaCsv" style="margin:0;">Pegá el CSV (coma o punto y coma) o subí archivo</label>
-                    <input type="file" accept=".csv,.txt" style="font-size:0.72rem;" onchange="window.cargarArchivoCsvCampanaWa(this)"/>
+                    <input type="file" accept=".csv,.txt" style="font-size:0.72rem;" aria-label="Subir archivo CSV o TXT para campaña WhatsApp" onchange="window.cargarArchivoCsvCampanaWa(this)"/>
                   </div>
                   <textarea id="txtWaCampanaCsv" class="wa-360-input" rows="4" placeholder="nombre;telefono;dni;oferta&#10;Juan Perez;3435112233;32111222;$500.000"></textarea>
                 </div>
@@ -2935,7 +2935,7 @@
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                     <input type="text" id="inpMpFiltroAsoc" placeholder="DNI, nombre o email..." oninput="window.renderTablaAsociadosMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;min-width:180px;"/>
-                    <select id="selMpFiltroKyc" onchange="window.renderTablaAsociadosMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;font-weight:600;">
+                    <select id="selMpFiltroKyc" onchange="window.renderTablaAsociadosMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;font-weight:600;" aria-label="Filtrar por estado KYC">
                       <option value="">Todos los estados KYC</option>
                       <option value="UNDER_REVIEW">En Revisión</option>
                       <option value="PENDING_DOCUMENTATION">Doc. Pendiente</option>
@@ -2976,7 +2976,7 @@
                   <p class="audit20-card-sub">Evaluá solicitudes iniciadas en Mutual Pay cruzadas con su disponible AMMER, con acceso directo a Simulador y Firmas AMMER.</p>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <select id="selMpFiltroAyudas" onchange="window.renderTablaAyudasMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;font-weight:600;">
+                  <select id="selMpFiltroAyudas" onchange="window.renderTablaAyudasMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;font-weight:600;" aria-label="Filtrar por estado de ayudas">
                     <option value="">Todos los estados</option>
                     <option value="SUBMITTED">Pendientes (SUBMITTED)</option>
                     <option value="UNDER_EVALUATION">En Evaluación</option>
@@ -3094,7 +3094,7 @@
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                   <input type="text" id="inpMpAuditBuscar" placeholder="Buscar actor, acción o detalle..." oninput="window.renderTablaAuditLogsMp()" style="padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.76rem;"/>
-                  <select id="selMpAuditAccion" onchange="window.renderTablaAuditLogsMp()" style="padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.76rem;font-weight:600;">
+                  <select id="selMpAuditAccion" onchange="window.renderTablaAuditLogsMp()" style="padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.76rem;font-weight:600;" aria-label="Filtrar auditoría Mutual Pay por acción">
                     <option value="">Todas las acciones</option>
                     <option value="KYC_">KYC</option>
                     <option value="MANUAL_LIMIT_ADJUST">Ajuste Límites</option>
@@ -3123,7 +3123,7 @@
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                   <input type="text" id="inpMpFiltroAccesosAsoc" placeholder="Filtrar asociado (nombre, DNI, email)..." oninput="window.renderTabAccesosMutualPay()" style="min-width:230px;padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;"/>
-                  <select id="selMpFiltroAccesosAsocAuth" onchange="window.renderTabAccesosMutualPay()" style="padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;">
+                  <select id="selMpFiltroAccesosAsocAuth" onchange="window.renderTabAccesosMutualPay()" style="padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;" aria-label="Filtrar accesos de asociados">
                     <option value="">Todos</option>
                     <option value="AUTH">Con cuenta Auth</option>
                     <option value="NO_AUTH">Sin cuenta Auth</option>
@@ -3432,7 +3432,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="asocFileDni" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'asocFileDni', 'opcional')"/>
+                    <input type="file" id="asocFileDni" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'asocFileDni', 'opcional')" aria-label="Adjuntar DNI del asociado"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileDni').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       <span id="btnLbl-asocFileDni">Adjuntar</span>
@@ -3480,7 +3480,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="asocFileRecibo" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileRecibo', 'opcional')"/>
+                    <input type="file" id="asocFileRecibo" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileRecibo', 'opcional')" aria-label="Adjuntar recibo de haberes del asociado"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileRecibo').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       <span id="btnLbl-asocFileRecibo">Adjuntar</span>
@@ -3520,7 +3520,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="asocFileMovimientos" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileMovimientos', 'opcional')"/>
+                  <input type="file" id="asocFileMovimientos" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileMovimientos', 'opcional')" aria-label="Adjuntar movimientos bancarios del asociado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileMovimientos').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-asocFileMovimientos">Adjuntar</span>
@@ -3551,7 +3551,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="asocFileSage" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileSage', 'opcional')"/>
+                  <input type="file" id="asocFileSage" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileSage', 'opcional')" aria-label="Adjuntar ficha SAGE del asociado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileSage').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-asocFileSage">Adjuntar</span>
@@ -3582,7 +3582,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="asocFileContrato" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileContrato', 'opcional')"/>
+                  <input type="file" id="asocFileContrato" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileContrato', 'opcional')" aria-label="Adjuntar contrato firmado del asociado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileContrato').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-asocFileContrato">Adjuntar</span>
@@ -3613,7 +3613,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="asocFileNotaUniversidad" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileNotaUniversidad', 'opcional')"/>
+                  <input type="file" id="asocFileNotaUniversidad" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileNotaUniversidad', 'opcional')" aria-label="Adjuntar nota universitaria del asociado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileNotaUniversidad').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-asocFileNotaUniversidad">Adjuntar</span>
@@ -3644,7 +3644,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="asocFileServicio" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileServicio', 'opcional')"/>
+                  <input type="file" id="asocFileServicio" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileServicio', 'opcional')" aria-label="Adjuntar impuesto o servicio del asociado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileServicio').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-asocFileServicio">Adjuntar</span>
@@ -3675,7 +3675,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="asocFileCbu" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileCbu', 'opcional')"/>
+                  <input type="file" id="asocFileCbu" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'asocFileCbu', 'opcional')" aria-label="Adjuntar constancia de CBU del asociado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileCbu').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-asocFileCbu">Adjuntar</span>
@@ -3706,7 +3706,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="asocFileOtros" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'asocFileOtros', 'opcional')"/>
+                  <input type="file" id="asocFileOtros" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'asocFileOtros', 'opcional')" aria-label="Adjuntar otros documentos del asociado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('asocFileOtros').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-asocFileOtros">Adjuntar</span>
@@ -3728,7 +3728,7 @@
                 <span>Agregar otro tipo de documento voluntariamente al legajo:</span>
               </div>
               <div class="add-doc-input-group">
-                <select id="cboAgregarDocManualAsoc" class="ds-input">
+                <select id="cboAgregarDocManualAsoc" class="ds-input" aria-label="Agregar tipo de documento manual para asociado">
                   <option value="">-- Seleccionar tipo de documento a incorporar --</option>
                   <option value="row-asocFileMovimientos">Comprobante de Movimientos Bancarios (Último Depósito)</option>
                   <option value="row-asocFileSage">Certificado SAGE (Situación de Revista CGE)</option>
@@ -3783,7 +3783,7 @@
             </label>
             <div class="form-grid-12" style="align-items:center;">
               <div class="col-12 col-sm-6">
-                <select id="solCanalIngreso" class="ds-input" style="font-weight:700;border-color:#86efac;background:#fff;">
+                <select id="solCanalIngreso" class="ds-input" style="font-weight:700;border-color:#86efac;background:#fff;" aria-label="Canal de ingreso de la solicitud">
                   <option value="Presencial Sede Central" selected>🏛️ Presencial Sede Social (Mostrador / Mesa de Entradas)</option>
                   <option value="WhatsApp Oficial">💬 Canal Oficial WhatsApp Mutual</option>
                   <option value="Telefónico">📞 Canal Oficial Telefónico</option>
@@ -4202,7 +4202,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="fileDni" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'fileDni', 'opcional')"/>
+                    <input type="file" id="fileDni" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'fileDni', 'opcional')" aria-label="Adjuntar DNI"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileDni').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       <span id="btnLbl-fileDni">Adjuntar</span>
@@ -4250,7 +4250,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="fileRecibo" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileRecibo', 'opcional')"/>
+                    <input type="file" id="fileRecibo" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileRecibo', 'opcional')" aria-label="Adjuntar recibo de haberes"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileRecibo').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       <span id="btnLbl-fileRecibo">Adjuntar</span>
@@ -4290,7 +4290,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="fileMovimientos" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileMovimientos', 'opcional')"/>
+                  <input type="file" id="fileMovimientos" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileMovimientos', 'opcional')" aria-label="Adjuntar movimientos bancarios"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileMovimientos').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileMovimientos">Adjuntar</span>
@@ -4321,7 +4321,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="fileSage" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileSage', 'opcional')"/>
+                  <input type="file" id="fileSage" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileSage', 'opcional')" aria-label="Adjuntar comprobante SAGE"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileSage').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileSage">Adjuntar</span>
@@ -4352,7 +4352,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="fileContrato" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileContrato', 'opcional')"/>
+                  <input type="file" id="fileContrato" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileContrato', 'opcional')" aria-label="Adjuntar contrato firmado"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileContrato').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileContrato">Adjuntar</span>
@@ -4383,7 +4383,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="fileNotaUniversidad" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileNotaUniversidad', 'opcional')"/>
+                  <input type="file" id="fileNotaUniversidad" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileNotaUniversidad', 'opcional')" aria-label="Adjuntar nota universitaria"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileNotaUniversidad').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileNotaUniversidad">Adjuntar</span>
@@ -4414,7 +4414,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="fileServicio" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileServicio', 'opcional')"/>
+                  <input type="file" id="fileServicio" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileServicio', 'opcional')" aria-label="Adjuntar boleta de servicio"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileServicio').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileServicio">Adjuntar</span>
@@ -4445,7 +4445,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="fileCbu" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileCbu', 'opcional')"/>
+                  <input type="file" id="fileCbu" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileCbu', 'opcional')" aria-label="Adjuntar constancia de CBU"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileCbu').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileCbu">Adjuntar</span>
@@ -4477,7 +4477,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="fileSidecreer" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'fileSidecreer', 'opcional')"/>
+                    <input type="file" id="fileSidecreer" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'fileSidecreer', 'opcional')" aria-label="Adjuntar comprobante Sidecreer"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileSidecreer').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       <span id="btnLbl-fileSidecreer">Adjuntar</span>
@@ -4524,7 +4524,7 @@
                   </div>
                 </div>
                 <div class="doc-row-actions">
-                  <input type="file" id="fileOtros" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'fileOtros', 'opcional')"/>
+                  <input type="file" id="fileOtros" class="doc-row-native-input" accept="image/*,application/pdf" multiple onchange="handleDocRowFileChange(this, 'fileOtros', 'opcional')" aria-label="Adjuntar otros comprobantes"/>
                   <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileOtros').click()">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileOtros">Adjuntar</span>
@@ -4547,7 +4547,7 @@
                 <span>Agregar otro tipo de documento voluntariamente al legajo:</span>
               </div>
               <div class="add-doc-input-group">
-                <select id="cboAgregarDocManual" class="ds-input">
+                <select id="cboAgregarDocManual" class="ds-input" aria-label="Seleccionar documento adicional a adjuntar">
                   <option value="">-- Seleccionar tipo de documento a incorporar --</option>
                   <option value="row-fileMovimientos">Comprobante de Movimientos Bancarios (Último Depósito)</option>
                   <option value="row-fileSage">Certificado SAGE (Situación de Revista CGE)</option>
@@ -4586,7 +4586,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="fileTransferencia" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileTransferencia', 'interno')"/>
+                    <input type="file" id="fileTransferencia" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileTransferencia', 'interno')" aria-label="Adjuntar comprobante de transferencia"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileTransferencia').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       <span id="btnLbl-fileTransferencia">Adjuntar</span>
@@ -4617,7 +4617,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="fileSolicitudAyuda" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileSolicitudAyuda', 'interno')"/>
+                    <input type="file" id="fileSolicitudAyuda" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileSolicitudAyuda', 'interno')" aria-label="Adjuntar solicitud de ayuda económica"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileSolicitudAyuda').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                       <span id="btnLbl-fileSolicitudAyuda">Adjuntar</span>
@@ -4648,7 +4648,7 @@
                     </div>
                   </div>
                   <div class="doc-row-actions">
-                    <input type="file" id="fileAutorizacionDescuento" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileAutorizacionDescuento', 'interno')"/>
+                    <input type="file" id="fileAutorizacionDescuento" class="doc-row-native-input" accept="image/*,application/pdf" onchange="handleDocRowFileChange(this, 'fileAutorizacionDescuento', 'interno')" aria-label="Adjuntar autorización de descuento"/>
                     <button type="button" class="btn-doc-attach" onclick="document.getElementById('fileAutorizacionDescuento').click()">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                     <span id="btnLbl-fileAutorizacionDescuento">Adjuntar</span>
@@ -4997,7 +4997,7 @@
               <strong>Municipales QUAD:</strong> Pre-corte → último día del mismo mes · Pos-corte → último día del mes siguiente.
             </div>
           </div>
-          <input type="month" id="fcMesSelector" onchange="cargarInputsFechaCortePorMes(this.value)" style="padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:600;color:#0f172a;background:#fff;"/>
+          <input type="month" id="fcMesSelector" onchange="cargarInputsFechaCortePorMes(this.value)" style="padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:600;color:#0f172a;background:#fff;" aria-label="Seleccionar mes de fecha de corte"/>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.75rem;">
@@ -5103,7 +5103,7 @@
               📦 Archivos listos para subir (<span id="loteExpModalCount">0</span>)
             </div>
             <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-              <select id="selLoteExpTipoMasivoModal" onchange="aplicarTipoMasivoLoteExpediente(this.value, 'modal'); this.value='';" style="font-size:0.73rem;padding:0.32rem 0.45rem;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#334155;">
+              <select id="selLoteExpTipoMasivoModal" onchange="aplicarTipoMasivoLoteExpediente(this.value, 'modal'); this.value='';" style="font-size:0.73rem;padding:0.32rem 0.45rem;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#334155;" aria-label="Seleccionar tipo de documento para lote masivo">
                 <option value="">🏷️ Asignar mismo tipo a todos...</option>
               </select>
               <button type="button" id="btnReconocerLoteExpIA_modal" onclick="clasificarLoteExpedienteConIA('modal')" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;border-radius:6px;padding:0.38rem 0.72rem;font-size:0.74rem;font-weight:600;cursor:pointer;">🤖 Reconocer con IA</button>
@@ -5829,7 +5829,7 @@
               <span id="lblFrenteEmpty" style="font-size:0.72rem;color:#94a3b8;">Sin imagen seleccionada</span>
               <img id="prevFrenteImg" src="" alt="Vista previa frente" style="display:none;max-width:100%;max-height:100%;object-fit:contain;"/>
             </div>
-            <input type="file" id="inpFrenteFoto" class="doc-row-native-input" accept="image/*" onchange="handleAsistenteFotoChange('frente', this)"/>
+            <input type="file" id="inpFrenteFoto" class="doc-row-native-input" accept="image/*" onchange="handleAsistenteFotoChange('frente', this)" aria-label="Subir foto del frente del DNI"/>
             <button type="button" class="btn-doc-attach" style="width:100%;justify-content:center;" onclick="document.getElementById('inpFrenteFoto').click()">
               📷 Seleccionar Foto Frente
             </button>
@@ -5841,7 +5841,7 @@
               <span id="lblDorsoEmpty" style="font-size:0.72rem;color:#94a3b8;">Sin imagen seleccionada</span>
               <img id="prevDorsoImg" src="" alt="Vista previa dorso" style="display:none;max-width:100%;max-height:100%;object-fit:contain;"/>
             </div>
-            <input type="file" id="inpDorsoFoto" class="doc-row-native-input" accept="image/*" onchange="handleAsistenteFotoChange('dorso', this)"/>
+            <input type="file" id="inpDorsoFoto" class="doc-row-native-input" accept="image/*" onchange="handleAsistenteFotoChange('dorso', this)" aria-label="Subir foto del dorso del DNI"/>
             <button type="button" class="btn-doc-attach" style="width:100%;justify-content:center;" onclick="document.getElementById('inpDorsoFoto').click()">
               📷 Seleccionar Foto Dorso
             </button>
@@ -11026,7 +11026,13 @@
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || _modalOpenOrder.length === 0) return;
+      if (e.key !== 'Escape') return;
+      const openDrawer = document.querySelector('.ui-drawer-backdrop.open');
+      if (openDrawer) {
+        openDrawer.classList.remove('open');
+        return;
+      }
+      if (_modalOpenOrder.length === 0) return;
       const topId = _modalOpenOrder[_modalOpenOrder.length - 1];
       if (!topId) return;
       if (topId === 'modalVisorDocumento') {
@@ -11037,6 +11043,52 @@
         cerrarModal(topId);
       }
     });
+
+    // Fase R1: Helper reutilizable de validación en línea (Ley de Postel + Heurística #9)
+    window.validarCampoEnLineaAmmer = function (inputEl, tipo) {
+      if (!inputEl) return true;
+      const raw = String(inputEl.value || '').trim();
+      const digits = raw.replace(/\D+/g, '');
+      let msg = '';
+      let isOk = false;
+      if (!raw) {
+        inputEl.classList.remove('input-invalid', 'input-valid');
+      } else if (tipo === 'dni') {
+        if (digits.length < 7 || digits.length > 8) {
+          msg = 'El DNI debe tener 7 u 8 dígitos (podés escribirlo con o sin puntos).';
+        } else {
+          isOk = true;
+        }
+      } else if (tipo === 'cbu') {
+        if (digits.length !== 22) {
+          msg = `El CBU requiere 22 dígitos (llevás ${digits.length}).`;
+        } else {
+          isOk = true;
+        }
+      } else if (tipo === 'sidecreer') {
+        if (digits.length > 0 && digits.length < 16) {
+          msg = `Faltan ${16 - digits.length} dígito(s) de la tarjeta Sidecreer.`;
+        } else if (digits.length === 16) {
+          isOk = true;
+        }
+      }
+      inputEl.classList.toggle('input-invalid', Boolean(msg));
+      inputEl.classList.toggle('input-valid', isOk);
+      let hintEl = inputEl.parentElement && inputEl.parentElement.querySelector('.ui-inline-hint[data-for="' + (inputEl.id || tipo) + '"]');
+      if (!hintEl && msg && inputEl.parentElement) {
+        hintEl = document.createElement('div');
+        hintEl.className = 'ui-inline-hint';
+        hintEl.dataset.for = inputEl.id || tipo;
+        hintEl.setAttribute('role', 'status');
+        inputEl.parentElement.appendChild(hintEl);
+      }
+      if (hintEl) {
+        hintEl.textContent = msg;
+        hintEl.classList.toggle('is-error', Boolean(msg));
+        hintEl.style.display = msg ? 'block' : 'none';
+      }
+      return !msg;
+    };
 
     let toastTimeout;
     function showToast(msg) {

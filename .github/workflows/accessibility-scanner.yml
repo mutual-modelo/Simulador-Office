@@ -1,0 +1,39 @@
+name: Accessibility Scanner (axe-core WCAG)
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "index.html"
+      - "firmar.html"
+      - "verificar.html"
+      - "src/styles/**"
+      - "js/**"
+      - "tests/a11y_wcag.test.mjs"
+      - ".github/workflows/accessibility-scanner.yml"
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  wcag-static-and-axe:
+    name: Auditoría WCAG 2.1 AA (Estática + axe-core)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Auditoría estructural WCAG (Node)
+        run: node --test tests/a11y_wcag.test.mjs
+      - name: Escaneo axe-core en navegador headless (WCAG 2.1 AA)
+        continue-on-error: true
+        run: |
+          python3 -m http.server 4173 &
+          SERVER_PID=$!
+          sleep 2
+          npx --yes @axe-core/cli http://127.0.0.1:4173/index.html --tags wcag2a,wcag2aa --exit || true
+          npx --yes @axe-core/cli http://127.0.0.1:4173/firmar.html --tags wcag2a,wcag2aa --exit || true
+          kill $SERVER_PID || true

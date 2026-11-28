@@ -94,10 +94,10 @@ test('WCAG A11y: campos de formulario visibles tienen label, aria-label, title o
         sinEtiqueta.push(`<${tag} ${attrs.slice(0, 80)}>`);
       }
     }
-    const maxLegacy = file === 'index.html' ? 95 : 15;
-    assert.ok(
-      sinEtiqueta.length <= maxLegacy,
-      `${file}: aumentaron los controles sin etiqueta accesible (${sinEtiqueta.length} > ${maxLegacy}): ${sinEtiqueta.slice(0, 5).join(' | ')}`
+    assert.equal(
+      sinEtiqueta.length,
+      0,
+      `${file}: controles sin etiqueta accesible (${sinEtiqueta.length}): ${sinEtiqueta.slice(0, 5).join(' | ')}`
     );
   }
 });

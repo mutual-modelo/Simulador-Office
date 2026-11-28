@@ -270,15 +270,15 @@ body {
   display: none !important;
 }
 .container {
-  max-width: 1380px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 0.75rem;
   width: 100%;
   box-sizing: border-box;
   overflow-x: hidden;
 }
 .workspace-inner-container {
-  max-width: 1420px;
+  max-width: 100%;
   margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
@@ -4897,6 +4897,101 @@ details.ui-accordion > .ui-accordion-body {
   width: 100%;
   min-height: 38px;
   box-sizing: border-box;
+}
+
+/* ========================================================================
+   FASE R1: PRIMITIVAS UX/UI COMPARTIDAS (DRAWER, DROPZONE, INLINE VALIDATION, BREADCRUMB)
+   ======================================================================== */
+.ui-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--text-muted, #475569);
+  margin-bottom: 0.5rem;
+}
+
+.ui-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: none;
+  justify-content: flex-end;
+  z-index: 1050;
+}
+
+.ui-drawer-backdrop.open {
+  display: flex;
+}
+
+.ui-drawer-panel {
+  width: min(520px, 95vw);
+  height: 100%;
+  background: #ffffff;
+  border-left: 1px solid var(--border-color, #cbd5e1);
+  box-shadow: -12px 0 32px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ui-drawer-header {
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid var(--border-color, #cbd5e1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: #f8fafc;
+}
+
+.ui-drawer-body {
+  padding: 1rem 1.15rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.ui-dropzone {
+  border: 2px dashed var(--border-color, #cbd5e1);
+  border-radius: 10px;
+  padding: 1rem;
+  text-align: center;
+  background: #f8fafc;
+  color: var(--text-muted, #475569);
+  font-size: 0.8rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ui-dropzone:hover,
+.ui-dropzone.is-dragover {
+  border-color: var(--color-brand-blue, #135596);
+  background: #eff6ff;
+}
+
+.ui-inline-hint {
+  font-size: 0.72rem;
+  margin-top: 4px;
+  line-height: 1.35;
+  color: var(--text-muted, #475569);
+}
+
+.ui-inline-hint.is-error {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.ui-inline-hint.is-ok {
+  color: #047857;
+  font-weight: 600;
+}
+
+.input-invalid {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14) !important;
+}
+
+.input-valid {
+  border-color: #10b981 !important;
 }
 
 

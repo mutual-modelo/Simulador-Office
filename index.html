@@ -2264,6 +2264,7 @@
       </section>
 
       <section id="view-whatsapp-bot" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>WhatsApp Bot ARM</strong></div>
         <div class="main-panel wa-hub-shell">
           <!-- HERO COMPACTO & CONTROLES GLOBALES -->
           <div class="wa-hub-hero">
@@ -3197,6 +3198,13 @@
       </section>
         </div>
       </main>
+      <button type="button" id="mobileFabNuevaSolicitud" class="ui-mobile-fab" onclick="if(typeof abrirNuevaSolicitudDesdeSimulador==='function')abrirNuevaSolicitudDesdeSimulador();else if(typeof abrirModalAltaSolicitud==='function')abrirModalAltaSolicitud();" aria-label="Nueva Solicitud rápida" title="Nueva Solicitud (+)">+</button>
+      <nav id="mobileBottomTabBar" class="ui-mobile-tabbar" aria-label="Navegación rápida móvil">
+        <button type="button" class="ui-mobile-tab-btn" onclick="cambiarPestana('view-simulador')"><span>🧮</span><span>Simulador</span></button>
+        <button type="button" class="ui-mobile-tab-btn" onclick="var s=(typeof getSession==='function')?getSession():null;cambiarPestana((s&&['Admin','Analista','Asesor Mutual'].includes(s.rol))?'view-mutual-propias':'view-comercializador')"><span>📋</span><span>Gestiones</span></button>
+        <button type="button" id="mobileTabAuditoria" class="ui-mobile-tab-btn" onclick="cambiarVistaPrincipal('auditoria-ia')"><span>🤖</span><span>Auditoría</span></button>
+        <button type="button" class="ui-mobile-tab-btn" onclick="if(typeof toggleMobileSidebar==='function')toggleMobileSidebar()"><span>☰</span><span>Menú</span></button>
+      </nav>
     </div>
   </div>
 
@@ -7892,6 +7900,10 @@
       const btnInstallExtTop = document.getElementById('btnTopInstallExt');
       if (btnInstallExtTop) {
         btnInstallExtTop.style.display = esComercializadorRol ? 'none' : 'inline-flex';
+      }
+      const mobileTabAud = document.getElementById('mobileTabAuditoria');
+      if (mobileTabAud) {
+        mobileTabAud.style.display = esComercializadorRol ? 'none' : 'flex';
       }
       actualizarCentroNotificaciones();
       cambiarPestana('view-simulador');

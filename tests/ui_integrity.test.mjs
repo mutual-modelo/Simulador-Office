@@ -56,3 +56,30 @@ test('Reglamentación Drive: normalizarNombreArchivoDrive mantiene nomenclatura 
   assert.ok(match, 'Debe existir normalizarNombreArchivoDrive en index.html');
   assert.match(match[0], /\.toUpperCase\(\)/, 'normalizarNombreArchivoDrive debe forzar .toUpperCase()');
 });
+
+test('Fase R2 Simulador: botón + Nueva Solicitud, slider, acordeón WhatsApp cerrado y Sidecreer/Fecha Cobro intactos', () => {
+  assert.match(indexHtml, /id="btnSimuladorNuevaSolicitud"/, 'Falta botón + Nueva Solicitud en Simulador');
+  assert.match(indexHtml, /id="amountSlider"/, 'Falta deslizador #amountSlider en Simulador');
+  assert.match(indexHtml, /<details\s+id="simuladorWhatsappAccordion"\s+class="ui-accordion">/, 'El Gestor de WhatsApp debe estar en acordeón cerrado por defecto');
+  assert.match(indexHtml, /id="sidecreerConsultaCard"/, 'Debe mantenerse la consulta de disponible Sidecreer');
+  assert.match(indexHtml, /Fecha de Cobro de la 1er Cuota:/, 'Debe mantenerse Fecha de Cobro de la 1er Cuota');
+});
+
+test('Fase R3 Operación Pesada: breadcrumbs, acordeones Firmas/Carteras y Quick Drawer CRM', () => {
+  assert.match(indexHtml, /id="firmasModalidadAccordion"/, 'Falta acordeón de modalidad en Firmas AMMER');
+  assert.match(indexHtml, /id="carterasCargaAccordion"/, 'Falta acordeón colapsable en Análisis de Carteras');
+  assert.match(indexHtml, /function\s+abrirDrawerResumenCrm\b/, 'Falta función abrirDrawerResumenCrm para Vista Rápida');
+  assert.match(indexHtml, /class="ui-breadcrumb"/, 'Faltan breadcrumbs contextuales en vistas CRM/Operación');
+});
+
+test('Fase R4 Móvil y Portales: Bottom Tab Bar, FAB y respeto de rol Comercializador', () => {
+  assert.match(indexHtml, /id="mobileBottomTabBar"/, 'Falta Tab Bar móvil #mobileBottomTabBar');
+  assert.match(indexHtml, /id="mobileFabNuevaSolicitud"/, 'Falta FAB móvil #mobileFabNuevaSolicitud');
+  assert.match(indexHtml, /id="mobileTabAuditoria"/, 'Falta #mobileTabAuditoria con control por rol');
+});
+
+test('Fase R5 Mutual Pay Backoffice: acordeones progresivos y tabs ARIA', () => {
+  assert.match(indexHtml, /id="mpConveniosAccordion"/, 'Falta acordeón de Convenios en Mutual Pay');
+  assert.match(indexHtml, /id="mpTransaccionesQrAccordion"/, 'Falta acordeón de Monitor QR en Mutual Pay');
+  assert.match(indexHtml, /id="mpAuditLogsAccordion"/, 'Falta acordeón de Bitácora en Mutual Pay');
+});

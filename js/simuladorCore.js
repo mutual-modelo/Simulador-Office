@@ -1098,6 +1098,8 @@ ${cierreTxt}`;
     function setPlazo(plazoNum) { state.plazo = parseInt(plazoNum, 10); renderApp(); }
     function setQuickAmount(amount) {
       state.montoInputRaw = amount; document.getElementById('amountInput').value = integerFormatter.format(amount);
+      const sl = document.getElementById('amountSlider');
+      if (sl) sl.value = String(Math.min(2000000, Math.max(50000, amount)));
       document.querySelectorAll('.chip-btn').forEach(btn => {
         const txt = btn.textContent.replace(/[^0-9]/g, '');
         btn.classList.toggle('active', parseInt(txt, 10) === amount);
@@ -1115,6 +1117,8 @@ ${cierreTxt}`;
     }
     function handleAmountInput(val) {
       const num = sanitizarNumeroInput(val); state.montoInputRaw = num;
+      const sl = document.getElementById('amountSlider');
+      if (sl && num > 0) sl.value = String(Math.min(2000000, Math.max(50000, num)));
       document.querySelectorAll('.chip-btn').forEach(btn => {
         const txt = btn.textContent.replace(/[^0-9]/g, '');
         btn.classList.toggle('active', parseInt(txt, 10) === num);
@@ -1124,10 +1128,23 @@ ${cierreTxt}`;
     function resetDefaults() {
       state.linea = 'fedem'; state.modo = 'neto'; state.montoInputRaw = 100000; state.plazo = 12; state.plantillaVersion = 'oficial'; state.waPlazosSeleccionados = [6, 12, 18, 24, 36, 48]; state.waNombreAsociado = '';
       const inp = document.getElementById('amountInput'); if (inp) inp.value = '100.000';
+      const sl = document.getElementById('amountSlider'); if (sl) sl.value = '100000';
       const phoneEl = document.getElementById('inp-whatsapp-telefono'); if (phoneEl) phoneEl.value = '';
       const nameEl = document.getElementById('inp-whatsapp-nombre'); if (nameEl) nameEl.value = '';
       const selVersion = document.getElementById('sel-version-plantilla'); if (selVersion) selVersion.value = 'oficial';
       isWhatsAppCustomEdited = false;
       renderApp(); updateWhatsAppPreview(true); showToast("Valores restablecidos a predeterminados.");
     }
+    function abrirNuevaSolicitudDesdeSimulador() {
+      const esMutual = (typeof esUsuarioRolMutualOAdmin === 'function' && typeof getSession === 'function')
+        ? esUsuarioRolMutualOAdmin(getSession())
+        : false;
+      if (typeof abrirModalAltaSolicitud === 'function') {
+        abrirModalAltaSolicitud(esMutual ? 'mutual_sede' : 'comercializador');
+        if (typeof showToast === 'function') {
+          showToast('✅ Solicitud precargada con tu simulación actual.');
+        }
+      }
+    }
+    window.abrirNuevaSolicitudDesdeSimulador = abrirNuevaSolicitudDesdeSimulador;
 

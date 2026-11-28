@@ -261,9 +261,14 @@
               </svg>
               Panel de Control y Parámetros
             </h2>
-            <button type="button" class="btn-header" onclick="resetDefaults()" title="Restablecer valores predeterminados" style="padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;background:#fff;border:1px solid var(--border-color);border-radius:6px;">
-              ↺ Restablecer
-            </button>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-header" onclick="resetDefaults()" title="Restablecer valores predeterminados" style="padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;background:#fff;border:1px solid var(--border-color);border-radius:6px;">
+                ↺ Restablecer
+              </button>
+              <button type="button" id="btnSimuladorNuevaSolicitud" onclick="abrirNuevaSolicitudDesdeSimulador()" title="Cargar nueva solicitud precargada con esta simulación" style="padding:0.28rem 0.65rem;font-size:0.72rem;font-weight:700;cursor:pointer;background:var(--color-brand-blue);color:#fff;border:1px solid var(--color-brand-blue);border-radius:6px;">
+                + Nueva Solicitud
+              </button>
+            </div>
           </div>
           <div class="panel-body">
             <!-- 1. Selector de Línea -->
@@ -336,6 +341,7 @@
                 <span class="currency-prefix">$</span>
                 <input type="text" id="amountInput" class="input-currency" value="100.000" autocomplete="off" inputmode="decimal" oninput="handleAmountInput(this.value)" aria-label="Monto neto a entregar o cuota objetivo"/>
               </div>
+              <input type="range" id="amountSlider" class="sim-amount-slider" min="50000" max="2000000" step="10000" value="100000" aria-label="Deslizador rápido de monto" oninput="setQuickAmount(Number(this.value))"/>
               <div class="quick-chips">
                 <button type="button" class="chip-btn" onclick="setQuickAmount(50000)">$50.000</button>
                 <button type="button" class="chip-btn active" onclick="setQuickAmount(100000)">$100.000</button>
@@ -454,8 +460,15 @@
             </div>
           </div>
 
-          <!-- 3. GESTOR MULTIVERSIÓN DE WHATSAPP -->
-          <div class="wa-card">
+          <!-- 3. GESTOR MULTIVERSIÓN DE WHATSAPP (ACORDEÓN CERRADO POR DEFECTO) -->
+          <details id="simuladorWhatsappAccordion" class="ui-accordion">
+            <summary>
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <span>💬 Gestor de Mensajes de WhatsApp</span>
+              </span>
+            </summary>
+            <div class="ui-accordion-body" style="padding:0;">
+          <div class="wa-card" style="border:none;border-radius:0 0 10px 10px;box-shadow:none;">
             <div class="wa-header">
               <div class="wa-header-brand">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -557,12 +570,15 @@
               </div>
             </div>
           </div>
+            </div>
+          </details>
         </div>
       </div>
     </section>
 
     <!-- PESTAÑA 2: GESTIONES DE COMERCIALIZADOR (ORGANIZACIONES & TITULARES) -->
     <section id="view-comercializador" class="app-view">
+      <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Mis Gestiones</strong></div>
       <!-- ENCABEZADO DE MÓDULO -->
       <div class="module-hero-bar">
         <div class="module-hero-info">
@@ -729,6 +745,7 @@
 
     <!-- PESTAÑA 2 (ANALISTA/ADMIN): MIS GESTIONES MUTUAL (SEDE CENTRAL) -->
     <section id="view-mutual-propias" class="app-view">
+      <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Mis Gestiones Mutual</strong></div>
       <!-- ENCABEZADO DE MÓDULO -->
       <div class="module-hero-bar">
         <div class="module-hero-info">
@@ -920,6 +937,7 @@
 
     <!-- PESTAÑA 3: GESTIONES DE COMERCIALIZADORES & AUDITORÍA -->
     <section id="view-mutual" class="app-view">
+      <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Red Comercial &amp; Auditoría</strong></div>
       <!-- ENCABEZADO DE MÓDULO -->
       <div class="module-hero-bar">
         <div class="module-hero-info">
@@ -1107,19 +1125,24 @@
                 <button type="button" id="btnGuardarFichaAudit20" onclick="guardarValidacionesEnFichaAsociado()" class="audit20-btn audit20-btn--emerald">
                   <span>💾 Guardar Auditoría en Ficha</span>
                 </button>
-                <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;">
-                  <span>🗂️ Abrir Ficha Histórica</span>
-                </button>
                 <button type="button" id="btnIrTabConsolidadoHeader" onclick="cambiarTabAuditoria20('integral')" class="audit20-btn audit20-btn--indigo">
                   <span>🛡️ Resumen Consolidado</span>
                   <span id="badgeResumenHeaderAuditoria20" style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:800;background:#ffffff;color:#475569;border:1px solid #cbd5e1;">SIN DATOS</span>
                 </button>
-                <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
-                  <span>🔎 Datuar</span>
-                </button>
-                <button type="button" onclick="limpiarPanelAuditoria()" class="audit20-btn audit20-btn--secondary">
-                  <span>↺ Reiniciar Auditoría</span>
-                </button>
+                <details class="ui-accordion ui-accordion--inline" style="margin:0;">
+                  <summary style="padding:0.42rem 0.7rem;font-size:0.76rem;" title="Acciones secundarias de Auditoría IA">⋮ Más</summary>
+                  <div class="ui-accordion-body" style="display:flex;gap:0.45rem;flex-wrap:wrap;padding:0.55rem;">
+                    <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;">
+                      <span>🗂️ Abrir Ficha Histórica</span>
+                    </button>
+                    <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
+                      <span>🔎 Datuar</span>
+                    </button>
+                    <button type="button" onclick="limpiarPanelAuditoria()" class="audit20-btn audit20-btn--secondary">
+                      <span>↺ Reiniciar Auditoría</span>
+                    </button>
+                  </div>
+                </details>
               </div>
             </div>
 
@@ -1475,7 +1498,8 @@
 
       <!-- VISTA PRINCIPAL: PADRÓN Y FICHAS HISTÓRICAS DE ASOCIADOS -->
       <section id="view-ficha-asociado" class="app-view">
-        <div style="max-width:1320px;margin:0 auto;padding:0.5rem 0 2rem 0;">
+        <div style="max-width:100%;margin:0 auto;padding:0.25rem 0 1.5rem 0;">
+          <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Padrón y Fichas</strong></div>
           <div class="audit20-card" style="padding:1.25rem 1.35rem;">
             <div class="audit20-card-head" style="gap:0.85rem;border-bottom:1px solid #e2e8f0;padding-bottom:1rem;margin-bottom:1rem;">
               <div style="flex:1 1 280px;">
@@ -1508,7 +1532,13 @@
               </div>
               <div id="fichaAsociadoDetalleContainer">
                 <div style="padding:2.5rem 1.5rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;color:#64748b;font-size:0.86rem;">
-                  Seleccioná un asociado del listado izquierdo (o ingresá un DNI en el buscador) para visualizar su ficha documental y sus solicitudes.
+                  <div style="font-size:1.75rem;margin-bottom:8px;">🗂️</div>
+                  <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">Ningún asociado seleccionado</div>
+                  <div style="margin-bottom:14px;">Seleccioná un asociado del listado izquierdo o ingresá su DNI arriba para ver legajo, historial y auditorías.</div>
+                  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                    <button type="button" class="audit20-btn audit20-btn--navy" onclick="document.getElementById('inputBuscarFichaPadron').focus()">🔍 Buscar por DNI</button>
+                    <button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1518,6 +1548,7 @@
 
       <!-- VISTA: FIRMAS AMMER (PLANTILLAS PDF, ENLACE MÓVIL Y TRAZABILIDAD) -->
       <section id="vistaFirmasAMMER" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Firmas AMMER</strong></div>
         <div class="main-panel firmas-shell">
           <!-- HERO INSTITUCIONAL -->
           <div class="firmas-hero">
@@ -1559,25 +1590,33 @@
           <!-- SUB-PANEL 1: GENERAR Y ENVIAR A FIRMA -->
           <div id="panelFirmas_generar" style="display:block;">
             <div class="firmas-card">
-              <!-- BARRA PRINCIPAL DE ACCIONES -->
+              <!-- BARRA PRINCIPAL DE ACCIONES (REGLA 3-5-1) -->
               <div class="firmas-cta-bar" style="margin-bottom:0.85rem;">
-                <button type="button" class="firmas-btn" onclick="previsualizarPdfGenerado(false)">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                  <span>Vista Previa del PDF</span>
-                </button>
-                <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  <span>Descargar PDF Generado</span>
-                </button>
                 <button type="button" class="firmas-btn firmas-btn-emerald firmas-cta-primary" onclick="generarEnlaceFirmaMovil()">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
                   <span>Generar Enlace(s) de Firma (24 h)</span>
                 </button>
-                <button type="button" class="firmas-btn" onclick="window.limpiarPantallaGeneradorFirmas && window.limpiarPantallaGeneradorFirmas()" title="Vaciar todos los campos, expediente y enlaces generados para iniciar una nueva gestión" style="border-color:#cbd5e1;color:#475569;background:#fff;">
-                  <span>🧹 Limpiar Pantalla</span>
+                <button type="button" class="firmas-btn" onclick="previsualizarPdfGenerado(false)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <span>Vista Previa del PDF</span>
                 </button>
+                <details class="ui-accordion ui-accordion--inline" style="margin:0;">
+                  <summary style="padding:0.42rem 0.7rem;font-size:0.78rem;" title="Más acciones">⋮ Más</summary>
+                  <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.55rem;">
+                    <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                      <span>Descargar PDF Generado</span>
+                    </button>
+                    <button type="button" class="firmas-btn" onclick="window.limpiarPantallaGeneradorFirmas && window.limpiarPantallaGeneradorFirmas()" title="Vaciar todos los campos, expediente y enlaces generados para iniciar una nueva gestión" style="border-color:#cbd5e1;color:#475569;background:#fff;">
+                      <span>🧹 Limpiar Pantalla</span>
+                    </button>
+                  </div>
+                </details>
               </div>
-              <!-- MODALIDAD Y VALIDACIONES MODULARES (CON O SIN PDF + VOZ MULTIMODAL) -->
+              <!-- MODALIDAD Y VALIDACIONES MODULARES EN ACORDEÓN -->
+              <details id="firmasModalidadAccordion" class="ui-accordion" style="margin-bottom:0.75rem;">
+                <summary>🎛️ Modalidad del Trámite y Validaciones de Seguridad (Perfiles PDF, Voz, DNI, eKYC)</summary>
+                <div class="ui-accordion-body">
               <div class="firmas-section-box" style="margin-bottom:0.25rem;background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%);border-color:#bfdbfe;">
                 <div class="firmas-section-head" style="margin-bottom:0.55rem;">
                   <div>
@@ -1643,6 +1682,8 @@
                   </div>
                 </div>
               </div>
+                </div>
+              </details>
 
               <div class="firmas-form-grid">
                 <div class="firmas-step-card" id="firmaStepCardPlantilla">
@@ -2053,13 +2094,14 @@
       </section>
 
       <!-- VISTA EXCLUSIVA ADMIN: CENTRO MULTI-LÍNEA Y MENSAJERÍA WHATSAPP AMMER -->
-      <section id="vistaAnalisisCarteras" class="app-view" style="display:none;padding:24px;max-width:1280px;margin:0 auto;">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+      <section id="vistaAnalisisCarteras" class="app-view" style="display:none;padding:12px 16px;max-width:100%;margin:0 auto;">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Análisis de Carteras</strong></div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
           <div>
-            <h2 style="margin:0;font-size:1.4rem;font-weight:800;color:#0f172a;">Análisis Documental de Carteras</h2>
-            <p style="margin:4px 0 0;font-size:0.86rem;color:#64748b;">Control de legajos, detección automática de ID Operación, cruce contra Cartera Base y registro de auditorías.</p>
+            <h2 style="margin:0;font-size:1.3rem;font-weight:800;color:#0f172a;">Análisis Documental de Carteras</h2>
+            <p style="margin:3px 0 0;font-size:0.82rem;color:#64748b;">Control de legajos, detección automática de ID Operación, cruce contra Cartera Base y registro de auditorías.</p>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <button type="button" id="tabBtnCarterasAuditoria" onclick="window.cambiarTabCarteras && window.cambiarTabCarteras('auditoria')" style="padding:8px 14px;border-radius:8px;border:1px solid #0284c7;background:#0284c7;color:#fff;font-weight:700;font-size:0.84rem;cursor:pointer;">🔍 Auditoría de Legajos</button>
             <button type="button" id="tabBtnCarterasBase" onclick="window.cambiarTabCarteras && window.cambiarTabCarteras('base')" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;font-size:0.84rem;cursor:pointer;">🗄️ Cartera Base (Fuente)</button>
             <button type="button" onclick="window.cargarAuditoriasCarteras && window.cargarAuditoriasCarteras()" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;font-size:0.84rem;cursor:pointer;">🔄 Actualizar</button>
@@ -2067,27 +2109,28 @@
         </div>
 
         <div id="panelCarterasAuditoria">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;">
           <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
             <div style="font-size:0.75rem;color:#64748b;font-weight:600;">TOTAL AUDITADOS</div>
-            <div id="carterasKpiTotal" style="font-size:1.5rem;font-weight:800;color:#0f172a;margin-top:4px;">0</div>
+            <div id="carterasKpiTotal" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#0f172a;margin-top:4px;">0</div>
           </div>
           <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
             <div style="font-size:0.75rem;color:#166534;font-weight:600;">APROBADOS</div>
-            <div id="carterasKpiAprobados" style="font-size:1.5rem;font-weight:800;color:#15803d;margin-top:4px;">0</div>
+            <div id="carterasKpiAprobados" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#15803d;margin-top:4px;">0</div>
           </div>
           <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
             <div style="font-size:0.75rem;color:#854d0e;font-weight:600;">OBSERVADOS</div>
-            <div id="carterasKpiObservados" style="font-size:1.5rem;font-weight:800;color:#b45309;margin-top:4px;">0</div>
+            <div id="carterasKpiObservados" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#b45309;margin-top:4px;">0</div>
           </div>
           <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
             <div style="font-size:0.75rem;color:#991b1b;font-weight:600;">RECHAZADOS</div>
-            <div id="carterasKpiRechazados" style="font-size:1.5rem;font-weight:800;color:#dc2626;margin-top:4px;">0</div>
+            <div id="carterasKpiRechazados" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#dc2626;margin-top:4px;">0</div>
           </div>
         </div>
 
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(15,23,42,0.04);">
-          <h3 style="margin:0 0 14px;font-size:1.02rem;font-weight:800;color:#0f172a;">Nueva Carga de Legajo</h3>
+        <details id="carterasCargaAccordion" class="ui-accordion" open style="margin-bottom:16px;">
+          <summary>📤 Nueva Carga de Legajo (colapsable para ver la tabla a pantalla completa)</summary>
+          <div class="ui-accordion-body">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:start;">
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -2103,7 +2146,7 @@
             </div>
             <div>
               <label style="display:block;font-size:0.82rem;font-weight:700;color:#334155;margin-bottom:6px;">Documentación (DNI, Recibo, Servicio, Transferencia, Solicitud, Autorización)</label>
-              <div id="carterasDropZone" onclick="document.getElementById('carterasFileInput').click()" style="border:2px dashed #93c5fd;border-radius:12px;padding:22px 16px;text-align:center;background:#f8fafc;cursor:pointer;transition:all 0.15s ease;">
+              <div id="carterasDropZone" class="ui-dropzone" onclick="document.getElementById('carterasFileInput').click()" style="cursor:pointer;">
                 <div style="font-size:1.75rem;margin-bottom:6px;">📂</div>
                 <div style="font-size:0.9rem;font-weight:700;color:#0f2744;">Arrastrá o soltá uno o más archivos aquí</div>
                 <div style="font-size:0.78rem;color:#64748b;margin-top:4px;">o hacé clic para seleccionarlos desde tu equipo (PDF, JPG, PNG)</div>
@@ -2112,7 +2155,8 @@
               <div id="carterasColaLista" style="margin-top:10px;"></div>
             </div>
           </div>
-        </div>
+          </div>
+        </details>
 
         <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;">
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;">
@@ -2220,6 +2264,7 @@
       </section>
 
       <section id="view-whatsapp-bot" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>WhatsApp Bot ARM</strong></div>
         <div class="main-panel wa-hub-shell">
           <!-- HERO COMPACTO & CONTROLES GLOBALES -->
           <div class="wa-hub-hero">
@@ -2845,6 +2890,7 @@
 
       <!-- VISTA EXCLUSIVA ADMIN: BACKOFFICE MUTUAL PAY & CRUCE AMMER -->
       <section id="view-mutual-pay" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Mutual Pay Backoffice</strong></div>
         <div class="main-panel mp-hub-shell">
           <!-- HERO -->
           <div class="mp-hub-hero">
@@ -2876,28 +2922,28 @@
           <!-- PESTAÑAS DEL MÓDULO -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
             <div class="mp-hub-tabs" role="tablist" aria-label="Módulos de Mutual Pay Backoffice">
-              <button type="button" id="btnMpTab_resumen" class="mp-hub-tab-btn active" onclick="window.cambiarTabMutualPay('resumen')">
+              <button type="button" role="tab" aria-selected="true" id="btnMpTab_resumen" class="mp-hub-tab-btn active" onclick="window.cambiarTabMutualPay('resumen')">
                 <span>📊 Resumen &amp; Cruce 360°</span>
               </button>
-              <button type="button" id="btnMpTab_asociados" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('asociados')">
+              <button type="button" role="tab" aria-selected="false" id="btnMpTab_asociados" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('asociados')">
                 <span>🪪 Asociados, KYC &amp; Convenios</span>
                 <span id="mpBadgeTabKyc" class="mp-hub-tab-badge warn" style="display:none;">0</span>
               </button>
-              <button type="button" id="btnMpTab_ayudas" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('ayudas')">
+              <button type="button" role="tab" aria-selected="false" id="btnMpTab_ayudas" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('ayudas')">
                 <span>💵 Ayudas Económicas</span>
                 <span id="mpBadgeTabAyudas" class="mp-hub-tab-badge warn" style="display:none;">0</span>
               </button>
-              <button type="button" id="btnMpTab_comercios" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('comercios')">
+              <button type="button" role="tab" aria-selected="false" id="btnMpTab_comercios" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('comercios')">
                 <span>🏪 Comercios, POS &amp; Liquidaciones</span>
               </button>
-              <button type="button" id="btnMpTab_cobranzas" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('cobranzas')">
+              <button type="button" role="tab" aria-selected="false" id="btnMpTab_cobranzas" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('cobranzas')">
                 <span>🧾 Cobranza Manual</span>
                 <span id="mpBadgeTabCobranzas" class="mp-hub-tab-badge warn" style="display:none;">0</span>
               </button>
-              <button type="button" id="btnMpTab_admin" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('admin')">
+              <button type="button" role="tab" aria-selected="false" id="btnMpTab_admin" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('admin')">
                 <span>♻️ Economía Circular &amp; Reglas</span>
               </button>
-              <button type="button" id="btnMpTab_accesos" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('accesos')">
+              <button type="button" role="tab" aria-selected="false" id="btnMpTab_accesos" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('accesos')">
                 <span>🔑 Accesos App</span>
               </button>
             </div>
@@ -2919,7 +2965,11 @@
                 </div>
               </div>
               <div id="mpResumenCruceContainer">
-                <div style="padding:1.5rem;text-align:center;color:#64748b;font-size:0.82rem;">Cargando resumen unificado de Mutual Pay...</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:0.75rem 0;">
+                  <div class="ui-skeleton" style="height:56px;border-radius:10px;"></div>
+                  <div class="ui-skeleton" style="height:56px;border-radius:10px;"></div>
+                  <div class="ui-skeleton" style="height:56px;border-radius:10px;"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -2951,20 +3001,20 @@
 
               <div class="audit20-card" id="mpAsociadoDetallePanel">
                 <div style="padding:2.2rem 1rem;text-align:center;color:#64748b;font-size:0.83rem;">
-                  Seleccioná un asociado de la lista para ver su legajo KYC, documentos con URL firmada, límites de crédito y cruce completo con Core AMMER.
+                  <div style="font-size:1.5rem;margin-bottom:6px;">🪪</div>
+                  <div style="font-weight:700;color:#0f172a;margin-bottom:4px;">Ningún legajo KYC seleccionado</div>
+                  <div>Seleccioná un asociado de la lista para ver su legajo KYC, documentos firmados, límites de crédito y cruce completo con Core AMMER.</div>
                 </div>
               </div>
             </div>
 
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">💳 Solicitudes de Convenios Especiales (Sidecreer en App)</h3>
-                  <p class="audit20-card-sub">Validación de tarjetas Sidecreer cargadas desde Mutual Pay y asignación de cupo por convenio.</p>
-                </div>
+            <details id="mpConveniosAccordion" class="ui-accordion" style="margin-top:0.9rem;">
+              <summary>💳 Solicitudes de Convenios Especiales (Sidecreer en App — cerrado por defecto)</summary>
+              <div class="ui-accordion-body">
+                <p class="audit20-card-sub" style="margin-bottom:0.65rem;">Validación de tarjetas Sidecreer cargadas desde Mutual Pay y asignación de cupo por convenio.</p>
+                <div id="mpConveniosTablaContainer"></div>
               </div>
-              <div id="mpConveniosTablaContainer"></div>
-            </div>
+            </details>
           </div>
 
           <!-- TAB 3: AYUDAS ECONÓMICAS -->
@@ -3022,15 +3072,13 @@
               <div id="mpComerciosTablaContainer"></div>
             </div>
 
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">📲 Monitor de Transacciones QR</h3>
-                  <p class="audit20-card-sub">Operaciones realizadas en comercios con cruce de asociado y opción de anulación / contra-asiento contable.</p>
-                </div>
+            <details id="mpTransaccionesQrAccordion" class="ui-accordion" style="margin-top:0.9rem;">
+              <summary>📲 Monitor de Transacciones QR (cerrado por defecto)</summary>
+              <div class="ui-accordion-body">
+                <p class="audit20-card-sub" style="margin-bottom:0.65rem;">Operaciones realizadas en comercios con cruce de asociado y opción de anulación / contra-asiento contable.</p>
+                <div id="mpTransaccionesTablaContainer"></div>
               </div>
-              <div id="mpTransaccionesTablaContainer"></div>
-            </div>
+            </details>
           </div>
 
           <!-- TAB 5: COBRANZA MANUAL & MORA TEMPRANA -->
@@ -3086,10 +3134,11 @@
               </div>
             </div>
 
-            <div class="audit20-card">
+            <details id="mpAuditLogsAccordion" class="ui-accordion" style="margin-top:0.9rem;">
+              <summary>🛡️ Bitácora de Auditoría Mutual Pay (`audit_logs` — cerrado por defecto)</summary>
+              <div class="ui-accordion-body">
               <div class="audit20-card-head">
                 <div>
-                  <h3 class="audit20-card-title">🛡️ Bitácora de Auditoría Mutual Pay (`audit_logs`)</h3>
                   <p class="audit20-card-sub">Trazabilidad de aprobaciones, cambios de límites, reglas y acciones administrativas.</p>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -3106,7 +3155,8 @@
                 </div>
               </div>
               <div id="mpAuditLogsContainer" style="max-height:360px;overflow:auto;"></div>
-            </div>
+              </div>
+            </details>
           </div>
 
           <!-- TAB 7: PADRÓN DE ACCESOS APP (ASOCIADOS Y COMERCIOS) -->
@@ -3153,6 +3203,13 @@
       </section>
         </div>
       </main>
+      <button type="button" id="mobileFabNuevaSolicitud" class="ui-mobile-fab" onclick="if(typeof abrirNuevaSolicitudDesdeSimulador==='function')abrirNuevaSolicitudDesdeSimulador();else if(typeof abrirModalAltaSolicitud==='function')abrirModalAltaSolicitud();" aria-label="Nueva Solicitud rápida" title="Nueva Solicitud (+)">+</button>
+      <nav id="mobileBottomTabBar" class="ui-mobile-tabbar" aria-label="Navegación rápida móvil">
+        <button type="button" class="ui-mobile-tab-btn" onclick="cambiarPestana('view-simulador')"><span>🧮</span><span>Simulador</span></button>
+        <button type="button" class="ui-mobile-tab-btn" onclick="var s=(typeof getSession==='function')?getSession():null;cambiarPestana((s&&['Admin','Analista','Asesor Mutual'].includes(s.rol))?'view-mutual-propias':'view-comercializador')"><span>📋</span><span>Gestiones</span></button>
+        <button type="button" id="mobileTabAuditoria" class="ui-mobile-tab-btn" onclick="cambiarVistaPrincipal('auditoria-ia')"><span>🤖</span><span>Auditoría</span></button>
+        <button type="button" class="ui-mobile-tab-btn" onclick="if(typeof toggleMobileSidebar==='function')toggleMobileSidebar()"><span>☰</span><span>Menú</span></button>
+      </nav>
     </div>
   </div>
 
@@ -7550,8 +7607,9 @@
       const sIdEsc = sanitizeHTML(String((s && s.id) || ''));
       const cicloHtml = (typeof renderBotonCicloVida === 'function') ? renderBotonCicloVida(s) : '';
       return '<div class="crm-row-menu-wrap">' +
-        '<button type="button" class="crm-row-menu-btn" onclick="toggleMenuAccionesFila(event, this)" aria-haspopup="true" aria-expanded="false" title="Más acciones (Subir Docs, Drive, Ciclo de vida)">⋮</button>' +
+        '<button type="button" class="crm-row-menu-btn" onclick="toggleMenuAccionesFila(event, this)" aria-haspopup="true" aria-expanded="false" title="Más acciones (Vista rápida, Subir Docs, Drive, Ciclo de vida)">⋮</button>' +
         '<div class="crm-row-menu-popover" role="menu" onclick="cerrarMenusAccionesFila()">' +
+          '<button type="button" role="menuitem" onclick="event.stopPropagation();cerrarMenusAccionesFila();abrirDrawerResumenCrm(\'' + sIdEsc + '\')">👁️ Vista Rápida (Drawer)</button>' +
           '<button type="button" role="menuitem" onclick="event.stopPropagation();cerrarMenusAccionesFila();abrirModalSubirLoteExpediente(\'' + sIdEsc + '\')">📤 Subir Docs (Lote)</button>' +
           (validacionHtml || '') +
           (driveLinkHtml || '') +
@@ -7559,6 +7617,54 @@
         '</div>' +
       '</div>';
     }
+
+    function abrirDrawerResumenCrm(id) {
+      const all = (typeof getStoredSolicitudes === 'function') ? getStoredSolicitudes() : [];
+      const s = all.find((x) => String(x.id) === String(id));
+      if (!s) return;
+      let drawer = document.getElementById('crmQuickPreviewDrawer');
+      if (!drawer) {
+        drawer = document.createElement('div');
+        drawer.id = 'crmQuickPreviewDrawer';
+        drawer.className = 'ui-drawer-backdrop';
+        drawer.setAttribute('role', 'dialog');
+        drawer.setAttribute('aria-modal', 'true');
+        drawer.onclick = (ev) => { if (ev.target === drawer) drawer.classList.remove('open'); };
+        drawer.innerHTML =
+          '<div class="ui-drawer-panel">' +
+            '<div class="ui-drawer-header">' +
+              '<strong id="crmDrawerTitle" style="font-size:0.95rem;color:#0f2744;">Vista Rápida</strong>' +
+              '<button type="button" class="btn-outline" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\')" aria-label="Cerrar panel lateral">✕</button>' +
+            '</div>' +
+            '<div id="crmDrawerBody" class="ui-drawer-body"></div>' +
+          '</div>';
+        document.body.appendChild(drawer);
+      }
+      const sol = s.solicitante || {};
+      const pr = s.prestamo || {};
+      const est = (typeof normalizarEstadoCanonico_ === 'function') ? normalizarEstadoCanonico_(s.estado) : (s.estado || 'Pendiente');
+      const mFmt = (typeof formatMoney === 'function') ? formatMoney(pr.monto || 0) : ('$ ' + Number(pr.monto || 0).toFixed(2));
+      const cFmt = (typeof formatMoney === 'function') ? formatMoney(pr.cuota || 0) : ('$ ' + Number(pr.cuota || 0).toFixed(2));
+      document.getElementById('crmDrawerTitle').textContent = 'Expediente #' + sanitizeHTML(String(s.id || '')) + ' · ' + sanitizeHTML(String(sol.nombre || 'Asociado'));
+      document.getElementById('crmDrawerBody').innerHTML =
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">' +
+          '<div style="padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;"><div style="font-size:0.68rem;color:#64748b;font-weight:700;">MONTO SOLICITADO</div><div class="tabular-nums" style="font-size:1rem;font-weight:800;color:#0f2744;">' + mFmt + '</div></div>' +
+          '<div style="padding:10px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;"><div style="font-size:0.68rem;color:#065f46;font-weight:700;">PLAN / CUOTA</div><div class="tabular-nums" style="font-size:1rem;font-weight:800;color:#059669;">' + sanitizeHTML(String(pr.cuotas || '—')) + 'c · ' + cFmt + '</div></div>' +
+        '</div>' +
+        '<div style="font-size:0.82rem;line-height:1.6;color:#334155;margin-bottom:16px;">' +
+          '<div><strong>DNI:</strong> <span class="tabular-nums">' + sanitizeHTML(String(sol.dni || '—')) + '</span></div>' +
+          '<div><strong>Línea:</strong> ' + sanitizeHTML(String(pr.lineaNombre || '—')) + '</div>' +
+          '<div><strong>Organismo:</strong> ' + sanitizeHTML(String(sol.organismo || '—')) + '</div>' +
+          '<div><strong>Asesor / Org.:</strong> ' + sanitizeHTML(String(s.comercializador || '—')) + ' · ' + sanitizeHTML(String(s.nombre_organizacion || 'Sede Central')) + '</div>' +
+          '<div><strong>Estado actual:</strong> <span class="badge-status badge-' + sanitizeHTML(String(est).replace(/\s/g, '')) + '">' + sanitizeHTML(String(est)) + '</span></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e2e8f0;padding-top:12px;">' +
+          '<button type="button" class="btn-action-primary" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\');verFichaCompleta(\'' + sanitizeHTML(String(s.id || '')) + '\')">👁️ Abrir Ficha Completa</button>' +
+          '<button type="button" class="btn-table-action" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\');abrirModalSubirLoteExpediente(\'' + sanitizeHTML(String(s.id || '')) + '\')">📤 Subir Docs</button>' +
+        '</div>';
+      drawer.classList.add('open');
+    }
+    window.abrirDrawerResumenCrm = abrirDrawerResumenCrm;
 
     document.addEventListener('click', (ev) => {
       if (!ev.target || !ev.target.closest || !ev.target.closest('.crm-row-menu-wrap')) {
@@ -7799,6 +7905,10 @@
       const btnInstallExtTop = document.getElementById('btnTopInstallExt');
       if (btnInstallExtTop) {
         btnInstallExtTop.style.display = esComercializadorRol ? 'none' : 'inline-flex';
+      }
+      const mobileTabAud = document.getElementById('mobileTabAuditoria');
+      if (mobileTabAud) {
+        mobileTabAud.style.display = esComercializadorRol ? 'none' : 'flex';
       }
       actualizarCentroNotificaciones();
       cambiarPestana('view-simulador');

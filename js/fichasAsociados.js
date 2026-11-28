@@ -356,12 +356,12 @@
     try {
       const [resp, respFirmas] = await Promise.all([
         fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/ficha`, { method: 'GET' }, 25000),
-        fetchConTimeout(`${RENDER_API_URL}/api/firmas/solicitudes?q=${encodeURIComponent(dniClean)}&limit=30`, { method: 'GET' }, 15000).catch(() => null),
+        fetchConTimeout(`${RENDER_API_URL}/api/firmas/solicitudes?dni=${encodeURIComponent(dniClean)}`, { method: 'GET' }, 15000).catch(() => null),
       ]);
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
       const dataFirmas = respFirmas && respFirmas.ok ? await respFirmas.json().catch(() => ({})) : {};
-      const firmasDni = Array.isArray(dataFirmas.solicitudes || dataFirmas.items) ? (dataFirmas.solicitudes || dataFirmas.items) : [];
+      const rawFirmas = Array.isArray(dataFirmas.solicitudes || dataFirmas.items) ? (dataFirmas.solicitudes || dataFirmas.items) : [];
 
       if (!data.encontrado) {
         detEl.innerHTML =
@@ -378,14 +378,33 @@
       const hist = Array.isArray(data.historial_validaciones) ? data.historial_validaciones : [];
       const sols = Array.isArray(data.solicitudes) ? data.solicitudes : [];
 
+      const expedientesSocioSet = new Set(
+        sols.flatMap(sx => [sx.id_definitivo, sx.id_provisorio, sx.id].filter(Boolean).map(v => String(v).trim().toUpperCase()))
+      );
+      const firmasDni = rawFirmas.filter(fm => {
+        const fmDni = String(fm.dni_solicitante || '').replace(/\D/g, '').trim();
+        if (fmDni) return fmDni === dniClean;
+        const fmExp = String(fm.expediente_id || '').trim().toUpperCase();
+        return Boolean(fmExp && expedientesSocioSet.has(fmExp));
+      });
+
+      const _pilarAccent = (estRaw) => {
+        const st = String(estRaw || '').toUpperCase();
+        if (st.includes('APTO') || st.includes('APROB') || st.includes('VIGENTE')) return '#059669';
+        if (st.includes('OBSERV') || st.includes('PEND')) return '#d97706';
+        if (st.includes('RECHAZ') || st.includes('VENCID') || st.includes('BAJA')) return '#dc2626';
+        return '#cbd5e1';
+      };
+
       const pilaresHtml = PILARES_CONFIG.map(p => {
         const ev = vig[p.key];
-        return '<div style="padding:0.8rem 0.9rem;border-radius:12px;border:1px solid #e2e8f0;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.03);">' +
+        const accent = _pilarAccent(ev ? ev.estado_resultado : 'NO_EVALUADO');
+        return '<div style="padding:0.75rem 0.9rem;border-radius:11px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.03);">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
-            '<span style="font-size:0.76rem;font-weight:700;color:#1e293b;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
+            '<span style="font-size:0.75rem;font-weight:800;color:#0f172a;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
             _badgeEstadoFichaHtml(ev ? ev.estado_resultado : 'NO_EVALUADO', true) +
           '</div>' +
-          '<div style="font-size:0.74rem;color:#64748b;margin-top:6px;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
+          '<div style="font-size:0.73rem;color:#64748b;margin-top:5px;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
         '</div>';
       }).join('');
 
@@ -402,10 +421,10 @@
               : '';
             const evExpId = String(ev.expediente_id || ev.solicitud_id || ev.id_expediente || '').trim();
             const evSafeExpId = evExpId.replace(/'/g, "\\'");
-            return '<div style="padding:0.85rem 1rem;border-radius:12px;border:1px solid #e2e8f0;background:#ffffff;margin-bottom:0.55rem;">' +
+            return '<div style="padding:0.75rem 0.9rem;border-radius:10px;border:1px solid #e2e8f0;background:#ffffff;margin-bottom:0.5rem;">' +
               '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.4rem;">' +
                 '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
-                  '<span style="font-weight:800;font-size:0.8rem;color:#0f172a;">' + sanitizeHTML(_nombrePilar(ev.tipo_validacion)) + '</span>' +
+                  '<span style="font-weight:800;font-size:0.79rem;color:#0f172a;">' + sanitizeHTML(_nombrePilar(ev.tipo_validacion)) + '</span>' +
                   _badgeEstadoFichaHtml(ev.estado_resultado, true) +
                   badgeVig +
                 '</div>' +
@@ -414,12 +433,12 @@
                   (evSafeExpId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + evSafeExpId + '\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha</button>' : '') +
                 '</div>' +
               '</div>' +
-              (ev.resumen ? ('<div style="font-size:0.78rem;color:#334155;margin-top:5px;">' + sanitizeHTML(ev.resumen) + '</div>') : '') +
-              (alertas.length > 0 ? ('<ul style="margin:5px 0 0 1.1rem;padding:0;font-size:0.74rem;color:#9f1239;">' + alertas.map(a => '<li>' + sanitizeHTML(a) + '</li>').join('') + '</ul>') : '') +
+              (ev.resumen ? ('<div style="font-size:0.76rem;color:#334155;margin-top:4px;">' + sanitizeHTML(ev.resumen) + '</div>') : '') +
+              (alertas.length > 0 ? ('<ul style="margin:4px 0 0 1.1rem;padding:0;font-size:0.73rem;color:#9f1239;">' + alertas.map(a => '<li>' + sanitizeHTML(a) + '</li>').join('') + '</ul>') : '') +
               jsonBlock +
             '</div>';
           }).join('')
-        : '<div style="padding:1rem;border-radius:10px;background:#f8fafc;border:1px dashed #e2e8f0;color:#64748b;font-size:0.78rem;text-align:center;">Aún no hay validaciones registradas en el historial.</div>';
+        : '<div style="padding:0.9rem;border-radius:10px;background:#f8fafc;border:1px dashed #e2e8f0;color:#64748b;font-size:0.77rem;text-align:center;">Aún no hay validaciones registradas en el historial.</div>';
 
       const solsHtml = sols.length > 0
         ? sols.map(s => {
@@ -466,7 +485,7 @@
         : '<tr><td colspan="5" style="padding:1rem;color:#64748b;text-align:center;font-size:0.78rem;">No hay gestiones de Firmas AMMER vinculadas a este DNI.</td></tr>';
 
       detEl.innerHTML =
-        '<div style="padding:1.15rem 1.25rem;border-radius:14px;border:1px solid #bfdbfe;background:linear-gradient(135deg,#ffffff 0%,#eff6ff 100%);margin-bottom:1.1rem;box-shadow:0 2px 6px rgba(15,39,68,0.04);">' +
+        '<div style="padding:1.15rem 1.25rem;border-radius:14px;border:1px solid #bfdbfe;background:linear-gradient(135deg,#ffffff 0%,#eff6ff 100%);margin-bottom:1rem;box-shadow:0 2px 8px rgba(15,39,68,0.05);">' +
           '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:0.85rem;">' +
             '<div style="flex:1 1 280px;">' +
               '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
@@ -474,7 +493,7 @@
                 _badgeEstadoFichaHtml(asoc.perfil_validacion_estado || 'PENDIENTE') +
                 '<span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:#e0e7ff;color:#1e3a8a;">Legajo Único 360°</span>' +
               '</div>' +
-              '<div style="font-size:0.8rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;">' +
+              '<div style="font-size:0.79rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;">' +
                 '<span>DNI: <strong>' + sanitizeHTML(dniClean) + '</strong></span>' +
                 (cuilLimpio ? ('<span>CUIL: <strong>' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
                 (asoc.dni_ejemplar ? ('<span>Ejemplar: <strong>' + sanitizeHTML(asoc.dni_ejemplar) + '</strong></span>') : '') +
@@ -482,7 +501,7 @@
                 (asoc.dni_vigencia_hasta ? ('<span>Vencimiento: <strong>' + sanitizeHTML(asoc.dni_vigencia_hasta) + '</strong></span>') : '') +
                 '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
               '</div>' +
-              '<div style="font-size:0.78rem;color:#475569;margin-top:4px;">Domicilio: ' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</div>' +
+              '<div style="font-size:0.77rem;color:#475569;margin-top:4px;">Domicilio: ' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</div>' +
             '</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">' +
               '<button type="button" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--navy">🔎 Auditar en IA</button>' +
@@ -491,24 +510,38 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        '<h5 style="margin:0 0 0.6rem 0;font-size:0.84rem;font-weight:800;color:#0f172a;">📌 Estado Documental por Pilar</h5>' +
-        '<div class="padron-pilares-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.65rem;margin-bottom:1.15rem;">' + pilaresHtml + '</div>' +
-        '<h5 style="margin:0 0 0.6rem 0;font-size:0.84rem;font-weight:800;color:#0f172a;">✍️ Firmas AMMER & Verificaciones eKYC (' + firmasDni.length + ')</h5>' +
-        '<div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;margin-bottom:1.15rem;">' +
-          '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
-            '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;"><tr><th style="padding:0.55rem 0.75rem;">Documento</th><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Estado / Score</th><th style="padding:0.55rem 0.75rem;">Fecha</th><th style="padding:0.55rem 0.75rem;text-align:right;">Revisión</th></tr></thead>' +
-            '<tbody>' + firmasDniHtml + '</tbody>' +
-          '</table>' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:0.95rem 1rem;margin-bottom:0.95rem;">' +
+          '<h5 style="margin:0 0 0.65rem 0;font-size:0.83rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:6px;">📌 Estado Documental por Pilar</h5>' +
+          '<div class="padron-pilares-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:0.6rem;">' + pilaresHtml + '</div>' +
         '</div>' +
-        '<h5 style="margin:0 0 0.6rem 0;font-size:0.84rem;font-weight:800;color:#0f172a;">🕒 Historial de Validaciones (' + hist.length + ')</h5>' +
-        '<div style="max-height:360px;overflow-y:auto;padding-right:4px;margin-bottom:1.15rem;">' + timelineHtml + '</div>' +
-        '<h5 style="margin:0 0 0.6rem 0;font-size:0.84rem;font-weight:800;color:#0f172a;">📄 Solicitudes Registradas (' + sols.length + ')</h5>' +
-        '<div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;">' +
-          '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
-            '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;"><tr><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Línea</th><th style="padding:0.55rem 0.75rem;">Monto / Cuotas</th><th style="padding:0.55rem 0.75rem;">Estado</th><th style="padding:0.55rem 0.75rem;text-align:right;">Acción</th></tr></thead>' +
-            '<tbody>' + solsHtml + '</tbody>' +
-          '</table>' +
-        '</div>';
+        '<details class="ui-accordion" ' + (firmasDni.length > 0 ? 'open' : '') + ' style="margin-bottom:0.95rem;">' +
+          '<summary>✍️ Firmas AMMER & Verificaciones eKYC (' + firmasDni.length + ')</summary>' +
+          '<div class="ui-accordion-body" style="padding:0;">' +
+            '<div style="overflow-x:auto;max-height:300px;overflow-y:auto;">' +
+              '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
+                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;position:sticky;top:0;"><tr><th style="padding:0.55rem 0.75rem;">Documento</th><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Estado / Score</th><th style="padding:0.55rem 0.75rem;">Fecha</th><th style="padding:0.55rem 0.75rem;text-align:right;">Revisión</th></tr></thead>' +
+                '<tbody>' + firmasDniHtml + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+        '</details>' +
+        '<details class="ui-accordion" ' + (sols.length > 0 ? 'open' : '') + ' style="margin-bottom:0.95rem;">' +
+          '<summary>📄 Solicitudes Registradas (' + sols.length + ')</summary>' +
+          '<div class="ui-accordion-body" style="padding:0;">' +
+            '<div style="overflow-x:auto;max-height:280px;overflow-y:auto;">' +
+              '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
+                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;position:sticky;top:0;"><tr><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Línea</th><th style="padding:0.55rem 0.75rem;">Monto / Cuotas</th><th style="padding:0.55rem 0.75rem;">Estado</th><th style="padding:0.55rem 0.75rem;text-align:right;">Acción</th></tr></thead>' +
+                '<tbody>' + solsHtml + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+        '</details>' +
+        '<details class="ui-accordion">' +
+          '<summary>🕒 Historial de Validaciones (' + hist.length + ')</summary>' +
+          '<div class="ui-accordion-body">' +
+            '<div style="max-height:320px;overflow-y:auto;padding-right:4px;">' + timelineHtml + '</div>' +
+          '</div>' +
+        '</details>';
     } catch (err) {
       detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
     }

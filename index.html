@@ -1133,20 +1133,20 @@
                 <button type="button" id="btnGuardarFichaAudit20" onclick="guardarValidacionesEnFichaAsociado()" class="audit20-btn audit20-btn--emerald">
                   <span>💾 Guardar Auditoría en Ficha</span>
                 </button>
-                <button type="button" id="btnIrTabConsolidadoHeader" onclick="cambiarTabAuditoria20('integral')" class="audit20-btn audit20-btn--indigo">
+                <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
+                  <span>🔎 Datuar</span>
+                </button>
+                <button type="button" id="btnIrTabConsolidadoHeader" onclick="cambiarTabAuditoria20('integral')" class="audit20-btn audit20-btn--secondary">
                   <span>🛡️ Resumen Consolidado</span>
-                  <span id="badgeResumenHeaderAuditoria20" style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:800;background:#ffffff;color:#475569;border:1px solid #cbd5e1;">SIN DATOS</span>
+                  <span id="badgeResumenHeaderAuditoria20" style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:800;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">SIN DATOS</span>
                 </button>
                 <details class="ui-accordion ui-accordion--inline audit20-hero-more" style="margin:0;">
-                  <summary style="padding:0.42rem 0.7rem;font-size:0.76rem;" title="Acciones secundarias de Auditoría IA">⋮ Más</summary>
-                  <div class="ui-accordion-body" style="display:flex;gap:0.45rem;flex-wrap:wrap;padding:0.55rem;">
-                    <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;">
+                  <summary style="padding:0.42rem 0.78rem;font-size:0.76rem;" title="Acciones secundarias de Auditoría IA">⋮ Más</summary>
+                  <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.6rem;">
+                    <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;width:100%;justify-content:flex-start;">
                       <span>🗂️ Abrir Ficha Histórica</span>
                     </button>
-                    <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
-                      <span>🔎 Datuar</span>
-                    </button>
-                    <button type="button" onclick="limpiarPanelAuditoria()" class="audit20-btn audit20-btn--secondary">
+                    <button type="button" onclick="limpiarPanelAuditoria();this.closest('details').open=false;" class="audit20-btn audit20-btn--secondary" style="width:100%;justify-content:flex-start;">
                       <span>↺ Reiniciar Auditoría</span>
                     </button>
                   </div>
@@ -1157,28 +1157,34 @@
             <!-- Menú de Navegación Auditoría IA -->
             <div id="audit20TabsNav" role="tablist" aria-label="Módulos de Auditoría IA" class="audit20-tabs-bar">
               <button type="button" role="tab" aria-selected="true" data-audit-tab="recibo" onclick="cambiarTabAuditoria20('recibo')" class="audit20-tab-btn is-active">
+                <span class="audit20-tab-step">1</span>
                 <span>🧾 Recibo de Haberes</span>
-                <span id="tabBadgeAuditRecibo" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditRecibo" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="dni" onclick="cambiarTabAuditoria20('dni')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">2</span>
                 <span>🪪 Validar DNI</span>
-                <span id="tabBadgeAuditDni" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditDni" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="domicilio" onclick="cambiarTabAuditoria20('domicilio')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">3</span>
                 <span>🏠 Domicilio y Policial</span>
-                <span id="tabBadgeAuditDomicilio" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditDomicilio" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="cajajper" onclick="cambiarTabAuditoria20('cajajper')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">4</span>
                 <span>🏛️ Expediente CajaJper</span>
-                <span id="tabBadgeAuditCajaJper" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditCajaJper" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="boletin" onclick="cambiarTabAuditoria20('boletin')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">5</span>
                 <span>📰 Boletín Oficial ER</span>
-                <span id="tabBadgeAuditBoletin" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditBoletin" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="integral" onclick="cambiarTabAuditoria20('integral')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">6</span>
                 <span>🛡️ Dictamen Final</span>
-                <span id="tabBadgeAuditIntegral" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditIntegral" class="audit20-tab-status">—</span>
               </button>
             </div>
 
@@ -1628,27 +1634,35 @@
           <div id="panelFirmas_generar" style="display:block;">
             <div class="firmas-card">
               <!-- BARRA PRINCIPAL DE ACCIONES (REGLA 3-5-1) -->
-              <div class="firmas-cta-bar" style="margin-bottom:0.85rem;">
-                <button type="button" class="firmas-btn firmas-btn-emerald firmas-cta-primary" onclick="generarEnlaceFirmaMovil()">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-                  <span>Generar Enlace(s) de Firma (24 h)</span>
-                </button>
-                <button type="button" class="firmas-btn" onclick="previsualizarPdfGenerado(false)">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                  <span>Vista Previa del PDF</span>
-                </button>
-                <details class="ui-accordion ui-accordion--inline" style="margin:0;">
-                  <summary style="padding:0.42rem 0.7rem;font-size:0.78rem;" title="Más acciones">⋮ Más</summary>
-                  <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.55rem;">
-                    <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                      <span>Descargar PDF Generado</span>
-                    </button>
-                    <button type="button" class="firmas-btn" onclick="window.limpiarPantallaGeneradorFirmas && window.limpiarPantallaGeneradorFirmas()" title="Vaciar todos los campos, expediente y enlaces generados para iniciar una nueva gestión" style="border-color:#cbd5e1;color:#475569;background:#fff;">
-                      <span>🧹 Limpiar Pantalla</span>
-                    </button>
+              <div class="firmas-cta-bar firmas-cta-bar--top">
+                <div style="flex:1 1 260px;min-width:0;">
+                  <div class="firmas-section-title" style="font-size:0.95rem;">
+                    <span>✨ Generar y Enviar Gestión a Firma / eKYC</span>
                   </div>
-                </details>
+                  <div class="firmas-section-sub">Seguí los 3 pasos: elegí plantilla PDF (o solo validación), vinculá expediente y enviá por WhatsApp o enlace.</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                  <button type="button" class="firmas-btn" onclick="previsualizarPdfGenerado(false)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <span>Vista Previa del PDF</span>
+                  </button>
+                  <details class="ui-accordion ui-accordion--inline" style="margin:0;">
+                    <summary style="padding:0.42rem 0.72rem;font-size:0.78rem;height:38px;display:inline-flex;align-items:center;" title="Más acciones">⋮ Más</summary>
+                    <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.55rem;">
+                      <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()" style="width:100%;justify-content:flex-start;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Descargar PDF Generado</span>
+                      </button>
+                      <button type="button" class="firmas-btn" onclick="window.limpiarPantallaGeneradorFirmas && window.limpiarPantallaGeneradorFirmas();this.closest('details').open=false;" title="Vaciar todos los campos, expediente y enlaces generados para iniciar una nueva gestión" style="border-color:#cbd5e1;color:#475569;background:#fff;width:100%;justify-content:flex-start;">
+                        <span>🧹 Limpiar Pantalla</span>
+                      </button>
+                    </div>
+                  </details>
+                  <button type="button" class="firmas-btn firmas-btn-emerald" onclick="generarEnlaceFirmaMovil()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                    <span>Generar Enlace(s) de Firma (24 h)</span>
+                  </button>
+                </div>
               </div>
               <!-- MODALIDAD Y VALIDACIONES MODULARES EN ACORDEÓN -->
               <details id="firmasModalidadAccordion" class="ui-accordion" style="margin-bottom:0.75rem;">
@@ -1857,10 +1871,10 @@
                 <div id="firmaMultifirmantesContainer" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
               </div>
 
-              <!-- DATOS DINÁMICOS DEL DOCUMENTO (ACORDEÓN COLAPSABLE PARA EVITAR SOBRECARGA VISUAL) -->
-              <details id="firmasCamposDocAccordion" class="firmas-accordion" open>
+              <!-- DATOS DINÁMICOS DEL DOCUMENTO (CERRADO POR DEFECTO AL ENTRAR) -->
+              <details id="firmasCamposDocAccordion" class="firmas-accordion">
                 <summary>
-                  <span>📝 Datos a completar en el documento (Analista / Asociado)</span>
+                  <span>📝 Datos a completar en el documento (Analista / Asociado · se autocompletan al vincular expediente)</span>
                 </summary>
                 <div class="firmas-section-head" style="margin-top:0.65rem;margin-bottom:0.55rem;flex-wrap:wrap;gap:0.45rem;">
                   <span style="font-size:0.73rem;color:#64748b;font-weight:600;">Elegí por cada campo si lo completa previamente el analista o el asociado en Solicitante</span>

@@ -428,37 +428,37 @@
         const refObj = prop.refinanciacion || {};
 
         html += '<form onsubmit="guardarPropuestaMutual(event, \'' + s.id + '\')">' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px;">' +
-            '<div><label class="form-label" style="font-size:.65rem;">Línea Aprobada</label>' +
-              '<select id="propLinea" class="input-text" style="font-size:.7rem;" onchange="recalcularOfertaCuotaModal()">' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">' +
+            '<div><label class="form-label" style="font-size:.66rem;">Línea Aprobada</label>' +
+              '<select id="propLinea" class="input-text" style="font-size:.73rem;height:34px;" onchange="recalcularOfertaCuotaModal()">' +
                 '<option value="fedem" ' + (lineaActual === 'fedem' ? 'selected' : '') + '>FEDEM Provincial</option>' +
                 '<option value="muni" ' + (lineaActual === 'muni' ? 'selected' : '') + '>Municipales QUAD</option>' +
                 '<option value="sidecreer" ' + (lineaActual === 'sidecreer' ? 'selected' : '') + '>Tarjeta Sidecreer</option>' +
               '</select>' +
             '</div>' +
-            '<div><label class="form-label" style="font-size:.65rem;">Simular por</label>' +
-              '<select id="propModoSim" class="input-text" style="font-size:.7rem;" onchange="recalcularOfertaCuotaModal()">' +
+            '<div><label class="form-label" style="font-size:.66rem;">Simular por</label>' +
+              '<select id="propModoSim" class="input-text" style="font-size:.73rem;height:34px;" onchange="recalcularOfertaCuotaModal()">' +
                 '<option value="neto" ' + (modoSimActual === 'neto' ? 'selected' : '') + '>💵 Monto Neto a Entregar</option>' +
                 '<option value="cuota" ' + (modoSimActual === 'cuota' ? 'selected' : '') + '>📅 Monto de Cuota</option>' +
               '</select>' +
             '</div>' +
-            '<div><label id="propMontoLabel" class="form-label" style="font-size:.65rem;">' + labelInputSim + '</label>' +
-              '<input type="number" id="propMonto" class="input-text" style="font-size:.7rem;font-weight:700;" value="' + valorInputSim + '" min="0" step="any" oninput="recalcularOfertaCuotaModal()"/>' +
-            '</div>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px;">' +
-            '<div><label class="form-label" style="font-size:.65rem;">Cantidad de Cuotas</label>' +
-              '<select id="propPlazo" class="input-text" style="font-size:.7rem;" onchange="recalcularOfertaCuotaModal()">' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px;">' +
+            '<div><label id="propMontoLabel" class="form-label" style="font-size:.66rem;">' + labelInputSim + '</label>' +
+              '<input type="number" id="propMonto" class="input-text" style="font-size:.74rem;font-weight:700;height:34px;" value="' + valorInputSim + '" min="0" step="any" oninput="recalcularOfertaCuotaModal()"/>' +
+            '</div>' +
+            '<div><label class="form-label" style="font-size:.66rem;">Cantidad de Cuotas</label>' +
+              '<select id="propPlazo" class="input-text" style="font-size:.73rem;height:34px;" onchange="recalcularOfertaCuotaModal()">' +
                 [6, 12, 18, 24, 36, 48].map(p => '<option value="' + p + '" ' + (cuotasActual === p ? 'selected' : '') + '>' + p + ' cuotas</option>').join('') +
               '</select>' +
             '</div>' +
-            '<div><label class="form-label" style="font-size:.65rem;">Monto de Cuota Resultante</label>' +
-              '<input type="text" id="propCuotaEst" class="input-text" style="font-size:.7rem;font-weight:700;color:var(--cuota-color);" readonly value="' + valorResSim + '"/>' +
+            '<div><label class="form-label" style="font-size:.66rem;">Monto de Cuota Resultante</label>' +
+              '<input type="text" id="propCuotaEst" class="input-text" style="font-size:.74rem;font-weight:700;color:var(--cuota-color);height:34px;" readonly value="' + valorResSim + '"/>' +
             '</div>' +
           '</div>' +
-          '<div style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:3px 6px;border-radius:4px;border:1px solid #e2e8f0;">' +
-            '<span style="font-size:.64rem;color:var(--text-muted);font-weight:600;">Tasa / Costo Financiero:</span>' +
-            '<span id="propTasaCostoTexto" style="font-size:.66rem;font-weight:700;color:#0369a1;">' + sanitizeHTML(tasaActual) + '</span>' +
+          '<div style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;background:#f8fafc;padding:4px 8px;border-radius:6px;border:1px solid #e2e8f0;">' +
+            '<span style="font-size:.66rem;color:var(--text-muted);font-weight:600;">Tasa / Costo Financiero:</span>' +
+            '<span id="propTasaCostoTexto" style="font-size:.68rem;font-weight:700;color:#0369a1;">' + sanitizeHTML(tasaActual) + '</span>' +
           '</div>' +
           renderKpiRecuadrosOfertaHtml({
             linea: lineaActual,

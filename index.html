@@ -7742,10 +7742,13 @@
           }
         } else {
           const tabName = session.es_titular_organizacion ? 'Gestiones Org.' : 'Mis Gestiones';
+          const esComercializador = String(session.rol || '').trim().toLowerCase() === 'comercializador';
           html += '<button type="button" class="sidebar-nav-item active" data-view="view-simulador" data-tooltip="Simulador" onclick="cambiarPestana(\'view-simulador\')">' +
             '<span class="sidebar-nav-icon">' + iconSimulador + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">Simulador</span></button>';
-          html += itemAuditoriaIA;
+          if (!esComercializador) {
+            html += itemAuditoriaIA;
+          }
           html += '<button type="button" class="sidebar-nav-item" data-view="view-comercializador" data-tooltip="' + tabName + '" onclick="cambiarPestana(\'view-comercializador\')">' +
             '<span class="sidebar-nav-icon">' + iconGestiones + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">' + tabName + '</span></button>';
@@ -7783,6 +7786,19 @@
       const btnSendWaBot = document.getElementById('btnSendWhatsAppViaBot');
       if (btnSendWaBot) {
         btnSendWaBot.style.display = tieneAccesoBotWhatsapp(session) ? 'inline-flex' : 'none';
+      }
+      const esComercializadorRol = String(session.rol || '').trim().toLowerCase() === 'comercializador';
+      const btnInstallPwaTop = document.getElementById('btnTopInstallPwa');
+      if (btnInstallPwaTop) {
+        if (esComercializadorRol) {
+          btnInstallPwaTop.style.display = 'none';
+        } else if (window._deferredPwaPromptAvailable) {
+          btnInstallPwaTop.style.display = 'inline-flex';
+        }
+      }
+      const btnInstallExtTop = document.getElementById('btnTopInstallExt');
+      if (btnInstallExtTop) {
+        btnInstallExtTop.style.display = esComercializadorRol ? 'none' : 'inline-flex';
       }
       actualizarCentroNotificaciones();
       cambiarPestana('view-simulador');
@@ -11623,14 +11639,20 @@
     (function initPwaInstallSupport() {
       let deferredPwaPrompt = null;
       const btnInstalar = () => document.getElementById('btnTopInstallPwa');
+      const esComercializadorActivo = () => {
+        const sess = (typeof getSession === 'function') ? getSession() : null;
+        return Boolean(sess && String(sess.rol || '').trim().toLowerCase() === 'comercializador');
+      };
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPwaPrompt = e;
+        window._deferredPwaPromptAvailable = true;
         const b = btnInstalar();
-        if (b) b.style.display = 'inline-flex';
+        if (b && !esComercializadorActivo()) b.style.display = 'inline-flex';
       });
       window.addEventListener('appinstalled', () => {
         deferredPwaPrompt = null;
+        window._deferredPwaPromptAvailable = false;
         const b = btnInstalar();
         if (b) b.style.display = 'none';
       });
@@ -11695,12 +11717,13 @@
 
       function obtenerComandosBase() {
         const sess = (typeof getSession === 'function') ? getSession() : null;
+        const esComercializador = Boolean(sess && String(sess.rol || '').trim().toLowerCase() === 'comercializador');
         const base = [
           { label: '🧮 Ir a Simulador', meta: 'Vista', run: () => cambiarPestana('view-simulador') },
           { label: '📋 Ir a Mis Gestiones', meta: 'CRM', run: () => cambiarPestana('view-mis-solicitudes') },
           { label: '🌐 Ir a Toda la Red', meta: 'CRM', run: () => cambiarPestana('view-red') },
           { label: '🏛️ Ir a Mutual', meta: 'CRM', run: () => cambiarPestana('view-mutual') },
-          { label: '🤖 Ir a Auditoría IA', meta: 'Auditoría', run: () => cambiarPestana('vistaAuditoriaIA') },
+          ...(!esComercializador ? [{ label: '🤖 Ir a Auditoría IA', meta: 'Auditoría', run: () => cambiarPestana('vistaAuditoriaIA') }] : []),
           { label: '🔄 Sincronizar gestiones ahora', meta: 'Acción', run: () => { if (typeof cargarSolicitudesDesdeNube === 'function') cargarSolicitudesDesdeNube(false); } }
         ];
         if (typeof tieneAccesoFirmasAmmer === 'function' && tieneAccesoFirmasAmmer(sess)) {
@@ -11797,6 +11820,11 @@
       function actualizarBotonEstadoExtensionAmmer() {
         const btn = document.getElementById('btnTopInstallExt');
         if (!btn) return;
+        const sess = (typeof getSession === 'function') ? getSession() : null;
+        if (sess && String(sess.rol || '').trim().toLowerCase() === 'comercializador') {
+          btn.style.display = 'none';
+          return;
+        }
         const verInst = obtenerVersionExtInstaladaAmmer();
         if (!verInst) {
           btn.style.background = '#f0fdf4';

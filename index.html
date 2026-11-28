@@ -261,9 +261,14 @@
               </svg>
               Panel de Control y Parámetros
             </h2>
-            <button type="button" class="btn-header" onclick="resetDefaults()" title="Restablecer valores predeterminados" style="padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;background:#fff;border:1px solid var(--border-color);border-radius:6px;">
-              ↺ Restablecer
-            </button>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-header" onclick="resetDefaults()" title="Restablecer valores predeterminados" style="padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;background:#fff;border:1px solid var(--border-color);border-radius:6px;">
+                ↺ Restablecer
+              </button>
+              <button type="button" id="btnSimuladorNuevaSolicitud" onclick="abrirNuevaSolicitudDesdeSimulador()" title="Cargar nueva solicitud precargada con esta simulación" style="padding:0.28rem 0.65rem;font-size:0.72rem;font-weight:700;cursor:pointer;background:var(--color-brand-blue);color:#fff;border:1px solid var(--color-brand-blue);border-radius:6px;">
+                + Nueva Solicitud
+              </button>
+            </div>
           </div>
           <div class="panel-body">
             <!-- 1. Selector de Línea -->
@@ -336,6 +341,7 @@
                 <span class="currency-prefix">$</span>
                 <input type="text" id="amountInput" class="input-currency" value="100.000" autocomplete="off" inputmode="decimal" oninput="handleAmountInput(this.value)" aria-label="Monto neto a entregar o cuota objetivo"/>
               </div>
+              <input type="range" id="amountSlider" class="sim-amount-slider" min="50000" max="2000000" step="10000" value="100000" aria-label="Deslizador rápido de monto" oninput="setQuickAmount(Number(this.value))"/>
               <div class="quick-chips">
                 <button type="button" class="chip-btn" onclick="setQuickAmount(50000)">$50.000</button>
                 <button type="button" class="chip-btn active" onclick="setQuickAmount(100000)">$100.000</button>
@@ -454,8 +460,15 @@
             </div>
           </div>
 
-          <!-- 3. GESTOR MULTIVERSIÓN DE WHATSAPP -->
-          <div class="wa-card">
+          <!-- 3. GESTOR MULTIVERSIÓN DE WHATSAPP (ACORDEÓN CERRADO POR DEFECTO) -->
+          <details id="simuladorWhatsappAccordion" class="ui-accordion">
+            <summary>
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <span>💬 Gestor de Mensajes de WhatsApp</span>
+              </span>
+            </summary>
+            <div class="ui-accordion-body" style="padding:0;">
+          <div class="wa-card" style="border:none;border-radius:0 0 10px 10px;box-shadow:none;">
             <div class="wa-header">
               <div class="wa-header-brand">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -557,6 +570,8 @@
               </div>
             </div>
           </div>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -1107,19 +1122,24 @@
                 <button type="button" id="btnGuardarFichaAudit20" onclick="guardarValidacionesEnFichaAsociado()" class="audit20-btn audit20-btn--emerald">
                   <span>💾 Guardar Auditoría en Ficha</span>
                 </button>
-                <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;">
-                  <span>🗂️ Abrir Ficha Histórica</span>
-                </button>
                 <button type="button" id="btnIrTabConsolidadoHeader" onclick="cambiarTabAuditoria20('integral')" class="audit20-btn audit20-btn--indigo">
                   <span>🛡️ Resumen Consolidado</span>
                   <span id="badgeResumenHeaderAuditoria20" style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:800;background:#ffffff;color:#475569;border:1px solid #cbd5e1;">SIN DATOS</span>
                 </button>
-                <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
-                  <span>🔎 Datuar</span>
-                </button>
-                <button type="button" onclick="limpiarPanelAuditoria()" class="audit20-btn audit20-btn--secondary">
-                  <span>↺ Reiniciar Auditoría</span>
-                </button>
+                <details class="ui-accordion ui-accordion--inline" style="margin:0;">
+                  <summary style="padding:0.42rem 0.7rem;font-size:0.76rem;" title="Acciones secundarias de Auditoría IA">⋮ Más</summary>
+                  <div class="ui-accordion-body" style="display:flex;gap:0.45rem;flex-wrap:wrap;padding:0.55rem;">
+                    <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;">
+                      <span>🗂️ Abrir Ficha Histórica</span>
+                    </button>
+                    <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
+                      <span>🔎 Datuar</span>
+                    </button>
+                    <button type="button" onclick="limpiarPanelAuditoria()" class="audit20-btn audit20-btn--secondary">
+                      <span>↺ Reiniciar Auditoría</span>
+                    </button>
+                  </div>
+                </details>
               </div>
             </div>
 

@@ -17,11 +17,11 @@
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css?v=5"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=6"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -1783,19 +1783,16 @@
                     <span id="badgeEstadoBotWaFirmas" style="font-size:0.68rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#e2e8f0;color:#475569;">Bot WA: verificando...</span>
                   </div>
                   <input type="text" id="inpFirmaTelefonoWa" class="firmas-input" placeholder="Ej: 3434123456 (sin 0 ni 15)"/>
-                  <label class="firmas-check-pill firmas-check-pill--emerald firmas-check-pill--compact" style="margin-top:4px;align-self:flex-start;">
-                    <input type="checkbox" id="chkEnviarWaAutoFirma"/>
-                    <span>🤖 Enviar enlace por WhatsApp automáticamente al generar</span>
-                  </label>
                   <div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:0.42rem;">
                     <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
                       <label for="selFirmaCanalPin" class="firmas-label" style="margin:0;font-size:0.74rem;color:#4c1d95;">🔐 Canal PIN 2FA:</label>
-                      <select id="selFirmaCanalPin" class="firmas-select" onchange="if(window.onToggleCanalPinGenerador)window.onToggleCanalPinGenerador()" style="flex:1;min-width:155px;height:32px;font-size:0.76rem;">
-                        <option value="whatsapp">WhatsApp (actual)</option>
-                        <option value="email">Email (valida domicilio electrónico)</option>
-                        <option value="ambos">Ambos (WhatsApp + Email)</option>
+                      <select id="selFirmaCanalPin" class="firmas-select" onchange="if(window.onToggleCanalPinGenerador)window.onToggleCanalPinGenerador()" style="flex:1;min-width:165px;height:34px;font-size:0.77rem;">
+                        <option value="manual" selected>🔗 Link manual (copiar / QR)</option>
+                        <option value="whatsapp">💬 Link por WhatsApp</option>
+                        <option value="email">📧 Link por Email</option>
                       </select>
                     </div>
+                    <div id="txtAyudaCanalPinFirmas" style="font-size:0.71rem;color:#475569;line-height:1.35;">Genera el link para copiar junto al código QR para escanear o compartir.</div>
                     <div id="wrapFirmaEmailPin" style="display:none;flex-direction:column;gap:0.38rem;">
                       <input type="email" id="inpFirmaEmailPin" class="firmas-input firmas-input--sm" placeholder="Email del firmante (ej: socio@gmail.com)" style="height:34px;font-size:0.78rem;"/>
                       <div style="display:flex;gap:0.4rem;align-items:center;">
@@ -7559,7 +7556,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=8', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=43', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=44', check: () => typeof window.initFirmasAmmerView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],

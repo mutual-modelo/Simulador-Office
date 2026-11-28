@@ -77,3 +77,9 @@ test('Fase R4 Móvil y Portales: Bottom Tab Bar, FAB y respeto de rol Comerciali
   assert.match(indexHtml, /id="mobileFabNuevaSolicitud"/, 'Falta FAB móvil #mobileFabNuevaSolicitud');
   assert.match(indexHtml, /id="mobileTabAuditoria"/, 'Falta #mobileTabAuditoria con control por rol');
 });
+
+test('Fase R5 Mutual Pay Backoffice: acordeones progresivos y tabs ARIA', () => {
+  assert.match(indexHtml, /id="mpConveniosAccordion"/, 'Falta acordeón de Convenios en Mutual Pay');
+  assert.match(indexHtml, /id="mpTransaccionesQrAccordion"/, 'Falta acordeón de Monitor QR en Mutual Pay');
+  assert.match(indexHtml, /id="mpAuditLogsAccordion"/, 'Falta acordeón de Bitácora en Mutual Pay');
+});

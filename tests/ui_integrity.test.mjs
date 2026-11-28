@@ -56,3 +56,11 @@ test('Reglamentación Drive: normalizarNombreArchivoDrive mantiene nomenclatura 
   assert.ok(match, 'Debe existir normalizarNombreArchivoDrive en index.html');
   assert.match(match[0], /\.toUpperCase\(\)/, 'normalizarNombreArchivoDrive debe forzar .toUpperCase()');
 });
+
+test('Fase R2 Simulador: botón + Nueva Solicitud, slider, acordeón WhatsApp cerrado y Sidecreer/Fecha Cobro intactos', () => {
+  assert.match(indexHtml, /id="btnSimuladorNuevaSolicitud"/, 'Falta botón + Nueva Solicitud en Simulador');
+  assert.match(indexHtml, /id="amountSlider"/, 'Falta deslizador #amountSlider en Simulador');
+  assert.match(indexHtml, /<details\s+id="simuladorWhatsappAccordion"\s+class="ui-accordion">/, 'El Gestor de WhatsApp debe estar en acordeón cerrado por defecto');
+  assert.match(indexHtml, /id="sidecreerConsultaCard"/, 'Debe mantenerse la consulta de disponible Sidecreer');
+  assert.match(indexHtml, /Fecha de Cobro de la 1er Cuota:/, 'Debe mantenerse Fecha de Cobro de la 1er Cuota');
+});

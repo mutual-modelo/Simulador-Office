@@ -1455,6 +1455,44 @@
       recalcularRefinanciacion();
     }
 
+    async function _sincronizarPropuestaSupabase(s) {
+      if (!s || typeof RENDER_API_URL !== 'string' || !RENDER_API_URL.startsWith('http')) return;
+      const idRef = String(s.supabase_id || s.id_provisorio || s.id || '').trim();
+      if (!idRef) return;
+      const p = (s.propuestaMutual && typeof s.propuestaMutual === 'object') ? s.propuestaMutual : {};
+      try {
+        await fetchConTimeout(`${RENDER_API_URL.replace(/\/$/, '')}/api/solicitudes/${encodeURIComponent(idRef)}/propuesta`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            propuesta_mutual: s.propuestaMutual || null,
+            historial_propuestas: Array.isArray(s.historialPropuestas) ? s.historialPropuestas : [],
+            prestamo_detalle: s.prestamo || null,
+            monto_solicitado: p.monto != null ? Number(p.monto) : undefined,
+            cuotas_pactadas: p.cuotas != null ? parseInt(p.cuotas, 10) : undefined,
+            valor_cuota_estimada: p.cuotaEstimada != null ? Number(p.cuotaEstimada) : undefined,
+            total_a_devolver: p.totalAPagar != null ? Number(p.totalAPagar) : undefined,
+            capital_bruto: p.capitalBruto != null ? Number(p.capitalBruto) : undefined,
+            gastos_admin: p.gastosAdmin != null ? Number(p.gastosAdmin) : undefined,
+            gastos_pct: p.gastosPct != null ? Number(p.gastosPct) : undefined,
+            seguro_mensual: p.seguroMensual != null ? Number(p.seguroMensual) : undefined,
+            seguro_pct: p.seguroPct != null ? Number(p.seguroPct) : undefined,
+            intereses_financieros: p.interesesFinancieros != null ? Number(p.interesesFinancieros) : undefined,
+            tna_aplicada: p.tna != null ? Number(p.tna) : undefined,
+            tem_aplicada: p.tem != null ? Number(p.tem) : undefined,
+            tea_aplicada: p.tea != null ? Number(p.tea) : undefined,
+            cft_aplicado: p.cft != null ? Number(p.cft) : undefined,
+            tipo_tasa: p.tipoTasa || 'TASA FIJA',
+            cancelacion_anticipada_saldo: p.cancelacionAnticipadaSaldo || 'Capital adeudado + intereses devengados a la fecha',
+            cancelacion_anticipada_capital: p.cancelacionAnticipadaCapital || 'Capital adeudado + intereses devengados a la fecha',
+            cancelacion_anticipada_cuotas: p.cancelacionAnticipadaCuotas || 'Capital adeudado + intereses devengados a la fecha'
+          })
+        }, 15000);
+      } catch (errSupaProp) {
+        console.warn('No se pudo sincronizar propuesta en Supabase SQL:', errSupaProp);
+      }
+    }
+
     async function guardarPropuestaMutual(e, id) {
       e.preventDefault();
       const all = getStoredSolicitudes();
@@ -1585,6 +1623,7 @@
 
       saveStoredSolicitudes(all);
       callApi({ action: 'guardarPropuestaMutual', id: s.id, propuesta: s.propuestaMutual, historial: s.historialPropuestas }).catch(console.warn);
+      _sincronizarPropuestaSupabase(s);
 
       showToast('Propuesta v' + nextVersion + ' registrada con éxito en el expediente 💼');
       renderModuloComercializador();
@@ -1642,6 +1681,7 @@
 
       saveStoredSolicitudes(all);
       callApi({ action: 'guardarPropuestaMutual', id: s.id, propuesta: s.propuestaMutual, historial: s.historialPropuestas }).catch(console.warn);
+      _sincronizarPropuestaSupabase(s);
 
       showToast(dec === 'ACEPTAR' ? '✅ Propuesta aceptada y notificada a la Mutual.' : '⛔ Propuesta marcada como rechazada.');
       renderModuloComercializador();
@@ -1678,7 +1718,7 @@
       const cuota = Number((sim.cuota || 0).toFixed(2));
       const totalAPagar = Number((sim.totalAyuda || (cuota * plazo)).toFixed(2));
       const capitalComputable = Number((sim.capital || 0).toFixed(2));
-      const tasaCosto = obtenerTasaCostoTexto(linea, plazo);
+      const tasaCosto = obtenerTasaCostoTexto(linea, plazo, sim);
       if (!Array.isArray(s.historialPropuestas)) s.historialPropuestas = [];
       const nextVersion = (s.historialPropuestas.length > 0 ? Math.max(...s.historialPropuestas.map(v => v.version || 1)) : 0) + 1;
       const now = obtenerFechaHora24hs();
@@ -1694,6 +1734,20 @@
         cuotaEstimada: cuota,
         totalAPagar: totalAPagar,
         capitalComputable: capitalComputable,
+        capitalBruto: sim ? sim.capitalBruto : capitalComputable,
+        gastosAdmin: sim ? sim.gastosAdmin : 0,
+        gastosPct: sim ? sim.gastosPct : 0,
+        seguroMensual: sim ? sim.seguroMensual : 0,
+        seguroPct: sim ? sim.seguroPct : 0,
+        interesesFinancieros: sim ? sim.interesesFinancieros : 0,
+        tna: sim ? sim.tna : 0,
+        tem: sim ? sim.tem : 0,
+        tea: sim ? sim.tea : 0,
+        cft: sim ? sim.cft : 0,
+        tipoTasa: 'TASA FIJA',
+        cancelacionAnticipadaSaldo: 'Capital adeudado + intereses devengados a la fecha',
+        cancelacionAnticipadaCapital: 'Capital adeudado + intereses devengados a la fecha',
+        cancelacionAnticipadaCuotas: 'Capital adeudado + intereses devengados a la fecha',
         tasaCosto: tasaCosto,
         estadoPropuesta: 'Contrapropuesta del Comercializador',
         detalle: detalle,
@@ -1716,6 +1770,7 @@
 
       saveStoredSolicitudes(all);
       callApi({ action: 'guardarPropuestaMutual', id: s.id, propuesta: s.propuestaMutual, historial: s.historialPropuestas }).catch(console.warn);
+      _sincronizarPropuestaSupabase(s);
 
       showToast('💬 Contrapropuesta v' + nextVersion + ' enviada a la Mutual.');
       renderModuloComercializador();

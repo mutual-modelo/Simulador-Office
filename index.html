@@ -10749,14 +10749,30 @@
           situacionRevista: String(asoc.situacion_revista || 'TITULAR'),
           antiguedad: asoc.antiguedad_texto || (asoc.antiguedad_anios ? (asoc.antiguedad_anios + (Number(asoc.antiguedad_anios) === 1 ? ' año' : ' años') + (asoc.antiguedad_meses > 0 ? (' y ' + asoc.antiguedad_meses + (Number(asoc.antiguedad_meses) === 1 ? ' mes' : ' meses')) : '')) : '')
         },
-        prestamo: {
+        prestamo: Object.assign({
           linea: lineaKey,
           lineaNombre: lineaNombre,
           monto: monto,
           cuotas: cuotas,
           cuotaEstimada: cuotaEst,
-          totalADevolver: totalDev
-        },
+          totalADevolver: Number(row.total_a_devolver || totalDev || 0),
+          capitalBruto: row.capital_bruto != null ? Number(row.capital_bruto) : undefined,
+          gastosAdmin: row.gastos_admin != null ? Number(row.gastos_admin) : undefined,
+          gastosPct: row.gastos_pct != null ? Number(row.gastos_pct) : undefined,
+          seguroMensual: row.seguro_mensual != null ? Number(row.seguro_mensual) : undefined,
+          seguroPct: row.seguro_pct != null ? Number(row.seguro_pct) : undefined,
+          interesesFinancieros: row.intereses_financieros != null ? Number(row.intereses_financieros) : undefined,
+          tna: row.tna_aplicada != null ? Number(row.tna_aplicada) : undefined,
+          tem: row.tem_aplicada != null ? Number(row.tem_aplicada) : undefined,
+          tea: row.tea_aplicada != null ? Number(row.tea_aplicada) : undefined,
+          cft: row.cft_aplicado != null ? Number(row.cft_aplicado) : undefined,
+          tipoTasa: row.tipo_tasa || 'TASA FIJA',
+          cancelacionAnticipadaSaldo: row.cancelacion_anticipada_saldo || 'Capital adeudado + intereses devengados a la fecha',
+          cancelacionAnticipadaCapital: row.cancelacion_anticipada_capital || 'Capital adeudado + intereses devengados a la fecha',
+          cancelacionAnticipadaCuotas: row.cancelacion_anticipada_cuotas || 'Capital adeudado + intereses devengados a la fecha'
+        }, (row.prestamo_detalle_json && typeof row.prestamo_detalle_json === 'object') ? row.prestamo_detalle_json : {}),
+        propuestaMutual: (row.propuesta_mutual_json && typeof row.propuesta_mutual_json === 'object') ? row.propuesta_mutual_json : undefined,
+        historialPropuestas: Array.isArray(row.historial_propuestas_json) ? row.historial_propuestas_json : undefined,
         estado: estado
       });
     }
@@ -10899,8 +10915,8 @@
     }
 
   </script>
-  <script src="js/crmComercializador.js?v=3"></script>
-  <script src="js/fichaExpediente.js?v=9"></script>
+  <script src="js/crmComercializador.js?v=4"></script>
+  <script src="js/fichaExpediente.js?v=10"></script>
   <script src="js/crmTableros.js?v=1"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>
   <script>

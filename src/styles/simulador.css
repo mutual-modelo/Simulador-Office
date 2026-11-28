@@ -2573,7 +2573,7 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 .badge-analista-asignado{display:inline-flex;align-items:center;gap:0.3rem;padding:0.25rem 0.6rem;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:0.72rem;font-weight:600;white-space:nowrap}
 .btn-derivar-caso{display:inline-flex;align-items:center;gap:0.32rem;padding:0.3rem 0.72rem;border-radius:8px;background:#fff;border:1px solid #6366f1;color:#4338ca;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:all 0.15s ease;box-shadow:0 1px 2px rgba(79,70,229,0.08)}
 .btn-derivar-caso:hover{background:#eef2ff;border-color:#4338ca;transform:translateY(-1px)}
-.modal-window.modal-large{max-width:min(1120px,95vw)}
+.modal-window.modal-large{max-width:min(1240px,95vw)}
 .modal-window.modal-form-wide{
   width:94vw;
   max-width:60rem;
@@ -3615,27 +3615,60 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 }
 
 /* COMPARATIVO: DESEADO VS PROPUESTA MUTUAL */
-.compare-offers-grid{display:grid;grid-template-columns:1fr;gap:1rem;margin-bottom:1rem;align-items:start}
-@media(min-width:900px){.compare-offers-grid{grid-template-columns:minmax(0,0.84fr) minmax(0,1.16fr)}}
-.offer-card{border-radius:14px;padding:1rem 1.1rem;border:1px solid var(--border-color);font-size:.76rem;box-shadow:0 2px 8px rgba(15,23,42,0.04)}
-.offer-card-desired{background:#f8fafc;border-color:#cbd5e1}
-.offer-card-mutual{background:#ffffff;border:1.5px solid #93c5fd;box-shadow:0 4px 14px rgba(19,85,150,0.06)}
-.offer-card-title{font-size:.82rem;font-weight:800;display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;padding-bottom:.5rem;border-bottom:1px solid rgba(203,213,225,0.65)}
-.offer-card .kpi-cards-grid{gap:.55rem;margin:.55rem 0}
-.offer-card .kpi-card{padding:.62rem .78rem;border-radius:10px;border-width:1.5px;box-shadow:none}
-.offer-card .kpi-label{font-size:.66rem}
-.offer-card .kpi-badge{font-size:.6rem;padding:.12rem .4rem}
-.offer-card .kpi-value{font-size:1.25rem}
-.offer-card .card-cuota-plazo .kpi-value{font-size:1.35rem}
-.box-refinanciacion{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:.75rem;margin-top:.6rem}
-.refinanciacion-active-badge{background:#fef3c7;color:#92400e;font-size:.65rem;font-weight:700;padding:2px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;border:1px solid #fcd34d}
-.proposal-timeline{display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem}
-.proposal-history-card{background:#ffffff;border:1px solid var(--border-color);border-radius:8px;padding:.65rem .85rem;font-size:.72rem;position:relative;transition:all .15s}
+.compare-offers-grid{display:grid;grid-template-columns:1fr;gap:1.15rem;margin-bottom:1.15rem;align-items:start}
+@media(min-width:960px){
+  .compare-offers-grid{grid-template-columns:minmax(310px,0.74fr) minmax(0,1.26fr)}
+  .offer-card-desired{position:sticky;top:0.5rem}
+}
+.offer-card{border-radius:14px;padding:1.1rem 1.2rem;border:1px solid var(--border-color);font-size:.78rem;box-shadow:0 2px 10px rgba(15,23,42,0.04)}
+.offer-card-desired{background:linear-gradient(180deg,#f8fafc 0%,#f1f5f9 100%);border-color:#cbd5e1}
+.offer-card-mutual{background:#ffffff;border:1.5px solid #93c5fd;box-shadow:0 6px 18px rgba(19,85,150,0.07)}
+.offer-card-title{font-size:.86rem;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:.75rem;padding-bottom:.6rem;border-bottom:1px solid rgba(203,213,225,0.7)}
+.offer-linea-pill{display:inline-flex;align-items:center;gap:6px;padding:0.3rem 0.65rem;border-radius:8px;background:#ffffff;border:1px solid #cbd5e1;font-size:0.74rem;color:#334155;margin-bottom:0.35rem}
+.offer-card .kpi-cards-grid--compact{gap:.65rem;margin:.65rem 0}
+.offer-card .kpi-card{padding:.68rem .82rem;border-radius:10px;border-width:1.5px;box-shadow:none;min-width:0}
+.offer-card .kpi-card-header{gap:6px;flex-wrap:nowrap;align-items:center}
+.offer-card .kpi-label{font-size:.63rem;letter-spacing:.025em;line-height:1.2}
+.offer-card .kpi-badge{font-size:.58rem;padding:.14rem .44rem;white-space:nowrap;flex-shrink:0}
+.offer-card .kpi-value{font-size:1.14rem;line-height:1.2;margin-top:0.15rem}
+.offer-card .card-cuota-plazo .kpi-value{font-size:1.24rem}
+.prop-section-block{background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:0.85rem 0.95rem;margin-bottom:0.85rem}
+.prop-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem}
+.prop-section-lbl{font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#475569;display:inline-flex;align-items:center;gap:5px}
+.prop-tasa-pill{font-size:0.7rem;font-weight:700;color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;padding:0.2rem 0.6rem;border-radius:999px;white-space:nowrap}
+.prop-form-grid-2{display:grid;grid-template-columns:1fr;gap:0.75rem;margin-bottom:0.75rem}
+.prop-form-grid-3{display:grid;grid-template-columns:1fr;gap:0.75rem}
+.prop-form-grid-decision{display:grid;grid-template-columns:1fr;gap:0.75rem;margin-bottom:0.7rem}
+@media(min-width:600px){
+  .prop-form-grid-2{grid-template-columns:1fr 1fr}
+  .prop-form-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .prop-form-grid-decision{grid-template-columns:minmax(185px,0.82fr) minmax(0,1.18fr)}
+}
+.prop-section-block .form-label,.prop-decision-panel .form-label{display:block;font-size:0.68rem;font-weight:700;color:#475569;margin-bottom:0.28rem}
+.prop-section-block .input-text,.prop-decision-panel .input-text{width:100%;height:36px;font-size:0.76rem;box-sizing:border-box}
+.prop-desglose-box{margin:0.65rem 0 0.9rem;padding:0.72rem 0.88rem;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;color:#0c4a6e}
+.prop-desglose-head{font-size:0.67rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#0369a1;margin-bottom:0.45rem}
+.prop-desglose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.45rem;margin-bottom:0.5rem}
+.prop-desglose-item{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#ffffff;border:1px solid #e0f2fe;border-radius:7px;padding:0.32rem 0.55rem;font-size:0.7rem}
+.prop-desglose-item span{color:#475569;font-weight:600}
+.prop-desglose-item strong{color:#0f172a;font-weight:800}
+.prop-desglose-rates{display:flex;flex-wrap:wrap;gap:0.4rem}
+.prop-rate-chip{display:inline-flex;align-items:center;gap:4px;font-size:0.67rem;font-weight:600;color:#0369a1;background:rgba(255,255,255,0.85);border:1px solid #bae6fd;border-radius:6px;padding:0.16rem 0.5rem}
+.prop-rate-chip strong{font-weight:800;color:#0c4a6e;font-variant-numeric:tabular-nums}
+.prop-decision-panel{border-top:1px solid #e2e8f0;padding-top:0.85rem;margin-top:0.2rem}
+.prop-actions-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-top:0.85rem;padding-top:0.8rem;border-top:1px solid #e2e8f0}
+.prop-actions-secondary{display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap}
+.prop-actions-bar .btn-copy{min-height:36px;padding:0.42rem 0.8rem;font-size:0.74rem;border-radius:8px;display:inline-flex;align-items:center;gap:5px}
+.prop-actions-bar .btn-primary-action{width:auto;min-height:38px;padding:0.48rem 1.05rem;font-size:0.76rem;font-weight:800;border-radius:9px}
+.box-refinanciacion{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:.85rem .95rem;margin-top:.65rem}
+.refinanciacion-active-badge{background:#fef3c7;color:#92400e;font-size:.66rem;font-weight:700;padding:2px 7px;border-radius:5px;display:inline-flex;align-items:center;gap:3px;border:1px solid #fcd34d}
+.proposal-timeline{display:flex;flex-direction:column;gap:.55rem;margin-top:.55rem}
+.proposal-history-card{background:#ffffff;border:1px solid var(--border-color);border-radius:10px;padding:.7rem .9rem;font-size:.73rem;position:relative;transition:all .15s}
 .proposal-history-card.is-current{border-color:#3b82f6;background:#f0f7ff;box-shadow:0 2px 6px rgba(59,130,246,0.12)}
 .proposal-history-card .version-pill{background:#1e293b;color:#ffffff;font-size:.65rem;font-weight:800;padding:2px 6px;border-radius:4px}
 .proposal-history-card.is-current .version-pill{background:#1d4ed8}
 .proposal-diff-tag{display:inline-block;font-size:.67rem;font-weight:600;color:#0369a1;background:#e0f2fe;padding:2px 6px;border-radius:4px;margin-top:4px}
-.switch-label-wrap{display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.72rem;font-weight:700;color:var(--color-primary);margin-top:.5rem;padding:.4rem .6rem;background:#f8fafc;border-radius:6px;border:1px solid var(--border-color);transition:background .15s}
+.switch-label-wrap{display:flex;align-items:center;gap:.55rem;cursor:pointer;font-size:.74rem;font-weight:700;color:var(--color-primary);margin-top:.35rem;padding:.52rem .75rem;background:#f8fafc;border-radius:8px;border:1px solid var(--border-color);transition:background .15s}
 .switch-label-wrap:hover{background:#f1f5f9}
 .switch-label-wrap input[type="checkbox"]{width:16px;height:16px;accent-color:var(--color-brand-blue);cursor:pointer}
 
@@ -4178,6 +4211,8 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 .firmas-btn-danger:hover:not(:disabled){background:#fee2e2;border-color:#fca5a5;color:#991b1b}
 .firmas-btn-danger-solid{background:#991b1b;border-color:#991b1b;color:#ffffff}
 .firmas-btn-danger-solid:hover:not(:disabled){background:#7f1d1d;border-color:#7f1d1d;color:#ffffff}
+.firmas-btn--ghost{background:#f8fafc;border-color:#e2e8f0;color:#475569}
+.firmas-btn--ghost:hover:not(:disabled){background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}
 .firmas-btn-icon{width:33px;height:33px;padding:0;border-radius:8px;justify-content:center}
 
 /* Acordeones & Secciones especiales */
@@ -4200,6 +4235,9 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 .firmas-canvas-prueba{max-width:100%;height:auto;border:1.5px dashed #94a3b8;border-radius:10px;background:#ffffff;cursor:crosshair;touch-action:none;box-shadow:inset 0 1px 3px rgba(15,23,42,0.04)}
 .firmas-cta-bar{display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;padding-top:0.9rem;border-top:1px solid #e2e8f0}
 .firmas-cta-bar--top{padding:0.9rem 1.05rem;border-top:none;background:#ffffff;border:1px solid #cbd5e1;border-radius:13px;justify-content:space-between;box-shadow:0 2px 6px rgba(15,23,42,0.03)}
+.firmas-top-actions{display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;justify-content:flex-end}
+.firmas-top-actions .firmas-btn{height:36px;padding:0 0.82rem;font-size:0.77rem}
+@media (max-width:640px){.firmas-top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:0.45rem}.firmas-top-actions .firmas-btn-emerald{grid-column:1 / -1}}
 .firmas-cta-primary{margin-left:auto}
 
 /* Bandeja KPIs, Filtros y Tabla */
@@ -4930,15 +4968,17 @@ details.ui-accordion > .ui-accordion-body {
 }
 
 .ficha-tab-btn.has-unread {
-  background: #fef2f2;
-  border-color: #fca5a5;
   color: #b91c1c;
+  border-color: #fecaca;
+  background: rgba(254, 242, 242, 0.55);
+  box-shadow: inset 0 -2px 0 #ef4444;
 }
 
 .ficha-tab-btn.has-unread.is-active {
-  background: #dc2626;
+  background: #ffffff;
   border-color: #dc2626;
-  color: #ffffff;
+  color: #b91c1c;
+  box-shadow: 0 1px 4px rgba(220, 38, 38, 0.14);
 }
 
 #formEditSolicitante .grid-3-cols {

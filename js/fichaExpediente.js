@@ -392,12 +392,12 @@
         lineaDeseadaNombre;
 
       html += '</div><div class="ficha-tab-panel' + (tabFichaAct === 'resumen' ? ' is-active' : '') + '" data-ficha-panel="resumen">' +
-        '<div class="section-title-divider">2. Condiciones Deseadas vs. Oferta Oficial Mutual</div>' +
+        '<div class="section-title-divider">Condiciones Deseadas vs. Oferta Oficial Mutual</div>' +
         '<div class="compare-offers-grid">' +
           '<!-- Tarjeta 1: Plan Deseado Solicitante -->' +
           '<div class="offer-card offer-card-desired">' +
-            '<div class="offer-card-title"><span style="color:#475569;">👤 Plan Deseado por el Socio</span><span class="badge-status" style="background:#e2e8f0;color:#334155;">Original</span></div>' +
-            '<div><strong>Línea:</strong> ' + sanitizeHTML(lineaDeseadaNombre) + '</div>' +
+            '<div class="offer-card-title"><span style="color:#334155;">👤 Plan Deseado por el Socio</span><span class="badge-status" style="background:#e2e8f0;color:#334155;">Original</span></div>' +
+            '<div class="offer-linea-pill"><span>Línea:</span> <strong>' + sanitizeHTML(lineaDeseadaNombre) + '</strong></div>' +
             renderKpiRecuadrosOfertaHtml({
               linea: lineaDeseadaKey,
               cuotas: cuotasDeseadasSocio,
@@ -405,13 +405,13 @@
               cuota: cuotaEstimadaDeseadaSocio,
               total: totalDeseadoShow
             }) +
-            '<p style="font-size:0.68rem;color:var(--text-muted);margin-top:4px;">Referencia inicial cargada en la originación del crédito.</p>' +
+            '<p style="font-size:0.71rem;color:var(--text-muted);margin-top:0.55rem;line-height:1.45;">Referencia inicial cargada en la originación del crédito.</p>' +
           '</div>' +
 
           '<!-- Tarjeta 2: Oferta Oficial de la Mutual -->' +
           '<div class="offer-card offer-card-mutual">' +
             '<div class="offer-card-title">' +
-              '<span style="color:var(--color-brand-blue);display:flex;align-items:center;gap:4px;">🏢 Propuesta Oficial ' + (prop.version ? ('<span class="badge-status" style="background:#1d4ed8;color:#fff;font-size:0.62rem;">v' + prop.version + '</span>') : '') + '</span>' +
+              '<span style="color:var(--color-brand-blue);display:flex;align-items:center;gap:6px;">🏢 Propuesta Oficial ' + (prop.version ? ('<span class="badge-status" style="background:#1d4ed8;color:#fff;font-size:0.65rem;">v' + prop.version + '</span>') : '') + '</span>' +
               '<span class="badge-status badge-EnAnalisis">' + (prop.estadoPropuesta || 'En Evaluación') + '</span>' +
             '</div>';
 
@@ -426,39 +426,51 @@
         const labelInputSim = modoSimActual === 'cuota' ? 'Monto de Cuota Deseada ($)' : 'Monto Neto Ofrecido ($)';
         const valorResSim = modoSimActual === 'cuota' ? ('Neto: ' + formatMoney(montoActual)) : formatMoney(cuotaActual);
         const refObj = prop.refinanciacion || {};
+        const simDesg = (Number(montoActual) > 0 && typeof calculateSimulation === 'function')
+          ? calculateSimulation(lineaActual, cuotasActual, 'neto', Number(montoActual))
+          : null;
+        const gAdmVal = prop.gastosAdmin != null ? prop.gastosAdmin : (simDesg ? simDesg.gastosAdmin : 0);
+        const intFVal = prop.interesesFinancieros != null ? prop.interesesFinancieros : (simDesg ? simDesg.interesesFinancieros : 0);
+        const segMVal = prop.seguroMensual != null ? prop.seguroMensual : (simDesg ? simDesg.seguroMensual : 0);
+        const tnaVVal = prop.tna != null ? prop.tna : (simDesg ? simDesg.tna : 0);
+        const temVVal = prop.tem != null ? prop.tem : (simDesg ? simDesg.tem : 0);
+        const teaVVal = prop.tea != null ? prop.tea : (simDesg ? simDesg.tea : 0);
+        const cftVVal = prop.cft != null ? prop.cft : (simDesg ? simDesg.cft : 0);
 
         html += '<form onsubmit="guardarPropuestaMutual(event, \'' + s.id + '\')">' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">' +
-            '<div><label class="form-label" style="font-size:.66rem;">Línea Aprobada</label>' +
-              '<select id="propLinea" class="input-text" style="font-size:.73rem;height:34px;" onchange="recalcularOfertaCuotaModal()">' +
-                '<option value="fedem" ' + (lineaActual === 'fedem' ? 'selected' : '') + '>FEDEM Provincial</option>' +
-                '<option value="muni" ' + (lineaActual === 'muni' ? 'selected' : '') + '>Municipales QUAD</option>' +
-                '<option value="sidecreer" ' + (lineaActual === 'sidecreer' ? 'selected' : '') + '>Tarjeta Sidecreer</option>' +
-              '</select>' +
+          '<div class="prop-section-block">' +
+            '<div class="prop-section-head">' +
+              '<span class="prop-section-lbl">🎛️ Parámetros de Simulación</span>' +
+              '<span id="propTasaCostoTexto" class="prop-tasa-pill">' + sanitizeHTML(tasaActual) + '</span>' +
             '</div>' +
-            '<div><label class="form-label" style="font-size:.66rem;">Simular por</label>' +
-              '<select id="propModoSim" class="input-text" style="font-size:.73rem;height:34px;" onchange="recalcularOfertaCuotaModal()">' +
-                '<option value="neto" ' + (modoSimActual === 'neto' ? 'selected' : '') + '>💵 Monto Neto a Entregar</option>' +
-                '<option value="cuota" ' + (modoSimActual === 'cuota' ? 'selected' : '') + '>📅 Monto de Cuota</option>' +
-              '</select>' +
+            '<div class="prop-form-grid-2">' +
+              '<div><label class="form-label" for="propLinea">Línea Aprobada</label>' +
+                '<select id="propLinea" class="input-text" onchange="recalcularOfertaCuotaModal()">' +
+                  '<option value="fedem" ' + (lineaActual === 'fedem' ? 'selected' : '') + '>FEDEM Provincial</option>' +
+                  '<option value="muni" ' + (lineaActual === 'muni' ? 'selected' : '') + '>Municipales QUAD</option>' +
+                  '<option value="sidecreer" ' + (lineaActual === 'sidecreer' ? 'selected' : '') + '>Tarjeta Sidecreer</option>' +
+                '</select>' +
+              '</div>' +
+              '<div><label class="form-label" for="propModoSim">Simular por</label>' +
+                '<select id="propModoSim" class="input-text" onchange="recalcularOfertaCuotaModal()">' +
+                  '<option value="neto" ' + (modoSimActual === 'neto' ? 'selected' : '') + '>💵 Monto Neto a Entregar</option>' +
+                  '<option value="cuota" ' + (modoSimActual === 'cuota' ? 'selected' : '') + '>📅 Monto de Cuota</option>' +
+                '</select>' +
+              '</div>' +
             '</div>' +
-          '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px;">' +
-            '<div><label id="propMontoLabel" class="form-label" style="font-size:.66rem;">' + labelInputSim + '</label>' +
-              '<input type="number" id="propMonto" class="input-text" style="font-size:.74rem;font-weight:700;height:34px;" value="' + valorInputSim + '" min="0" step="any" oninput="recalcularOfertaCuotaModal()"/>' +
+            '<div class="prop-form-grid-3">' +
+              '<div><label id="propMontoLabel" class="form-label" for="propMonto">' + labelInputSim + '</label>' +
+                '<input type="number" id="propMonto" class="input-text tabular-nums" style="font-weight:700;" value="' + valorInputSim + '" min="0" step="any" oninput="recalcularOfertaCuotaModal()"/>' +
+              '</div>' +
+              '<div><label class="form-label" for="propPlazo">Cantidad de Cuotas</label>' +
+                '<select id="propPlazo" class="input-text" onchange="recalcularOfertaCuotaModal()">' +
+                  [6, 12, 18, 24, 36, 48].map(p => '<option value="' + p + '" ' + (cuotasActual === p ? 'selected' : '') + '>' + p + ' cuotas</option>').join('') +
+                '</select>' +
+              '</div>' +
+              '<div><label class="form-label" for="propCuotaEst">Monto de Cuota Resultante</label>' +
+                '<input type="text" id="propCuotaEst" class="input-text tabular-nums" style="font-weight:800;color:var(--cuota-color);background:#ecfdf5;border-color:#a7f3d0;" readonly value="' + valorResSim + '"/>' +
+              '</div>' +
             '</div>' +
-            '<div><label class="form-label" style="font-size:.66rem;">Cantidad de Cuotas</label>' +
-              '<select id="propPlazo" class="input-text" style="font-size:.73rem;height:34px;" onchange="recalcularOfertaCuotaModal()">' +
-                [6, 12, 18, 24, 36, 48].map(p => '<option value="' + p + '" ' + (cuotasActual === p ? 'selected' : '') + '>' + p + ' cuotas</option>').join('') +
-              '</select>' +
-            '</div>' +
-            '<div><label class="form-label" style="font-size:.66rem;">Monto de Cuota Resultante</label>' +
-              '<input type="text" id="propCuotaEst" class="input-text" style="font-size:.74rem;font-weight:700;color:var(--cuota-color);height:34px;" readonly value="' + valorResSim + '"/>' +
-            '</div>' +
-          '</div>' +
-          '<div style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;background:#f8fafc;padding:4px 8px;border-radius:6px;border:1px solid #e2e8f0;">' +
-            '<span style="font-size:.66rem;color:var(--text-muted);font-weight:600;">Tasa / Costo Financiero:</span>' +
-            '<span id="propTasaCostoTexto" style="font-size:.68rem;font-weight:700;color:#0369a1;">' + sanitizeHTML(tasaActual) + '</span>' +
           '</div>' +
           renderKpiRecuadrosOfertaHtml({
             linea: lineaActual,
@@ -478,80 +490,79 @@
               capitalVal: 'propKpiCapitalVal'
             }
           }) +
-          '<div id="propDesgloseFinancieroAdmin" style="margin:4px 0 6px;padding:6px 8px;border-radius:6px;background:#f0f9ff;border:1px solid #bae6fd;font-size:0.65rem;color:#0c4a6e;">' +
-            (() => {
-              const simDesg = (Number(montoActual) > 0 && typeof calculateSimulation === 'function')
-                ? calculateSimulation(lineaActual, cuotasActual, 'neto', Number(montoActual))
-                : null;
-              const fmtP = (v) => (Number(v || 0) * 100).toFixed(2).replace('.', ',') + '%';
-              const gAdm = prop.gastosAdmin != null ? prop.gastosAdmin : (simDesg ? simDesg.gastosAdmin : 0);
-              const intF = prop.interesesFinancieros != null ? prop.interesesFinancieros : (simDesg ? simDesg.interesesFinancieros : 0);
-              const segM = prop.seguroMensual != null ? prop.seguroMensual : (simDesg ? simDesg.seguroMensual : 0);
-              const tnaV = prop.tna != null ? prop.tna : (simDesg ? simDesg.tna : 0);
-              const temV = prop.tem != null ? prop.tem : (simDesg ? simDesg.tem : 0);
-              const teaV = prop.tea != null ? prop.tea : (simDesg ? simDesg.tea : 0);
-              const cftV = prop.cft != null ? prop.cft : (simDesg ? simDesg.cft : 0);
-              return `<strong>Desglose Interno (Admin/Analista):</strong> Gastos Adm.: <strong>${formatMoney(gAdm)}</strong> · Compensatorios: <strong>${formatMoney(intF)}</strong> · Seguro/mes: <strong>${formatMoney(segM)}</strong><br/>TNA: <strong>${fmtP(tnaV)}</strong> · TEM: <strong>${fmtP(temV)}</strong> · TEA: <strong>${fmtP(teaV)}</strong> · CFT: <strong>${fmtP(cftV)}</strong>`;
-            })() +
+          '<div id="propDesgloseFinancieroAdmin" class="prop-desglose-box">' +
+            _renderDesgloseAdminHtml({
+              gAdm: gAdmVal,
+              intF: intFVal,
+              segM: segMVal,
+              tnaV: tnaVVal,
+              temV: temVVal,
+              teaV: teaVVal,
+              cftV: cftVVal
+            }) +
           '</div>' +
-          '<div style="margin-bottom:4px;"><label class="form-label" style="font-size:.65rem;">Estado de la Propuesta</label>' +
-            '<select id="propEstado" class="input-text" style="font-size:.7rem;font-weight:700;">' +
-              ['En Evaluación', 'Propuesta Enviada al Comercializador', 'Aceptada por el Socio', 'Rechazada'].map(st => '<option value="' + st + '" ' + (prop.estadoPropuesta === st ? 'selected' : '') + '>' + st + '</option>').join('') +
-            '</select>' +
-          '</div>' +
-          '<div style="margin-bottom:4px;"><label class="form-label" style="font-size:.65rem;">Observaciones / Fundamento de la Oferta</label>' +
-            '<input type="text" id="propDetalle" class="input-text" style="font-size:.7rem;" placeholder="Ej: Se ajusta plazo por margen de afectación o scoring..." value="' + (prop.detalle || '') + '"/>' +
-          '</div>' +
+          '<div class="prop-decision-panel">' +
+            '<div class="prop-form-grid-decision">' +
+              '<div><label class="form-label" for="propEstado">Estado de la Propuesta</label>' +
+                '<select id="propEstado" class="input-text" style="font-weight:700;">' +
+                  ['En Evaluación', 'Propuesta Enviada al Comercializador', 'Aceptada por el Socio', 'Rechazada'].map(st => '<option value="' + st + '" ' + (prop.estadoPropuesta === st ? 'selected' : '') + '>' + st + '</option>').join('') +
+                '</select>' +
+              '</div>' +
+              '<div><label class="form-label" for="propDetalle">Observaciones / Fundamento de la Oferta</label>' +
+                '<input type="text" id="propDetalle" class="input-text" placeholder="Ej: Se ajusta plazo por margen de afectación o scoring..." value="' + (prop.detalle || '') + '"/>' +
+              '</div>' +
+            '</div>' +
 
-          '<!-- 2. MÓDULO DE REFINANCIACIÓN Y CANCELACIÓN DE AYUDAS PREVIAS -->' +
-          '<label class="switch-label-wrap">' +
-            '<input type="checkbox" id="propEsRefinanciacion" onchange="toggleBoxRefinanciacion()" ' + (prop.esRefinanciacion ? 'checked' : '') + '/>' +
-            '<span>🔄 ¿Incluye Refinanciación / Cancelación de Ayudas Anteriores?</span>' +
-          '</label>' +
+            '<!-- 2. MÓDULO DE REFINANCIACIÓN Y CANCELACIÓN DE AYUDAS PREVIAS -->' +
+            '<label class="switch-label-wrap">' +
+              '<input type="checkbox" id="propEsRefinanciacion" onchange="toggleBoxRefinanciacion()" ' + (prop.esRefinanciacion ? 'checked' : '') + '/>' +
+              '<span>🔄 ¿Incluye Refinanciación / Cancelación de Ayudas Anteriores?</span>' +
+            '</label>' +
 
-          '<div id="boxRefinanciacion" class="box-refinanciacion" style="display:' + (prop.esRefinanciacion ? 'block' : 'none') + ';">' +
-            '<div style="font-size:.68rem;font-weight:800;color:#92400e;margin-bottom:4px;display:flex;align-items:center;gap:4px;">' +
-              '<span>💼 Liquidación y Cancelación de Deuda Previa</span>' +
-            '</div>' +
-            '<div style="margin-bottom:4px;">' +
-              '<label class="form-label" style="font-size:.64rem;color:#78350f;">Ayudas Económicas a Cancelar</label>' +
-              '<input type="text" id="propAyudasCancelar" class="input-text" style="font-size:.68rem;" placeholder="Ej: Cancela Ayuda N° 38920 saldo $120.000 y Sidecreer N° 41005..." value="' + (refObj.ayudasACancelar || '') + '"/>' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px;">' +
-              '<div>' +
-                '<label class="form-label" style="font-size:.64rem;color:#78350f;">Total Deuda Previa a Cancelar ($)</label>' +
-                '<input type="number" id="propDeudaPrevia" class="input-text" style="font-size:.68rem;font-weight:700;" min="0" step="any" placeholder="0" value="' + (refObj.montoDeudaPrevia || '') + '" oninput="recalcularRefinanciacion()"/>' +
+            '<div id="boxRefinanciacion" class="box-refinanciacion" style="display:' + (prop.esRefinanciacion ? 'block' : 'none') + ';">' +
+              '<div style="font-size:.72rem;font-weight:800;color:#92400e;margin-bottom:8px;display:flex;align-items:center;gap:5px;">' +
+                '<span>💼 Liquidación y Cancelación de Deuda Previa</span>' +
+              '</div>' +
+              '<div style="margin-bottom:8px;">' +
+                '<label class="form-label" style="font-size:.67rem;color:#78350f;">Ayudas Económicas a Cancelar</label>' +
+                '<input type="text" id="propAyudasCancelar" class="input-text" placeholder="Ej: Cancela Ayuda N° 38920 saldo $120.000 y Sidecreer N° 41005..." value="' + (refObj.ayudasACancelar || '') + '"/>' +
+              '</div>' +
+              '<div class="prop-form-grid-2" style="margin-bottom:8px;">' +
+                '<div>' +
+                  '<label class="form-label" style="font-size:.67rem;color:#78350f;">Total Deuda Previa a Cancelar ($)</label>' +
+                  '<input type="number" id="propDeudaPrevia" class="input-text tabular-nums" style="font-weight:700;" min="0" step="any" placeholder="0" value="' + (refObj.montoDeudaPrevia || '') + '" oninput="recalcularRefinanciacion()"/>' +
+                '</div>' +
+                '<div>' +
+                  '<label class="form-label" style="font-size:.67rem;color:#166534;font-weight:700;">Neto de Bolsillo Efectivo ($)</label>' +
+                  '<input type="text" id="propNetoBolsillo" class="input-text tabular-nums" style="font-weight:800;color:#166534;background:#f0fdf4;" readonly value="' + formatMoney(refObj.montoBolsillo || Math.max(0, montoActual - (refObj.montoDeudaPrevia || 0))) + '"/>' +
+                '</div>' +
+              '</div>' +
+              '<div class="prop-form-grid-2" style="margin-bottom:8px;">' +
+                '<div>' +
+                  '<label class="form-label" style="font-size:.67rem;color:#78350f;">Cuota Anterior que pagaba ($)</label>' +
+                  '<input type="number" id="propCuotaAnterior" class="input-text tabular-nums" min="0" step="any" placeholder="0" value="' + (refObj.cuotaAnterior || '') + '" oninput="recalcularRefinanciacion()"/>' +
+                '</div>' +
+                '<div>' +
+                  '<label class="form-label" style="font-size:.67rem;color:#78350f;">Nueva Cuota Resultante ($)</label>' +
+                  '<input type="text" id="propNuevaCuotaComp" class="input-text tabular-nums" style="font-weight:700;color:var(--cuota-color);" readonly value="' + formatMoney(cuotaActual) + '"/>' +
+                '</div>' +
+              '</div>' +
+              '<div id="propAlivioCuota" style="font-size:0.7rem;margin-bottom:8px;padding:5px 8px;border-radius:6px;background:#fff;border:1px solid #fde68a;">' +
+                calcularTextoAlivioHtml(refObj.cuotaAnterior, cuotaActual) +
               '</div>' +
               '<div>' +
-                '<label class="form-label" style="font-size:.64rem;color:#166534;font-weight:700;">Neto de Bolsillo Efectivo ($)</label>' +
-                '<input type="text" id="propNetoBolsillo" class="input-text" style="font-size:.68rem;font-weight:800;color:#166534;background:#f0fdf4;" readonly value="' + formatMoney(refObj.montoBolsillo || Math.max(0, montoActual - (refObj.montoDeudaPrevia || 0))) + '"/>' +
+                '<label class="form-label" style="font-size:.67rem;color:#78350f;">Observaciones de la Refinanciación</label>' +
+                '<input type="text" id="propRefinanciacionNotas" class="input-text" placeholder="Notas de análisis o retención..." value="' + (refObj.observaciones || '') + '"/>' +
               '</div>' +
             '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px;">' +
-              '<div>' +
-                '<label class="form-label" style="font-size:.64rem;color:#78350f;">Cuota Anterior que pagaba ($)</label>' +
-                '<input type="number" id="propCuotaAnterior" class="input-text" style="font-size:.68rem;" min="0" step="any" placeholder="0" value="' + (refObj.cuotaAnterior || '') + '" oninput="recalcularRefinanciacion()"/>' +
-              '</div>' +
-              '<div>' +
-                '<label class="form-label" style="font-size:.64rem;color:#78350f;">Nueva Cuota Resultante ($)</label>' +
-                '<input type="text" id="propNuevaCuotaComp" class="input-text" style="font-size:.68rem;font-weight:700;color:var(--cuota-color);" readonly value="' + formatMoney(cuotaActual) + '"/>' +
-              '</div>' +
-            '</div>' +
-            '<div id="propAlivioCuota" style="font-size:0.67rem;margin-top:2px;padding:3px 6px;border-radius:4px;background:#fff;border:1px solid #fde68a;">' +
-              calcularTextoAlivioHtml(refObj.cuotaAnterior, cuotaActual) +
-            '</div>' +
-            '<div style="margin-top:4px;">' +
-              '<label class="form-label" style="font-size:.64rem;color:#78350f;">Observaciones de la Refinanciación</label>' +
-              '<input type="text" id="propRefinanciacionNotas" class="input-text" style="font-size:.68rem;" placeholder="Notas de análisis o retención..." value="' + (refObj.observaciones || '') + '"/>' +
-            '</div>' +
-          '</div>' +
 
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:4px;flex-wrap:wrap;">' +
-            '<div style="display:flex;gap:4px;flex-wrap:wrap;">' +
-              '<button type="button" class="btn-copy" style="font-size:0.68rem;padding:4px 7px;" onclick="copiarPropuestaWhatsApp(\'' + s.id + '\')">📋 Copiar Oferta</button>' +
-              (tieneAccesoBotWhatsapp() ? ('<button type="button" class="btn-copy" style="font-size:0.68rem;padding:4px 7px;border-color:#15803d;color:#15803d;background:#f0fdf4;font-weight:700;" onclick="enviarPropuestaWhatsAppPorBot(\'' + s.id + '\')">🤖 Enviar por Bot</button>') : '') +
+            '<div class="prop-actions-bar">' +
+              '<div class="prop-actions-secondary">' +
+                '<button type="button" class="btn-copy" onclick="copiarPropuestaWhatsApp(\'' + s.id + '\')">📋 Copiar Oferta</button>' +
+                (tieneAccesoBotWhatsapp() ? ('<button type="button" class="btn-copy" style="border-color:#15803d;color:#15803d;background:#f0fdf4;font-weight:700;" onclick="enviarPropuestaWhatsAppPorBot(\'' + s.id + '\')">🤖 Enviar por Bot</button>') : '') +
+              '</div>' +
+              '<button type="submit" class="btn-primary-action">Actualizar / Registrar Nueva Propuesta 💼</button>' +
             '</div>' +
-            '<button type="submit" class="btn-primary-action" style="width:auto;font-size:0.7rem;padding:5px 10px;font-weight:700;">Actualizar / Registrar Nueva Propuesta 💼</button>' +
           '</div>' +
         '</form>';
       } else {
@@ -1370,6 +1381,23 @@
       return 'fedem';
     }
 
+    function _renderDesgloseAdminHtml(d) {
+      const o = d || {};
+      const fmtP = (v) => (Number(v || 0) * 100).toFixed(2).replace('.', ',') + '%';
+      return '<div class="prop-desglose-head">Desglose Interno (Admin / Analista)</div>' +
+        '<div class="prop-desglose-grid">' +
+          '<div class="prop-desglose-item"><span>Gastos Adm.</span><strong class="tabular-nums">' + formatMoney(o.gAdm || 0) + '</strong></div>' +
+          '<div class="prop-desglose-item"><span>Compensatorios</span><strong class="tabular-nums">' + formatMoney(o.intF || 0) + '</strong></div>' +
+          '<div class="prop-desglose-item"><span>Seguro / mes</span><strong class="tabular-nums">' + formatMoney(o.segM || 0) + '</strong></div>' +
+        '</div>' +
+        '<div class="prop-desglose-rates">' +
+          '<span class="prop-rate-chip">TNA <strong>' + fmtP(o.tnaV) + '</strong></span>' +
+          '<span class="prop-rate-chip">TEM <strong>' + fmtP(o.temV) + '</strong></span>' +
+          '<span class="prop-rate-chip">TEA <strong>' + fmtP(o.teaV) + '</strong></span>' +
+          '<span class="prop-rate-chip">CFT <strong>' + fmtP(o.cftV) + '</strong></span>' +
+        '</div>';
+    }
+
     function renderKpiRecuadrosOfertaHtml(opts) {
       const o = opts || {};
       const lineaKey = _normalizarLineaKeyOferta(o.linea);
@@ -1437,8 +1465,15 @@
 
       const desgEl = document.getElementById('propDesgloseFinancieroAdmin');
       if (desgEl && sim) {
-        const fmtP = (v) => (Number(v || 0) * 100).toFixed(2).replace('.', ',') + '%';
-        desgEl.innerHTML = `<strong>Desglose Interno (Admin/Analista):</strong> Gastos Adm.: <strong>${formatMoney(sim.gastosAdmin)}</strong> · Compensatorios: <strong>${formatMoney(sim.interesesFinancieros)}</strong> · Seguro/mes: <strong>${formatMoney(sim.seguroMensual)}</strong><br/>TNA: <strong>${fmtP(sim.tna)}</strong> · TEM: <strong>${fmtP(sim.tem)}</strong> · TEA: <strong>${fmtP(sim.tea)}</strong> · CFT: <strong>${fmtP(sim.cft)}</strong>`;
+        desgEl.innerHTML = _renderDesgloseAdminHtml({
+          gAdm: sim.gastosAdmin,
+          intF: sim.interesesFinancieros,
+          segM: sim.seguroMensual,
+          tnaV: sim.tna,
+          temV: sim.tem,
+          teaV: sim.tea,
+          cftV: sim.cft
+        });
       }
 
       const isMuniOrSide = (linea === 'muni' || linea === 'sidecreer');

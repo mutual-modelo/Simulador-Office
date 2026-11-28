@@ -1375,10 +1375,17 @@ function registrarNuevaSolicitud(payload) {
 
     const dictamenIA = sol.auditoriaIA || parseJSONSafe_(payload.Dictamen_IA_JSON, null);
 
+    const prestamoDetalleIn = (sol && sol.prestamo && typeof sol.prestamo === 'object')
+      ? sol.prestamo
+      : ((payload.prestamoDetalle && typeof payload.prestamoDetalle === 'object')
+        ? payload.prestamoDetalle
+        : ((payload.prestamo && typeof payload.prestamo === 'object') ? payload.prestamo : null));
+
     const metadataExtra = {
       id_provisorio: idProvisorio,
       id_definitivo: idDefinitivo,
       lineaKey: lineaKey,
+      prestamoDetalle: prestamoDetalleIn || null,
       requerimientosDocumentales: Array.isArray(sol.requerimientosDocumentales) ? sol.requerimientosDocumentales : [],
       ultimaDerivacion: sol.ultimaDerivacion || null
     };
@@ -1583,14 +1590,14 @@ function listarSolicitudes(usuarioActivoInput) {
       },
       datosContacto: contacto,
       datosLaborales: Object.assign({}, laborales, { fechaIngresoLaboral: fechaIngresoRow, Fecha_Ingreso_Laboral: fechaIngresoRow }),
-      prestamo: {
+      prestamo: Object.assign({
         linea: lineaKey,
         lineaNombre: lineaNombre,
         monto: montoNeto,
         cuotas: cuotas,
         cuotaEstimada: montoCuota,
         totalADevolver: totalDevolver
-      },
+      }, (meta.prestamoDetalle && typeof meta.prestamoDetalle === 'object') ? meta.prestamoDetalle : {}),
       propuestaMutual: propMutual,
       historialPropuestas: histPropuestas,
       requerimientosDocumentales: Array.isArray(meta.requerimientosDocumentales) ? meta.requerimientosDocumentales : [],
@@ -1634,6 +1641,19 @@ function listarSolicitudes(usuarioActivoInput) {
     return { ok: true, solicitudes: todas, total: todas.length };
   }
 
+  const esAnalistaOPrivilegiado = (rol === 'analista' || rol.indexOf('analista') !== -1 || rol.indexOf('asesor mutual') !== -1);
+  const CAMPOS_SENSIBLES_TASAS_ = [
+    'capitalBruto', 'capitalComputable', 'gastosAdmin', 'gastosPct',
+    'seguroMensual', 'seguroPct', 'interesesFinancieros',
+    'tna', 'tnaRef', 'tem', 'tea', 'cft', 'tasaCosto'
+  ];
+  const redactarTasasObj_ = (obj) => {
+    if (!obj || typeof obj !== 'object') return obj;
+    const copy = Object.assign({}, obj);
+    CAMPOS_SENSIBLES_TASAS_.forEach(k => { delete copy[k]; });
+    return copy;
+  };
+
   const filtradas = todas.filter(item => {
     const itemAsesorId = String(item.idAsesor || item.idUsuarioAsesor || '').trim();
     const itemNombreAsesor = String(item.nombreAsesor || '').toLowerCase().replace(/\s*\(sede central\)\s*/gi, '').trim();
@@ -1643,7 +1663,7 @@ function listarSolicitudes(usuarioActivoInput) {
     const itemCanal = String(item.origenCanal || '').toLowerCase();
     const itemAnalista = String(item.analistaAsignado || '').toLowerCase().trim();
 
-    if (rol === 'analista' || rol.indexOf('analista') !== -1 || rol.indexOf('asesor mutual') !== -1) {
+    if (esAnalistaOPrivilegiado) {
       // Personal interno de Mutual (Analistas) ve toda la cartera de Sede Central y Red Comercial
       return true;
     }
@@ -1661,7 +1681,17 @@ function listarSolicitudes(usuarioActivoInput) {
     );
   });
 
-  return { ok: true, solicitudes: filtradas, total: filtradas.length };
+  const salidaFinal = esAnalistaOPrivilegiado
+    ? filtradas
+    : filtradas.map(item => Object.assign({}, item, {
+        prestamo: redactarTasasObj_(item.prestamo),
+        propuestaMutual: redactarTasasObj_(item.propuestaMutual),
+        historialPropuestas: Array.isArray(item.historialPropuestas)
+          ? item.historialPropuestas.map(redactarTasasObj_)
+          : []
+      }));
+
+  return { ok: true, solicitudes: salidaFinal, total: salidaFinal.length };
 }
 
 /* ============================================================================

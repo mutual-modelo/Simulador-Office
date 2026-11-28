@@ -21,7 +21,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css?v=2"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=3"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -1113,33 +1113,40 @@
 
       <!-- VISTA PRINCIPAL INDEPENDIENTE: AUDITORÍA IA 2.0 (DUAL-CONTROL MULTIDOCUMENTO) -->
       <section id="vistaAuditoriaIA" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Auditoría IA</strong></div>
         <div id="wrapperMutualAuditoria">
           <div class="ai-audit-hub">
-            <div class="ai-audit-header">
-              <div style="flex:1 1 360px;min-width:260px;">
-                <div class="ai-audit-title" style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
-                  <span>Auditoría Documental y Crediticia AMMER</span>
+            <div class="audit20-hero">
+              <div class="audit20-hero-left">
+                <div class="audit20-hero-icon" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
                 </div>
-                <div class="ai-audit-desc">Validación cruzada 50/50: Recibos de Haberes ER, DNI, Domicilio (&le; 60 días), CajaJper y Boletín Oficial.</div>
+                <div style="min-width:0;">
+                  <div class="audit20-hero-title">
+                    <span>Auditoría Documental y Crediticia AMMER</span>
+                    <span class="audit20-hero-pill">IA + FORENSE · 50/50</span>
+                  </div>
+                  <div class="audit20-hero-sub">Validación cruzada en tiempo real: Recibos de Haberes ER, DNI, Domicilio (&le; 60 días), CajaJper y Boletín Oficial.</div>
+                </div>
               </div>
               <div class="audit20-actions">
                 <button type="button" id="btnGuardarFichaAudit20" onclick="guardarValidacionesEnFichaAsociado()" class="audit20-btn audit20-btn--emerald">
                   <span>💾 Guardar Auditoría en Ficha</span>
                 </button>
-                <button type="button" id="btnIrTabConsolidadoHeader" onclick="cambiarTabAuditoria20('integral')" class="audit20-btn audit20-btn--indigo">
-                  <span>🛡️ Resumen Consolidado</span>
-                  <span id="badgeResumenHeaderAuditoria20" style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:800;background:#ffffff;color:#475569;border:1px solid #cbd5e1;">SIN DATOS</span>
+                <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
+                  <span>🔎 Datuar</span>
                 </button>
-                <details class="ui-accordion ui-accordion--inline" style="margin:0;">
-                  <summary style="padding:0.42rem 0.7rem;font-size:0.76rem;" title="Acciones secundarias de Auditoría IA">⋮ Más</summary>
-                  <div class="ui-accordion-body" style="display:flex;gap:0.45rem;flex-wrap:wrap;padding:0.55rem;">
-                    <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;">
+                <button type="button" id="btnIrTabConsolidadoHeader" onclick="cambiarTabAuditoria20('integral')" class="audit20-btn audit20-btn--secondary">
+                  <span>🛡️ Resumen Consolidado</span>
+                  <span id="badgeResumenHeaderAuditoria20" style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:800;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">SIN DATOS</span>
+                </button>
+                <details class="ui-accordion ui-accordion--inline audit20-hero-more" style="margin:0;">
+                  <summary style="padding:0.42rem 0.78rem;font-size:0.76rem;" title="Acciones secundarias de Auditoría IA">⋮ Más</summary>
+                  <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.6rem;">
+                    <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;width:100%;justify-content:flex-start;">
                       <span>🗂️ Abrir Ficha Histórica</span>
                     </button>
-                    <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
-                      <span>🔎 Datuar</span>
-                    </button>
-                    <button type="button" onclick="limpiarPanelAuditoria()" class="audit20-btn audit20-btn--secondary">
+                    <button type="button" onclick="limpiarPanelAuditoria();this.closest('details').open=false;" class="audit20-btn audit20-btn--secondary" style="width:100%;justify-content:flex-start;">
                       <span>↺ Reiniciar Auditoría</span>
                     </button>
                   </div>
@@ -1150,28 +1157,34 @@
             <!-- Menú de Navegación Auditoría IA -->
             <div id="audit20TabsNav" role="tablist" aria-label="Módulos de Auditoría IA" class="audit20-tabs-bar">
               <button type="button" role="tab" aria-selected="true" data-audit-tab="recibo" onclick="cambiarTabAuditoria20('recibo')" class="audit20-tab-btn is-active">
+                <span class="audit20-tab-step">1</span>
                 <span>🧾 Recibo de Haberes</span>
-                <span id="tabBadgeAuditRecibo" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditRecibo" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="dni" onclick="cambiarTabAuditoria20('dni')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">2</span>
                 <span>🪪 Validar DNI</span>
-                <span id="tabBadgeAuditDni" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditDni" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="domicilio" onclick="cambiarTabAuditoria20('domicilio')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">3</span>
                 <span>🏠 Domicilio y Policial</span>
-                <span id="tabBadgeAuditDomicilio" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditDomicilio" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="cajajper" onclick="cambiarTabAuditoria20('cajajper')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">4</span>
                 <span>🏛️ Expediente CajaJper</span>
-                <span id="tabBadgeAuditCajaJper" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditCajaJper" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="boletin" onclick="cambiarTabAuditoria20('boletin')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">5</span>
                 <span>📰 Boletín Oficial ER</span>
-                <span id="tabBadgeAuditBoletin" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditBoletin" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="integral" onclick="cambiarTabAuditoria20('integral')" class="audit20-tab-btn">
+                <span class="audit20-tab-step">6</span>
                 <span>🛡️ Dictamen Final</span>
-                <span id="tabBadgeAuditIntegral" style="font-size:10px;padding:1px 6px;border-radius:9999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">—</span>
+                <span id="tabBadgeAuditIntegral" class="audit20-tab-status">—</span>
               </button>
             </div>
 
@@ -1201,10 +1214,11 @@
                       <input type="file" id="fileInputAuditoriaIA" multiple accept="application/pdf,image/*" style="display:none;" onchange="manejarSeleccionReciboAuditoria(this.files)"/>
                       <input type="file" id="fileInputAuditoriaAgregar" multiple accept="application/pdf,image/*" style="display:none;" onchange="agregarRecibosAuditoria(this.files)"/>
                       <div class="ai-dropzone-icon" aria-hidden="true">📄</div>
-                      <div style="font-weight:800;font-size:.94rem;color:var(--color-primary);">
-                        📁 Subir o arrastrar Recibo(s) de Sueldo (PDF o Imagen)
+                      <div style="font-weight:800;font-size:.96rem;color:var(--color-primary);">
+                        Subir o arrastrar Recibo(s) de Sueldo
                       </div>
                       <div class="ai-dropzone-sub">Soporta uno o múltiples recibos (distintas reparticiones/escuelas) para consolidar neto real.</div>
+                      <span class="ai-dropzone-cta">📁 Seleccionar PDF o Imagen</span>
                       <div id="listaArchivosAuditoriaPills" style="margin-top:.45rem;min-height:0;"></div>
                     </div>
                     <div id="auditMultiRecibosActions" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-top:0.65rem;padding:0.6rem 0.85rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
@@ -1254,12 +1268,12 @@
 
                     <div id="reciboSplitEmptyHint" class="audit20-empty-split">
                       <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🛡️</div>
-                      <strong style="color:#0f172a;font-size:.9rem;">Vista 50/50 de Auditoría y Dictamen</strong>
-                      <span style="max-width:440px;">Subí o arrastrá uno o más recibos a la izquierda para previsualizar el documento junto al cálculo de márgenes y dictamen.</span>
-                      <div class="audit20-empty-chips">
-                        <span>✓ Haberes netos y códigos</span>
-                        <span>✓ Cupo 30% / 50%</span>
-                        <span>✓ Antigüedad y alertas</span>
+                      <strong style="color:#0f172a;font-size:.94rem;">Vista 50/50 de Auditoría y Dictamen</strong>
+                      <span style="max-width:440px;">Al subir uno o más recibos a la izquierda, este panel muestra el análisis automático junto al comprobante:</span>
+                      <div class="audit20-empty-pillars">
+                        <div class="audit20-pillar-row"><span>1</span><div><strong>Haberes Netos &amp; Códigos</strong><small>Lectura de bruto, neto de bolsillo y descuentos vigentes.</small></div></div>
+                        <div class="audit20-pillar-row"><span>2</span><div><strong>Cupo Disponible 30% / 50%</strong><small>Cálculo automático de cuota máxima afectable FEDEM / Municipal.</small></div></div>
+                        <div class="audit20-pillar-row"><span>3</span><div><strong>Antigüedad &amp; Alertas Forenses</strong><small>Detección de embargos, códigos excluyentes y coherencia QR.</small></div></div>
                       </div>
                     </div>
 
@@ -1620,27 +1634,35 @@
           <div id="panelFirmas_generar" style="display:block;">
             <div class="firmas-card">
               <!-- BARRA PRINCIPAL DE ACCIONES (REGLA 3-5-1) -->
-              <div class="firmas-cta-bar" style="margin-bottom:0.85rem;">
-                <button type="button" class="firmas-btn firmas-btn-emerald firmas-cta-primary" onclick="generarEnlaceFirmaMovil()">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-                  <span>Generar Enlace(s) de Firma (24 h)</span>
-                </button>
-                <button type="button" class="firmas-btn" onclick="previsualizarPdfGenerado(false)">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                  <span>Vista Previa del PDF</span>
-                </button>
-                <details class="ui-accordion ui-accordion--inline" style="margin:0;">
-                  <summary style="padding:0.42rem 0.7rem;font-size:0.78rem;" title="Más acciones">⋮ Más</summary>
-                  <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.55rem;">
-                    <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                      <span>Descargar PDF Generado</span>
-                    </button>
-                    <button type="button" class="firmas-btn" onclick="window.limpiarPantallaGeneradorFirmas && window.limpiarPantallaGeneradorFirmas()" title="Vaciar todos los campos, expediente y enlaces generados para iniciar una nueva gestión" style="border-color:#cbd5e1;color:#475569;background:#fff;">
-                      <span>🧹 Limpiar Pantalla</span>
-                    </button>
+              <div class="firmas-cta-bar firmas-cta-bar--top">
+                <div style="flex:1 1 260px;min-width:0;">
+                  <div class="firmas-section-title" style="font-size:0.95rem;">
+                    <span>✨ Generar y Enviar Gestión a Firma / eKYC</span>
                   </div>
-                </details>
+                  <div class="firmas-section-sub">Seguí los 3 pasos: elegí plantilla PDF (o solo validación), vinculá expediente y enviá por WhatsApp o enlace.</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                  <button type="button" class="firmas-btn" onclick="previsualizarPdfGenerado(false)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <span>Vista Previa del PDF</span>
+                  </button>
+                  <details class="ui-accordion ui-accordion--inline" style="margin:0;">
+                    <summary style="padding:0.42rem 0.72rem;font-size:0.78rem;height:38px;display:inline-flex;align-items:center;" title="Más acciones">⋮ Más</summary>
+                    <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.55rem;">
+                      <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()" style="width:100%;justify-content:flex-start;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Descargar PDF Generado</span>
+                      </button>
+                      <button type="button" class="firmas-btn" onclick="window.limpiarPantallaGeneradorFirmas && window.limpiarPantallaGeneradorFirmas();this.closest('details').open=false;" title="Vaciar todos los campos, expediente y enlaces generados para iniciar una nueva gestión" style="border-color:#cbd5e1;color:#475569;background:#fff;width:100%;justify-content:flex-start;">
+                        <span>🧹 Limpiar Pantalla</span>
+                      </button>
+                    </div>
+                  </details>
+                  <button type="button" class="firmas-btn firmas-btn-emerald" onclick="generarEnlaceFirmaMovil()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                    <span>Generar Enlace(s) de Firma (24 h)</span>
+                  </button>
+                </div>
               </div>
               <!-- MODALIDAD Y VALIDACIONES MODULARES EN ACORDEÓN -->
               <details id="firmasModalidadAccordion" class="ui-accordion" style="margin-bottom:0.75rem;">
@@ -1849,10 +1871,10 @@
                 <div id="firmaMultifirmantesContainer" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
               </div>
 
-              <!-- DATOS DINÁMICOS DEL DOCUMENTO (ACORDEÓN COLAPSABLE PARA EVITAR SOBRECARGA VISUAL) -->
-              <details id="firmasCamposDocAccordion" class="firmas-accordion" open>
+              <!-- DATOS DINÁMICOS DEL DOCUMENTO (CERRADO POR DEFECTO AL ENTRAR) -->
+              <details id="firmasCamposDocAccordion" class="firmas-accordion">
                 <summary>
-                  <span>📝 Datos a completar en el documento (Analista / Asociado)</span>
+                  <span>📝 Datos a completar en el documento (Analista / Asociado · se autocompletan al vincular expediente)</span>
                 </summary>
                 <div class="firmas-section-head" style="margin-top:0.65rem;margin-bottom:0.55rem;flex-wrap:wrap;gap:0.45rem;">
                   <span style="font-size:0.73rem;color:#64748b;font-weight:600;">Elegí por cada campo si lo completa previamente el analista o el asociado en Solicitante</span>
@@ -1983,7 +2005,21 @@
 
           <!-- SUB-PANEL 3: EDITOR VISUAL DE PLANTILLAS PDF (ADMIN) -->
           <div id="panelFirmas_editor" style="display:none;">
-            <div class="firmas-card">
+            <div class="firmas-card firmas-editor-studio-card">
+              <div class="firmas-editor-studio-bar">
+                <div>
+                  <div class="firmas-section-title">
+                    <span>📐 Editor Visual de Plantillas PDF</span>
+                  </div>
+                  <div class="firmas-section-sub">Subí un PDF base o cargá una plantilla guardada, colocá los campos sobre el lienzo y guardala.</div>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+                  <button type="button" class="firmas-btn firmas-btn-danger firmas-btn--sm" onclick="limpiarEditorPlantillaPdf()" title="Cancelar edición y vaciar el editor visual">✕ Cancelar</button>
+                  <button type="button" class="firmas-btn firmas-btn-soft-blue firmas-btn--sm" onclick="probarEstampadoEditor()" title="Descargar un PDF de prueba con datos ficticios para verificar cómo queda">🧪 Probar PDF</button>
+                  <button type="button" id="btnGuardarPlantillaEditor" class="firmas-btn firmas-btn-emerald firmas-btn--sm" onclick="guardarPlantillaDesdeEditor()">💾 Guardar Plantilla</button>
+                </div>
+              </div>
+
               <div class="firmas-editor-top-grid">
                 <div>
                   <label for="inpPlantillaPdfFile" class="firmas-label">Subir uno o varios PDFs base para crear nueva plantilla:</label>
@@ -1995,23 +2031,23 @@
                   <label for="selEditarPlantillaExistente" class="firmas-label">O cargar una plantilla guardada para editar:</label>
                   <div class="firmas-exp-row">
                     <select id="selEditarPlantillaExistente" class="firmas-select" onchange="cargarPlantillaEnEditor(this.value)"></select>
-                    <button type="button" id="btnDuplicarPlantillaEditor" class="firmas-btn firmas-btn-soft-blue" onclick="duplicarPlantillaActualEditor()" title="Clonar la plantilla actual como una copia nueva conservando PDF y campos">📋 Duplicar</button>
-                    <button type="button" id="btnEliminarPlantillaEditor" class="firmas-btn firmas-btn-danger" onclick="eliminarPlantillaActualEditor()" title="Eliminar / desactivar la plantilla seleccionada">🗑️ Eliminar</button>
-                    <button type="button" class="firmas-btn" onclick="limpiarEditorPlantillaPdf()" title="Cancelar edición actual y limpiar el editor visual">🧹 Limpiar</button>
+                    <button type="button" id="btnDuplicarPlantillaEditor" class="firmas-btn firmas-btn-soft-blue firmas-btn--sm" onclick="duplicarPlantillaActualEditor()" title="Clonar la plantilla actual como una copia nueva conservando PDF y campos">📋 Duplicar</button>
+                    <button type="button" id="btnEliminarPlantillaEditor" class="firmas-btn firmas-btn-danger firmas-btn--sm" onclick="eliminarPlantillaActualEditor()" title="Eliminar / desactivar la plantilla seleccionada">🗑️ Eliminar</button>
+                    <button type="button" class="firmas-btn firmas-btn--sm" onclick="limpiarEditorPlantillaPdf()" title="Cancelar edición actual y limpiar el editor visual">🧹 Limpiar</button>
                   </div>
                 </div>
               </div>
-              <div id="bannerModoEdicionPlantilla" style="display:none;margin-top:0.65rem;padding:0.65rem 0.85rem;border-radius:11px;background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border:1.5px solid #93c5fd;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;"></div>
-              <div id="wrapEditorMultiPdfQueue" style="display:none;margin-top:0.65rem;padding:0.7rem 0.85rem;border:1px solid #cbd5e1;border-radius:11px;background:#f8fafc;"></div>
+              <div id="bannerModoEdicionPlantilla" style="display:none;padding:0.6rem 0.85rem;border-radius:11px;background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border:1.5px solid #93c5fd;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;"></div>
+              <div id="wrapEditorMultiPdfQueue" style="display:none;padding:0.65rem 0.85rem;border:1px solid #cbd5e1;border-radius:11px;background:#f8fafc;"></div>
 
               <div class="firmas-editor-meta-grid">
                 <div>
                   <label for="inpEditPlantillaNombre" class="firmas-label">Nombre de la Plantilla *</label>
-                  <input type="text" id="inpEditPlantillaNombre" class="firmas-input" placeholder="Ej: Autorización de Descuento de Haberes"/>
+                  <input type="text" id="inpEditPlantillaNombre" class="firmas-input firmas-input--sm" placeholder="Ej: Autorización de Descuento de Haberes"/>
                 </div>
                 <div>
                   <label for="selEditPlantillaCategoria" class="firmas-label">Categoría</label>
-                  <select id="selEditPlantillaCategoria" class="firmas-select">
+                  <select id="selEditPlantillaCategoria" class="firmas-select firmas-select--sm">
                     <option value="AUTORIZACION">AUTORIZACIÓN</option>
                     <option value="PAGARE">PAGARÉ / MUTUO</option>
                     <option value="CONVENIO">CONVENIO / ADHESIÓN</option>
@@ -2021,22 +2057,27 @@
                 </div>
                 <div>
                   <label for="inpEditPlantillaDesc" class="firmas-label">Descripción / Uso interno</label>
-                  <input type="text" id="inpEditPlantillaDesc" class="firmas-input" placeholder="Opcional..."/>
+                  <input type="text" id="inpEditPlantillaDesc" class="firmas-input firmas-input--sm" placeholder="Opcional..."/>
                 </div>
               </div>
 
-              <div class="firmas-editor-checks-bar">
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValFirmaOlografa" checked/> ✍️ Firma manuscrita en pantalla</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValDeclaracionUif" checked/> 📋 Declaración Jurada UIF</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValTaparResaltados" checked/> 🧹 Ocultar resaltados amarillos</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequiereSelloPng"/> 🏛️ Incluir Sello Oficial (PNG)</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValGpsObligatorio"/> 📍 Exigir ubicación GPS</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValDniFrenteDorso"/> 🪪 Solicitar foto DNI (Frente y Dorso)</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieLiveness"/> 🤳 Selfie con prueba de vida</label>
-                <label class="firmas-check-pill firmas-check-pill--emerald firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieVozConsentimiento"/> 🎙️ Validación Extra por Voz + Frase</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequierePinOtp"/> 🔐 Confirmar con PIN por WhatsApp (2FA)</label>
-                <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequierePinEmail"/> 📧 Confirmar con PIN por Email (Domicilio Electrónico)</label>
-              </div>
+              <details id="firmasEditorValidacionesAccordion" class="firmas-accordion">
+                <summary>
+                  <span>🛡️ Requisitos y Validaciones del Firmante (Firma, UIF, Resaltados, Sello, GPS, DNI, Selfie, Voz, PIN 2FA)</span>
+                </summary>
+                <div class="firmas-editor-checks-bar" style="margin-top:0.65rem;">
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValFirmaOlografa" checked/> ✍️ Firma manuscrita en pantalla</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValDeclaracionUif" checked/> 📋 Declaración Jurada UIF</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValTaparResaltados" checked/> 🧹 Ocultar resaltados amarillos</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequiereSelloPng"/> 🏛️ Incluir Sello Oficial (PNG)</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValGpsObligatorio"/> 📍 Exigir ubicación GPS</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValDniFrenteDorso"/> 🪪 Solicitar foto DNI (Frente y Dorso)</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieLiveness"/> 🤳 Selfie con prueba de vida</label>
+                  <label class="firmas-check-pill firmas-check-pill--emerald firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieVozConsentimiento"/> 🎙️ Validación Extra por Voz + Frase</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequierePinOtp"/> 🔐 Confirmar con PIN por WhatsApp (2FA)</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequierePinEmail"/> 📧 Confirmar con PIN por Email (Domicilio Electrónico)</label>
+                </div>
+              </details>
 
               <div id="lblEditorEstadoPdf" style="display:none;font-size:0.78rem;font-weight:700;padding:0.55rem 0.85rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;color:#334155;"></div>
 
@@ -2089,8 +2130,8 @@
                       </div>
                     </div>
                   </div>
-                  <div id="editorPdfScrollWrap" style="overflow:auto;max-height:740px;padding:0.85rem;background:#64748b;border-radius:10px;text-align:left;" title="Usá Ctrl + rueda del mouse para acercar o alejar, y arrastrá sobre el fondo para desplazar el PDF">
-                    <div id="editorPdfPageFrame" style="position:relative;margin:0 auto;width:fit-content;box-shadow:0 8px 26px rgba(15,23,42,0.35);">
+                  <div id="editorPdfScrollWrap" class="firmas-editor-canvas-viewport" title="Usá Ctrl + rueda del mouse para acercar o alejar, y arrastrá sobre el fondo para desplazar el PDF">
+                    <div id="editorPdfPageFrame" style="position:relative;margin:0 auto;width:fit-content;box-shadow:0 10px 28px rgba(15,23,42,0.18);border-radius:4px;">
                       <canvas id="canvasEditorPlantillaPdf" style="display:block;background:#ffffff;"></canvas>
                       <div id="overlayCamposPlantilla" style="position:absolute;inset:0;"></div>
                     </div>
@@ -2099,19 +2140,14 @@
 
                 <!-- INSPECTOR DE CAMPOS -->
                 <div class="firmas-editor-inspector-col">
-                  <div class="firmas-section-box" style="padding:0.85rem;">
+                  <div class="firmas-section-box" style="padding:0.9rem;">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-                      <div class="firmas-label" style="margin-bottom:0;">Campos configurados en esta plantilla:</div>
+                      <div class="firmas-label" style="margin-bottom:0;font-weight:800;color:#0f2744;">Campos configurados en esta plantilla</div>
                     </div>
-                    <input type="text" id="inpBuscarCampoEditor" class="firmas-input firmas-input--sm" oninput="renderInspectorCamposEditor()" placeholder="🔎 Filtrar campos por nombre o página..." style="height:32px;font-size:0.76rem;margin-bottom:6px;"/>
+                    <input type="text" id="inpBuscarCampoEditor" class="firmas-input firmas-input--sm" oninput="renderInspectorCamposEditor()" placeholder="🔎 Filtrar campos por nombre o página..." style="height:34px;font-size:0.77rem;margin-bottom:8px;"/>
                     <div id="editorListaCamposResumen" class="firmas-editor-fields-list"></div>
                   </div>
                   <div id="editorInspectorCampoContainer"></div>
-                  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;padding-top:0.25rem;">
-                    <button type="button" class="firmas-btn firmas-btn-danger" onclick="limpiarEditorPlantillaPdf()" title="Cancelar edición y vaciar el editor visual">✕ Cancelar</button>
-                    <button type="button" class="firmas-btn firmas-btn-soft-blue" style="flex:1;" onclick="probarEstampadoEditor()" title="Descargar un PDF de prueba con datos ficticios para verificar cómo queda">🧪 Probar PDF</button>
-                    <button type="button" id="btnGuardarPlantillaEditor" class="firmas-btn firmas-btn-emerald" style="flex:1;" onclick="guardarPlantillaDesdeEditor()">💾 Guardar Plantilla</button>
-                  </div>
                 </div>
               </div>
             </div>
@@ -2349,9 +2385,9 @@
                 <span id="waBotTabLineasBadge" class="wa-hub-tab-badge" style="display:none;">0</span>
               </button>
             </div>
-            <div style="font-size:0.74rem;color:#64748b;font-weight:600;">
-              Pegá capturas con <code>Ctrl+V</code>, arrastrá archivos o grabá notas de voz en OGG/Opus directo al asociado.
-            </div>
+            <span class="wa-shortcut-pill" title="Pegá capturas desde el portapapeles o arrastrá documentos al chat">
+              ⌨️ <code>Ctrl+V</code> captura · <code>Ctrl+Enter</code> enviar · Notas de voz OGG
+            </span>
           </div>
 
           <!-- TAB 1: MENSAJERÍA COMPLETA ESTILO WHATSAPP -->
@@ -2359,39 +2395,39 @@
             <div id="waChatWorkspace" class="wa-chat-workspace with-360">
               <!-- PANEL IZQUIERDO: LÍNEA EMISORA, BUSCADOR DE ASOCIADOS Y CHATS RECIENTES -->
               <aside class="wa-chat-sidebar">
-                <div class="wa-sidebar-section">
+                <div class="wa-sidebar-section wa-sidebar-section--compact">
                   <div class="wa-sidebar-label">
-                    <span>Línea WhatsApp Emisora</span>
+                    <span>Línea Emisora</span>
                     <span id="waComposerLineStatusBadge" style="font-size:0.68rem;font-weight:800;color:#64748b;">—</span>
                   </div>
                   <select id="selWaBotTestSession" class="wa-line-select" onchange="window.onWaComposerSessionChange()" aria-label="Seleccionar sesión de prueba del simulador"></select>
-                  <div id="wa24hWindowPill" style="display:none;margin-top:6px;padding:4px 8px;border-radius:7px;font-size:0.69rem;font-weight:700;line-height:1.3;"></div>
+                  <div id="wa24hWindowPill" style="display:none;margin-top:5px;padding:3px 7px;border-radius:7px;font-size:0.68rem;font-weight:700;line-height:1.3;"></div>
                 </div>
 
-                <div class="wa-sidebar-section">
+                <div class="wa-sidebar-section wa-sidebar-section--compact">
                   <div class="wa-sidebar-label">
-                    <span>Destinatario (Asociado o Número)</span>
+                    <span>Buscar o abrir chat</span>
                   </div>
                   <div class="wa-contact-search-wrap">
                     <input
                       type="text"
                       id="inpWaComposerBuscar"
                       class="wa-contact-search-input"
-                      placeholder="Nombre, DNI o Teléfono (ej: 3435...)"
+                      placeholder="Nombre, DNI o Teléfono..."
                       autocomplete="off"
                       oninput="window.buscarContactoWhatsappAdmin(this.value)"
                       onkeydown="window.handleWaBuscarKeydown(event)"
                     />
                     <div id="waComposerSearchResults" class="wa-search-results" style="display:none;"></div>
                   </div>
-                  <div style="display:flex;gap:5px;margin-top:0.45rem;">
-                    <input type="tel" id="inpWaBotTestPhone" placeholder="Teléfono ej: 549343..." style="flex:1;min-width:0;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.76rem;font-weight:700;color:#0f172a;box-sizing:border-box;" oninput="window.onWaDirectPhoneInput(this.value)"/>
-                    <button type="button" onclick="window.abrirChatPorTelefonoAdmin()" style="padding:0.42rem 0.75rem;border-radius:8px;border:none;background:#0f2744;color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;white-space:nowrap;">Abrir</button>
+                  <div style="display:flex;gap:5px;margin-top:0.35rem;">
+                    <input type="tel" id="inpWaBotTestPhone" placeholder="N° directo (549343...)" style="flex:1;min-width:0;padding:0.34rem 0.55rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.74rem;font-weight:700;color:#0f172a;box-sizing:border-box;" oninput="window.onWaDirectPhoneInput(this.value)"/>
+                    <button type="button" onclick="window.abrirChatPorTelefonoAdmin()" style="padding:0.34rem 0.68rem;border-radius:8px;border:none;background:#0f2744;color:#ffffff;font-size:0.72rem;font-weight:800;cursor:pointer;white-space:nowrap;">Abrir</button>
                   </div>
                 </div>
 
-                <div class="wa-sidebar-section" style="padding:0.55rem 0.9rem;background:#f1f5f9;">
-                  <div class="wa-sidebar-label" style="margin-bottom:0.45rem;">
+                <div class="wa-sidebar-section wa-sidebar-section--compact" style="background:#f1f5f9;">
+                  <div class="wa-sidebar-label" style="margin-bottom:0.35rem;">
                     <span>Conversaciones</span>
                     <div style="display:flex;gap:8px;align-items:center;">
                       <button type="button" onclick="window.cargarConversacionesServidorWa(false)" title="Traer conversaciones desde el servidor" style="border:none;background:transparent;color:#0284c7;font-size:0.68rem;font-weight:800;cursor:pointer;">🔄 Sync</button>
@@ -7528,7 +7564,7 @@
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=7', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=8', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=43', check: () => typeof window.initFirmasAmmerView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
@@ -11068,7 +11104,7 @@
 
   </script>
   <script src="js/crmComercializador.js?v=4"></script>
-  <script src="js/fichaExpediente.js?v=10"></script>
+  <script src="js/fichaExpediente.js?v=11"></script>
   <script src="js/crmTableros.js?v=1"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>
   <script>

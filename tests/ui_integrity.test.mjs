@@ -64,3 +64,10 @@ test('Fase R2 Simulador: botón + Nueva Solicitud, slider, acordeón WhatsApp ce
   assert.match(indexHtml, /id="sidecreerConsultaCard"/, 'Debe mantenerse la consulta de disponible Sidecreer');
   assert.match(indexHtml, /Fecha de Cobro de la 1er Cuota:/, 'Debe mantenerse Fecha de Cobro de la 1er Cuota');
 });
+
+test('Fase R3 Operación Pesada: breadcrumbs, acordeones Firmas/Carteras y Quick Drawer CRM', () => {
+  assert.match(indexHtml, /id="firmasModalidadAccordion"/, 'Falta acordeón de modalidad en Firmas AMMER');
+  assert.match(indexHtml, /id="carterasCargaAccordion"/, 'Falta acordeón colapsable en Análisis de Carteras');
+  assert.match(indexHtml, /function\s+abrirDrawerResumenCrm\b/, 'Falta función abrirDrawerResumenCrm para Vista Rápida');
+  assert.match(indexHtml, /class="ui-breadcrumb"/, 'Faltan breadcrumbs contextuales en vistas CRM/Operación');
+});

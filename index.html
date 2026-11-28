@@ -261,14 +261,9 @@
               </svg>
               Panel de Control y Parámetros
             </h2>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-header" onclick="resetDefaults()" title="Restablecer valores predeterminados" style="padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;background:#fff;border:1px solid var(--border-color);border-radius:6px;">
-                ↺ Restablecer
-              </button>
-              <button type="button" id="btnSimuladorNuevaSolicitud" onclick="abrirNuevaSolicitudDesdeSimulador()" title="Cargar nueva solicitud precargada con esta simulación" style="padding:0.28rem 0.65rem;font-size:0.72rem;font-weight:700;cursor:pointer;background:var(--color-brand-blue);color:#fff;border:1px solid var(--color-brand-blue);border-radius:6px;">
-                + Nueva Solicitud
-              </button>
-            </div>
+            <button type="button" class="btn-header" onclick="resetDefaults()" title="Restablecer valores predeterminados" style="padding:0.32rem 0.65rem;font-size:0.72rem;font-weight:600;cursor:pointer;background:#fff;border:1px solid var(--border-color);border-radius:7px;white-space:nowrap;flex-shrink:0;">
+              ↺ Restablecer
+            </button>
           </div>
           <div class="panel-body">
             <!-- 1. Selector de Línea -->
@@ -420,10 +415,15 @@
                 <span id="simuladorFechaCobroMeta" style="font-size:0.72rem;color:#64748b;font-weight:500;"></span>
               </div>
             </div>
-            <button type="button" id="btnAdminFechaCorte" onclick="abrirModalFechaCorte()" style="display:none;align-items:center;gap:0.4rem;padding:0.38rem 0.75rem;border-radius:8px;font-size:0.75rem;font-weight:700;background:#0f172a;color:#ffffff;border:1px solid #0f172a;cursor:pointer;white-space:nowrap;">
-              <span>📅</span>
-              <span>Fecha de Corte</span>
-            </button>
+            <div class="sim-fecha-cobro-actions" style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;margin-left:auto;">
+              <button type="button" id="btnAdminFechaCorte" onclick="abrirModalFechaCorte()" style="display:none;align-items:center;gap:0.4rem;height:36px;padding:0 0.85rem;border-radius:9px;font-size:0.75rem;font-weight:700;background:#0f172a;color:#ffffff;border:1px solid #0f172a;cursor:pointer;white-space:nowrap;">
+                <span>📅</span>
+                <span>Fecha de Corte</span>
+              </button>
+              <button type="button" id="btnSimuladorNuevaSolicitud" onclick="abrirNuevaSolicitudDesdeSimulador()" title="Cargar nueva solicitud precargada con esta simulación" style="display:inline-flex;align-items:center;gap:0.4rem;height:36px;padding:0 1rem;border-radius:9px;font-size:0.78rem;font-weight:700;cursor:pointer;background:var(--color-brand-blue);color:#fff;border:1px solid var(--color-brand-blue);box-shadow:0 2px 8px rgba(19,85,150,0.22);white-space:nowrap;">
+                <span>+ Nueva Solicitud</span>
+              </button>
+            </div>
           </div>
 
           <!-- 1.6. DESGLOSE TÉCNICO DE TASAS, GASTOS E INTERESES (EXCLUSIVO ROL ADMIN) -->
@@ -1120,6 +1120,7 @@
                 <div class="ai-audit-title" style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
                   <span>Auditoría Documental y Crediticia AMMER</span>
                 </div>
+                <div class="ai-audit-desc">Validación cruzada 50/50: Recibos de Haberes ER, DNI, Domicilio (&le; 60 días), CajaJper y Boletín Oficial.</div>
               </div>
               <div class="audit20-actions">
                 <button type="button" id="btnGuardarFichaAudit20" onclick="guardarValidacionesEnFichaAsociado()" class="audit20-btn audit20-btn--emerald">
@@ -1180,7 +1181,9 @@
                 <div class="audit20-card-head">
                   <div>
                     <h3 class="audit20-card-title">🧾 Auditoría de Recibo(s) de Haberes</h3>
+                    <p class="audit20-card-sub">Paso 1: Subí el comprobante (PDF o imagen) · Paso 2: Revisá márgenes 30%/50% y alertas en vista paralela.</p>
                   </div>
+                  <span class="audit20-pill-tag" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">Vista 50/50 · Doc + Dictamen</span>
                 </div>
 
                 <div class="audit20-split-grid">
@@ -1197,10 +1200,12 @@
                          ondrop="manejarDropReciboAuditoria(event)">
                       <input type="file" id="fileInputAuditoriaIA" multiple accept="application/pdf,image/*" style="display:none;" onchange="manejarSeleccionReciboAuditoria(this.files)"/>
                       <input type="file" id="fileInputAuditoriaAgregar" multiple accept="application/pdf,image/*" style="display:none;" onchange="agregarRecibosAuditoria(this.files)"/>
+                      <div class="ai-dropzone-icon" aria-hidden="true">📄</div>
                       <div style="font-weight:800;font-size:.94rem;color:var(--color-primary);">
                         📁 Subir o arrastrar Recibo(s) de Sueldo (PDF o Imagen)
                       </div>
-                      <div id="listaArchivosAuditoriaPills" style="margin-top:.55rem;min-height:0;"></div>
+                      <div class="ai-dropzone-sub">Soporta uno o múltiples recibos (distintas reparticiones/escuelas) para consolidar neto real.</div>
+                      <div id="listaArchivosAuditoriaPills" style="margin-top:.45rem;min-height:0;"></div>
                     </div>
                     <div id="auditMultiRecibosActions" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-top:0.65rem;padding:0.6rem 0.85rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
                       <span style="font-size:0.75rem;color:#334155;font-weight:600;">
@@ -1248,9 +1253,14 @@
                     </div>
 
                     <div id="reciboSplitEmptyHint" class="audit20-empty-split">
-                      <div style="font-size:1.25rem;margin-bottom:0.35rem;">🧾</div>
-                      <strong>Vista 50/50 de Auditoría</strong><br/>
-                      Subí o arrastrá uno o más recibos a la izquierda para previsualizar el documento junto al cálculo de márgenes y dictamen.
+                      <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🛡️</div>
+                      <strong style="color:#0f172a;font-size:.9rem;">Vista 50/50 de Auditoría y Dictamen</strong>
+                      <span style="max-width:440px;">Subí o arrastrá uno o más recibos a la izquierda para previsualizar el documento junto al cálculo de márgenes y dictamen.</span>
+                      <div class="audit20-empty-chips">
+                        <span>✓ Haberes netos y códigos</span>
+                        <span>✓ Cupo 30% / 50%</span>
+                        <span>✓ Antigüedad y alertas</span>
+                      </div>
                     </div>
 
                     <!-- Pantalla de Resultados en 3 Bloques (Oculto hasta procesar exitosamente) -->
@@ -1285,7 +1295,7 @@
                     </div>
 
                     <div id="dniDropzoneAudit20"
-                         class="ai-dropzone-box"
+                         class="ai-dropzone-box ai-dropzone-box--compact"
                          style="margin-top:0.75rem;"
                          role="button"
                          tabindex="0"
@@ -1296,10 +1306,12 @@
                          ondragleave="manejarDragLeaveAudit20(event)"
                          ondrop="manejarDropAudit20(event, 'dni')">
                       <input id="fileInputDniAudit20" type="file" accept="application/pdf,image/*" style="display:none;" onchange="manejarArchivoDniAudit20(this.files[0])" />
+                      <div class="ai-dropzone-icon" aria-hidden="true">🪪</div>
                       <div style="font-weight:800;font-size:.92rem;color:var(--color-primary);">
                         📁 Subir o arrastrar DNI (PDF o Imagen)
                       </div>
-                      <div id="dniArchivoSeleccionadoPill" style="margin-top:.5rem;"></div>
+                      <div class="ai-dropzone-sub">Frente + dorso unificados o PDF único para lectura MRZ y código PDF417.</div>
+                      <div id="dniArchivoSeleccionadoPill" style="margin-top:.45rem;"></div>
                     </div>
 
                     <div class="audit20-actions" style="margin-top:0.85rem;">
@@ -1319,9 +1331,14 @@
                   <div class="audit20-split-pane">
                     <div id="audit20ManualEjemplarStatus" style="display:none;margin-bottom:0.75rem;"></div>
                     <div id="dniSplitEmptyHint" class="audit20-empty-split">
-                      <div style="font-size:1.25rem;margin-bottom:0.35rem;">🪪</div>
-                      <strong>Dictamen y Lectura MRZ / PDF417</strong><br/>
-                      Subí el DNI a la izquierda para previsualizar frente y dorso mientras auditamos titular, vencimiento, ejemplar y checksums.
+                      <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🪪</div>
+                      <strong style="color:#0f172a;font-size:.9rem;">Dictamen y Lectura MRZ / PDF417</strong>
+                      <span style="max-width:440px;">Subí el DNI a la izquierda para previsualizar frente y dorso mientras auditamos titular, vencimiento, ejemplar y checksums.</span>
+                      <div class="audit20-empty-chips">
+                        <span>✓ Titular y CUIL/DNI</span>
+                        <span>✓ Vencimiento y Ejemplar</span>
+                        <span>✓ Metadatos forenses</span>
+                      </div>
                     </div>
                     <div id="resultadoDniAudit20" style="display:none;"></div>
                   </div>
@@ -1356,7 +1373,7 @@
                     </div>
 
                     <div id="domDropzoneAudit20"
-                         class="ai-dropzone-box"
+                         class="ai-dropzone-box ai-dropzone-box--compact"
                          style="margin-top:0.75rem;"
                          role="button"
                          tabindex="0"
@@ -1367,13 +1384,15 @@
                          ondragleave="manejarDragLeaveAudit20(event)"
                          ondrop="manejarDropAudit20(event, 'domicilio')">
                       <input id="fileInputDomAudit20" type="file" accept="application/pdf,image/*" style="display:none;" onchange="manejarArchivoDomAudit20(this.files[0])" />
+                      <div class="ai-dropzone-icon" aria-hidden="true">🏠</div>
                       <div style="font-weight:800;font-size:.92rem;color:var(--color-primary);">
                         📁 Subir o arrastrar Boleta de Servicio o Constancia Policial (PDF o Imagen)
                       </div>
-                      <div id="domArchivoSeleccionadoPill" style="margin-top:.5rem;"></div>
+                      <div class="ai-dropzone-sub">Verificamos vigencia menor o igual a 60 días y coincidencia de domicilio.</div>
+                      <div id="domArchivoSeleccionadoPill" style="margin-top:.45rem;"></div>
                     </div>
 
-                    <div class="audit20-actions">
+                    <div class="audit20-actions" style="margin-top:0.85rem;">
                       <button type="button" id="btnValidarDomAudit20" onclick="ejecutarValidacionDomicilioAudit20()" class="audit20-btn audit20-btn--navy audit20-btn--lg">
                         <span>🏠 Validar Domicilio</span>
                       </button>
@@ -1386,9 +1405,14 @@
 
                   <div class="audit20-split-pane">
                     <div id="domSplitEmptyHint" class="audit20-empty-split">
-                      <div style="font-size:1.25rem;margin-bottom:0.35rem;">🏠</div>
-                      <strong>Dictamen de Domicilio y Vigencia (&le; 60 días)</strong><br/>
-                      Subí una boleta o constancia policial a la izquierda para previsualizar el comprobante junto a los datos extraídos.
+                      <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🏠</div>
+                      <strong style="color:#0f172a;font-size:.9rem;">Dictamen de Domicilio y Vigencia (&le; 60 días)</strong>
+                      <span style="max-width:440px;">Subí una boleta o constancia policial a la izquierda para previsualizar el comprobante junto a los datos extraídos.</span>
+                      <div class="audit20-empty-chips">
+                        <span>✓ Fecha de emisión &le; 60d</span>
+                        <span>✓ Titularidad / vínculo</span>
+                        <span>✓ Coincidencia dirección</span>
+                      </div>
                     </div>
                     <div id="resultadoDomicilioAudit20" style="display:none;"></div>
                   </div>
@@ -1531,11 +1555,16 @@
                 </div>
               </div>
               <div id="fichaAsociadoDetalleContainer">
-                <div style="padding:2.5rem 1.5rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;color:#64748b;font-size:0.86rem;">
-                  <div style="font-size:1.75rem;margin-bottom:8px;">🗂️</div>
-                  <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">Ningún asociado seleccionado</div>
-                  <div style="margin-bottom:14px;">Seleccioná un asociado del listado izquierdo o ingresá su DNI arriba para ver legajo, historial y auditorías.</div>
-                  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                <div class="padron-empty-detail">
+                  <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🗂️</div>
+                  <div style="font-weight:800;font-size:0.96rem;color:#0f172a;">Ningún asociado seleccionado</div>
+                  <div style="max-width:460px;font-size:0.82rem;color:#64748b;line-height:1.5;">Seleccioná un asociado del listado izquierdo o ingresá su DNI arriba para inspeccionar legajo, validaciones vigentes, KYC y solicitudes históricas.</div>
+                  <div class="audit20-empty-chips">
+                    <span>1 · Elegí del padrón</span>
+                    <span>2 · Revisá KYC, DNI y Recibos</span>
+                    <span>3 · Gestioná solicitudes</span>
+                  </div>
+                  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
                     <button type="button" class="audit20-btn audit20-btn--navy" onclick="document.getElementById('inputBuscarFichaPadron').focus()">🔍 Buscar por DNI</button>
                     <button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
                   </div>
@@ -1820,16 +1849,13 @@
                 <div id="firmaMultifirmantesContainer" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
               </div>
 
-              <!-- DATOS DINÁMICOS DEL DOCUMENTO -->
-              <div>
-                <div class="firmas-section-head" style="margin-bottom:0.55rem;flex-wrap:wrap;gap:0.45rem;">
-                  <div>
-                    <div class="firmas-section-title">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#135596" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                      <span>Datos a completar en el documento</span>
-                    </div>
-                    <span style="font-size:0.73rem;color:#64748b;font-weight:600;">Elegí por cada campo si lo completa previamente el analista o el asociado en Solicitante</span>
-                  </div>
+              <!-- DATOS DINÁMICOS DEL DOCUMENTO (ACORDEÓN COLAPSABLE PARA EVITAR SOBRECARGA VISUAL) -->
+              <details id="firmasCamposDocAccordion" class="firmas-accordion" open>
+                <summary>
+                  <span>📝 Datos a completar en el documento (Analista / Asociado)</span>
+                </summary>
+                <div class="firmas-section-head" style="margin-top:0.65rem;margin-bottom:0.55rem;flex-wrap:wrap;gap:0.45rem;">
+                  <span style="font-size:0.73rem;color:#64748b;font-weight:600;">Elegí por cada campo si lo completa previamente el analista o el asociado en Solicitante</span>
                   <div id="firmaCamposModoBar" style="display:none;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                     <span id="lblResumenModoCamposFirma" style="font-size:0.71rem;font-weight:800;padding:3px 9px;border-radius:9999px;background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;"></span>
                     <button type="button" class="firmas-btn firmas-btn--xs" onclick="aplicarModoCamposGenerador('todos_analista')" title="Todos los campos los completa previamente el analista">👨‍💼 Todos Analista</button>
@@ -1838,7 +1864,7 @@
                   </div>
                 </div>
                 <div id="firmaCamposGenerarContainer"></div>
-              </div>
+              </details>
 
               <!-- FIRMA DE PRUEBA PRESENCIAL -->
               <details class="firmas-accordion">
@@ -2094,7 +2120,7 @@
       </section>
 
       <!-- VISTA EXCLUSIVA ADMIN: CENTRO MULTI-LÍNEA Y MENSAJERÍA WHATSAPP AMMER -->
-      <section id="vistaAnalisisCarteras" class="app-view" style="display:none;padding:12px 16px;max-width:100%;margin:0 auto;">
+      <section id="vistaAnalisisCarteras" class="app-view" style="display:none;padding:0.25rem 0 1.5rem;max-width:100%;margin:0 auto;">
         <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Análisis de Carteras</strong></div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
           <div>
@@ -5276,7 +5302,7 @@
 
   <!-- MODAL 5: BASE DE CONOCIMIENTO & PREGUNTAS FRECUENTES (FAQ / WIKI) -->
   <div id="modalFaqWiki" class="modal-backdrop" data-alias="modal-faq" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
-    <div class="wiki-modal-container w-[96vw] max-w-6xl md:max-w-7xl max-h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200/80 transition-all" id="modal-faq">
+    <div class="wiki-modal-container w-[96vw] max-h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200/80 transition-all" id="modal-faq">
       <div class="wiki-header">
         <div>
           <h3>

@@ -1426,11 +1426,9 @@
     const elPinEmail = document.getElementById('chkGenReqPinEmail');
     const selCanal = document.getElementById('selFirmaCanalPin');
     if (selCanal && (elPinWa || elPinEmail)) {
-      const waOn = Boolean(elPinWa && elPinWa.checked);
       const emOn = Boolean(elPinEmail && elPinEmail.checked);
-      if (waOn && emOn) selCanal.value = 'ambos';
-      else if (emOn) selCanal.value = 'email';
-      else if (waOn) selCanal.value = 'whatsapp';
+      if (emOn) selCanal.value = 'email';
+      else if (selCanal.value === 'email') selCanal.value = 'manual';
       if (typeof window.onToggleCanalPinGenerador === 'function') {
         window.onToggleCanalPinGenerador();
       }
@@ -1808,9 +1806,8 @@
     setVal('inpBuscarExpedienteFirma', '');
     setVal('inpFirmaTelefonoWa', '');
     setVal('inpFirmaEmailPin', '');
-    setVal('selFirmaCanalPin', 'whatsapp');
+    setVal('selFirmaCanalPin', 'manual');
     setVal('selFirmaEmailProvider', 'auto');
-    setChk('chkEnviarWaAutoFirma', false);
     setChk('chkOrdenSecuencialFirma', false);
     if (typeof window.onToggleCanalPinGenerador === 'function') window.onToggleCanalPinGenerador();
 
@@ -1839,9 +1836,18 @@
   window.onToggleCanalPinGenerador = function () {
     const sel = document.getElementById('selFirmaCanalPin');
     const wrap = document.getElementById('wrapFirmaEmailPin');
-    if (!sel || !wrap) return;
-    const val = String(sel.value || 'whatsapp').toLowerCase();
-    wrap.style.display = (val === 'email' || val === 'ambos') ? 'flex' : 'none';
+    const hint = document.getElementById('txtAyudaCanalPinFirmas');
+    const val = String((sel && sel.value) || 'manual').toLowerCase();
+    if (wrap) wrap.style.display = (val === 'email' || val === 'ambos') ? 'flex' : 'none';
+    if (hint) {
+      if (val === 'whatsapp') {
+        hint.textContent = 'Envía automáticamente el link y el PIN 2FA al WhatsApp indicado arriba al generar.';
+      } else if (val === 'email') {
+        hint.textContent = 'Envía automáticamente el link y el PIN 2FA al Email indicado al generar.';
+      } else {
+        hint.textContent = 'Genera el link para copiar junto al código QR para escanear o compartir.';
+      }
+    }
   };
 
   async function generarEnlaceFirmaMovil() {
@@ -1868,19 +1874,26 @@
     const inpWa = document.getElementById('inpFirmaTelefonoWa');
     const telWa = (inpWa && inpWa.value.trim()) || ctx.solicitante.telefono || '';
     const selCanalPin = document.getElementById('selFirmaCanalPin');
-    const canalPin = String((selCanalPin && selCanalPin.value) || 'whatsapp').trim().toLowerCase();
+    const canalSeleccionado = String((selCanalPin && selCanalPin.value) || 'manual').trim().toLowerCase();
+    const canalPin = canalSeleccionado === 'email' ? 'email' : 'whatsapp';
+    const enviarWaAuto = canalSeleccionado === 'whatsapp';
+    const enviarEmailAuto = canalSeleccionado === 'email';
     const inpEmailPin = document.getElementById('inpFirmaEmailPin');
     const emailPin = String((inpEmailPin && inpEmailPin.value) || (ctx.solicitante && (ctx.solicitante.email || ctx.solicitante.correo)) || '').trim().toLowerCase();
     const selEmailProv = document.getElementById('selFirmaEmailProvider');
     const emailProvider = String((selEmailProv && selEmailProv.value) || 'auto').trim().toLowerCase();
-    if (vals.requiere_pin_otp && (canalPin === 'email' || canalPin === 'ambos') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPin)) {
-      notify('Para enviar el PIN 2FA por Email, ingresá un correo electrónico válido del firmante.', 'warning');
+    if (enviarWaAuto && !telWa) {
+      notify('Para enviar el enlace por WhatsApp, ingresá el número de WhatsApp de contacto.', 'warning');
+      if (inpWa) inpWa.focus();
+      return;
+    }
+    if (enviarEmailAuto && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPin)) {
+      notify('Para enviar el enlace por Email, ingresá un correo electrónico válido del firmante.', 'warning');
       if (inpEmailPin) inpEmailPin.focus();
       return;
     }
     const baseFirma = new URL('firmar.html', window.location.href).href.split('?')[0];
     const ordenSecuencial = Boolean((document.getElementById('chkOrdenSecuencialFirma') || {}).checked);
-    const enviarWaAuto = Boolean((document.getElementById('chkEnviarWaAutoFirma') || {}).checked);
 
     const firmantesPayload = state.firmantesGenerar.map((f, idx) => ({
       clave: f.clave || `firmante_${idx + 1}`,
@@ -1929,6 +1942,7 @@
           firmantes: firmantesPayload,
           orden_secuencial: ordenSecuencial,
           enviar_whatsapp_auto: enviarWaAuto,
+          enviar_email_auto: enviarEmailAuto,
           quitar_resaltados: vals.tapar_resaltados !== false,
           base_url_firma: baseFirma,
         }),
@@ -1966,7 +1980,7 @@
               : '');
           const msg = `Hola ${item.nombre || 'Estimado/a'}, te compartimos desde Asociación Mutual Modelo de Entre Ríos (AMMER) el enlace seguro para revisar y firmar "${nombreDocLabel}" (${item.etiqueta || 'Firmante'}):\n\n${item.url_firma}${pinNote}\n\nEste enlace es personal y tiene vigencia de 24 horas.`;
           const pinBadge = item.pin_otp
-            ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:0.55rem;padding:0.35rem 0.72rem;border-radius:9px;background:#f5f3ff;border:1px solid #ddd6fe;color:#5b21b6;font-size:0.78rem;font-weight:800;">🔐 PIN 2FA (${itemCanalPin === 'email' ? 'Email' : (itemCanalPin === 'ambos' ? 'WA + Email' : 'WhatsApp')}): <span class="font-mono" style="font-size:0.92rem;letter-spacing:2px;">${escHtml(item.pin_otp)}</span></div>`
+            ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:0.55rem;padding:0.35rem 0.72rem;border-radius:9px;background:#f5f3ff;border:1px solid #ddd6fe;color:#5b21b6;font-size:0.78rem;font-weight:800;">🔐 PIN 2FA (${itemCanalPin === 'email' ? 'Email' : (itemCanalPin === 'ambos' ? 'WA + Email' : (canalSeleccionado === 'manual' ? 'Manual / QR' : 'WhatsApp'))}): <span class="font-mono" style="font-size:0.92rem;letter-spacing:2px;">${escHtml(item.pin_otp)}</span></div>`
             : '';
           const emailAutoBadge = item.email_auto && item.email_auto.ok
             ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;font-size:0.68rem;font-weight:800;">📧 Email (${escHtml(item.email_auto.provider || 'auto')}) → ${escHtml(item.email_enmascarado || '')}</span>`
@@ -1988,9 +2002,10 @@
                   ${waAutoBadge}${emailAutoBadge}
                 </div>
                 ${pinBadge}
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.55rem;">
-                  <input type="text" id="txtEnlaceFirmante_${idx}" class="firmas-input firmas-input--sm font-mono" readonly value="${escHtml(item.url_firma)}" style="flex:1;min-width:220px;border-color:#6ee7b7;background:#f8fafc;"/>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.55rem;">
+                  <input type="text" id="txtEnlaceFirmante_${idx}" class="firmas-input firmas-input--sm font-mono" readonly value="${escHtml(item.url_firma)}" style="flex:1;min-width:210px;border-color:#6ee7b7;background:#f8fafc;"/>
                   <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarInputPorId('txtEnlaceFirmante_${idx}', 'Enlace de firma')" style="border-color:#059669;color:#047857;">📋 Copiar Enlace</button>
+                  <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-share-link" data-share-url="${escHtml(item.url_firma)}" data-share-msg="txtMsgWaFirmante_${idx}" data-share-nombre="${escHtml(item.nombre || 'Firmante')}">📤 Compartir</button>
                 </div>
                 <textarea id="txtMsgWaFirmante_${idx}" class="firmas-textarea" rows="3" style="border-color:#6ee7b7;font-size:0.78rem;margin-bottom:0.55rem;">${escHtml(msg)}</textarea>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
@@ -2004,7 +2019,10 @@
                   <span style="font-size:0.68rem;color:#64748b;">QR...</span>
                 </div>
                 <span style="font-size:0.69rem;font-weight:800;color:#065f46;text-align:center;">📱 Escanear en persona</span>
-                <button type="button" class="firmas-btn firmas-btn--xs js-firmas-qr-zoom" style="width:100%;" data-qr-url="${escHtml(item.url_firma)}" data-qr-nombre="${escHtml(item.nombre || 'Firmante')}">🔍 Ampliar QR</button>
+                <div style="display:flex;flex-direction:column;gap:4px;width:100%;">
+                  <button type="button" class="firmas-btn firmas-btn--xs js-firmas-qr-zoom" style="width:100%;" data-qr-url="${escHtml(item.url_firma)}" data-qr-nombre="${escHtml(item.nombre || 'Firmante')}">🔍 Ampliar QR</button>
+                  <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue js-firmas-share-link" style="width:100%;" data-share-url="${escHtml(item.url_firma)}" data-share-msg="txtMsgWaFirmante_${idx}" data-share-nombre="${escHtml(item.nombre || 'Firmante')}">📤 Compartir</button>
+                </div>
               </div>
             </div>
           `;
@@ -2025,9 +2043,29 @@
               ampliarQrModal(btn.getAttribute('data-qr-url') || '', btn.getAttribute('data-qr-nombre') || 'Firmante');
             });
           });
+          listCont.querySelectorAll('.js-firmas-share-link').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const url = btn.getAttribute('data-share-url') || '';
+              const msgId = btn.getAttribute('data-share-msg') || '';
+              const msgText = (document.getElementById(msgId) || {}).value || url;
+              const nombre = btn.getAttribute('data-share-nombre') || 'Firmante';
+              if (navigator.share) {
+                try {
+                  await navigator.share({ title: `Firma Electrónica AMMER — ${nombre}`, text: msgText, url });
+                  return;
+                } catch (errShare) {
+                  if (errShare && errShare.name === 'AbortError') return;
+                }
+              }
+              copiarTextoSeguro(url, 'Enlace para compartir');
+            });
+          });
         }
       }
-      if (box) box.style.display = 'block';
+      if (box) {
+        box.style.display = 'block';
+        try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+      }
       notify(`Se generaron ${enlaces.length} enlace(s) de firma correctamente.`, 'success');
       if (exp && typeof cargarIndiceFirmasPorExpediente === 'function') {
         cargarIndiceFirmasPorExpediente(true);

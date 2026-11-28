@@ -458,7 +458,7 @@
           '</div>' +
           '<div style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:3px 6px;border-radius:4px;border:1px solid #e2e8f0;">' +
             '<span style="font-size:.64rem;color:var(--text-muted);font-weight:600;">Tasa / Costo Financiero:</span>' +
-            '<span id="propTasaCostoTexto" style="font-size:.66rem;font-weight:700;color:#0369a1;">' + tasaActual + '</span>' +
+            '<span id="propTasaCostoTexto" style="font-size:.66rem;font-weight:700;color:#0369a1;">' + sanitizeHTML(tasaActual) + '</span>' +
           '</div>' +
           renderKpiRecuadrosOfertaHtml({
             linea: lineaActual,
@@ -478,6 +478,22 @@
               capitalVal: 'propKpiCapitalVal'
             }
           }) +
+          '<div id="propDesgloseFinancieroAdmin" style="margin:4px 0 6px;padding:6px 8px;border-radius:6px;background:#f0f9ff;border:1px solid #bae6fd;font-size:0.65rem;color:#0c4a6e;">' +
+            (() => {
+              const simDesg = (Number(montoActual) > 0 && typeof calculateSimulation === 'function')
+                ? calculateSimulation(lineaActual, cuotasActual, 'neto', Number(montoActual))
+                : null;
+              const fmtP = (v) => (Number(v || 0) * 100).toFixed(2).replace('.', ',') + '%';
+              const gAdm = prop.gastosAdmin != null ? prop.gastosAdmin : (simDesg ? simDesg.gastosAdmin : 0);
+              const intF = prop.interesesFinancieros != null ? prop.interesesFinancieros : (simDesg ? simDesg.interesesFinancieros : 0);
+              const segM = prop.seguroMensual != null ? prop.seguroMensual : (simDesg ? simDesg.seguroMensual : 0);
+              const tnaV = prop.tna != null ? prop.tna : (simDesg ? simDesg.tna : 0);
+              const temV = prop.tem != null ? prop.tem : (simDesg ? simDesg.tem : 0);
+              const teaV = prop.tea != null ? prop.tea : (simDesg ? simDesg.tea : 0);
+              const cftV = prop.cft != null ? prop.cft : (simDesg ? simDesg.cft : 0);
+              return `<strong>Desglose Interno (Admin/Analista):</strong> Gastos Adm.: <strong>${formatMoney(gAdm)}</strong> · Compensatorios: <strong>${formatMoney(intF)}</strong> · Seguro/mes: <strong>${formatMoney(segM)}</strong><br/>TNA: <strong>${fmtP(tnaV)}</strong> · TEM: <strong>${fmtP(temV)}</strong> · TEA: <strong>${fmtP(teaV)}</strong> · CFT: <strong>${fmtP(cftV)}</strong>`;
+            })() +
+          '</div>' +
           '<div style="margin-bottom:4px;"><label class="form-label" style="font-size:.65rem;">Estado de la Propuesta</label>' +
             '<select id="propEstado" class="input-text" style="font-size:.7rem;font-weight:700;">' +
               ['En Evaluación', 'Propuesta Enviada al Comercializador', 'Aceptada por el Socio', 'Rechazada'].map(st => '<option value="' + st + '" ' + (prop.estadoPropuesta === st ? 'selected' : '') + '>' + st + '</option>').join('') +
@@ -539,7 +555,7 @@
           '</div>' +
         '</form>';
       } else {
-        // Vista para comercializador (lectura de contrapropuesta + copiar WhatsApp)
+        // Vista para comercializador (sin desglose de tasas, aranceles, intereses ni seguros)
         if (prop.activa) {
           html += '<div><strong>Línea Ofrecida:</strong> ' + sanitizeHTML(prop.lineaNombre || prop.linea) + '</div>' +
             renderKpiRecuadrosOfertaHtml({
@@ -549,8 +565,7 @@
               cuota: prop.cuotaEstimada,
               total: prop.totalAPagar,
               capital: prop.capitalComputable
-            }) +
-            '<div style="font-size:0.68rem;color:#0369a1;margin-top:2px;"><strong>Costo:</strong> ' + sanitizeHTML(prop.tasaCosto || 'Tasas oficiales vigentes') + '</div>';
+            });
 
           if (tieneRefinanciacion) {
             const r = prop.refinanciacion;
@@ -637,7 +652,7 @@
             '<div style="margin-top:.45rem;padding-top:.4rem;border-top:1px dashed #e2e8f0;">' +
               '<div style="font-size:0.72rem;margin-bottom:4px;">' +
                 '<strong>' + sanitizeHTML(v.lineaNombre || v.linea) + '</strong> ' +
-                '<span style="color:#0369a1;font-size:0.66rem;">• ' + sanitizeHTML(v.tasaCosto || '') + '</span>' +
+                (isAnalistaOAdmin && v.tasaCosto ? ('<span style="color:#0369a1;font-size:0.66rem;">• ' + sanitizeHTML(v.tasaCosto) + '</span>') : '') +
                 (v.modoSimulacion ? (' <span style="font-size:0.62rem;color:#475569;background:#f1f5f9;padding:1px 6px;border-radius:999px;">Modo: ' + (v.modoSimulacion === 'cuota' ? 'Por Cuota' : 'Por Neto') + '</span>') : '') +
               '</div>' +
               renderKpiRecuadrosOfertaHtml({
@@ -1418,7 +1433,13 @@
       if (propMontoEl) propMontoEl.dataset.netoCalculado = String(Math.round(neto));
 
       const tasaEl = document.getElementById('propTasaCostoTexto');
-      if (tasaEl) tasaEl.textContent = obtenerTasaCostoTexto(linea, plazo);
+      if (tasaEl) tasaEl.textContent = obtenerTasaCostoTexto(linea, plazo, sim);
+
+      const desgEl = document.getElementById('propDesgloseFinancieroAdmin');
+      if (desgEl && sim) {
+        const fmtP = (v) => (Number(v || 0) * 100).toFixed(2).replace('.', ',') + '%';
+        desgEl.innerHTML = `<strong>Desglose Interno (Admin/Analista):</strong> Gastos Adm.: <strong>${formatMoney(sim.gastosAdmin)}</strong> · Compensatorios: <strong>${formatMoney(sim.interesesFinancieros)}</strong> · Seguro/mes: <strong>${formatMoney(sim.seguroMensual)}</strong><br/>TNA: <strong>${fmtP(sim.tna)}</strong> · TEM: <strong>${fmtP(sim.tem)}</strong> · TEA: <strong>${fmtP(sim.tea)}</strong> · CFT: <strong>${fmtP(sim.cft)}</strong>`;
+      }
 
       const isMuniOrSide = (linea === 'muni' || linea === 'sidecreer');
       const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
@@ -1457,7 +1478,7 @@
       const cuota = Number((sim.cuota || 0).toFixed(2));
       const totalAPagar = Number((sim.totalAyuda || (cuota * plazo)).toFixed(2));
       const capitalComputable = Number((sim.capital || 0).toFixed(2));
-      const tasaCosto = obtenerTasaCostoTexto(linea, plazo);
+      const tasaCosto = obtenerTasaCostoTexto(linea, plazo, sim);
       const est = document.getElementById('propEstado').value;
       const detalle = sanitizeHTML(document.getElementById('propDetalle').value.trim());
 
@@ -1521,6 +1542,20 @@
         cuotaEstimada: cuota,
         totalAPagar: totalAPagar,
         capitalComputable: capitalComputable,
+        capitalBruto: sim ? sim.capitalBruto : capitalComputable,
+        gastosAdmin: sim ? sim.gastosAdmin : 0,
+        gastosPct: sim ? sim.gastosPct : 0,
+        seguroMensual: sim ? sim.seguroMensual : 0,
+        seguroPct: sim ? sim.seguroPct : 0,
+        interesesFinancieros: sim ? sim.interesesFinancieros : 0,
+        tna: sim ? sim.tna : 0,
+        tem: sim ? sim.tem : 0,
+        tea: sim ? sim.tea : 0,
+        cft: sim ? sim.cft : 0,
+        tipoTasa: 'TASA FIJA',
+        cancelacionAnticipadaSaldo: 'Capital adeudado + intereses devengados a la fecha',
+        cancelacionAnticipadaCapital: 'Capital adeudado + intereses devengados a la fecha',
+        cancelacionAnticipadaCuotas: 'Capital adeudado + intereses devengados a la fecha',
         tasaCosto: tasaCosto,
         estadoPropuesta: est,
         detalle: detalle,
@@ -1692,13 +1727,16 @@
     };
 
     function _armarTextoPropuestaWhatsApp(s, p) {
+      const sess = (typeof getSession === 'function') ? getSession() : null;
+      const rolLow = String((sess && (sess.rol || sess.role)) || '').toLowerCase();
+      const puedeVerTasas = Boolean(rolLow && (rolLow.includes('admin') || rolLow.includes('analista') || rolLow.includes('mutual') || rolLow.includes('supervisor')));
       let texto = `¡Hola ${s.solicitante.nombre}! 👋 Desde Mutual Modelo te informamos que hemos analizado tu legajo crediticio:
 
 📋 *Propuesta Oficial de Ayuda Económica (Versión v${p.version || 1}):*
 • Monto Otorgado: *${formatMoney(p.monto)}*
 • Línea: ${p.lineaNombre || p.linea}
-• Plan de Pago: *${p.cuotas} cuotas fijas de ${formatMoney(p.cuotaEstimada)}*
-• Costo Financiero: ${p.tasaCosto || 'Tasas oficiales vigentes'}`;
+• Plan de Pago: *${p.cuotas} cuotas fijas de ${formatMoney(p.cuotaEstimada)}*` +
+(puedeVerTasas ? `\n• Costo Financiero: ${p.tasaCosto || 'Tasas oficiales vigentes'}` : '');
 
       if (p.esRefinanciacion && p.refinanciacion) {
         const ref = p.refinanciacion;

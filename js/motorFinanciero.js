@@ -70,7 +70,7 @@ const MOTOR_FINANCIERO_EXACTO = {
     const totalPagar = cuotaFinal * plazo;
     const capitalVikingo = neto / this.municipales.factorVikingo;
     const capitalQuad = cuotaFinal * ((1.0 - Math.pow(1.0 + this.municipales.temQuad, -plazo)) / this.municipales.temQuad);
-    return { capitalBruto: capitalVikingo, capitalVikingo, capitalQuad, cuotaPura: cuotaFinal, seguroMensual: 0.0, cuotaFinal, totalPagar, gastosAdmin: capitalVikingo - neto };
+    return { capitalBruto: capitalVikingo, capitalVikingo, capitalQuad, cuotaPura: cuotaFinal, seguroMensual: 0.0, cuotaFinal, totalPagar, gastosAdmin: capitalVikingo - neto, interesesFinancieros: Math.max(0, totalPagar - capitalVikingo) };
   },
   calcularMunicipalesDesdeCuota: function(cuotaObjetivo, plazo) {
     const p = this.municipales[plazo];
@@ -78,7 +78,79 @@ const MOTOR_FINANCIERO_EXACTO = {
     const totalPagar = cuotaObjetivo * plazo;
     const capitalVikingo = neto / this.municipales.factorVikingo;
     const capitalQuad = cuotaObjetivo * ((1.0 - Math.pow(1.0 + this.municipales.temQuad, -plazo)) / this.municipales.temQuad);
-    return { neto, capitalBruto: capitalVikingo, capitalVikingo, capitalQuad, cuotaPura: cuotaObjetivo, seguroMensual: 0.0, cuotaFinal: cuotaObjetivo, totalPagar, gastosAdmin: capitalVikingo - neto };
+    return { neto, capitalBruto: capitalVikingo, capitalVikingo, capitalQuad, cuotaPura: cuotaObjetivo, seguroMensual: 0.0, cuotaFinal: cuotaObjetivo, totalPagar, gastosAdmin: capitalVikingo - neto, interesesFinancieros: Math.max(0, totalPagar - capitalVikingo) };
+  },
+  calcularTIR: function(netoEntregado, cuotaFija, plazo) {
+    const pv = Number(netoEntregado) || 0;
+    const pmtVal = Number(cuotaFija) || 0;
+    const n = Math.max(1, parseInt(plazo, 10) || 1);
+    if (pv <= 0 || pmtVal <= 0 || pmtVal * n <= pv) return 0;
+
+    // Resuelve PV = PMT * (1 - (1 + r)^(-n)) / r con bisección + Newton-Raphson
+    let low = 1e-7;
+    let high = 5.0;
+    const f = (r) => pmtVal * ((1.0 - Math.pow(1.0 + r, -n)) / r) - pv;
+
+    let r = 0.05;
+    for (let i = 0; i < 40; i++) {
+      const val = f(r);
+      if (Math.abs(val) < 1e-10) return r;
+      const eps = 1e-7;
+      const df = (f(r + eps) - val) / eps;
+      if (Math.abs(df) < 1e-12) break;
+      const next = r - val / df;
+      if (!Number.isFinite(next) || next <= 0 || next >= high) break;
+      if (Math.abs(next - r) < 1e-12) return next;
+      r = next;
+    }
+
+    for (let i = 0; i < 100; i++) {
+      const mid = (low + high) / 2.0;
+      const val = f(mid);
+      if (Math.abs(val) < 1e-10 || (high - low) < 1e-12) return mid;
+      if (val > 0) low = mid;
+      else high = mid;
+    }
+    return (low + high) / 2.0;
+  },
+  calcularTasasCompletas: function(lineaKey, plazo, netoEntregado, cuotaFija) {
+    const k = String(lineaKey || 'fedem').toLowerCase();
+    const n = Math.max(1, parseInt(plazo, 10) || 12);
+    let tna = 0, tem = 0, gastosPct = 0, seguroPct = 0, coef = 0, coefTotal = 0, factorVikingo = 0;
+    if (k.includes('muni') || k.includes('quad') || k.includes('vikingo')) {
+      const pm = this.municipales[n] || this.municipales[12];
+      tna = this.municipales.tnaQuad;
+      tem = this.municipales.temQuad;
+      gastosPct = 1.0 - this.municipales.factorVikingo;
+      seguroPct = 0.0;
+      coef = pm.coefCuota || 0;
+      coefTotal = pm.coefTotal || 0;
+      factorVikingo = this.municipales.factorVikingo || 0;
+    } else if (k.includes('sidecreer')) {
+      const p = this.sidecreer[n] || this.sidecreer[12];
+      tna = p.tna;
+      tem = p.tem;
+      gastosPct = p.gastos;
+      seguroPct = p.seguro || 0.0;
+      coef = p.coef || 0;
+    } else {
+      const p = this.fedem[n] || this.fedem[12];
+      tna = p.tna;
+      tem = p.tem;
+      gastosPct = p.gastos;
+      seguroPct = p.seguro || 0.0;
+      coef = p.coef || 0;
+    }
+    const tea = Math.pow(1.0 + tem, 12) - 1.0;
+    const cftPeriodico = this.calcularTIR(netoEntregado, cuotaFija, n);
+    const cftTea = cftPeriodico > 0 ? (Math.pow(1.0 + cftPeriodico, 12) - 1.0) : tea;
+    const cftTna = cftPeriodico > 0 ? (cftPeriodico * 12.0) : tna;
+    return { tna, tem, tea, cft: cftTea, cftTna, cftPeriodico, gastosPct, seguroPct, coef, coefTotal, factorVikingo };
+  },
+  formatearPorcentajeEs: function(tasaDecimal, decimales = 2) {
+    const num = Number(tasaDecimal);
+    if (!Number.isFinite(num)) return '';
+    return (num * 100).toFixed(decimales).replace('.', ',') + '%';
   }
 };
 

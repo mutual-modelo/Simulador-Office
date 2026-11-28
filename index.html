@@ -21,7 +21,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=2"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -5858,7 +5858,7 @@
 
   <div id="toastNotification" class="toast"><span id="toastMsg">✓ Notificación</span></div>
 
-  <script src="js/motorFinanciero.js?v=1"></script>
+  <script src="js/motorFinanciero.js?v=2"></script>
   <script>
     /* ========================================================================
        0. CONEXIÓN API EN VIVO & SEGURIDAD FRONTEND BLINDADA
@@ -6567,7 +6567,7 @@
     }
 
   </script>
-  <script src="js/simuladorCore.js?v=1"></script>
+  <script src="js/simuladorCore.js?v=3"></script>
   <script>
     /* ========================================================================
        2. MODELO DE USUARIOS, SESIÓN Y LOGIN EN SERVIDOR CENTRAL
@@ -7446,7 +7446,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=7', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=42', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=43', check: () => typeof window.initFirmasAmmerView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
@@ -10514,15 +10514,30 @@
       const cuotasNorm = parseInt(prevPrest.cuotas || s.Cantidad_Cuotas || s.cantidadCuotas || s.cuotas || s.Plazo || 12, 10) || 12;
       const cuotaNorm = parsearNumeroTolerante(prevPrest.cuotaEstimada || prevPrest.valorCuota || s.Monto_Cuota || s.montoCuota || s.valorCuota || s.Cuota_Estimada || s.cuotaEstimada || 0, 0);
       const totalNorm = parsearNumeroTolerante(prevPrest.totalADevolver || prevPrest.totalDevolver || s.Total_A_Devolver || s.totalADevolver || s.totalDevolver || (cuotaNorm * cuotasNorm), 0);
+      const simNorm = (montoNorm > 0 && typeof calculateSimulation === 'function')
+        ? calculateSimulation(lineaKeyNorm, cuotasNorm, 'neto', montoNorm)
+        : null;
       s.prestamo = {
         linea: lineaKeyNorm,
         lineaNombre: lineaNomNorm,
         monto: montoNorm,
         cuotas: cuotasNorm,
-        cuotaEstimada: cuotaNorm,
-        totalADevolver: totalNorm,
-        tna: prevPrest.tna || prevPrest.tnaRef || s.tna || s.TNA || '',
-        tipoTasa: prevPrest.tipoTasa || s.tipoTasa || 'TASA FIJA'
+        cuotaEstimada: cuotaNorm || (simNorm ? Number(simNorm.cuota.toFixed(2)) : 0),
+        totalADevolver: totalNorm || (simNorm ? Number(simNorm.totalAyuda.toFixed(2)) : 0),
+        capitalBruto: prevPrest.capitalBruto != null ? prevPrest.capitalBruto : (simNorm ? simNorm.capitalBruto : 0),
+        gastosAdmin: prevPrest.gastosAdmin != null ? prevPrest.gastosAdmin : (simNorm ? simNorm.gastosAdmin : 0),
+        gastosPct: prevPrest.gastosPct != null ? prevPrest.gastosPct : (simNorm ? simNorm.gastosPct : 0),
+        seguroMensual: prevPrest.seguroMensual != null ? prevPrest.seguroMensual : (simNorm ? simNorm.seguroMensual : 0),
+        seguroPct: prevPrest.seguroPct != null ? prevPrest.seguroPct : (simNorm ? simNorm.seguroPct : 0),
+        interesesFinancieros: prevPrest.interesesFinancieros != null ? prevPrest.interesesFinancieros : (simNorm ? simNorm.interesesFinancieros : 0),
+        tna: prevPrest.tna || prevPrest.tnaRef || s.tna || s.TNA || (simNorm ? simNorm.tna : 0),
+        tem: prevPrest.tem != null ? prevPrest.tem : (simNorm ? simNorm.tem : 0),
+        tea: prevPrest.tea != null ? prevPrest.tea : (simNorm ? simNorm.tea : 0),
+        cft: prevPrest.cft != null ? prevPrest.cft : (simNorm ? simNorm.cft : 0),
+        tipoTasa: prevPrest.tipoTasa || s.tipoTasa || 'TASA FIJA',
+        cancelacionAnticipadaSaldo: prevPrest.cancelacionAnticipadaSaldo || 'Capital adeudado + intereses devengados a la fecha',
+        cancelacionAnticipadaCapital: prevPrest.cancelacionAnticipadaCapital || 'Capital adeudado + intereses devengados a la fecha',
+        cancelacionAnticipadaCuotas: prevPrest.cancelacionAnticipadaCuotas || 'Capital adeudado + intereses devengados a la fecha'
       };
 
       const adjuntosNorm = normalizarListaArchivos(s);
@@ -10885,7 +10900,7 @@
 
   </script>
   <script src="js/crmComercializador.js?v=3"></script>
-  <script src="js/fichaExpediente.js?v=8"></script>
+  <script src="js/fichaExpediente.js?v=9"></script>
   <script src="js/crmTableros.js?v=1"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>
   <script>

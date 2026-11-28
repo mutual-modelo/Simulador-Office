@@ -41,12 +41,24 @@
     { group: 'Solicitante', value: 'solicitante.parejaEmail', label: 'Pareja / Cónyuge: Email' },
     { group: 'Solicitante', value: 'solicitante.parejaTelefono', label: 'Pareja / Cónyuge: Teléfono' },
     { group: 'Préstamo', value: 'prestamo.lineaNombre', label: 'Préstamo: Línea de Ayuda' },
-    { group: 'Préstamo', value: 'prestamo.monto', label: 'Préstamo: Monto Neto ($)' },
+    { group: 'Préstamo', value: 'prestamo.capitalBruto', label: 'Préstamo: Importe Solicitado / Capital Bruto ($)' },
+    { group: 'Préstamo', value: 'prestamo.monto', label: 'Préstamo: Monto a Percibir / Neto ($)' },
     { group: 'Préstamo', value: 'prestamo.cuotas', label: 'Préstamo: Cantidad de Cuotas' },
     { group: 'Préstamo', value: 'prestamo.valorCuota', label: 'Préstamo: Valor de Cuota ($)' },
     { group: 'Préstamo', value: 'prestamo.totalDevolver', label: 'Préstamo: Total a Reintegrar ($)' },
+    { group: 'Préstamo', value: 'prestamo.gastosAdmin', label: 'Préstamo: Gastos Administrativos ($)' },
+    { group: 'Préstamo', value: 'prestamo.gastosPct', label: 'Préstamo: Gastos Administrativos (%)' },
+    { group: 'Préstamo', value: 'prestamo.interesesFinancieros', label: 'Préstamo: Intereses Compensatorios ($)' },
+    { group: 'Préstamo', value: 'prestamo.seguroMensual', label: 'Préstamo: Seguro Mensual ($)' },
+    { group: 'Préstamo', value: 'prestamo.seguroPct', label: 'Préstamo: Seguro (%)' },
     { group: 'Préstamo', value: 'prestamo.tna', label: 'Préstamo: TNA (%)' },
+    { group: 'Préstamo', value: 'prestamo.tem', label: 'Préstamo: TEM (%)' },
+    { group: 'Préstamo', value: 'prestamo.tea', label: 'Préstamo: TEA (%)' },
+    { group: 'Préstamo', value: 'prestamo.cft', label: 'Préstamo: CFT (%)' },
     { group: 'Préstamo', value: 'prestamo.tipoTasa', label: 'Préstamo: Tipo de Tasa' },
+    { group: 'Préstamo', value: 'prestamo.cancelacionAnticipadaSaldo', label: 'Préstamo: Cancelación Anticipada - Saldo' },
+    { group: 'Préstamo', value: 'prestamo.cancelacionAnticipadaCapital', label: 'Préstamo: Cancelación Anticipada - Capital e Intereses' },
+    { group: 'Préstamo', value: 'prestamo.cancelacionAnticipadaCuotas', label: 'Préstamo: Cancelación Anticipada - Cuotas Impagas' },
     { group: 'Expediente y Fecha', value: 'expediente.id', label: 'Expediente: N° Definitivo / Provisorio' },
     { group: 'Expediente y Fecha', value: 'fecha.hoy', label: 'Fecha Hoy (DD/MM/AAAA)' },
     { group: 'Expediente y Fecha', value: 'fecha.dia', label: 'Fecha Hoy: Día (DD)' },
@@ -436,7 +448,8 @@
     const dc = Object.assign({}, _parseJsonObjFirmas(e.Datos_Contacto_JSON), _parseJsonObjFirmas(e.datosContacto));
     const dl = Object.assign({}, _parseJsonObjFirmas(e.Datos_Laborales_JSON), _parseJsonObjFirmas(e.datosLaborales));
     const db = _parseJsonObjFirmas(e.datosBancarios);
-    const prop = _parseJsonObjFirmas(e.propuestaOficial || e.ofertaMutual || e.Propuesta_Oficial_JSON);
+    const propMutualAct = (e.propuestaMutual && e.propuestaMutual.activa && Number(e.propuestaMutual.monto) > 0) ? e.propuestaMutual : {};
+    const prop = Object.assign({}, _parseJsonObjFirmas(e.propuestaOficial || e.ofertaMutual || e.Propuesta_Oficial_JSON), propMutualAct);
     const prest = _parseJsonObjFirmas(e.prestamo);
     const dniClean = String(sol.dni || e.dni || e.DNI || e.DNI_Asociado || '').replace(/\D/g, '');
     const cacheMap = state._fichaAsociadoCacheByDni || {};
@@ -450,7 +463,7 @@
     const cuotasVal = _pickFirstNumFirmas(prop.cuotas, prest.cuotas, e.cuotas_pactadas, e.Cantidad_Cuotas, e.cuotas);
     const montoVal = _pickFirstNumFirmas(prop.monto, prop.montoNeto, prest.monto, e.monto_solicitado, e.Monto_Solicitado_Neto, e.monto);
     const cuotaVal = _pickFirstNumFirmas(prop.valorCuota, prop.cuotaEstimada, prop.cuota, prest.valorCuota, prest.cuotaEstimada, prest.valor_cuota, e.valorCuota, e.cuotaEstimada, e.Monto_Cuota, e.Cuota_Estimada);
-    let totalVal = _pickFirstNumFirmas(prop.totalDevolver, prop.totalADevolver, prest.totalDevolver, prest.totalADevolver, prest.total_devolver, e.totalDevolver, e.totalADevolver, e.Total_A_Devolver);
+    let totalVal = _pickFirstNumFirmas(prop.totalDevolver, prop.totalADevolver, prop.totalAPagar, prest.totalDevolver, prest.totalADevolver, prest.total_devolver, e.totalDevolver, e.totalADevolver, e.Total_A_Devolver);
     if (totalVal === undefined && cuotaVal !== undefined && cuotasVal !== undefined) {
       const cNum = Number(String(cuotaVal).replace(/[^\d.-]/g, ''));
       const qNum = Number(cuotasVal);
@@ -458,6 +471,52 @@
         totalVal = Number((cNum * qNum).toFixed(2));
       }
     }
+
+    const _fmtPctCtx = (val) => {
+      if (val == null || val === '') return '';
+      if (typeof val === 'string' && val.includes('%')) return val.trim();
+      const num = Number(val);
+      if (!Number.isFinite(num) || num <= 0) return '';
+      const pct = num <= 5 ? (num * 100) : num;
+      return pct.toFixed(2).replace('.', ',') + '%';
+    };
+
+    const lineaRef = String(_pickFirstStrFirmas(prop.linea, prop.lineaNombre, prest.linea, prest.lineaNombre, e.lineaNombre, e.Linea_Ayuda, e.linea_ayuda, e.linea) || 'fedem').toLowerCase();
+    const lineaKeyCtx = (lineaRef.includes('muni') || lineaRef.includes('quad') || lineaRef.includes('vikingo'))
+      ? 'muni'
+      : (lineaRef.includes('sidecreer') ? 'sidecreer' : 'fedem');
+    const montoNetoCtx = Number(String(montoVal || 0).replace(/[^\d.-]/g, '')) || 0;
+    const cuotasCtx = Math.max(1, parseInt(cuotasVal, 10) || 12);
+
+    let simCtx = null;
+    if (montoNetoCtx > 0 && typeof global.MOTOR_FINANCIERO_EXACTO !== 'undefined') {
+      const m = global.MOTOR_FINANCIERO_EXACTO;
+      let rawSim = null;
+      if (lineaKeyCtx === 'fedem' && m.fedem[cuotasCtx]) rawSim = m.calcularFEDEM(montoNetoCtx, cuotasCtx);
+      else if (lineaKeyCtx === 'sidecreer' && m.sidecreer[cuotasCtx]) rawSim = m.calcularSidecreer(montoNetoCtx, cuotasCtx);
+      else if (lineaKeyCtx === 'muni' && m.municipales[cuotasCtx]) rawSim = m.calcularMunicipales(montoNetoCtx, cuotasCtx);
+      if (rawSim) {
+        const tasasCtx = typeof m.calcularTasasCompletas === 'function'
+          ? m.calcularTasasCompletas(lineaKeyCtx, cuotasCtx, montoNetoCtx, rawSim.cuotaFinal)
+          : {};
+        simCtx = {
+          capitalBruto: Number((rawSim.capitalBruto || 0).toFixed(2)),
+          cuotaFinal: Number((rawSim.cuotaFinal || 0).toFixed(2)),
+          totalPagar: Number((rawSim.totalPagar || 0).toFixed(2)),
+          gastosAdmin: Number((rawSim.gastosAdmin || 0).toFixed(2)),
+          gastosPct: tasasCtx.gastosPct || 0,
+          seguroMensual: Number((rawSim.seguroMensual || 0).toFixed(2)),
+          seguroPct: tasasCtx.seguroPct || 0,
+          interesesFinancieros: Number((rawSim.interesesFinancieros || Math.max(0, rawSim.totalPagar - rawSim.capitalBruto - (rawSim.seguroMensual || 0) * cuotasCtx)).toFixed(2)),
+          tna: tasasCtx.tna || 0,
+          tem: tasasCtx.tem || 0,
+          tea: tasasCtx.tea || 0,
+          cft: tasasCtx.cft || 0
+        };
+      }
+    }
+
+    const cancelTxtDefault = 'Capital adeudado + intereses devengados a la fecha';
 
     const ctx = {
       expediente: { id: expId },
@@ -502,11 +561,23 @@
       prestamo: {
         lineaNombre: _pickFirstStrFirmas(prop.lineaNombre, prest.lineaNombre, e.lineaNombre, e.Linea_Ayuda, e.linea_ayuda, e.linea),
         monto: montoVal,
+        capitalBruto: _pickFirstNumFirmas(prop.capitalBruto, prop.capitalComputable, prest.capitalBruto) || (simCtx ? simCtx.capitalBruto : ''),
         cuotas: cuotasVal,
-        valorCuota: cuotaVal,
-        totalDevolver: totalVal,
-        tna: _pickFirstStrFirmas(prop.tna, prest.tna, prest.tnaRef, e.tna, e.TNA),
+        valorCuota: cuotaVal !== undefined ? cuotaVal : (simCtx ? simCtx.cuotaFinal : ''),
+        totalDevolver: totalVal !== undefined ? totalVal : (simCtx ? simCtx.totalPagar : ''),
+        gastosAdmin: _pickFirstNumFirmas(prop.gastosAdmin, prest.gastosAdmin) || (simCtx ? simCtx.gastosAdmin : ''),
+        gastosPct: _fmtPctCtx(prop.gastosPct || prest.gastosPct || (simCtx ? simCtx.gastosPct : '')),
+        interesesFinancieros: _pickFirstNumFirmas(prop.interesesFinancieros, prest.interesesFinancieros) || (simCtx ? simCtx.interesesFinancieros : ''),
+        seguroMensual: _pickFirstNumFirmas(prop.seguroMensual, prest.seguroMensual) || (simCtx ? simCtx.seguroMensual : ''),
+        seguroPct: _fmtPctCtx(prop.seguroPct || prest.seguroPct || (simCtx ? simCtx.seguroPct : '')),
+        tna: _fmtPctCtx(_pickFirstStrFirmas(prop.tna, prest.tna, prest.tnaRef, e.tna, e.TNA) || (simCtx ? simCtx.tna : '')),
+        tem: _fmtPctCtx(prop.tem || prest.tem || e.tem || (simCtx ? simCtx.tem : '')),
+        tea: _fmtPctCtx(prop.tea || prest.tea || e.tea || (simCtx ? simCtx.tea : '')),
+        cft: _fmtPctCtx(prop.cft || prest.cft || e.cft || (simCtx ? simCtx.cft : '')),
         tipoTasa: _pickFirstStrFirmas(prop.tipoTasa, prest.tipoTasa, e.tipoTasa) || 'TASA FIJA',
+        cancelacionAnticipadaSaldo: prop.cancelacionAnticipadaSaldo || prest.cancelacionAnticipadaSaldo || cancelTxtDefault,
+        cancelacionAnticipadaCapital: prop.cancelacionAnticipadaCapital || prest.cancelacionAnticipadaCapital || cancelTxtDefault,
+        cancelacionAnticipadaCuotas: prop.cancelacionAnticipadaCuotas || prest.cancelacionAnticipadaCuotas || cancelTxtDefault,
       },
       manuales: {},
     };

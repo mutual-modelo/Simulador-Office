@@ -276,6 +276,16 @@ Aguardo su respuesta. Muchas gracias.`;
     function formatMoney(num) { return (isNaN(num) || !isFinite(num)) ? '$ 0,00' : currencyFormatter.format(num); }
     function formatNumberDecimals(num) { return (isNaN(num) || !isFinite(num)) ? '0,00' : currencyFormatter.format(num).replace(/[^0-9,.-]/g, '').trim(); }
 
+    function esAdminOAnalistaSimulador() {
+      try {
+        const sess = (typeof getSession === 'function') ? getSession() : null;
+        const rol = String((sess && (sess.rol || sess.role)) || '').toLowerCase();
+        return Boolean(rol && (rol.includes('admin') || rol.includes('analista') || rol.includes('mutual') || rol.includes('supervisor')));
+      } catch (_) {
+        return false;
+      }
+    }
+
     function calculateSimulation(lineaKey, plazo, modo, montoInput) {
       const plazosValidos = (lineaKey === 'muni' || lineaKey === 'municipales') ? [12, 24] : [6, 12, 18, 24, 36, 48];
       if (!plazosValidos.includes(plazo)) return null;
@@ -289,27 +299,59 @@ Aguardo su respuesta. Muchas gracias.`;
         res = (modo === 'neto') ? MOTOR_FINANCIERO_EXACTO.calcularSidecreer(montoInput, plazo) : MOTOR_FINANCIERO_EXACTO.calcularSidecreerDesdeCuota(montoInput, plazo);
       }
       if (!res) return null;
+      const netoVal = res.neto !== undefined ? res.neto : montoInput;
+      const tasas = (typeof MOTOR_FINANCIERO_EXACTO.calcularTasasCompletas === 'function')
+        ? MOTOR_FINANCIERO_EXACTO.calcularTasasCompletas(lineaKey, plazo, netoVal, res.cuotaFinal)
+        : {};
+      const gastosAdmin = Number((res.gastosAdmin !== undefined ? res.gastosAdmin : Math.max(0, (res.capitalBruto || 0) - netoVal)).toFixed(2));
+      const seguroMensual = Number((res.seguroMensual || 0).toFixed(2));
+      const interesesFinancieros = Number((res.interesesFinancieros !== undefined
+        ? res.interesesFinancieros
+        : Math.max(0, (res.totalPagar || 0) - (res.capitalBruto || 0) - (seguroMensual * plazo))).toFixed(2));
+
+      const cuotaPura = Number((res.cuotaPura || res.cuotaFinal || 0).toFixed(2));
+      const seguroTotal = Number((seguroMensual * plazo).toFixed(2));
+
       return {
         lineaKey, plazo, modo,
-        neto: res.neto !== undefined ? res.neto : montoInput,
+        neto: netoVal,
         cuota: res.cuotaFinal,
+        cuotaPura,
         totalAyuda: res.totalPagar,
         capital: res.capitalBruto,
-        capitalQuad
+        capitalBruto: Number((res.capitalBruto || 0).toFixed(2)),
+        capitalQuad,
+        gastosAdmin,
+        gastosPct: tasas.gastosPct || 0,
+        seguroMensual,
+        seguroTotal,
+        seguroPct: tasas.seguroPct || 0,
+        interesesFinancieros,
+        tna: tasas.tna || 0,
+        tem: tasas.tem || 0,
+        tea: tasas.tea || 0,
+        cft: tasas.cft || 0,
+        cftTna: tasas.cftTna || 0,
+        coef: tasas.coef || 0,
+        coefTotal: tasas.coefTotal || 0,
+        factorVikingo: tasas.factorVikingo || 0,
+        tipoTasa: 'TASA FIJA'
       };
     }
 
-    function obtenerTasaCostoTexto(lineaKey, plazo) {
-      if (lineaKey === 'fedem') {
-        const p = MOTOR_FINANCIERO_EXACTO.fedem && MOTOR_FINANCIERO_EXACTO.fedem[plazo];
-        return p ? ('TEM: ' + (p.tem * 100).toFixed(2) + '% | TNA: ' + (p.tna * 100).toFixed(2) + '%') : 'Tasa Oficial FEDEM';
-      }
-      if (lineaKey === 'sidecreer') {
-        const p = MOTOR_FINANCIERO_EXACTO.sidecreer && MOTOR_FINANCIERO_EXACTO.sidecreer[plazo];
-        return p ? ('TEM: ' + (p.tem * 100).toFixed(2) + '% | TNA: ' + (p.tna * 100).toFixed(2) + '%') : 'Tasa Oficial Sidecreer';
+    function obtenerTasaCostoTexto(lineaKey, plazo, simOpcional) {
+      const s = simOpcional || (typeof MOTOR_FINANCIERO_EXACTO.calcularTasasCompletas === 'function'
+        ? (() => {
+            const simTmp = calculateSimulation(lineaKey, plazo, 'neto', 100000);
+            return simTmp;
+          })()
+        : null);
+      if (s && s.tna > 0) {
+        const fmt = (v) => (Number(v) * 100).toFixed(2).replace('.', ',') + '%';
+        return `TNA: ${fmt(s.tna)} | TEM: ${fmt(s.tem)} | TEA: ${fmt(s.tea)} | CFT: ${fmt(s.cft)}`;
       }
       if (lineaKey === 'muni' || lineaKey === 'municipales') {
-        return 'TEM: 3.30% | TNA: 39.60% (Convenio VIKINGO / QUAD)';
+        return 'TEM: 3,30% | TNA: 39,60% (Convenio VIKINGO / QUAD)';
       }
       return 'Tasas y gastos vigentes Mutual';
     }
@@ -386,18 +428,40 @@ Aguardo su respuesta. Muchas gracias.`;
       const adminDesgloseAcc = document.getElementById('simuladorDesgloseAdminAccordion');
       const adminDesgloseBody = document.getElementById('simuladorDesgloseAdminBody');
       if (adminDesgloseAcc && adminDesgloseBody) {
-        const esAdminSim = (typeof esAdminAuditoria === 'function') && esAdminAuditoria();
-        if (esAdminSim) {
+        const esSoloAdminSim = (typeof esAdminAuditoria === 'function') && esAdminAuditoria();
+        if (esSoloAdminSim) {
           adminDesgloseAcc.style.display = '';
-          const gastosAdmin = Math.max(0, Number(result.capital || 0) - Number(result.neto || 0));
-          const tasaTxt = (typeof obtenerTasaCostoTexto === 'function') ? obtenerTasaCostoTexto(state.linea, state.plazo) : '—';
-          adminDesgloseBody.innerHTML =
-            '<div class="sim-admin-desglose-grid">' +
-              '<div class="sim-admin-desglose-item"><span>Tasa / Costo Ref.</span><strong class="tabular-nums">' + sanitizeHTML(tasaTxt) + '</strong></div>' +
-              '<div class="sim-admin-desglose-item"><span>Capital Computable</span><strong class="tabular-nums">' + formatMoney(result.capital) + '</strong></div>' +
-              '<div class="sim-admin-desglose-item"><span>Gastos Administrativos</span><strong class="tabular-nums">' + formatMoney(gastosAdmin) + '</strong></div>' +
-              '<div class="sim-admin-desglose-item"><span>Total a Devolver</span><strong class="tabular-nums">' + formatMoney(result.totalAyuda) + '</strong></div>' +
+          const fmtPct = (v, dec = 2) => (Number(v || 0) * 100).toFixed(dec).replace('.', ',') + '%';
+          const fmtCoef = (v) => {
+            const n = Number(v || 0);
+            return n > 0 ? n.toFixed(6).replace('.', ',') : '—';
+          };
+          const itemHtml = (lbl, val, sub) =>
+            '<div class="sim-admin-desglose-item">' +
+              '<span class="sim-admin-desglose-lbl">' + sanitizeHTML(lbl) + '</span>' +
+              '<strong class="sim-admin-desglose-val tabular-nums">' + sanitizeHTML(val) + '</strong>' +
+              (sub ? ('<span class="sim-admin-desglose-sub">' + sanitizeHTML(sub) + '</span>') : '') +
             '</div>';
+
+          const coefItems = (state.linea === 'muni')
+            ? (
+                itemHtml('Coeficiente Cuota (VIKINGO)', fmtCoef(result.coef), 'Coef. Total: ' + fmtCoef(result.coefTotal)) +
+                itemHtml('Factor VIKINGO / Capital QUAD', fmtCoef(result.factorVikingo), formatMoney(result.capitalQuad))
+              )
+            : itemHtml('Coeficiente Multiplicador', fmtCoef(result.coef), 'Plazo ' + result.plazo + ' cuotas');
+
+          adminDesgloseBody.innerHTML =
+            itemHtml('TNA (Nominal Anual)', fmtPct(result.tna, 2), 'Tipo: ' + result.tipoTasa) +
+            itemHtml('TEM (Efectiva Mensual)', fmtPct(result.tem, 4), 'Base mensual cálculo') +
+            itemHtml('TEA (Efectiva Anual)', fmtPct(result.tea, 2), 'Capitalización mensual') +
+            itemHtml('CFT (TEA BCRA)', fmtPct(result.cft, 2), 'CFT TNA: ' + fmtPct(result.cftTna, 2)) +
+            coefItems +
+            itemHtml('Capital Solicitado (Bruto)', formatMoney(result.capitalBruto), 'Neto: ' + formatMoney(result.neto)) +
+            itemHtml('Gastos Administrativos', formatMoney(result.gastosAdmin), fmtPct(result.gastosPct, 2) + ' retenido') +
+            itemHtml('Intereses Compensatorios', formatMoney(result.interesesFinancieros), 'Total en ' + result.plazo + ' cuotas') +
+            itemHtml('Seguro de Vida Mensual', formatMoney(result.seguroMensual), fmtPct(result.seguroPct, 2) + '/mes · Total: ' + formatMoney(result.seguroTotal)) +
+            itemHtml('Cuota Pura / Cuota Final', formatMoney(result.cuotaPura), 'Final c/ seguro: ' + formatMoney(result.cuota)) +
+            itemHtml('Total a Reintegrar', formatMoney(result.totalAyuda), result.plazo + ' cuotas fijas');
         } else {
           adminDesgloseAcc.style.display = 'none';
           adminDesgloseAcc.removeAttribute('open');

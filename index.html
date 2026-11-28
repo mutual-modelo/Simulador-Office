@@ -21,7 +21,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css?v=3"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=4"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -1125,32 +1125,24 @@
                   <div class="audit20-hero-title">
                     <span>Auditoría Documental y Crediticia AMMER</span>
                     <span class="audit20-hero-pill">IA + FORENSE · 50/50</span>
+                    <span id="badgeResumenHeaderAuditoria20" class="audit20-hero-status-pill">SIN DATOS</span>
                   </div>
                   <div class="audit20-hero-sub">Validación cruzada en tiempo real: Recibos de Haberes ER, DNI, Domicilio (&le; 60 días), CajaJper y Boletín Oficial.</div>
                 </div>
               </div>
               <div class="audit20-actions">
-                <button type="button" id="btnGuardarFichaAudit20" onclick="guardarValidacionesEnFichaAsociado()" class="audit20-btn audit20-btn--emerald">
-                  <span>💾 Guardar Auditoría en Ficha</span>
+                <button type="button" onclick="limpiarPanelAuditoria()" class="audit20-btn audit20-btn--hero-ghost" title="Limpiar todos los documentos y reiniciar la auditoría actual">
+                  <span>↺ Reiniciar</span>
                 </button>
-                <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--indigo" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
+                <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--hero-ghost" style="display:none;" title="Abrir el legajo histórico completo de este asociado en el Padrón">
+                  <span>🗂️ Ficha Histórica</span>
+                </button>
+                <button type="button" id="btnConsultarDatuarHeaderAudit20" onclick="abrirConsultaDatuarAudit20()" class="audit20-btn audit20-btn--hero-glass" title="Abrir Datuar en Split View autocompletando el DNI del asociado">
                   <span>🔎 Datuar</span>
                 </button>
-                <button type="button" id="btnIrTabConsolidadoHeader" onclick="cambiarTabAuditoria20('integral')" class="audit20-btn audit20-btn--secondary">
-                  <span>🛡️ Resumen Consolidado</span>
-                  <span id="badgeResumenHeaderAuditoria20" style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:800;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">SIN DATOS</span>
+                <button type="button" id="btnGuardarFichaAudit20" onclick="guardarValidacionesEnFichaAsociado()" class="audit20-btn audit20-btn--emerald">
+                  <span>💾 Guardar en Ficha</span>
                 </button>
-                <details class="ui-accordion ui-accordion--inline audit20-hero-more" style="margin:0;">
-                  <summary style="padding:0.42rem 0.78rem;font-size:0.76rem;" title="Acciones secundarias de Auditoría IA">⋮ Más</summary>
-                  <div class="ui-accordion-body" style="display:flex;flex-direction:column;gap:0.45rem;padding:0.6rem;">
-                    <button type="button" id="btnAbrirFichaHistoricaAudit20" onclick="abrirFichaHistoricaAsociado()" class="audit20-btn audit20-btn--secondary" style="display:none;width:100%;justify-content:flex-start;">
-                      <span>🗂️ Abrir Ficha Histórica</span>
-                    </button>
-                    <button type="button" onclick="limpiarPanelAuditoria();this.closest('details').open=false;" class="audit20-btn audit20-btn--secondary" style="width:100%;justify-content:flex-start;">
-                      <span>↺ Reiniciar Auditoría</span>
-                    </button>
-                  </div>
-                </details>
               </div>
             </div>
 
@@ -1158,32 +1150,32 @@
             <div id="audit20TabsNav" role="tablist" aria-label="Módulos de Auditoría IA" class="audit20-tabs-bar">
               <button type="button" role="tab" aria-selected="true" data-audit-tab="recibo" onclick="cambiarTabAuditoria20('recibo')" class="audit20-tab-btn is-active">
                 <span class="audit20-tab-step">1</span>
-                <span>🧾 Recibo de Haberes</span>
+                <span class="audit20-tab-text">🧾 Recibo Haberes</span>
                 <span id="tabBadgeAuditRecibo" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="dni" onclick="cambiarTabAuditoria20('dni')" class="audit20-tab-btn">
                 <span class="audit20-tab-step">2</span>
-                <span>🪪 Validar DNI</span>
+                <span class="audit20-tab-text">🪪 Validar DNI</span>
                 <span id="tabBadgeAuditDni" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="domicilio" onclick="cambiarTabAuditoria20('domicilio')" class="audit20-tab-btn">
                 <span class="audit20-tab-step">3</span>
-                <span>🏠 Domicilio y Policial</span>
+                <span class="audit20-tab-text">🏠 Domicilio</span>
                 <span id="tabBadgeAuditDomicilio" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="cajajper" onclick="cambiarTabAuditoria20('cajajper')" class="audit20-tab-btn">
                 <span class="audit20-tab-step">4</span>
-                <span>🏛️ Expediente CajaJper</span>
+                <span class="audit20-tab-text">🏛️ CajaJper</span>
                 <span id="tabBadgeAuditCajaJper" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="boletin" onclick="cambiarTabAuditoria20('boletin')" class="audit20-tab-btn">
                 <span class="audit20-tab-step">5</span>
-                <span>📰 Boletín Oficial ER</span>
+                <span class="audit20-tab-text">📰 Boletín ER</span>
                 <span id="tabBadgeAuditBoletin" class="audit20-tab-status">—</span>
               </button>
               <button type="button" role="tab" aria-selected="false" data-audit-tab="integral" onclick="cambiarTabAuditoria20('integral')" class="audit20-tab-btn">
                 <span class="audit20-tab-step">6</span>
-                <span>🛡️ Dictamen Final</span>
+                <span class="audit20-tab-text">🛡️ Dictamen Final</span>
                 <span id="tabBadgeAuditIntegral" class="audit20-tab-status">—</span>
               </button>
             </div>
@@ -1523,8 +1515,15 @@
                 </div>
 
                 <div id="resultadoIntegralAudit20">
-                  <div style="padding:1.2rem;border-radius:12px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;color:#64748b;font-size:0.82rem;">
-                    Evaluá la documentación en las pestañas anteriores para visualizar el dictamen consolidado.
+                  <div class="audit20-empty-split" style="min-height:260px;">
+                    <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🛡️</div>
+                    <strong style="color:#0f172a;font-size:.94rem;">Dictamen Final Consolidado pendiente</strong>
+                    <span style="max-width:460px;">Evaluá los pilares documentales en las pestañas anteriores para calcular el puntaje global y generar el dictamen integral.</span>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;margin-top:0.35rem;">
+                      <button type="button" onclick="cambiarTabAuditoria20('recibo')" class="audit20-btn audit20-btn--secondary">🧾 1. Cargar Recibo</button>
+                      <button type="button" onclick="cambiarTabAuditoria20('dni')" class="audit20-btn audit20-btn--secondary">🪪 2. Validar DNI</button>
+                      <button type="button" onclick="cambiarTabAuditoria20('domicilio')" class="audit20-btn audit20-btn--secondary">🏠 3. Domicilio</button>
+                    </div>
                   </div>
                 </div>
               </div>

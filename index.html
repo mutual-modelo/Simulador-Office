@@ -2949,6 +2949,80 @@
         </div>
       </section>
 
+      <!-- VISTA EXCLUSIVA ADMIN Y ANALISTA: HISTORIAL TELEPROM (WHATSAPP) -->
+      <section id="view-historial-teleprom" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Historial Teleprom (WhatsApp)</strong></div>
+
+        <div class="tlp-kpi-strip">
+          <div class="tlp-kpi-card">
+            <div class="tlp-kpi-label">Conversaciones</div>
+            <div class="tlp-kpi-val" id="tlpKpiChats">—</div>
+          </div>
+          <div class="tlp-kpi-card">
+            <div class="tlp-kpi-label">Mensajes Totales</div>
+            <div class="tlp-kpi-val" id="tlpKpiMsgs">—</div>
+          </div>
+          <div class="tlp-kpi-card">
+            <div class="tlp-kpi-label">Período Archivado</div>
+            <div class="tlp-kpi-val" id="tlpKpiRango" style="font-size:0.88rem;">—</div>
+          </div>
+          <div class="tlp-kpi-card">
+            <div class="tlp-kpi-label">Operadores Teleprom</div>
+            <div class="tlp-kpi-val" id="tlpKpiOps">—</div>
+          </div>
+        </div>
+
+        <div id="tlpWaShell" class="tlp-wa-shell">
+          <!-- PANEL IZQUIERDO: CHATS -->
+          <aside class="tlp-wa-sidebar" aria-label="Lista de conversaciones Teleprom">
+            <div class="tlp-wa-sidebar-head">
+              <input type="text" id="tlpSearchInput" class="tlp-search-input" oninput="window.aplicarFiltrosTeleprom && window.aplicarFiltrosTeleprom(true)" placeholder="Buscar teléfono, mensaje, operador o campaña..." aria-label="Buscar en historial Teleprom"/>
+              <div class="tlp-filter-row">
+                <select id="tlpFilterOperator" class="tlp-filter-select" onchange="window.aplicarFiltrosTeleprom && window.aplicarFiltrosTeleprom(true)" aria-label="Filtrar por operador Teleprom">
+                  <option value="">Todos los operadores</option>
+                </select>
+                <select id="tlpFilterCampaign" class="tlp-filter-select" onchange="window.aplicarFiltrosTeleprom && window.aplicarFiltrosTeleprom(true)" aria-label="Filtrar por campaña Teleprom">
+                  <option value="">Todas las campañas</option>
+                </select>
+              </div>
+              <div class="tlp-wa-sidebar-meta">
+                <select id="tlpFilterFlag" class="tlp-filter-select" style="flex:1;" onchange="window.aplicarFiltrosTeleprom && window.aplicarFiltrosTeleprom(true)" aria-label="Filtrar por tipo de conversación">
+                  <option value="">Todas las conversaciones</option>
+                  <option value="in">📩 Con mensajes del asociado</option>
+                  <option value="out_only">📢 Solo salientes / campañas</option>
+                  <option value="err">⚠️ Con mensajes fallidos</option>
+                </select>
+                <span id="tlpFilteredCount">0 chats</span>
+              </div>
+            </div>
+            <div id="tlpChatList" class="tlp-wa-chat-list"></div>
+            <div id="tlpListPagination" class="tlp-list-pag" style="display:none;"></div>
+          </aside>
+
+          <!-- PANEL DERECHO: CONVERSACIÓN -->
+          <div class="tlp-wa-main" aria-label="Conversación seleccionada">
+            <div class="tlp-wa-main-head">
+              <div class="tlp-wa-main-user">
+                <button type="button" class="tlp-mobile-back-btn" onclick="window.volverListaChatsTelepromMobile && window.volverListaChatsTelepromMobile()">← Chats</button>
+                <div id="tlpActiveAvatar" class="tlp-wa-avatar" aria-hidden="true">WA</div>
+                <div>
+                  <div id="tlpActivePhone" style="font-size:0.9rem;font-weight:800;color:#0f172a;">Selecciona una conversación</div>
+                  <div id="tlpActiveSub" style="font-size:0.72rem;color:#64748b;">Archivo histórico de WhatsApp · Cuenta MutualModelo2</div>
+                </div>
+              </div>
+              <div id="tlpActiveActions" class="tlp-wa-actions" style="display:none;">
+                <input type="text" id="tlpChatSearchInput" class="tlp-chat-search" oninput="window.filtrarDentroDelChatTeleprom && window.filtrarDentroDelChatTeleprom()" placeholder="Buscar en este chat..." aria-label="Buscar dentro del chat"/>
+                <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarTelefonoTeleprom && window.copiarTelefonoTeleprom()" title="Copiar número de teléfono">📋 Copiar</button>
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.exportarChatActualTelepromTxt && window.exportarChatActualTelepromTxt()" title="Descargar conversación completa en .txt">📥 Exportar .txt</button>
+              </div>
+            </div>
+            <div id="tlpMessagesBody" class="tlp-wa-messages">
+              <div class="tlp-empty-chat">💬 Selecciona un número de la izquierda para ver todo su historial de mensajes en formato WhatsApp.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- VISTA EXCLUSIVA ADMIN: BACKOFFICE MUTUAL PAY & CRUCE AMMER -->
       <section id="view-mutual-pay" class="app-view">
         <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Mutual Pay Backoffice</strong></div>
@@ -7396,7 +7470,10 @@
         'view-whatsapp-bot': 'view-whatsapp-bot',
         'mutual-pay': 'view-mutual-pay',
         'mutualpay': 'view-mutual-pay',
-        'view-mutual-pay': 'view-mutual-pay'
+        'view-mutual-pay': 'view-mutual-pay',
+        'historial-teleprom': 'view-historial-teleprom',
+        'teleprom': 'view-historial-teleprom',
+        'view-historial-teleprom': 'view-historial-teleprom'
       };
       const targetViewId = mapaVistas[k] || vistaKey;
       cambiarPestana(targetViewId);
@@ -7470,6 +7547,9 @@
         } else if (viewId === 'view-mutual-pay') {
           titleEl.textContent = 'Mutual Pay — Backoffice Admin';
           subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
+        } else if (viewId === 'view-historial-teleprom') {
+          titleEl.textContent = 'Historial Teleprom (WhatsApp)';
+          subEl.textContent = 'Archivo histórico completo de conversaciones WhatsApp · MutualModelo2';
         } else if (viewId === 'view-comercializador') {
           titleEl.textContent = sess.es_titular_organizacion ? 'Gestiones Organización' : 'Mis Gestiones';
           subEl.textContent = 'Seguimiento operativo y alta de solicitudes de ayuda económica';
@@ -7558,6 +7638,19 @@
           }
         }).catch((err) => showToast('⚠️ No se pudo cargar Padrón y Fichas: ' + (err && err.message || 'Error de red')));
       }
+      if (viewId === 'view-historial-teleprom') {
+        const rolTlp = String((sess && sess.rol) || '').trim().toLowerCase();
+        if (rolTlp !== 'admin' && rolTlp !== 'administrador' && rolTlp !== 'analista') {
+          showToast('⛔ Acceso restringido: Historial Teleprom solo está habilitado para rol Admin o Analista.');
+          cambiarPestana('view-simulador');
+          return;
+        }
+        cargarModuloOnDemand('historialTeleprom').then(() => {
+          if (typeof window.initHistorialTelepromView === 'function') {
+            window.initHistorialTelepromView();
+          }
+        }).catch((err) => showToast('⚠️ No se pudo cargar Historial Teleprom: ' + (err && err.message || 'Error de red')));
+      }
     }
 
     const MODULOS_LAZY_AMMER = {
@@ -7565,6 +7658,7 @@
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=8', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=49', check: () => typeof window.initFirmasAmmerView === 'function' },
+      historialTeleprom: { src: 'js/historialTeleprom.js?v=1', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
@@ -7906,6 +8000,9 @@
             html += '<button type="button" id="btnNavAnalisisCarteras" class="sidebar-nav-item" data-view="vistaAnalisisCarteras" data-tooltip="Análisis Carteras" onclick="cambiarPestana(\'vistaAnalisisCarteras\'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras();">' +
               '<span class="sidebar-nav-icon" style="color:#38bdf8;">📂</span>' +
               '<span class="sidebar-nav-label ' + textCls + '">Análisis Carteras</span></button>';
+            html += '<button type="button" id="btnNavHistorialTeleprom" class="sidebar-nav-item" data-view="view-historial-teleprom" data-tooltip="Historial Teleprom" onclick="cambiarPestana(\'view-historial-teleprom\')">' +
+              '<span class="sidebar-nav-icon" style="color:#25d366;">💬</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '">Historial Teleprom</span></button>';
           }
         } else {
           const tabName = session.es_titular_organizacion ? 'Gestiones Org.' : 'Mis Gestiones';

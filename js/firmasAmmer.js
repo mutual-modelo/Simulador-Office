@@ -1835,15 +1835,22 @@
 
   window.onToggleCanalPinGenerador = function () {
     const sel = document.getElementById('selFirmaCanalPin');
+    const inpWa = document.getElementById('inpFirmaTelefonoWa');
+    const inpEm = document.getElementById('inpFirmaEmailPin');
+    const lbl = document.getElementById('lblFirmaStep3Contacto');
     const wrap = document.getElementById('wrapFirmaEmailPin');
     const hint = document.getElementById('txtAyudaCanalPinFirmas');
     const val = String((sel && sel.value) || 'manual').toLowerCase();
-    if (wrap) wrap.style.display = (val === 'email' || val === 'ambos') ? 'flex' : 'none';
+    const isEmail = (val === 'email' || val === 'ambos');
+    if (inpWa) inpWa.style.display = isEmail ? 'none' : '';
+    if (inpEm) inpEm.style.display = isEmail ? '' : 'none';
+    if (lbl) lbl.setAttribute('for', isEmail ? 'inpFirmaEmailPin' : 'inpFirmaTelefonoWa');
+    if (wrap) wrap.style.display = isEmail ? 'flex' : 'none';
     if (hint) {
       if (val === 'whatsapp') {
         hint.textContent = 'Envía automáticamente el link y el PIN 2FA al WhatsApp indicado arriba al generar.';
       } else if (val === 'email') {
-        hint.textContent = 'Envía automáticamente el link y el PIN 2FA al Email indicado al generar.';
+        hint.textContent = 'Envía automáticamente el link y el PIN 2FA al Email indicado arriba al generar.';
       } else {
         hint.textContent = 'Genera el link para copiar junto al código QR para escanear o compartir.';
       }

@@ -361,6 +361,7 @@
 
     function renderTablaMutualPropias(filtered) {
       const tbody = document.getElementById('tablaMutualPropiasBody'); if (!tbody) return;
+      const pageItems = window.paginarYRenderizarBarra_('mutualPropias', filtered, 'paginacionMutualPropiasTabla', () => renderModuloMutualPropias());
       if (!filtered.length) {
         const msgVacio = (getStoredSolicitudes().length === 0)
           ? 'No se registran solicitudes en el período seleccionado. Presione "+ Nueva Solicitud" para iniciar un trámite.'
@@ -369,7 +370,7 @@
         return;
       }
 
-      const rowsHtml = filtered.map(s => {
+      const rowsHtml = pageItems.map(s => {
         const fechaStr = formatearFechaTabla24hs(s.fecha || s.Fecha_Registro);
         const idBadge = renderBadgeIdentificadorExpediente(s);
 
@@ -420,6 +421,7 @@
     }
 
     function filtrarGestionesMutualPropias() {
+      if (typeof window.resetearPaginacionTabla_ === 'function') window.resetearPaginacionTabla_('mutualPropias');
       renderModuloMutualPropias();
     }
 
@@ -504,6 +506,7 @@
 
     function renderTablaMutual(filtered) {
       const tbody = document.getElementById('tablaMutualBody'); if (!tbody) return;
+      const pageItems = window.paginarYRenderizarBarra_('mutual', filtered, 'paginacionMutualTabla', () => renderModuloMutual());
       if (!filtered.length) {
         const msgVacio = (getStoredSolicitudes().length === 0)
           ? 'No se registran solicitudes en el período seleccionado. Presione "+ Nueva Solicitud" para iniciar un trámite.'
@@ -512,7 +515,7 @@
         return;
       }
 
-      const rowsHtml = filtered.map(s => {
+      const rowsHtml = pageItems.map(s => {
         const fechaStr = formatearFechaTabla24hs(s.fecha || s.Fecha_Registro);
         const idBadge = renderBadgeIdentificadorExpediente(s);
 
@@ -557,7 +560,10 @@
       renderHtmlPorLotes(tbody, rowsHtml);
     }
 
-    function filtrarGestionesMutual() { renderModuloMutual(); }
+    function filtrarGestionesMutual() {
+      if (typeof window.resetearPaginacionTabla_ === 'function') window.resetearPaginacionTabla_('mutual');
+      renderModuloMutual();
+    }
 
     function gestionarSolicitudMutual(id) {
       verFichaCompleta(id);

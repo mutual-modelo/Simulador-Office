@@ -2270,6 +2270,7 @@
 
   function setFiltroEstadoBandejaFirmas(estado) {
     state.bandejaEstadoFiltro = estado || 'TODOS';
+    if (typeof window.resetearPaginacionTabla_ === 'function') window.resetearPaginacionTabla_('firmasBandeja');
     renderBandejaFirmas();
   }
 
@@ -2408,10 +2409,13 @@
 
     if (tbody) {
       const filtradas = obtenerSolicitudesFiltradasBandeja_();
+      const pageItems = (typeof window.paginarYRenderizarBarra_ === 'function')
+        ? window.paginarYRenderizarBarra_('firmasBandeja', filtradas, 'paginacionBandejaFirmas', () => renderBandejaFirmas())
+        : filtradas;
       if (filtradas.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" style="padding:2rem;text-align:center;color:#64748b;font-size:0.84rem;">No hay solicitudes que coincidan con el filtro seleccionado.</td></tr>';
       } else {
-        tbody.innerHTML = filtradas.map((r) => {
+        tbody.innerHTML = pageItems.map((r) => {
           const est = String(r.estado || 'PENDIENTE').toUpperCase();
           let bg = '#fef3c7', col = '#92400e', bd = '#fde68a';
           if (est === 'FIRMADO') { bg = '#dcfce7'; col = '#166534'; bd = '#86efac'; }
@@ -2557,10 +2561,13 @@
         const br = r.baja_registro || {};
         return `${r.nombre_solicitante || ''} ${r.dni_solicitante || ''} ${r.expediente_id || ''} ${r.plantilla_nombre || ''} ${r.estado || ''} ${br.eliminado_por_nombre || ''} ${br.eliminado_por_usuario || ''} ${br.motivo || ''}`.toLowerCase().includes(qE);
       });
+      const pageElim = (typeof window.paginarYRenderizarBarra_ === 'function')
+        ? window.paginarYRenderizarBarra_('firmasEliminadas', elimFiltradas, 'paginacionFirmasEliminadas', () => renderBandejaFirmas())
+        : elimFiltradas;
       if (elimFiltradas.length === 0) {
         tbodyElim.innerHTML = '<tr><td colspan="6" style="padding:2rem;text-align:center;color:#64748b;font-size:0.84rem;">No hay fichas eliminadas, canceladas o desestimadas.</td></tr>';
       } else {
-        tbodyElim.innerHTML = elimFiltradas.map((r) => {
+        tbodyElim.innerHTML = pageElim.map((r) => {
           const est = String(r.estado || 'DESESTIMADO').toUpperCase();
           const br = r.baja_registro || {};
           const nomResp = br.eliminado_por_nombre || '-';

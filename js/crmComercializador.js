@@ -237,9 +237,109 @@
       else if (modo === 'calendario') renderCalendarioModulo('comercializador', filtered);
     }
 
+    window.crmPaginacionState = window.crmPaginacionState || {};
+    window._crmPaginarCallbacks = window._crmPaginarCallbacks || {};
+
+    window.resetearPaginacionTabla_ = function (key) {
+      if (!window.crmPaginacionState[key]) {
+        window.crmPaginacionState[key] = { page: 1, pageSize: 10 };
+      } else {
+        window.crmPaginacionState[key].page = 1;
+      }
+    };
+
+    window._crmPaginarCambiar = function (key, newPage, newPageSize) {
+      const st = window.crmPaginacionState[key] || { page: 1, pageSize: 10 };
+      if (newPageSize !== undefined && newPageSize !== null) {
+        const parsedSize = Number(newPageSize);
+        if ([5, 10, 20].includes(parsedSize)) {
+          st.pageSize = parsedSize;
+          st.page = 1;
+        }
+      }
+      if (newPage !== undefined && newPage !== null) {
+        const parsedPage = Number(newPage);
+        if (Number.isFinite(parsedPage) && parsedPage >= 1) {
+          st.page = parsedPage;
+        }
+      }
+      window.crmPaginacionState[key] = st;
+      const cb = window._crmPaginarCallbacks[key];
+      if (typeof cb === 'function') cb();
+    };
+
+    window.paginarYRenderizarBarra_ = function (key, items, containerId, onChangeCb) {
+      const lista = Array.isArray(items) ? items : [];
+      const st = window.crmPaginacionState[key] || { page: 1, pageSize: 10 };
+      if (![5, 10, 20].includes(Number(st.pageSize))) st.pageSize = 10;
+      const total = lista.length;
+      const totalPages = Math.max(1, Math.ceil(total / st.pageSize));
+      st.page = Math.min(Math.max(1, Number(st.page) || 1), totalPages);
+      window.crmPaginacionState[key] = st;
+      if (typeof onChangeCb === 'function') window._crmPaginarCallbacks[key] = onChangeCb;
+
+      const startIdx = (st.page - 1) * st.pageSize;
+      const endIdx = Math.min(startIdx + st.pageSize, total);
+      const slice = lista.slice(startIdx, endIdx);
+
+      const cont = document.getElementById(containerId);
+      if (cont) {
+        if (total === 0) {
+          cont.style.display = 'none';
+          cont.innerHTML = '';
+        } else {
+          cont.style.display = 'flex';
+          const keySafe = String(key).replace(/[^a-zA-Z0-9_-]/g, '');
+          const pages = [];
+          if (totalPages <= 7) {
+            for (let p = 1; p <= totalPages; p++) pages.push(p);
+          } else {
+            pages.push(1);
+            if (st.page > 3) pages.push('...');
+            const pMin = Math.max(2, st.page - 1);
+            const pMax = Math.min(totalPages - 1, st.page + 1);
+            for (let p = pMin; p <= pMax; p++) pages.push(p);
+            if (st.page < totalPages - 2) pages.push('...');
+            pages.push(totalPages);
+          }
+
+          const btnsHtml = pages.map((p) => {
+            if (p === '...') return '<span class="crm-pagination-ellipsis" aria-hidden="true">…</span>';
+            const act = p === st.page;
+            return '<button type="button" class="crm-pagination-btn' + (act ? ' active' : '') + '"' +
+              (act ? ' aria-current="page"' : '') +
+              ' onclick="window._crmPaginarCambiar(\'' + keySafe + '\',' + p + ',null)">' + p + '</button>';
+          }).join('');
+
+          cont.innerHTML =
+            '<div class="crm-pagination-left">' +
+              '<label class="crm-pagination-size-label">' +
+                '<span>Mostrar</span>' +
+                '<select class="crm-pagination-select" aria-label="Resultados por página" onchange="window._crmPaginarCambiar(\'' + keySafe + '\',1,this.value)">' +
+                  '<option value="5"' + (st.pageSize === 5 ? ' selected' : '') + '>5</option>' +
+                  '<option value="10"' + (st.pageSize === 10 ? ' selected' : '') + '>10</option>' +
+                  '<option value="20"' + (st.pageSize === 20 ? ' selected' : '') + '>20</option>' +
+                '</select>' +
+                '<span>por pág.</span>' +
+              '</label>' +
+              '<span class="crm-pagination-info">Mostrando ' + (startIdx + 1) + '–' + endIdx + ' de ' + total + '</span>' +
+            '</div>' +
+            '<div class="crm-pagination-controls" role="navigation" aria-label="Paginación de tabla">' +
+              '<button type="button" class="crm-pagination-btn" ' + (st.page <= 1 ? 'disabled ' : '') +
+                'onclick="window._crmPaginarCambiar(\'' + keySafe + '\',' + (st.page - 1) + ',null)">« Anterior</button>' +
+              btnsHtml +
+              '<button type="button" class="crm-pagination-btn" ' + (st.page >= totalPages ? 'disabled ' : '') +
+                'onclick="window._crmPaginarCambiar(\'' + keySafe + '\',' + (st.page + 1) + ',null)">Siguiente »</button>' +
+            '</div>';
+        }
+      }
+      return slice;
+    };
+
     function renderTablaComercializador(filtered, showAsesorCol) {
       const session = getSession();
       const tbody = document.getElementById('tablaComercializadorBody'); if (!tbody) return;
+      const pageItems = window.paginarYRenderizarBarra_('comercializador', filtered, 'paginacionComercialTabla', () => renderModuloComercializador());
       if (!filtered.length) {
         const msgVacio = (getStoredSolicitudes().length === 0)
           ? 'No se registran solicitudes en el período seleccionado. Presione "+ Nueva Solicitud" para iniciar un trámite.'
@@ -248,7 +348,7 @@
         return;
       }
 
-      const rowsHtml = filtered.map(s => {
+      const rowsHtml = pageItems.map(s => {
         const esMio = (s.usuario_id === session.id || s.comercializador === session.nombre);
         const colAsesorHtml = showAsesorCol ?
           '<td><div style="font-weight:700;color:#0f172a;font-size:0.74rem;">' + sanitizeHTML(s.comercializador || '—') + (esMio ? ' <span style="font-size:0.65rem;color:var(--color-brand-blue);font-weight:700;">(Tú)</span>' : '') + '</div><span class="badge-org-tag" style="display:inline-block;margin-top:2px;">' + sanitizeHTML(s.nombre_organizacion || 'Paraná Centro') + '</span></td>' : '';
@@ -300,7 +400,10 @@
       renderHtmlPorLotes(tbody, rowsHtml);
     }
 
-    function filtrarGestionesComercializador() { renderModuloComercializador(); }
+    function filtrarGestionesComercializador() {
+      window.resetearPaginacionTabla_('comercializador');
+      renderModuloComercializador();
+    }
 
     function esUsuarioRolMutualOAdmin(sessionObj) {
       const s = sessionObj || (typeof getSession === 'function' ? getSession() : null);

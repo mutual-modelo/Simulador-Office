@@ -610,14 +610,26 @@
     if (campo.tipo === 'sello') return '[Sello Oficial PNG]';
     const origen = String(campo.origen_campo || 'manual');
     const now = new Date();
-    if (origen === 'fecha.hoy') return now.toLocaleDateString('es-AR');
-    if (origen === 'fecha.dia') return String(now.getDate()).padStart(2, '0');
-    if (origen === 'fecha.mes') return String(now.getMonth() + 1).padStart(2, '0');
+    const arParts = {};
+    try {
+      new Intl.DateTimeFormat('es-AR', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).formatToParts(now).forEach((p) => { arParts[p.type] = p.value; });
+    } catch (_) {}
+    const diaAr = arParts.day || String(now.getDate()).padStart(2, '0');
+    const mesAr = arParts.month || String(now.getMonth() + 1).padStart(2, '0');
+    const anioAr = arParts.year || String(now.getFullYear());
+    if (origen === 'fecha.hoy') return `${diaAr}/${mesAr}/${anioAr}`;
+    if (origen === 'fecha.dia') return diaAr;
+    if (origen === 'fecha.mes') return mesAr;
     if (origen === 'fecha.mesNombre') {
       const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-      return meses[now.getMonth()] || '';
+      return meses[(parseInt(mesAr, 10) || 1) - 1] || '';
     }
-    if (origen === 'fecha.anio') return String(now.getFullYear());
+    if (origen === 'fecha.anio') return anioAr;
     if (origen === 'manual') return campo.valor_manual || '';
     const partes = origen.split('.');
     let cur = ctx;

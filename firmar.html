@@ -3569,7 +3569,15 @@
         let fechaPretty = data.firmado_en || '-';
         try {
           if (data.firmado_en) {
-            fechaPretty = new Date(data.firmado_en).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + ' hs';
+            fechaPretty = new Date(data.firmado_en).toLocaleString('es-AR', {
+              timeZone: 'America/Argentina/Buenos_Aires',
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            }) + ' hs (AR)';
           }
         } catch (_) {}
         document.getElementById('resFechaFirma').textContent = fechaPretty;
@@ -4638,7 +4646,7 @@
           document.getElementById('docTitulo').textContent = data.plantilla_nombre || 'Documento AMMER';
           document.getElementById('docFirmante').textContent = `${data.nombre_solicitante || '-'} (${data.firmante_etiqueta || 'Titular'})`;
           document.getElementById('docDni').textContent = data.dni_solicitante || '-';
-          document.getElementById('docExpira').textContent = data.expira_en ? new Date(data.expira_en).toLocaleDateString('es-AR') : 'Vigente';
+          document.getElementById('docExpira').textContent = data.expira_en ? new Date(data.expira_en).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Vigente';
 
           if (data.es_paquete && Array.isArray(data.paquete_resumen) && data.paquete_resumen.length > 1) {
             const paqEl = document.getElementById('docPaqueteBanner');

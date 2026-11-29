@@ -2977,6 +2977,9 @@
     const renovarBtn = (est !== 'FIRMADO' && !esSolicitudEnBaja(r))
       ? `<button type="button" class="firmas-btn firmas-btn--sm" onclick="window.renovarEnlaceSolicitudFirma('${escHtml(r.id)}')" style="border-color:#fcd34d;background:#fffbeb;color:#b45309;">🔄 Renovar Enlace</button>`
       : '';
+    const regenerarPdfBtn = ((est === 'FIRMADO' || est === 'PARCIAL') && esAdminOAnalista())
+      ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.regenerarPdfSolicitudFirma('${escHtml(r.id)}')" title="Regenerar PDF firmado con fuentes embebidas, firma normalizada y fechas en hora Argentina">🔧 Regenerar PDF</button>`
+      : '';
     const revocarBtn = !esSolicitudEnBaja(r)
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" style="margin-left:auto;font-weight:800;" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')">🗑️ Cancelar / Desestimar / Borrar</button>`
       : '';
@@ -3108,6 +3111,7 @@
           <a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm">🔍 Validación Pública</a>
           ${verifyTechBtn}
           ${recordarWaBtn}
+          ${regenerarPdfBtn}
           ${renovarBtn}
           ${revocarBtn}
         </div>
@@ -5666,6 +5670,11 @@
     if (btnEditorTab) {
       btnEditorTab.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
     }
+    const btnRepararPdfs = document.getElementById('btnRepararPdfsFirmasBandeja');
+    if (btnRepararPdfs) {
+      btnRepararPdfs.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
+      btnRepararPdfs.onclick = () => repararTodosPdfsFirmasCorruptos();
+    }
     cargarSelloGuardado();
     setupOverlayClickListener();
     setupCanvasFirmaPrueba();
@@ -6677,8 +6686,68 @@
   global.respaldarSolicitudEnDrive = respaldarSolicitudEnDrive;
   global.migrarVideoPruebaVidaDrive = migrarVideoPruebaVidaDrive;
   global.verBitacoraEventosFirma = verBitacoraEventosFirma;
+  async function repararTodosPdfsFirmasCorruptos() {
+    const btn = document.getElementById('btnRepararPdfsFirmasBandeja');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Reparando PDFs...';
+    }
+    try {
+      const res = await apiFetchJson('/api/firmas/solicitudes/reparar-pdfs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ solo_corruptos: true, actualizar_drive: true }),
+      });
+      const reparados = Number(res?.reparados || 0);
+      const omitidos = Number(res?.omitidos || 0);
+      const errores = Array.isArray(res?.errores) ? res.errores.length : Number(res?.errores || 0);
+      notify(
+        `Reparación finalizada — Reparados: ${reparados} · Ya correctos/omitidos: ${omitidos} · Errores: ${errores}`,
+        errores > 0 ? 'warning' : 'success'
+      );
+      await cargarBandejaFirmas();
+    } catch (err) {
+      notify(`Error al reparar PDFs: ${err?.message || err}`, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+    }
+  }
+
+  async function regenerarPdfSolicitudFirma(solId) {
+    if (!solId) return;
+    const btn = document.querySelector('.firmas-ficha-actions button[onclick*="regenerarPdfSolicitudFirma"]');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Regenerando...';
+    }
+    try {
+      await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/regenerar-pdf`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actualizar_drive: true }),
+      });
+      notify('PDF regenerado con fuentes embebidas y fechas AR.', 'success');
+      await abrirFichaSolicitudFirma(solId);
+      cargarBandejaFirmas();
+    } catch (err) {
+      notify(`Error al regenerar PDF: ${err?.message || err}`, 'error');
+    } finally {
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+    }
+  }
+
   global.renovarEnlaceSolicitudFirma = renovarEnlaceSolicitudFirma;
   global.abrirFichaSolicitudFirma = abrirFichaSolicitudFirma;
+  global.repararTodosPdfsFirmasCorruptos = repararTodosPdfsFirmasCorruptos;
+  global.regenerarPdfSolicitudFirma = regenerarPdfSolicitudFirma;
   global.cambiarTabFichaSolicitudModal = cambiarTabFichaSolicitudModal;
   global.zoomFichaPdfModal = zoomFichaPdfModal;
   global.revocarSolicitudFirma = revocarSolicitudFirma;

@@ -100,7 +100,7 @@
       let lastErr = null;
       for (const base of TELEPROM_BASES) {
         try {
-          const resp = await fetch(base + '/index.json', { cache: 'force-cache' });
+          const resp = await fetch(base + '/index.json?v=2', { cache: 'no-cache' });
           if (resp.ok) {
             data = await resp.json();
             state.baseUrl = base;

@@ -1867,19 +1867,21 @@ body {
 .kpi-cards-grid--compact .card-cuota-plazo .kpi-value{font-size:1.1rem;font-weight:800;letter-spacing:-.015em;line-height:1.15}
 
 /* TABLA 3 COLUMNAS */
-.matrix-table{width:100%;border-collapse:collapse;font-size:.775rem}
-.matrix-table th{padding:.55rem .85rem;background:var(--bg-subtle);font-size:.7rem;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border-color);letter-spacing:.03em;font-weight:700}
+.matrix-table{width:100%;border-collapse:collapse;font-size:.96rem}
+.matrix-table th{padding:.68rem 1rem;background:var(--bg-subtle);font-size:.76rem;text-transform:uppercase;color:#334155;border-bottom:1.5px solid var(--border-color);letter-spacing:.04em;font-weight:800}
 .matrix-table th:first-child{text-align:left;width:34%}
 .matrix-table th:nth-child(2){text-align:center;width:32%}
 .matrix-table th:nth-child(3){text-align:right;width:34%}
-.matrix-table td{padding:.55rem .85rem;border-bottom:1px solid #f1f5f9;font-family:var(--font-mono);font-weight:600}
-.matrix-table td:first-child{text-align:left;color:var(--text-main);font-weight:700}
-.matrix-table td:nth-child(2){text-align:center;font-family:var(--font-sans);color:var(--text-main)}
-.matrix-table td:nth-child(3){text-align:right;color:var(--cuota-color);font-weight:700}
-.matrix-table tr.active-matrix-row{background-color:#ecfdf5}
-.matrix-table tr.active-matrix-row td:nth-child(2){color:var(--cuota-color);font-weight:700}
+.matrix-table td{padding:.72rem 1rem;border-bottom:1px solid #f1f5f9;font-family:var(--font-mono);font-size:.98rem;font-weight:800;letter-spacing:-.01em}
+.matrix-table td:first-child{text-align:left;color:var(--text-main);font-weight:800}
+.matrix-table td:nth-child(2){text-align:center;font-family:var(--font-sans);color:var(--text-main);font-weight:800}
+.matrix-table td:nth-child(3){text-align:right;color:var(--cuota-color);font-weight:800;font-size:1.03rem}
+.matrix-table tr.active-matrix-row{background-color:#dcfce7}
+.matrix-table tr.active-matrix-row td{font-weight:800}
+.matrix-table tr.active-matrix-row td:nth-child(2){color:#047857;font-weight:800}
 .matrix-table tr.clickable-row{cursor:pointer;transition:background-color .12s ease}
 .matrix-table tr.clickable-row:hover{background-color:#f1f5f9}
+@media(max-width:480px){.matrix-table th{padding:.55rem .55rem;font-size:.68rem}.matrix-table td{padding:.6rem .55rem;font-size:.84rem}.matrix-table td:nth-child(3){font-size:.88rem}}
 
 /* WHATSAPP CARD & GESTOR DE PLANTILLAS */
 .wa-card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(18,140,126,.08)}

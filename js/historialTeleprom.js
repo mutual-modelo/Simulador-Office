@@ -1,10 +1,11 @@
 (function (global) {
   'use strict';
 
-  const TELEPROM_INDEX_URL = 'data/teleprom/index.json';
+  const TELEPROM_BASES = ['public/data/teleprom', 'data/teleprom'];
   const state = {
     loaded: false,
     loading: false,
+    baseUrl: TELEPROM_BASES[0],
     meta: null,
     chats: [],
     filtered: [],
@@ -77,9 +78,22 @@
       listEl.innerHTML = '<div class="tlp-empty-list">⏳ Cargando historial completo de Teleprom (6.489 conversaciones)...</div>';
     }
     try {
-      const resp = await fetch(TELEPROM_INDEX_URL, { cache: 'force-cache' });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const data = await resp.json();
+      let data = null;
+      let lastErr = null;
+      for (const base of TELEPROM_BASES) {
+        try {
+          const resp = await fetch(base + '/index.json', { cache: 'force-cache' });
+          if (resp.ok) {
+            data = await resp.json();
+            state.baseUrl = base;
+            break;
+          }
+          lastErr = new Error('HTTP ' + resp.status);
+        } catch (errFetch) {
+          lastErr = errFetch;
+        }
+      }
+      if (!data) throw lastErr || new Error('No disponible');
       state.meta = data;
       state.chats = Array.isArray(data.chats) ? data.chats : [];
       state.loaded = true;
@@ -232,7 +246,7 @@
   async function cargarChunk(chIdx) {
     const key = String(chIdx).padStart(2, '0');
     if (state.chunksCache[key]) return state.chunksCache[key];
-    const resp = await fetch('data/teleprom/chunks/' + key + '.json', { cache: 'force-cache' });
+    const resp = await fetch(state.baseUrl + '/chunks/' + key + '.json', { cache: 'force-cache' });
     if (!resp.ok) throw new Error('Chunk HTTP ' + resp.status);
     const data = await resp.json();
     state.chunksCache[key] = data;

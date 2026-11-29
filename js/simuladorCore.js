@@ -1099,7 +1099,7 @@ ${cierreTxt}`;
     function setQuickAmount(amount) {
       state.montoInputRaw = amount; document.getElementById('amountInput').value = integerFormatter.format(amount);
       const sl = document.getElementById('amountSlider');
-      if (sl) sl.value = String(Math.min(2000000, Math.max(50000, amount)));
+      if (sl) sl.value = String(Math.min(20000000, Math.max(50000, amount)));
       document.querySelectorAll('.chip-btn').forEach(btn => {
         const txt = btn.textContent.replace(/[^0-9]/g, '');
         btn.classList.toggle('active', parseInt(txt, 10) === amount);
@@ -1118,7 +1118,7 @@ ${cierreTxt}`;
     function handleAmountInput(val) {
       const num = sanitizarNumeroInput(val); state.montoInputRaw = num;
       const sl = document.getElementById('amountSlider');
-      if (sl && num > 0) sl.value = String(Math.min(2000000, Math.max(50000, num)));
+      if (sl && num > 0) sl.value = String(Math.min(20000000, Math.max(50000, num)));
       document.querySelectorAll('.chip-btn').forEach(btn => {
         const txt = btn.textContent.replace(/[^0-9]/g, '');
         btn.classList.toggle('active', parseInt(txt, 10) === num);

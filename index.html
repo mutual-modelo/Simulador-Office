@@ -336,7 +336,7 @@
                 <span class="currency-prefix">$</span>
                 <input type="text" id="amountInput" class="input-currency" value="100.000" autocomplete="off" inputmode="decimal" oninput="handleAmountInput(this.value)" aria-label="Monto neto a entregar o cuota objetivo"/>
               </div>
-              <input type="range" id="amountSlider" class="sim-amount-slider" min="50000" max="2000000" step="10000" value="100000" aria-label="Deslizador rápido de monto" oninput="setQuickAmount(Number(this.value))"/>
+              <input type="range" id="amountSlider" class="sim-amount-slider" min="50000" max="20000000" step="10000" value="100000" aria-label="Deslizador rápido de monto" oninput="setQuickAmount(Number(this.value))"/>
               <div class="quick-chips">
                 <button type="button" class="chip-btn" onclick="setQuickAmount(50000)">$50.000</button>
                 <button type="button" class="chip-btn active" onclick="setQuickAmount(100000)">$100.000</button>
@@ -6677,7 +6677,7 @@
     }
 
   </script>
-  <script src="js/simuladorCore.js?v=3"></script>
+  <script src="js/simuladorCore.js?v=4"></script>
   <script>
     /* ========================================================================
        2. MODELO DE USUARIOS, SESIÓN Y LOGIN EN SERVIDOR CENTRAL

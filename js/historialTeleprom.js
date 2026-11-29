@@ -44,8 +44,26 @@
     return '';
   }
 
+  function limpiarTextoTeleprom(raw) {
+    let s = String(raw == null ? '' : raw).trim();
+    if (s.startsWith('{') && s.includes('"text"')) {
+      try {
+        const obj = JSON.parse(s);
+        if (obj && typeof obj === 'object' && obj.text != null) {
+          return String(obj.text);
+        }
+      } catch (_) {
+        const m = s.match(/"text"\s*:\s*"((?:[^"\\]|\\.)*)/);
+        if (m && m[1]) {
+          return m[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+        }
+      }
+    }
+    return s;
+  }
+
   function highlightText(txt, q) {
-    const safe = escHtml(txt);
+    const safe = escHtml(limpiarTextoTeleprom(txt));
     if (!q) return safe.replace(/\n/g, '<br>');
     const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     try {
@@ -194,7 +212,7 @@
               '<span class="tlp-wa-chat-phone">' + escHtml(formatPhoneAr(c.p)) + '</span>' +
               '<span class="tlp-wa-chat-time">' + escHtml(c.dt || c.fdt || '') + '</span>' +
             '</div>' +
-            '<div class="tlp-wa-chat-preview">' + dirIcon + ' ' + escHtml(c.pv || '(sin texto)') + '</div>' +
+            '<div class="tlp-wa-chat-preview">' + dirIcon + ' ' + escHtml(limpiarTextoTeleprom(c.pv) || '(sin texto)') + '</div>' +
             '<div class="tlp-wa-chat-tags">' +
               '<span class="tlp-mini-badge">' + c.n + ' msgs</span>' +
               opTag + errTag +

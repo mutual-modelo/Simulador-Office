@@ -715,7 +715,7 @@
     setVis('firmaValidacionesResumen', !soloAnalista, 'flex');
     if (soloAnalista) setVis('firmaSelloInstitucionalWrap', false);
     setVis('accFirmasPruebaPresencial', !soloAnalista);
-    setVis('btnGenerarPreviewPdfFirma', !soloAnalista, 'inline-flex');
+    setVis('btnGenerarPreviewPdfFirma', true, 'inline-flex');
     setVis('btnGenerarDescargarPdfFirma', !soloAnalista, 'inline-flex');
     setVis('firmaFirmantesHeaderAdmin', !soloAnalista, 'flex');
     setVis('firmaCamposSectionHead', !soloAnalista, 'flex');
@@ -2023,7 +2023,12 @@
       state.ultimoPdfPreviewB64 = res.pdfBase64;
       await renderizarPreviewPdfEnPanel(res.pdfBase64);
       const wrap = document.getElementById('firmaPreviewPdfWrap');
-      if (wrap) wrap.style.display = 'block';
+      if (wrap) {
+        wrap.style.display = 'block';
+        try {
+          wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (_) {}
+      }
       notify('Vista previa generada correctamente.', 'success');
     } catch (err) {
       notify('Error al previsualizar PDF: ' + err.message, 'error');

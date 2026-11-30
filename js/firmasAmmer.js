@@ -113,7 +113,11 @@
       campos: [],
       history: [],
       selectedFieldId: null,
-      addModeTipo: null, // 'texto' | 'borrador' | 'firma' | 'sello' | null
+      pdfEdits: [], // [{ id, kind: 'texto'|'imagen'|'rect'|'linea', pagina, x_pct, y_pct, w_pct, h_pct, ... }]
+      selectedEditId: null,
+      pdfUndoStack: [], // [{ pdfBase64, campos, pdfEdits, currentPage }]
+      pdfTextBlocksCache: {},
+      addModeTipo: null, // 'texto' | 'borrador' | 'firma' | 'sello' | 'pan' | 'pdf_texto' | 'pdf_texto_nuevo' | 'pdf_forma' | null
       sourcePdfParts: [], // [{ id, name, base64, pages, pageStart, pageEnd }]
     },
     canvasFirmaPrueba: {
@@ -4234,6 +4238,10 @@
       state.editor.pdfDoc = null;
       state.editor.pdfDirty = true;
       state.editor.archivoNombre = finalNombre;
+      state.editor.pdfEdits = [];
+      state.editor.selectedEditId = null;
+      state.editor.pdfUndoStack = [];
+      state.editor.pdfTextBlocksCache = {};
 
       if (!appendFromPage) {
         if (!keepId) state.editor.plantillaId = null;
@@ -4550,6 +4558,10 @@
       state.editor.campos = Array.isArray(tpl.campos_json) ? JSON.parse(JSON.stringify(tpl.campos_json)) : [];
       state.editor.history = [];
       state.editor.selectedFieldId = state.editor.campos[0] ? state.editor.campos[0].id : null;
+      state.editor.pdfEdits = [];
+      state.editor.selectedEditId = null;
+      state.editor.pdfUndoStack = [];
+      state.editor.pdfTextBlocksCache = {};
       actualizarBotonDeshacerEditor_();
 
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
@@ -4722,10 +4734,23 @@
     return btoa(bin);
   }
 
+  function pushPdfUndoEditor_() {
+    if (!state.editor.pdfBase64) return;
+    if (!Array.isArray(state.editor.pdfUndoStack)) state.editor.pdfUndoStack = [];
+    state.editor.pdfUndoStack.push({
+      pdfBase64: state.editor.pdfBase64,
+      campos: JSON.parse(JSON.stringify(state.editor.campos || [])),
+      pdfEdits: JSON.parse(JSON.stringify(state.editor.pdfEdits || [])),
+      currentPage: state.editor.currentPage || 1,
+    });
+    if (state.editor.pdfUndoStack.length > 8) state.editor.pdfUndoStack.shift();
+  }
+
   async function agregarHojaBlancoEditorPdf() {
     if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
     if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
     try {
+      pushPdfUndoEditor_();
       const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
       const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
       const insertIdx = Math.min(pdfDoc.getPageCount(), Math.max(0, state.editor.currentPage));
@@ -4733,10 +4758,14 @@
       (state.editor.campos || []).forEach((c) => {
         if (Number(c.pagina || 1) > state.editor.currentPage) c.pagina = Number(c.pagina) + 1;
       });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        if (Number(e.pagina || 1) > state.editor.currentPage) e.pagina = Number(e.pagina) + 1;
+      });
       const outBytes = await pdfDoc.save();
       const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
       state.editor.pdfBase64 = newB64;
       state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
       await cargarPdfEnCanvasEditor(newB64, insertIdx + 1);
       renderInspectorCamposEditor();
       notify('Hoja A4 en blanco añadida correctamente.', 'success');
@@ -4752,6 +4781,7 @@
     if (!state.editor.pdfBase64) return notify('Primero cargá un PDF base en el editor.', 'warning');
     if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
     try {
+      pushPdfUndoEditor_();
       const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
       const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
       const srcBuf = await file.arrayBuffer();
@@ -4762,10 +4792,14 @@
       (state.editor.campos || []).forEach((c) => {
         if (Number(c.pagina || 1) > state.editor.currentPage) c.pagina = Number(c.pagina) + copied.length;
       });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        if (Number(e.pagina || 1) > state.editor.currentPage) e.pagina = Number(e.pagina) + copied.length;
+      });
       const outBytes = await pdfDoc.save();
       const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
       state.editor.pdfBase64 = newB64;
       state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
       await cargarPdfEnCanvasEditor(newB64, insertIdx + 1);
       renderInspectorCamposEditor();
       notify(`Se insertaron ${copied.length} hoja(s) desde "${file.name}".`, 'success');
@@ -4777,9 +4811,10 @@
   async function eliminarHojaActualEditorPdf() {
     if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
     if (state.editor.totalPages <= 1) return notify('El PDF debe conservar al menos 1 página.', 'warning');
-    if (!confirm(`¿Eliminar la página ${state.editor.currentPage} de ${state.editor.totalPages}? Los campos mapeados en esta página también se quitarán.`)) return;
+    if (!confirm(`¿Eliminar la página ${state.editor.currentPage} de ${state.editor.totalPages}? Los campos y ediciones en esta página también se quitarán.`)) return;
     if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
     try {
+      pushPdfUndoEditor_();
       const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
       const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
       const delPage = state.editor.currentPage;
@@ -4787,13 +4822,20 @@
       state.editor.campos = (state.editor.campos || [])
         .filter((c) => Number(c.pagina || 1) !== delPage)
         .map((c) => (Number(c.pagina || 1) > delPage ? Object.assign({}, c, { pagina: Number(c.pagina) - 1 }) : c));
+      state.editor.pdfEdits = (state.editor.pdfEdits || [])
+        .filter((e) => Number(e.pagina || 1) !== delPage)
+        .map((e) => (Number(e.pagina || 1) > delPage ? Object.assign({}, e, { pagina: Number(e.pagina) - 1 }) : e));
       if (state.editor.selectedFieldId && !state.editor.campos.some((c) => c.id === state.editor.selectedFieldId)) {
         state.editor.selectedFieldId = null;
+      }
+      if (state.editor.selectedEditId && !state.editor.pdfEdits.some((e) => e.id === state.editor.selectedEditId)) {
+        state.editor.selectedEditId = null;
       }
       const outBytes = await pdfDoc.save();
       const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
       state.editor.pdfBase64 = newB64;
       state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
       const nextPage = Math.min(delPage, pdfDoc.getPageCount());
       await cargarPdfEnCanvasEditor(newB64, nextPage);
       renderInspectorCamposEditor();
@@ -4822,6 +4864,25 @@
     if (btnDer) btnDer.disabled = !hasPdf || tot <= 1 || cur >= tot;
     const btnOrd = document.getElementById('btnOrdenarPaginasEditor');
     if (btnOrd) btnOrd.disabled = !hasPdf || tot <= 1;
+    const btnRot = document.getElementById('btnRotarHojaEditor');
+    if (btnRot) btnRot.disabled = !hasPdf;
+    const btnDup = document.getElementById('btnDuplicarHojaEditor');
+    if (btnDup) btnDup.disabled = !hasPdf;
+
+    const pendingCount = (state.editor.pdfEdits || []).length;
+    const btnAp = document.getElementById('btnAplicarEdicionesPdf');
+    if (btnAp) {
+      btnAp.disabled = !hasPdf || pendingCount === 0;
+      btnAp.textContent = pendingCount > 0 ? `🧱 Aplicar (${pendingCount}) al PDF` : '🧱 Aplicar al PDF';
+    }
+    const btnUndoPdf = document.getElementById('btnDeshacerPdfEditor');
+    if (btnUndoPdf) {
+      const nUndo = (state.editor.pdfUndoStack || []).length;
+      btnUndoPdf.disabled = nUndo === 0;
+      btnUndoPdf.title = nUndo > 0
+        ? `Revertir la última modificación aplicada al PDF (${nUndo} disponible${nUndo === 1 ? '' : 's'})`
+        : 'Revertir la última modificación aplicada al PDF base';
+    }
   }
 
   async function aplicarNuevoOrdenPaginasEditorPdf_(newOrderOldPages, focusOldPage) {
@@ -4836,6 +4897,7 @@
       return false;
     }
     try {
+      pushPdfUndoEditor_();
       const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
       const srcDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
       const outDoc = await PDFLib.PDFDocument.create();
@@ -4852,12 +4914,17 @@
         const oldP = Number(c.pagina || 1);
         if (oldToNew[oldP]) c.pagina = oldToNew[oldP];
       });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        const oldP = Number(e.pagina || 1);
+        if (oldToNew[oldP]) e.pagina = oldToNew[oldP];
+      });
 
       state.editor.pdfBase64 = newB64;
       state.editor._loadedB64 = '';
       state.editor.pdfDoc = null;
       state.editor.pdfDirty = true;
       state.editor.sourcePdfParts = [];
+      state.editor.pdfTextBlocksCache = {};
       renderMultiPdfQueueEditor_();
 
       const nextFocus = oldToNew[Number(focusOldPage || state.editor.currentPage || 1)] || 1;
@@ -5104,6 +5171,555 @@
     notify(`Campo movido a la página ${dest}.`, 'info');
   }
 
+  async function deshacerEdicionPdfBaseEditor() {
+    const stack = state.editor.pdfUndoStack || [];
+    if (stack.length === 0) {
+      notify('No hay cambios previos al PDF para deshacer.', 'info');
+      return;
+    }
+    const snap = stack.pop();
+    if (!snap || !snap.pdfBase64) return;
+    state.editor.pdfBase64 = snap.pdfBase64;
+    state.editor.campos = Array.isArray(snap.campos) ? snap.campos : [];
+    state.editor.pdfEdits = Array.isArray(snap.pdfEdits) ? snap.pdfEdits : [];
+    state.editor.selectedEditId = null;
+    state.editor.pdfDoc = null;
+    state.editor._loadedB64 = '';
+    state.editor.pdfDirty = true;
+    state.editor.sourcePdfParts = [];
+    state.editor.pdfTextBlocksCache = {};
+    renderMultiPdfQueueEditor_();
+    await cargarPdfEnCanvasEditor(snap.pdfBase64, snap.currentPage || 1);
+    renderInspectorCamposEditor();
+    notify('Se revirtió la última modificación del PDF.', 'info');
+  }
+
+  async function rotarHojaActualEditorPdf(deg) {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
+    try {
+      pushPdfUndoEditor_();
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const cur = Math.max(1, Math.min(pdfDoc.getPageCount(), Number(state.editor.currentPage || 1)));
+      const page = pdfDoc.getPage(cur - 1);
+      const curAng = (page.getRotation && page.getRotation().angle) ? Number(page.getRotation().angle) : 0;
+      const nextAng = ((curAng + Number(deg || 90)) % 360 + 360) % 360;
+      page.setRotation(PDFLib.degrees(nextAng));
+      const outBytes = await pdfDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+      state.editor.pdfBase64 = newB64;
+      state.editor.pdfDoc = null;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
+      await cargarPdfEnCanvasEditor(newB64, cur);
+      notify(`Página ${cur} rotada a ${nextAng}°.`, 'success');
+    } catch (e) {
+      notify('No se pudo rotar la hoja: ' + (e.message || e), 'error');
+    }
+  }
+
+  async function duplicarHojaActualEditorPdf() {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
+    try {
+      pushPdfUndoEditor_();
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const cur = Math.max(1, Math.min(pdfDoc.getPageCount(), Number(state.editor.currentPage || 1)));
+      const [copied] = await pdfDoc.copyPages(pdfDoc, [cur - 1]);
+      pdfDoc.insertPage(cur, copied);
+      (state.editor.campos || []).forEach((c) => {
+        if (Number(c.pagina || 1) > cur) c.pagina = Number(c.pagina) + 1;
+      });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        if (Number(e.pagina || 1) > cur) e.pagina = Number(e.pagina) + 1;
+      });
+      const outBytes = await pdfDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+      state.editor.pdfBase64 = newB64;
+      state.editor.pdfDoc = null;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDirty = true;
+      state.editor.sourcePdfParts = [];
+      state.editor.pdfTextBlocksCache = {};
+      renderMultiPdfQueueEditor_();
+      await cargarPdfEnCanvasEditor(newB64, cur + 1);
+      renderInspectorCamposEditor();
+      notify(`Página ${cur} duplicada como página ${cur + 1}.`, 'success');
+    } catch (e) {
+      notify('No se pudo duplicar la hoja: ' + (e.message || e), 'error');
+    }
+  }
+
+  async function extraerBloquesTextoPaginaPdf_(pageNum) {
+    if (!state.editor.pdfDoc || !global.pdfjsLib) return [];
+    const cacheKey = `${String(state.editor._loadedB64 || '').slice(0, 64)}_${String(state.editor._loadedB64 || '').length}_${pageNum}`;
+    if (state.editor.pdfTextBlocksCache && state.editor.pdfTextBlocksCache[cacheKey]) {
+      return state.editor.pdfTextBlocksCache[cacheKey];
+    }
+    try {
+      const page = await state.editor.pdfDoc.getPage(pageNum);
+      const vp = page.getViewport({ scale: 1.0 });
+      const tc = await page.getTextContent();
+      const rawItems = [];
+      (tc.items || []).forEach((it) => {
+        const str = String(it.str || '');
+        if (!str.trim() || !Array.isArray(it.transform)) return;
+        const tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
+        const fontH = Math.max(6, Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 11);
+        const x = tx[4];
+        const yBase = tx[5];
+        const w = Math.max(fontH * 0.5, Number(it.width || 0) || (str.length * fontH * 0.52));
+        rawItems.push({ str, x, yBase, w, fontH });
+      });
+      rawItems.sort((a, b) => (Math.abs(a.yBase - b.yBase) > 4 ? a.yBase - b.yBase : a.x - b.x));
+
+      const blocks = [];
+      rawItems.forEach((it) => {
+        const last = blocks[blocks.length - 1];
+        if (
+          last &&
+          Math.abs(it.yBase - last.yBase) <= Math.max(last.fontH, it.fontH) * 0.48 &&
+          it.x - (last.x + last.w) <= Math.max(last.fontH, it.fontH) * 1.45 &&
+          it.x >= last.x - 4
+        ) {
+          const gap = it.x - (last.x + last.w);
+          const sep = (gap > last.fontH * 0.18 && !last.str.endsWith(' ') && !it.str.startsWith(' ')) ? ' ' : '';
+          last.str += sep + it.str;
+          last.w = Math.max(last.w, (it.x + it.w) - last.x);
+          last.fontH = Math.max(last.fontH, it.fontH);
+        } else {
+          blocks.push({ ...it });
+        }
+      });
+
+      const out = blocks.map((b, idx) => {
+        const yTop = Math.max(0, b.yBase - b.fontH * 0.88);
+        const hBox = b.fontH * 1.18;
+        return {
+          idx,
+          texto: b.str.trim(),
+          font_size: Math.max(6, Math.min(36, Number(b.fontH.toFixed(1)))),
+          x_pct: Math.max(0, Math.min(0.98, Number(((b.x - 2) / vp.width).toFixed(4)))),
+          y_pct: Math.max(0, Math.min(0.98, Number((yTop / vp.height).toFixed(4)))),
+          w_pct: Math.max(0.03, Math.min(0.98, Number(((b.w + 4) / vp.width).toFixed(4)))),
+          h_pct: Math.max(0.016, Math.min(0.5, Number((hBox / vp.height).toFixed(4)))),
+        };
+      });
+      state.editor.pdfTextBlocksCache = state.editor.pdfTextBlocksCache || {};
+      state.editor.pdfTextBlocksCache[cacheKey] = out;
+      return out;
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function normalizarImagenParaPdf_(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
+        img.onload = () => {
+          const maxDim = 1800;
+          let w = img.naturalWidth || img.width || 300;
+          let h = img.naturalHeight || img.height || 150;
+          if (w > maxDim || h > maxDim) {
+            const sc = Math.min(maxDim / w, maxDim / h);
+            w = Math.max(1, Math.round(w * sc));
+            h = Math.max(1, Math.round(h * sc));
+          }
+          const cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const isJpeg = /jpe?g/i.test(file.type || file.name || '');
+          const dataUrl = isJpeg ? cv.toDataURL('image/jpeg', 0.92) : cv.toDataURL('image/png');
+          resolve({ dataUrl, width: w, height: h });
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function onImagenInsertarPdfEditor(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (inputEl) inputEl.value = '';
+    if (!file) return;
+    if (!state.editor.pdfBase64) {
+      notify('Primero cargá o seleccioná un PDF en el editor.', 'warning');
+      return;
+    }
+    try {
+      const norm = await normalizarImagenParaPdf_(file);
+      const canvasEl = document.getElementById('canvasEditorPlantillaPdf');
+      const pageAspect = (canvasEl && canvasEl.width && canvasEl.height) ? (canvasEl.width / canvasEl.height) : (595.28 / 841.89);
+      const imgAspect = norm.width / Math.max(1, norm.height);
+      const wPct = 0.28;
+      const hPct = Math.max(0.05, Math.min(0.45, Number(((wPct / imgAspect) * pageAspect).toFixed(4))));
+      agregarEdicionPdfEnCoords_(0.36, 0.25, 'imagen', {
+        w_pct: wPct,
+        h_pct: hPct,
+        imageDataUrl: norm.dataUrl,
+        imageNombre: file.name || 'imagen.png',
+        opacity: 1,
+      });
+      notify(`Imagen "${file.name}" colocada en la página ${state.editor.currentPage}. Ajustá tamaño/posición y tocá "🧱 Aplicar al PDF".`, 'success');
+    } catch (e) {
+      notify('No se pudo insertar la imagen: ' + (e.message || e), 'error');
+    }
+  }
+
+  function agregarEdicionPdfEnCoords_(xPct, yPct, kind, extras) {
+    if (!Array.isArray(state.editor.pdfEdits)) state.editor.pdfEdits = [];
+    const ex = extras || {};
+    const id = 'ed_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1000);
+    let item;
+    if (kind === 'imagen') {
+      item = {
+        id,
+        kind: 'imagen',
+        pagina: state.editor.currentPage || 1,
+        x_pct: Math.max(0.01, Math.min(0.85, Number((xPct || 0.2).toFixed(4)))),
+        y_pct: Math.max(0.01, Math.min(0.85, Number((yPct || 0.2).toFixed(4)))),
+        w_pct: Number(ex.w_pct || 0.25),
+        h_pct: Number(ex.h_pct || 0.14),
+        imageDataUrl: ex.imageDataUrl || '',
+        imageNombre: ex.imageNombre || 'Imagen',
+        opacity: ex.opacity != null ? Number(ex.opacity) : 1,
+      };
+    } else if (kind === 'rect' || kind === 'linea') {
+      item = {
+        id,
+        kind,
+        pagina: state.editor.currentPage || 1,
+        x_pct: Math.max(0.01, Math.min(0.85, Number((xPct || 0.1).toFixed(4)))),
+        y_pct: Math.max(0.01, Math.min(0.94, Number((yPct || 0.2).toFixed(4)))),
+        w_pct: Number(ex.w_pct || (kind === 'linea' ? 0.32 : 0.24)),
+        h_pct: Number(ex.h_pct || (kind === 'linea' ? 0.016 : 0.04)),
+        fill_color: ex.fill_color || '#ffffff',
+        stroke_color: ex.stroke_color || (kind === 'linea' ? '#0f172a' : '#cbd5e1'),
+        stroke_width: ex.stroke_width != null ? Number(ex.stroke_width) : (kind === 'linea' ? 1.5 : 0),
+        filled: ex.filled !== undefined ? Boolean(ex.filled) : (kind === 'rect'),
+        opacity: ex.opacity != null ? Number(ex.opacity) : 1,
+      };
+    } else {
+      item = {
+        id,
+        kind: 'texto',
+        pagina: state.editor.currentPage || 1,
+        x_pct: Math.max(0.005, Math.min(0.9, Number((xPct || 0.1).toFixed(4)))),
+        y_pct: Math.max(0.005, Math.min(0.95, Number((yPct || 0.1).toFixed(4)))),
+        w_pct: Number(ex.w_pct || 0.28),
+        h_pct: Number(ex.h_pct || 0.032),
+        texto: ex.texto != null ? String(ex.texto) : 'Nuevo texto',
+        texto_original: ex.texto_original || '',
+        font_family: ex.font_family || 'Helvetica',
+        bold: Boolean(ex.bold),
+        italic: Boolean(ex.italic),
+        font_size: Number(ex.font_size || 10.5),
+        color: ex.color || '#0f172a',
+        bg_color: ex.bg_color || '#ffffff',
+        cubrir_fondo: ex.cubrir_fondo !== undefined ? Boolean(ex.cubrir_fondo) : true,
+        align: ex.align || 'left',
+      };
+    }
+
+    if (state.editor.grillaSnap) {
+      item.x_pct = Math.max(0, Math.min(1 - item.w_pct, snapCoord_(item.x_pct)));
+      item.y_pct = Math.max(0, Math.min(1 - item.h_pct, snapCoord_(item.y_pct)));
+    }
+    state.editor.pdfEdits.push(item);
+    state.editor.selectedEditId = id;
+    state.editor.selectedFieldId = null;
+    state.editor.addModeTipo = null;
+    const overlay = document.getElementById('overlayCamposPlantilla');
+    if (overlay) overlay.style.cursor = 'grab';
+    actualizarBotonesModoEditor();
+    sincronizarControlesPaginaEditor_();
+    renderCajasOverlayEditor();
+    renderInspectorCamposEditor();
+
+    if (item.kind === 'texto') {
+      setTimeout(() => {
+        const inp = document.getElementById('editPdfEditTexto');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 30);
+    }
+  }
+
+  function seleccionarEdicionPdfEditor(eid) {
+    const ed = (state.editor.pdfEdits || []).find((x) => x.id === eid);
+    if (!ed) return;
+    state.editor.selectedEditId = eid;
+    state.editor.selectedFieldId = null;
+    if (Number(ed.pagina || 1) !== state.editor.currentPage && state.editor.pdfBase64) {
+      cargarPdfEnCanvasEditor(state.editor.pdfBase64, Number(ed.pagina || 1));
+    } else {
+      renderCajasOverlayEditor();
+    }
+    renderInspectorCamposEditor();
+  }
+
+  function actualizarPropEdicionPdfEditor(prop, val) {
+    const ed = (state.editor.pdfEdits || []).find((x) => x.id === state.editor.selectedEditId);
+    if (!ed) return;
+    ed[prop] = val;
+    renderCajasOverlayEditor();
+    if (prop === 'kind' || prop === 'bold' || prop === 'italic' || prop === 'cubrir_fondo' || prop === 'filled' || prop === 'align') {
+      renderInspectorCamposEditor();
+    } else if (prop === 'texto') {
+      const pill = document.querySelector(`#editorListaCamposResumen [data-edit-pill-id="${CSS.escape(ed.id)}"]`);
+      if (pill) {
+        const preview = String(ed.texto || '').trim().slice(0, 22) || 'Texto';
+        pill.textContent = `📝 P${ed.pagina || 1}: ${preview}`;
+      }
+    }
+  }
+
+  function duplicarEdicionPdfEditor(eid) {
+    const src = (state.editor.pdfEdits || []).find((x) => x.id === (eid || state.editor.selectedEditId));
+    if (!src) return;
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = 'ed_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1000);
+    copy.x_pct = Math.min(0.95 - (copy.w_pct || 0.1), Number(copy.x_pct || 0) + 0.02);
+    copy.y_pct = Math.min(0.95 - (copy.h_pct || 0.03), Number(copy.y_pct || 0) + 0.02);
+    state.editor.pdfEdits.push(copy);
+    state.editor.selectedEditId = copy.id;
+    sincronizarControlesPaginaEditor_();
+    renderCajasOverlayEditor();
+    renderInspectorCamposEditor();
+  }
+
+  function eliminarEdicionPdfEditor(eid) {
+    const targetId = eid || state.editor.selectedEditId;
+    if (!targetId) return;
+    state.editor.pdfEdits = (state.editor.pdfEdits || []).filter((x) => x.id !== targetId);
+    if (state.editor.selectedEditId === targetId) state.editor.selectedEditId = null;
+    sincronizarControlesPaginaEditor_();
+    renderCajasOverlayEditor();
+    renderInspectorCamposEditor();
+  }
+
+  function hexToPdfRgb_(hex) {
+    const clean = String(hex || '#000000').replace('#', '').trim();
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return PDFLib.rgb(0, 0, 0);
+    return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  }
+
+  function sanitizeWinAnsi_(txt) {
+    return String(txt || '')
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/[—–]/g, '-')
+      .replace(/•/g, '*')
+      .replace(/…/g, '...')
+      .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, ' ');
+  }
+
+  async function aplicarEdicionesAlPdfBaseEditor(opts) {
+    const o = opts || {};
+    const edits = Array.isArray(state.editor.pdfEdits) ? state.editor.pdfEdits : [];
+    if (edits.length === 0) {
+      if (!o.silent) notify('No hay ediciones pendientes para aplicar al PDF.', 'info');
+      return true;
+    }
+    if (!state.editor.pdfBase64) {
+      notify('Cargá primero un PDF en el editor.', 'warning');
+      return false;
+    }
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) {
+      notify('Librería PDFLib no disponible.', 'error');
+      return false;
+    }
+
+    try {
+      pushPdfUndoEditor_();
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const SF = PDFLib.StandardFonts;
+      const fontsCache = {};
+      const getFont = async (family, bold, italic) => {
+        const key = `${family || 'Helvetica'}_${bold ? 'B' : ''}${italic ? 'I' : ''}`;
+        if (fontsCache[key]) return fontsCache[key];
+        let sfEnum = SF.Helvetica;
+        if (family === 'TimesRoman') {
+          sfEnum = bold && italic ? SF.TimesRomanBoldItalic : (bold ? SF.TimesRomanBold : (italic ? SF.TimesRomanItalic : SF.TimesRoman));
+        } else if (family === 'Courier') {
+          sfEnum = bold && italic ? SF.CourierBoldOblique : (bold ? SF.CourierBold : (italic ? SF.CourierOblique : SF.Courier));
+        } else {
+          sfEnum = bold && italic ? SF.HelveticaBoldOblique : (bold ? SF.HelveticaBold : (italic ? SF.HelveticaOblique : SF.Helvetica));
+        }
+        fontsCache[key] = await pdfDoc.embedFont(sfEnum);
+        return fontsCache[key];
+      };
+      const imgsCache = {};
+
+      for (const ed of edits) {
+        const pIdx = Math.max(0, Math.min(pdfDoc.getPageCount() - 1, Number(ed.pagina || 1) - 1));
+        const page = pdfDoc.getPage(pIdx);
+        const mb = page.getMediaBox();
+        const bx = Number(mb.x || 0);
+        const by = Number(mb.y || 0);
+        const pw = Number(mb.width || page.getWidth());
+        const ph = Number(mb.height || page.getHeight());
+        const rot = (page.getRotation && page.getRotation().angle) ? (((Number(page.getRotation().angle) % 360) + 360) % 360) : 0;
+
+        // Map top-left viewport percentages to PDF page coordinates (respecting rotation)
+        const xp = Number(ed.x_pct || 0);
+        const yp = Number(ed.y_pct || 0);
+        const wp = Number(ed.w_pct || 0.1);
+        const hp = Number(ed.h_pct || 0.03);
+        let rx, ry, rw, rh;
+        if (rot === 90) {
+          rx = bx + yp * pw;
+          ry = by + xp * ph;
+          rw = hp * pw;
+          rh = wp * ph;
+        } else if (rot === 180) {
+          rx = bx + (1 - xp - wp) * pw;
+          ry = by + yp * ph;
+          rw = wp * pw;
+          rh = hp * ph;
+        } else if (rot === 270) {
+          rx = bx + (1 - yp - hp) * pw;
+          ry = by + (1 - xp - wp) * ph;
+          rw = hp * pw;
+          rh = wp * ph;
+        } else {
+          rx = bx + xp * pw;
+          ry = by + (1 - yp - hp) * ph;
+          rw = wp * pw;
+          rh = hp * ph;
+        }
+
+        if (ed.kind === 'rect') {
+          const optsRect = {
+            x: rx,
+            y: ry,
+            width: Math.max(1, rw),
+            height: Math.max(1, rh),
+            opacity: ed.opacity != null ? Number(ed.opacity) : 1,
+          };
+          if (ed.filled) optsRect.color = hexToPdfRgb_(ed.fill_color || '#ffffff');
+          if (Number(ed.stroke_width || 0) > 0) {
+            optsRect.borderColor = hexToPdfRgb_(ed.stroke_color || '#0f172a');
+            optsRect.borderWidth = Number(ed.stroke_width || 1);
+          }
+          page.drawRectangle(optsRect);
+        } else if (ed.kind === 'linea') {
+          const cy = ry + rh / 2;
+          page.drawLine({
+            start: { x: rx, y: cy },
+            end: { x: rx + rw, y: cy },
+            thickness: Math.max(0.5, Number(ed.stroke_width || 1.5)),
+            color: hexToPdfRgb_(ed.stroke_color || '#0f172a'),
+            opacity: ed.opacity != null ? Number(ed.opacity) : 1,
+          });
+        } else if (ed.kind === 'imagen' && ed.imageDataUrl) {
+          if (!imgsCache[ed.imageDataUrl]) {
+            const imgB64 = ed.imageDataUrl.includes(',') ? ed.imageDataUrl.split(',')[1] : ed.imageDataUrl;
+            const imgBytes = Uint8Array.from(atob(imgB64), (c) => c.charCodeAt(0));
+            const isJpg = /^data:image\/jpe?g/i.test(ed.imageDataUrl);
+            imgsCache[ed.imageDataUrl] = isJpg ? await pdfDoc.embedJpg(imgBytes) : await pdfDoc.embedPng(imgBytes);
+          }
+          page.drawImage(imgsCache[ed.imageDataUrl], {
+            x: rx,
+            y: ry,
+            width: Math.max(4, rw),
+            height: Math.max(4, rh),
+            opacity: ed.opacity != null ? Number(ed.opacity) : 1,
+          });
+        } else if (ed.kind === 'texto') {
+          if (ed.cubrir_fondo !== false) {
+            page.drawRectangle({
+              x: rx,
+              y: ry,
+              width: Math.max(2, rw),
+              height: Math.max(2, rh),
+              color: hexToPdfRgb_(ed.bg_color || '#ffffff'),
+            });
+          }
+          const rawText = sanitizeWinAnsi_(ed.texto || '');
+          if (rawText.trim()) {
+            const font = await getFont(ed.font_family || 'Helvetica', !!ed.bold, !!ed.italic);
+            const fSize = Math.max(5, Math.min(48, Number(ed.font_size || 10.5)));
+            const lineH = fSize * 1.18;
+            const textColor = hexToPdfRgb_(ed.color || '#0f172a');
+            const paras = rawText.split('\n');
+            const lines = [];
+            paras.forEach((p) => {
+              const words = p.split(/\s+/).filter((w) => w.length > 0);
+              if (words.length === 0) {
+                lines.push('');
+                return;
+              }
+              let curLine = '';
+              words.forEach((w) => {
+                const candidate = curLine ? `${curLine} ${w}` : w;
+                if (font.widthOfTextAtSize(candidate, fSize) <= Math.max(20, rw - 2) || !curLine) {
+                  curLine = candidate;
+                } else {
+                  lines.push(curLine);
+                  curLine = w;
+                }
+              });
+              if (curLine) lines.push(curLine);
+            });
+            const topY = ry + rh;
+            lines.forEach((ln, idxL) => {
+              const yDraw = topY - (idxL * lineH) - (fSize * 0.92);
+              if (yDraw < ry - fSize) return;
+              const tw = font.widthOfTextAtSize(ln, fSize);
+              let xDraw = rx + 1;
+              if (ed.align === 'center') xDraw = rx + Math.max(0, (rw - tw) / 2);
+              else if (ed.align === 'right') xDraw = rx + Math.max(0, rw - tw - 1);
+              page.drawText(ln, {
+                x: xDraw,
+                y: yDraw,
+                size: fSize,
+                font,
+                color: textColor,
+                rotate: rot ? PDFLib.degrees(rot) : undefined,
+              });
+            });
+          }
+        }
+      }
+
+      const outBytes = await pdfDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+      state.editor.pdfBase64 = newB64;
+      state.editor.pdfEdits = [];
+      state.editor.selectedEditId = null;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDoc = null;
+      state.editor.pdfDirty = true;
+      state.editor.sourcePdfParts = [];
+      state.editor.pdfTextBlocksCache = {};
+      renderMultiPdfQueueEditor_();
+      await cargarPdfEnCanvasEditor(newB64, state.editor.currentPage || 1);
+      renderInspectorCamposEditor();
+      if (!o.silent) {
+        notify(`Se aplicaron ${edits.length} modificación(es) directamente al PDF. Podés seguir editando o guardar la plantilla.`, 'success');
+      }
+      return true;
+    } catch (e) {
+      notify('Error aplicando ediciones al PDF: ' + (e.message || e), 'error');
+      return false;
+    }
+  }
+
   window.agregarHojaBlancoEditorPdf = agregarHojaBlancoEditorPdf;
   window.insertarHojasDesdePdfEditor = insertarHojasDesdePdfEditor;
   window.eliminarHojaActualEditorPdf = eliminarHojaActualEditorPdf;
@@ -5111,9 +5727,18 @@
   window.moverHojaActualDeltaEditorPdf = moverHojaActualDeltaEditorPdf;
   window.abrirModalOrdenarPaginasEditorPdf = abrirModalOrdenarPaginasEditorPdf;
   window.moverCampoAPaginaEditor = moverCampoAPaginaEditor;
+  window.rotarHojaActualEditorPdf = rotarHojaActualEditorPdf;
+  window.duplicarHojaActualEditorPdf = duplicarHojaActualEditorPdf;
+  window.onImagenInsertarPdfEditor = onImagenInsertarPdfEditor;
+  window.seleccionarEdicionPdfEditor = seleccionarEdicionPdfEditor;
+  window.actualizarPropEdicionPdfEditor = actualizarPropEdicionPdfEditor;
+  window.duplicarEdicionPdfEditor = duplicarEdicionPdfEditor;
+  window.eliminarEdicionPdfEditor = eliminarEdicionPdfEditor;
+  window.aplicarEdicionesAlPdfBaseEditor = aplicarEdicionesAlPdfBaseEditor;
+  window.deshacerEdicionPdfBaseEditor = deshacerEdicionPdfBaseEditor;
 
   function actualizarBotonesModoEditor() {
-    ['texto', 'borrador', 'firma', 'sello', 'pan'].forEach((k) => {
+    ['texto', 'borrador', 'firma', 'sello', 'pan', 'pdf_texto', 'pdf_texto_nuevo', 'pdf_forma'].forEach((k) => {
       const btn = document.getElementById('btnModoCampo_' + k);
       if (!btn) return;
       const activo = state.editor.addModeTipo === k;
@@ -5124,7 +5749,7 @@
     });
   }
 
-  function activarModoClickAgregarCampo(tipo) {
+  async function activarModoClickAgregarCampo(tipo) {
     if (!state.editor.pdfBase64) {
       notify('Primero subí o seleccioná un PDF plantilla arriba para visualizarlo.', 'warning');
       return;
@@ -5137,11 +5762,19 @@
         : (state.editor.addModeTipo ? 'crosshair' : 'grab');
     }
     actualizarBotonesModoEditor();
+    if (state.editor.addModeTipo === 'pdf_texto') {
+      await renderCajasOverlayEditor();
+      notify('Hacé clic sobre cualquier texto detectado en el PDF para editarlo (o en una zona libre para escribir texto nuevo).', 'info');
+      return;
+    }
+    renderCajasOverlayEditor();
     if (state.editor.addModeTipo === 'firma') notify('Hacé clic en el PDF donde querés ubicar la caja de Firma Manuscrita.', 'info');
     else if (state.editor.addModeTipo === 'sello') notify('Hacé clic en el PDF donde querés estampar el Sello Oficial PNG.', 'info');
     else if (state.editor.addModeTipo === 'borrador') notify('Hacé clic sobre el texto precompleto del PDF que querés borrar / dejar vacío.', 'info');
     else if (state.editor.addModeTipo === 'pan') notify('Modo desplazar activo: arrastrá sobre el PDF para moverlo en cualquier dirección.', 'info');
-    else if (state.editor.addModeTipo === 'texto') notify('Hacé clic en el PDF donde querés colocar el nuevo campo.', 'info');
+    else if (state.editor.addModeTipo === 'texto') notify('Hacé clic en el PDF donde querés colocar el nuevo campo dinámico.', 'info');
+    else if (state.editor.addModeTipo === 'pdf_texto_nuevo') notify('Hacé clic en cualquier parte del PDF para insertar texto fijo nuevo.', 'info');
+    else if (state.editor.addModeTipo === 'pdf_forma') notify('Hacé clic en el PDF para agregar un rectángulo, corrector blanco o línea.', 'info');
   }
 
   function agregarCampoEnCoords(xPct, yPct, tipo) {
@@ -5289,6 +5922,12 @@
       const lbl = node.querySelector('.campo-tag-lbl');
       if (lbl) lbl.style.background = st.tagBg;
     });
+    overlay.querySelectorAll('[data-edit-id]').forEach((node) => {
+      const eid = node.getAttribute('data-edit-id');
+      const sel = eid === state.editor.selectedEditId;
+      node.style.outline = sel ? '2px solid #4f46e5' : '1px dashed rgba(99,102,241,0.55)';
+      node.style.zIndex = sel ? '28' : '16';
+    });
     const lista = document.getElementById('editorListaCamposResumen');
     if (lista) {
       lista.querySelectorAll('[data-pill-id]').forEach((btn) => {
@@ -5296,6 +5935,12 @@
         btn.style.borderColor = act ? '#1d4ed8' : '#cbd5e1';
         btn.style.background = act ? '#dbeafe' : '#ffffff';
         btn.style.color = act ? '#1e3a8a' : '#334155';
+      });
+      lista.querySelectorAll('[data-edit-pill-id]').forEach((btn) => {
+        const act = btn.getAttribute('data-edit-pill-id') === state.editor.selectedEditId;
+        btn.style.borderColor = act ? '#4338ca' : '#c7d2fe';
+        btn.style.background = act ? '#e0e7ff' : '#eef2ff';
+        btn.style.color = act ? '#312e81' : '#3730a3';
       });
     }
   }
@@ -5305,15 +5950,192 @@
     if (badge && c) {
       badge.textContent = `X: ${(Number(c.x_pct || 0) * 100).toFixed(1)}% · Y: ${(Number(c.y_pct || 0) * 100).toFixed(1)}% · Ancho: ${(Number(c.w_pct || 0) * 100).toFixed(1)}% · Alto: ${(Number(c.h_pct || 0) * 100).toFixed(1)}%`;
     }
+    const edBadge = document.getElementById('lblEditorEditCoords');
+    if (edBadge && c) {
+      edBadge.textContent = `X: ${(Number(c.x_pct || 0) * 100).toFixed(1)}% · Y: ${(Number(c.y_pct || 0) * 100).toFixed(1)}% · Ancho: ${(Number(c.w_pct || 0) * 100).toFixed(1)}% · Alto: ${(Number(c.h_pct || 0) * 100).toFixed(1)}%`;
+    }
   }
 
-  function renderCajasOverlayEditor() {
+  async function renderCajasOverlayEditor() {
     const overlay = document.getElementById('overlayCamposPlantilla');
     if (!overlay) return;
     overlay.innerHTML = '';
     overlay.classList.toggle('firmas-editor-grid-bg', !!state.editor.grillaSnap);
 
     const frag = document.createDocumentFragment();
+
+    if (state.editor.addModeTipo === 'pdf_texto' && state.editor.pdfDoc) {
+      const textBlocks = await extraerBloquesTextoPaginaPdf_(state.editor.currentPage || 1);
+      if (state.editor.addModeTipo === 'pdf_texto') {
+        textBlocks.forEach((blk) => {
+          const tBox = document.createElement('div');
+          tBox.setAttribute('data-pdf-text-idx', String(blk.idx));
+          tBox.style.position = 'absolute';
+          tBox.style.left = `${blk.x_pct * 100}%`;
+          tBox.style.top = `${blk.y_pct * 100}%`;
+          tBox.style.width = `${blk.w_pct * 100}%`;
+          tBox.style.height = `${blk.h_pct * 100}%`;
+          tBox.style.border = '1px dashed rgba(79,70,229,0.72)';
+          tBox.style.background = 'rgba(99,102,241,0.10)';
+          tBox.style.borderRadius = '2px';
+          tBox.style.cursor = 'pointer';
+          tBox.style.boxSizing = 'border-box';
+          tBox.style.zIndex = '5';
+          tBox.title = `Clic para editar texto: "${blk.texto}"`;
+          tBox.addEventListener('pointerdown', (ev) => {
+            ev.stopPropagation();
+            agregarEdicionPdfEnCoords_(blk.x_pct, blk.y_pct, 'texto', {
+              w_pct: Math.max(0.06, blk.w_pct),
+              h_pct: Math.max(0.02, blk.h_pct),
+              texto: blk.texto,
+              texto_original: blk.texto,
+              font_size: blk.font_size,
+              cubrir_fondo: true,
+              bg_color: '#ffffff',
+            });
+          });
+          frag.appendChild(tBox);
+        });
+      }
+    }
+
+    const zoomScale = 1.25 * Number(state.editor.zoom || 1.0);
+    const editsPag = (state.editor.pdfEdits || []).filter((e) => Number(e.pagina || 1) === state.editor.currentPage);
+    editsPag.forEach((ed) => {
+      const el = document.createElement('div');
+      el.setAttribute('data-edit-id', ed.id);
+      const selected = ed.id === state.editor.selectedEditId;
+      el.style.position = 'absolute';
+      el.style.left = `${(ed.x_pct || 0) * 100}%`;
+      el.style.top = `${(ed.y_pct || 0) * 100}%`;
+      el.style.width = `${(ed.w_pct || 0.2) * 100}%`;
+      el.style.height = `${(ed.h_pct || 0.03) * 100}%`;
+      el.style.outline = selected ? '2px solid #4f46e5' : '1px dashed rgba(99,102,241,0.55)';
+      el.style.borderRadius = '2px';
+      el.style.cursor = 'grab';
+      el.style.boxSizing = 'border-box';
+      el.style.userSelect = 'none';
+      el.style.touchAction = 'none';
+      el.style.zIndex = selected ? '28' : '16';
+
+      if (ed.kind === 'imagen' && ed.imageDataUrl) {
+        el.style.opacity = String(ed.opacity != null ? ed.opacity : 1);
+        const img = document.createElement('img');
+        img.src = ed.imageDataUrl;
+        img.alt = ed.imageNombre || 'Imagen PDF';
+        img.draggable = false;
+        img.style.cssText = 'width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;';
+        el.appendChild(img);
+      } else if (ed.kind === 'rect') {
+        el.style.opacity = String(ed.opacity != null ? ed.opacity : 1);
+        el.style.background = ed.filled ? (ed.fill_color || '#ffffff') : 'transparent';
+        if (Number(ed.stroke_width || 0) > 0) {
+          el.style.border = `${Math.max(1, Number(ed.stroke_width || 1) * zoomScale * 0.8)}px solid ${ed.stroke_color || '#0f172a'}`;
+        }
+      } else if (ed.kind === 'linea') {
+        el.style.opacity = String(ed.opacity != null ? ed.opacity : 1);
+        el.style.display = 'flex';
+        el.style.alignItems = 'center';
+        const lineDiv = document.createElement('div');
+        lineDiv.style.width = '100%';
+        lineDiv.style.height = `${Math.max(1, Number(ed.stroke_width || 1.5) * zoomScale * 0.85)}px`;
+        lineDiv.style.background = ed.stroke_color || '#0f172a';
+        lineDiv.style.pointerEvents = 'none';
+        el.appendChild(lineDiv);
+      } else {
+        el.style.background = ed.cubrir_fondo !== false ? (ed.bg_color || '#ffffff') : 'transparent';
+        el.style.color = ed.color || '#0f172a';
+        el.style.fontFamily = ed.font_family === 'TimesRoman'
+          ? 'Georgia, "Times New Roman", serif'
+          : (ed.font_family === 'Courier' ? '"Courier New", monospace' : 'Arial, Helvetica, sans-serif');
+        el.style.fontWeight = ed.bold ? '700' : '400';
+        el.style.fontStyle = ed.italic ? 'italic' : 'normal';
+        el.style.fontSize = `${Math.max(6, Number(ed.font_size || 10.5) * zoomScale)}px`;
+        el.style.lineHeight = '1.18';
+        el.style.textAlign = ed.align || 'left';
+        el.style.whiteSpace = 'pre-wrap';
+        el.style.wordBreak = 'break-word';
+        el.style.overflow = 'hidden';
+        el.style.padding = '0 1px';
+        el.textContent = ed.texto || '';
+      }
+
+      const edHandle = document.createElement('div');
+      edHandle.setAttribute('data-resize-handle', '1');
+      edHandle.style.cssText = 'position:absolute;right:-5px;bottom:-5px;width:12px;height:12px;background:#4f46e5;border:1.5px solid #ffffff;border-radius:3px;cursor:nwse-resize;touch-action:none;';
+      el.appendChild(edHandle);
+
+      el.addEventListener('pointerdown', (ev) => {
+        if (ev.button && ev.button !== 0) return;
+        ev.stopPropagation();
+
+        const cambioSel = state.editor.selectedEditId !== ed.id || state.editor.selectedFieldId !== null;
+        state.editor.selectedEditId = ed.id;
+        state.editor.selectedFieldId = null;
+        actualizarEstiloSeleccionOverlay();
+        if (cambioSel) renderInspectorCamposEditor();
+
+        const rect = overlay.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const isResize = ev.target === edHandle || (ev.target && ev.target.getAttribute('data-resize-handle') === '1');
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const origXPct = ed.x_pct;
+        const origYPct = ed.y_pct;
+        const origWPct = ed.w_pct;
+        const origHPct = ed.h_pct;
+
+        el.style.cursor = isResize ? 'nwse-resize' : 'grabbing';
+        try { el.setPointerCapture(ev.pointerId); } catch (_e) {}
+
+        let rafId = null;
+        let lastMove = null;
+
+        function aplicarEditFrame() {
+          rafId = null;
+          if (!lastMove) return;
+          const dx = (lastMove.clientX - startX) / rect.width;
+          const dy = (lastMove.clientY - startY) / rect.height;
+          if (isResize) {
+            ed.w_pct = Math.max(0.02, Math.min(1 - ed.x_pct, snapCoord_(origWPct + dx)));
+            ed.h_pct = Math.max(0.012, Math.min(1 - ed.y_pct, snapCoord_(origHPct + dy)));
+            el.style.width = `${ed.w_pct * 100}%`;
+            el.style.height = `${ed.h_pct * 100}%`;
+          } else {
+            ed.x_pct = Math.max(0, Math.min(1 - ed.w_pct, snapCoord_(origXPct + dx)));
+            ed.y_pct = Math.max(0, Math.min(1 - ed.h_pct, snapCoord_(origYPct + dy)));
+            el.style.left = `${ed.x_pct * 100}%`;
+            el.style.top = `${ed.y_pct * 100}%`;
+          }
+          actualizarCoordsBadgeInspector(ed);
+        }
+
+        function onMove(mv) {
+          lastMove = { clientX: mv.clientX, clientY: mv.clientY };
+          if (rafId === null) rafId = window.requestAnimationFrame(aplicarEditFrame);
+        }
+
+        function onUp(upEv) {
+          if (rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            aplicarEditFrame();
+          }
+          el.style.cursor = 'grab';
+          try { if (upEv && el.hasPointerCapture(upEv.pointerId)) el.releasePointerCapture(upEv.pointerId); } catch (_e) {}
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
+          actualizarCoordsBadgeInspector(ed);
+        }
+
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
+      });
+
+      frag.appendChild(el);
+    });
+
     const camposPag = state.editor.campos.filter((c) => Number(c.pagina || 1) === state.editor.currentPage);
     camposPag.forEach((c) => {
       const el = document.createElement('div');
@@ -5371,8 +6193,9 @@
         ev.stopPropagation();
 
         // Actualizar selección SIN destruir el DOM (mantiene el elemento vivo durante el drag a 60fps)
-        const cambioSel = state.editor.selectedFieldId !== c.id;
+        const cambioSel = state.editor.selectedFieldId !== c.id || state.editor.selectedEditId !== null;
         state.editor.selectedFieldId = c.id;
+        state.editor.selectedEditId = null;
         actualizarEstiloSeleccionOverlay();
         if (cambioSel) renderInspectorCamposEditor();
 
@@ -5482,7 +6305,13 @@
         if (!rect.width || !rect.height) return;
         const xPct = (ev.clientX - rect.left) / rect.width;
         const yPct = (ev.clientY - rect.top) / rect.height;
-        agregarCampoEnCoords(xPct, yPct, modo);
+        if (modo === 'pdf_texto' || modo === 'pdf_texto_nuevo') {
+          agregarEdicionPdfEnCoords_(xPct, yPct, 'texto', { cubrir_fondo: modo === 'pdf_texto', texto: 'Nuevo texto' });
+        } else if (modo === 'pdf_forma') {
+          agregarEdicionPdfEnCoords_(xPct, yPct, 'rect', { filled: true, fill_color: '#ffffff', stroke_color: '#0f172a', stroke_width: 1 });
+        } else {
+          agregarCampoEnCoords(xPct, yPct, modo);
+        }
         return;
       }
       if (!scrollWrap) return;
@@ -5546,7 +6375,32 @@
           state.editor.addModeTipo = null;
           overlay.style.cursor = 'grab';
           actualizarBotonesModoEditor();
+          renderCajasOverlayEditor();
           return;
+        }
+        const edSel = (state.editor.pdfEdits || []).find((x) => x.id === state.editor.selectedEditId);
+        if (edSel && Number(edSel.pagina || 1) === state.editor.currentPage) {
+          if (ev.key === 'Delete' || ev.key === 'Backspace') {
+            ev.preventDefault();
+            eliminarEdicionPdfEditor(edSel.id);
+            return;
+          }
+          const isArrowEd = ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
+          if (isArrowEd) {
+            ev.preventDefault();
+            const step = ev.shiftKey ? 0.01 : 0.0025;
+            if (ev.key === 'ArrowLeft') edSel.x_pct = Math.max(0, Number((edSel.x_pct - step).toFixed(4)));
+            else if (ev.key === 'ArrowRight') edSel.x_pct = Math.min(1 - edSel.w_pct, Number((edSel.x_pct + step).toFixed(4)));
+            else if (ev.key === 'ArrowUp') edSel.y_pct = Math.max(0, Number((edSel.y_pct - step).toFixed(4)));
+            else if (ev.key === 'ArrowDown') edSel.y_pct = Math.min(1 - edSel.h_pct, Number((edSel.y_pct + step).toFixed(4)));
+            const edBox = overlay.querySelector(`[data-edit-id="${CSS.escape(edSel.id)}"]`);
+            if (edBox) {
+              edBox.style.left = `${edSel.x_pct * 100}%`;
+              edBox.style.top = `${edSel.y_pct * 100}%`;
+            }
+            actualizarCoordsBadgeInspector(edSel);
+            return;
+          }
         }
         const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
         if (!c || Number(c.pagina || 1) !== state.editor.currentPage) return;
@@ -5584,34 +6438,167 @@
   function renderInspectorCamposEditor() {
     const cont = document.getElementById('editorInspectorCampoContainer');
     const lista = document.getElementById('editorListaCamposResumen');
+    const edSel = (state.editor.pdfEdits || []).find((x) => x.id === state.editor.selectedEditId) || null;
     const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId) || null;
 
     if (lista) {
       const qCampo = String((document.getElementById('inpBuscarCampoEditor') || {}).value || '').trim().toLowerCase();
-      if (state.editor.campos.length === 0) {
-        lista.innerHTML = '<span style="font-size:0.76rem;color:#64748b;">Sin campos marcados aún.</span>';
+      const editsAll = Array.isArray(state.editor.pdfEdits) ? state.editor.pdfEdits : [];
+      const editsFilt = qCampo
+        ? editsAll.filter((e) => `p${e.pagina || 1} pag ${e.pagina || 1} ${e.texto || ''} ${e.imageNombre || ''} ${e.kind || ''}`.toLowerCase().includes(qCampo))
+        : editsAll;
+      const editPillsHtml = editsFilt.map((e) => {
+        const act = e.id === state.editor.selectedEditId;
+        const ico = e.kind === 'imagen' ? '🖼️ ' : (e.kind === 'rect' ? '▭ ' : (e.kind === 'linea' ? '➖ ' : '📝 '));
+        const lblTxt = e.kind === 'imagen'
+          ? (e.imageNombre || 'Imagen').slice(0, 18)
+          : (e.kind === 'rect' ? 'Rectángulo' : (e.kind === 'linea' ? 'Línea' : (String(e.texto || '').trim().slice(0, 18) || 'Texto')));
+        return `<button type="button" data-edit-pill-id="${escHtml(e.id)}" class="firmas-btn firmas-btn--xs" style="border-color:${act ? '#4338ca' : '#c7d2fe'};background:${act ? '#e0e7ff' : '#eef2ff'};color:${act ? '#312e81' : '#3730a3'};" onclick="window.seleccionarEdicionPdfEditor('${escHtml(e.id)}')">${ico}P${e.pagina || 1}: ${escHtml(lblTxt)}</button>`;
+      }).join(' ');
+
+      const filtrados = qCampo
+        ? state.editor.campos.filter((item) => {
+            const hay = `p${item.pagina || 1} pag ${item.pagina || 1} ${item.etiqueta || ''} ${item.id || ''} ${item.origen_campo || ''}`.toLowerCase();
+            return hay.includes(qCampo);
+          })
+        : state.editor.campos;
+      const fieldPillsHtml = filtrados.map((item) => {
+        const act = item.id === state.editor.selectedFieldId;
+        const ico = (item.tipo === 'borrador' || item.origen_campo === 'campo_vacio')
+          ? '🧹 '
+          : (item.tipo === 'firma' ? '✍️ ' : (item.tipo === 'sello' ? '🏛️ ' : ''));
+        return `<button type="button" data-pill-id="${escHtml(item.id)}" class="firmas-btn firmas-btn--xs ${act ? 'firmas-btn-primary' : ''}" onclick="window.seleccionarCampoEditor('${escHtml(item.id)}')">${ico}P${item.pagina || 1}: ${escHtml(item.etiqueta || item.id)}</button>`;
+      }).join(' ');
+
+      if (state.editor.campos.length === 0 && editsAll.length === 0) {
+        lista.innerHTML = '<span style="font-size:0.76rem;color:#64748b;">Sin campos ni ediciones aún.</span>';
+      } else if (!editPillsHtml && !fieldPillsHtml) {
+        lista.innerHTML = `<span style="font-size:0.76rem;color:#64748b;">Sin coincidencias para "${escHtml(qCampo)}".</span>`;
       } else {
-        const filtrados = qCampo
-          ? state.editor.campos.filter((item) => {
-              const hay = `p${item.pagina || 1} pag ${item.pagina || 1} ${item.etiqueta || ''} ${item.id || ''} ${item.origen_campo || ''}`.toLowerCase();
-              return hay.includes(qCampo);
-            })
-          : state.editor.campos;
-        lista.innerHTML = filtrados.length === 0
-          ? `<span style="font-size:0.76rem;color:#64748b;">Sin coincidencias para "${escHtml(qCampo)}".</span>`
-          : filtrados.map((item) => {
-            const act = item.id === state.editor.selectedFieldId;
-            const ico = (item.tipo === 'borrador' || item.origen_campo === 'campo_vacio')
-              ? '🧹 '
-              : (item.tipo === 'firma' ? '✍️ ' : (item.tipo === 'sello' ? '🏛️ ' : ''));
-            return `<button type="button" data-pill-id="${escHtml(item.id)}" class="firmas-btn firmas-btn--xs ${act ? 'firmas-btn-primary' : ''}" onclick="window.seleccionarCampoEditor('${escHtml(item.id)}')">${ico}P${item.pagina || 1}: ${escHtml(item.etiqueta || item.id)}</button>`;
-          }).join(' ');
+        lista.innerHTML = [editPillsHtml, fieldPillsHtml].filter(Boolean).join(' ');
       }
     }
 
     if (!cont) return;
+    if (edSel) {
+      const kindLbl = edSel.kind === 'imagen'
+        ? '🖼️ Imagen en PDF'
+        : (edSel.kind === 'rect' ? '▭ Rectángulo / Corrector' : (edSel.kind === 'linea' ? '➖ Línea en PDF' : '📝 Edición de Texto en PDF'));
+      let bodyEditHtml = '';
+      if (edSel.kind === 'texto') {
+        bodyEditHtml = `
+          ${edSel.texto_original ? `<div style="font-size:0.72rem;color:#475569;background:#f8fafc;padding:0.4rem 0.6rem;border-radius:8px;border:1px solid #e2e8f0;">Original: <em>"${escHtml(edSel.texto_original)}"</em></div>` : ''}
+          <div>
+            <label for="editPdfEditTexto" class="firmas-label" style="margin-bottom:4px;">Texto a escribir en el PDF</label>
+            <textarea id="editPdfEditTexto" class="firmas-textarea" rows="3" oninput="window.actualizarPropEdicionPdfEditor('texto', this.value)" style="font-size:0.82rem;">${escHtml(edSel.texto || '')}</textarea>
+          </div>
+          <div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.5rem;">
+            <div>
+              <label for="editPdfEditFont" class="firmas-label" style="margin-bottom:4px;">Tipografía</label>
+              <select id="editPdfEditFont" class="firmas-select firmas-select--sm" onchange="window.actualizarPropEdicionPdfEditor('font_family', this.value)">
+                <option value="Helvetica" ${edSel.font_family === 'Helvetica' ? 'selected' : ''}>Helvetica / Arial</option>
+                <option value="TimesRoman" ${edSel.font_family === 'TimesRoman' ? 'selected' : ''}>Times New Roman</option>
+                <option value="Courier" ${edSel.font_family === 'Courier' ? 'selected' : ''}>Courier Monospace</option>
+              </select>
+            </div>
+            <div>
+              <label for="editPdfEditSize" class="firmas-label" style="margin-bottom:4px;">Tamaño (pt)</label>
+              <input type="number" id="editPdfEditSize" class="firmas-input firmas-input--sm" min="5" max="48" step="0.5" value="${Number(edSel.font_size || 10.5)}" oninput="window.actualizarPropEdicionPdfEditor('font_size', parseFloat(this.value) || 10.5)"/>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.bold ? 'firmas-btn-navy' : ''}" onclick="window.actualizarPropEdicionPdfEditor('bold', ${!edSel.bold})" title="Negrita"><strong>B</strong></button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.italic ? 'firmas-btn-navy' : ''}" onclick="window.actualizarPropEdicionPdfEditor('italic', ${!edSel.italic})" title="Cursiva"><em>I</em></button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${(!edSel.align || edSel.align === 'left') ? 'firmas-btn-soft-blue' : ''}" onclick="window.actualizarPropEdicionPdfEditor('align', 'left')" title="Alinear a la izquierda">◧ Izq</button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.align === 'center' ? 'firmas-btn-soft-blue' : ''}" onclick="window.actualizarPropEdicionPdfEditor('align', 'center')" title="Centrar texto">◫ Centro</button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.align === 'right' ? 'firmas-btn-soft-blue' : ''}" onclick="window.actualizarPropEdicionPdfEditor('align', 'right')" title="Alinear a la derecha">◨ Der</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;align-items:center;">
+            <div>
+              <label for="editPdfEditColor" class="firmas-label" style="margin-bottom:4px;">Color texto</label>
+              <input type="color" id="editPdfEditColor" value="${escHtml(edSel.color || '#0f172a')}" oninput="window.actualizarPropEdicionPdfEditor('color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+            </div>
+            <div>
+              <label class="firmas-check-pill firmas-check-pill--compact" style="margin-top:16px;justify-content:center;">
+                <input type="checkbox" ${edSel.cubrir_fondo !== false ? 'checked' : ''} onchange="window.actualizarPropEdicionPdfEditor('cubrir_fondo', this.checked)"/>
+                <span>⬜ Tapar fondo</span>
+              </label>
+            </div>
+          </div>
+          ${edSel.cubrir_fondo !== false ? `
+            <div>
+              <label for="editPdfEditBgColor" class="firmas-label" style="margin-bottom:4px;">Color de fondo / corrector</label>
+              <input type="color" id="editPdfEditBgColor" value="${escHtml(edSel.bg_color || '#ffffff')}" oninput="window.actualizarPropEdicionPdfEditor('bg_color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+            </div>
+          ` : ''}
+        `;
+      } else if (edSel.kind === 'imagen') {
+        bodyEditHtml = `
+          <div style="font-size:0.76rem;color:#334155;background:#f0fdfa;border:1px solid #99f6e4;border-radius:9px;padding:0.55rem 0.7rem;">
+            Archivo: <strong>${escHtml(edSel.imageNombre || 'Imagen')}</strong>. Arrastrá para mover o usá la esquina inferior derecha para cambiar su tamaño.
+          </div>
+          <div>
+            <label for="editPdfEditOpacity" class="firmas-label" style="margin-bottom:4px;">Opacidad (${Math.round((edSel.opacity != null ? edSel.opacity : 1) * 100)}%)</label>
+            <input type="range" id="editPdfEditOpacity" min="0.1" max="1" step="0.05" value="${Number(edSel.opacity != null ? edSel.opacity : 1)}" oninput="window.actualizarPropEdicionPdfEditor('opacity', parseFloat(this.value))" style="width:100%;accent-color:#0d9488;"/>
+          </div>
+        `;
+      } else {
+        bodyEditHtml = `
+          <div>
+            <label for="editPdfEditShapeKind" class="firmas-label" style="margin-bottom:4px;">Tipo de forma</label>
+            <select id="editPdfEditShapeKind" class="firmas-select firmas-select--sm" onchange="window.actualizarPropEdicionPdfEditor('kind', this.value)">
+              <option value="rect" ${edSel.kind === 'rect' ? 'selected' : ''}>▭ Rectángulo / Corrector</option>
+              <option value="linea" ${edSel.kind === 'linea' ? 'selected' : ''}>➖ Línea horizontal</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;">
+            ${edSel.kind === 'rect' ? `
+              <div>
+                <label class="firmas-check-pill firmas-check-pill--compact" style="margin-bottom:4px;justify-content:center;">
+                  <input type="checkbox" ${edSel.filled !== false ? 'checked' : ''} onchange="window.actualizarPropEdicionPdfEditor('filled', this.checked)"/>
+                  <span>Relleno sólido</span>
+                </label>
+                <input type="color" aria-label="Color de relleno" value="${escHtml(edSel.fill_color || '#ffffff')}" oninput="window.actualizarPropEdicionPdfEditor('fill_color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+              </div>
+            ` : ''}
+            <div>
+              <label for="editPdfEditStrokeColor" class="firmas-label" style="margin-bottom:4px;">Color borde / línea</label>
+              <input type="color" id="editPdfEditStrokeColor" value="${escHtml(edSel.stroke_color || '#0f172a')}" oninput="window.actualizarPropEdicionPdfEditor('stroke_color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;">
+            <div>
+              <label for="editPdfEditStrokeW" class="firmas-label" style="margin-bottom:4px;">Grosor (pt)</label>
+              <input type="number" id="editPdfEditStrokeW" class="firmas-input firmas-input--sm" min="0" max="12" step="0.5" value="${Number(edSel.stroke_width != null ? edSel.stroke_width : 1)}" oninput="window.actualizarPropEdicionPdfEditor('stroke_width', parseFloat(this.value) || 0)"/>
+            </div>
+            <div>
+              <label for="editPdfEditShapeOp" class="firmas-label" style="margin-bottom:4px;">Opacidad (${Math.round((edSel.opacity != null ? edSel.opacity : 1) * 100)}%)</label>
+              <input type="range" id="editPdfEditShapeOp" min="0.1" max="1" step="0.05" value="${Number(edSel.opacity != null ? edSel.opacity : 1)}" oninput="window.actualizarPropEdicionPdfEditor('opacity', parseFloat(this.value))" style="width:100%;accent-color:#4f46e5;"/>
+            </div>
+          </div>
+        `;
+      }
+
+      cont.innerHTML = `
+        <div class="firmas-section-box" style="padding:0.95rem;display:flex;flex-direction:column;gap:0.65rem;border-color:#a5b4fc;background:#f8faff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+            <strong style="font-size:0.83rem;color:#312e81;">${kindLbl} (Pág. ${edSel.pagina || 1})</strong>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.duplicarEdicionPdfEditor('${escHtml(edSel.id)}')">📋 Duplicar</button>
+              <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-danger" onclick="window.eliminarEdicionPdfEditor('${escHtml(edSel.id)}')">🗑️ Quitar</button>
+            </div>
+          </div>
+          <div id="lblEditorEditCoords" class="font-mono" style="font-size:0.7rem;color:#475569;background:#ffffff;padding:4px 8px;border-radius:7px;border:1px solid #e2e8f0;">
+            X: ${(Number(edSel.x_pct || 0) * 100).toFixed(1)}% · Y: ${(Number(edSel.y_pct || 0) * 100).toFixed(1)}% · Ancho: ${(Number(edSel.w_pct || 0) * 100).toFixed(1)}% · Alto: ${(Number(edSel.h_pct || 0) * 100).toFixed(1)}%
+          </div>
+          ${bodyEditHtml}
+          <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.aplicarEdicionesAlPdfBaseEditor()" style="margin-top:0.2rem;">🧱 Aplicar todas las ediciones al PDF (${(state.editor.pdfEdits || []).length})</button>
+        </div>
+      `;
+      return;
+    }
     if (!c) {
-      cont.innerHTML = '<div style="padding:1.1rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;font-size:0.81rem;color:#64748b;line-height:1.5;">Hacé clic sobre un cuadro en el PDF (o agregá un campo nuevo) para configurar qué dato o firmante se estampa ahí. Podés usar las flechas del teclado para ajustar posición con precisión o <strong>Ctrl + rueda</strong> para hacer zoom.</div>';
+      cont.innerHTML = '<div style="padding:1.1rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;font-size:0.81rem;color:#64748b;line-height:1.5;">Hacé clic sobre un cuadro en el PDF (o usá <strong>📝 Editar Texto</strong>, <strong>🖼️ Imagen</strong> o <strong>▭ Forma</strong> arriba) para editar completamente el documento. Podés usar las flechas del teclado para ajustar posición con precisión o <strong>Ctrl + rueda</strong> para hacer zoom.</div>';
       return;
     }
 
@@ -5772,6 +6759,7 @@
     const c = state.editor.campos.find((x) => x.id === cid);
     if (!c) return;
     state.editor.selectedFieldId = cid;
+    state.editor.selectedEditId = null;
     if (Number(c.pagina || 1) !== state.editor.currentPage && state.editor.pdfBase64) {
       cargarPdfEnCanvasEditor(state.editor.pdfBase64, Number(c.pagina || 1));
     } else {
@@ -5882,7 +6870,12 @@
   }
 
   function limpiarEditorPlantillaPdf(sinConfirmacion) {
-    const tieneCambios = Boolean(state.editor.pdfBase64 || state.editor.plantillaId || (state.editor.campos && state.editor.campos.length > 0));
+    const tieneCambios = Boolean(
+      state.editor.pdfBase64 ||
+      state.editor.plantillaId ||
+      (state.editor.campos && state.editor.campos.length > 0) ||
+      (state.editor.pdfEdits && state.editor.pdfEdits.length > 0)
+    );
     if (tieneCambios && !sinConfirmacion) {
       if (!global.confirm('¿Querés cancelar la edición actual y limpiar el PDF, los campos y los datos del Editor Visual?')) {
         return;
@@ -5907,6 +6900,10 @@
     state.editor.campos = [];
     state.editor.history = [];
     state.editor.selectedFieldId = null;
+    state.editor.pdfEdits = [];
+    state.editor.selectedEditId = null;
+    state.editor.pdfUndoStack = [];
+    state.editor.pdfTextBlocksCache = {};
     state.editor.addModeTipo = null;
     state.editor.sourcePdfParts = [];
 
@@ -5983,6 +6980,11 @@
     if (!esUpdate && !state.editor.pdfBase64) {
       notify('Subí un archivo PDF antes de guardar.', 'warning');
       return;
+    }
+
+    if (state.editor.pdfEdits && state.editor.pdfEdits.length > 0) {
+      const okBake = await aplicarEdicionesAlPdfBaseEditor({ silent: true });
+      if (!okBake) return;
     }
 
     const chk = (id, def) => {
@@ -6085,6 +7087,10 @@
     if (!state.editor.pdfBase64) {
       notify('Cargá o abrí una plantilla PDF primero.', 'warning');
       return;
+    }
+    if (state.editor.pdfEdits && state.editor.pdfEdits.length > 0) {
+      const okBake = await aplicarEdicionesAlPdfBaseEditor({ silent: true });
+      if (!okBake) return;
     }
     notify('Generando PDF de prueba con datos ficticios...', 'info');
     try {

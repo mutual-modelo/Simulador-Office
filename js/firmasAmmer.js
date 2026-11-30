@@ -912,8 +912,14 @@
 
     if (selGen) {
       const prev = selGen.value;
-      selGen.innerHTML = '<option value="">-- Seleccionar plantilla PDF AMMER --</option>' +
-        state.plantillas.map((p) => `<option value="${escHtml(p.id)}">${escHtml(p.nombre)} (${escHtml(p.categoria || 'GENERAL')} · ${(p.campos_json || []).length} campos)</option>`).join('');
+      const soloAnalista = esRolSoloAnalistaFirmas();
+      selGen.innerHTML = '<option value="">-- Seleccionar documento --</option>' +
+        state.plantillas.map((p) => {
+          const label = soloAnalista
+            ? escHtml(p.nombre)
+            : `${escHtml(p.nombre)} (${escHtml(p.categoria || 'GENERAL')} · ${(p.campos_json || []).length} campos)`;
+          return `<option value="${escHtml(p.id)}">${label}</option>`;
+        }).join('');
       if (prev && state.plantillas.some((p) => p.id === prev)) selGen.value = prev;
       else if (state.plantillas.length > 0 && !selGen.value) selGen.value = state.plantillas[0].id;
       renderSelectorPaquetePlantillas();

@@ -701,7 +701,8 @@
           </div>
         </details>
 
-        <div class="filters-footer-meta">
+        <div class="filters-footer-meta" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+          <div id="vistasGuardadasComercializador" class="saved-views-bar" aria-label="Vistas guardadas"></div>
           <span class="count-badge" id="lblTotalComercializador">0 solicitudes registradas</span>
         </div>
       </div>
@@ -894,7 +895,8 @@
           </div>
         </details>
 
-        <div class="filters-footer-meta">
+        <div class="filters-footer-meta" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+          <div id="vistasGuardadasMutualPropias" class="saved-views-bar" aria-label="Vistas guardadas"></div>
           <span class="count-badge" id="lblTotalMutualPropias">0 solicitudes sede</span>
         </div>
       </div>
@@ -1071,7 +1073,8 @@
           </div>
         </details>
 
-        <div class="filters-footer-meta">
+        <div class="filters-footer-meta" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+          <div id="vistasGuardadasMutual" class="saved-views-bar" aria-label="Vistas guardadas"></div>
           <span class="count-badge" id="lblTotalMutual">0 solicitudes</span>
         </div>
       </div>
@@ -7657,7 +7660,7 @@
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=8', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=9', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=51', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=4', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
@@ -11200,9 +11203,9 @@
     }
 
   </script>
-  <script src="js/crmComercializador.js?v=5"></script>
-  <script src="js/fichaExpediente.js?v=12"></script>
-  <script src="js/crmTableros.js?v=2"></script>
+  <script src="js/crmComercializador.js?v=6"></script>
+  <script src="js/fichaExpediente.js?v=13"></script>
+  <script src="js/crmTableros.js?v=3"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>
   <script>
     /* ========================================================================
@@ -12337,6 +12340,23 @@
       opacity: 0;
       cursor: pointer;
     }
+    .saved-views-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+    .saved-view-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.24rem 0.62rem; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 0.72rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; line-height: 1.2; }
+    .saved-view-chip:hover { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; }
+    .saved-view-chip.is-active { background: #1e3a8a; border-color: #1e3a8a; color: #ffffff; box-shadow: 0 1px 3px rgba(30,58,138,0.25); }
+    .saved-view-del { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; opacity: 0.75; margin-left: 2px; }
+    .saved-view-del:hover { background: rgba(239,68,68,0.2); color: #ef4444; opacity: 1; }
+    .saved-view-add-btn { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.24rem 0.62rem; border-radius: 999px; border: 1px dashed #93c5fd; background: #eff6ff; color: #1d4ed8; font-size: 0.72rem; font-weight: 700; cursor: pointer; transition: all 0.15s ease; }
+    .saved-view-add-btn:hover { background: #dbeafe; border-color: #3b82f6; }
+    .timeline-360-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem; margin-bottom: 0.55rem; }
+    .timeline-360-pills { display: flex; flex-wrap: wrap; gap: 0.32rem; }
+    .timeline-360-pill { padding: 0.22rem 0.58rem; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; font-size: 0.7rem; font-weight: 700; cursor: pointer; }
+    .timeline-360-pill.is-active { background: #0f172a; border-color: #0f172a; color: #ffffff; }
+    .timeline-360-item { padding: 0.62rem 0.78rem; border-radius: 10px; border: 1px solid #e2e8f0; border-left: 3.5px solid #64748b; background: #ffffff; margin-bottom: 0.45rem; }
+    .timeline-360-item[data-cat="firmas"] { border-left-color: #2563eb; }
+    .timeline-360-item[data-cat="ekyc"] { border-left-color: #059669; }
+    .timeline-360-item[data-cat="whatsapp"] { border-left-color: #16a34a; }
+    .timeline-360-item[data-cat="expediente"] { border-left-color: #7c3aed; }
   </style>
   <script>
     (function initDocDropzones() {

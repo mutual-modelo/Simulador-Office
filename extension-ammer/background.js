@@ -708,21 +708,33 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return;
   }
   if (request.action === "AMMER_CAPTURA_EXTERNA") {
-    const payload = request.payload || {};
-    chrome.tabs.query({ url: ["https://mutual-modelo.github.io/Simulador-Office/*", "http://localhost:*/*", "http://127.0.0.1:*/*"] }, (tabs) => {
-      (tabs || []).forEach((t) => chrome.tabs.sendMessage(t.id, { action: "AMMER_CAPTURA_EXTERNA", payload }).catch(() => {}));
-    });
-    chrome.storage.local.get({ ammerAuthContext: null }, async (stAuth) => {
-      const auth = stAuth.ammerAuthContext;
-      if (auth && auth.authToken && auth.apiBase) {
-        try {
-          await fetch(`${auth.apiBase}/api/extension/capturas`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.authToken}` },
-            body: JSON.stringify(payload),
-          });
-        } catch (_e) {}
-      }
+    const payload = { ...(request.payload || {}) };
+    chrome.storage.sync.get({ mapeoBidireccional: [] }, (cfgMap) => {
+      const reglas = Array.isArray(cfgMap.mapeoBidireccional) ? cfgMap.mapeoBidireccional : [];
+      const datos = payload.datos && typeof payload.datos === "object" ? payload.datos : {};
+      const mapeados = {};
+      reglas.forEach((r) => {
+        if (r && r.direccion === "retorno" && r.campoAmmer && r.destino && datos[r.destino] !== undefined) {
+          mapeados[r.campoAmmer] = datos[r.destino];
+        }
+      });
+      if (Object.keys(mapeados).length > 0) payload.camposMapeados = mapeados;
+
+      chrome.tabs.query({ url: ["https://mutual-modelo.github.io/Simulador-Office/*", "http://localhost:*/*", "http://127.0.0.1:*/*"] }, (tabs) => {
+        (tabs || []).forEach((t) => chrome.tabs.sendMessage(t.id, { action: "AMMER_CAPTURA_EXTERNA", payload }).catch(() => {}));
+      });
+      chrome.storage.local.get({ ammerAuthContext: null }, async (stAuth) => {
+        const auth = stAuth.ammerAuthContext;
+        if (auth && auth.authToken && auth.apiBase) {
+          try {
+            await fetch(`${auth.apiBase}/api/extension/capturas`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.authToken}` },
+              body: JSON.stringify(payload),
+            });
+          } catch (_e) {}
+        }
+      });
     });
     sendResponse({ ok: true });
     return;
@@ -746,6 +758,8 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             "{CBU}": encodeURIComponent(String(exp.cbu || "")),
             "{MONTO}": encodeURIComponent(String(exp.monto || "")),
             "{ID_EXPEDIENTE}": encodeURIComponent(String(exp.idExpediente || "")),
+            "{FECHA_NAC}": encodeURIComponent(String(exp.fechaNacimiento || "")),
+            "{SEXO}": encodeURIComponent(String(exp.sexo || "")),
           };
           let out = String(raw || "");
           for (const [k, v] of Object.entries(mapa)) out = out.replaceAll(k, v);
@@ -779,6 +793,8 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 "{CBU}": String(ctxExp.cbu || ""),
                 "{MONTO}": String(ctxExp.monto || ""),
                 "{ID_EXPEDIENTE}": String(ctxExp.idExpediente || ""),
+                "{FECHA_NAC}": String(ctxExp.fechaNacimiento || ""),
+                "{SEXO}": String(ctxExp.sexo || ""),
               };
               const resolverTokens = (txt) => {
                 let out = String(txt || "");
@@ -954,6 +970,8 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
               "{CBU}": String(exp.cbu || ""),
               "{MONTO}": String(exp.monto || ""),
               "{ID_EXPEDIENTE}": String(exp.idExpediente || ""),
+              "{FECHA_NAC}": String(exp.fechaNacimiento || ""),
+              "{SEXO}": String(exp.sexo || ""),
             };
             for (const [k, v] of Object.entries(tokens)) script = script.replaceAll(k, v);
             const dataUrl = `data:text/plain;charset=utf-8,${encodeURIComponent(script)}`;
@@ -961,6 +979,55 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
               { url: dataUrl, filename: `AMMER_Macros/macro_${idExp}.ahk`, conflictAction: "overwrite" },
               (id) => sendResponse({ ok: Boolean(id), downloadId: id })
             );
+          }
+        });
+      }
+    );
+    return true;
+  }
+  if (request.accion === "PROCESAR_PDF_EXTERNO_DRIVE") {
+    chrome.storage.sync.get(
+      { pdfExtComprimir: true, pdfExtOcr: false, pdfExtSubirDrive: true, pdfExtTipoDoc: "COMPROBANTE EXTERNO" },
+      (cfg) => {
+        chrome.storage.local.get({ ammerAuthContext: null, ammerExpedienteActivo: {} }, async (st) => {
+          const auth = st.ammerAuthContext;
+          const exp = st.ammerExpedienteActivo || {};
+          if (!auth || !auth.authToken || !auth.apiBase) {
+            return sendResponse({ ok: false, error: "Abrí Simulador-Office con sesión iniciada primero." });
+          }
+          try {
+            const resp = await fetch(`${auth.apiBase}/api/extension/captura-pdf`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${auth.authToken}`,
+              },
+              body: JSON.stringify({
+                pdfBase64: request.pdfBase64 || "",
+                expediente_id: request.expedienteId || exp.idExpediente || null,
+                dni: request.dni || exp.dni || null,
+                tipo_doc: request.tipoDoc || cfg.pdfExtTipoDoc || "COMPROBANTE EXTERNO",
+                nombre_archivo: request.nombreArchivo || null,
+                comprimir: cfg.pdfExtComprimir !== false,
+                aplicar_ocr: Boolean(cfg.pdfExtOcr),
+                subir_drive: cfg.pdfExtSubirDrive !== false,
+              }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) {
+              return sendResponse({ ok: false, error: data.detail || `HTTP ${resp.status}` });
+            }
+            chrome.tabs.query(
+              { url: ["https://mutual-modelo.github.io/Simulador-Office/*", "http://localhost:*/*", "http://127.0.0.1:*/*"] },
+              (tabs) => {
+                (tabs || []).forEach((t) =>
+                  chrome.tabs.sendMessage(t.id, { action: "AMMER_PDF_CAPTURADO_DRIVE", payload: data }).catch(() => {})
+                );
+              }
+            );
+            sendResponse({ ok: true, ...data });
+          } catch (err) {
+            sendResponse({ ok: false, error: err.message });
           }
         });
       }

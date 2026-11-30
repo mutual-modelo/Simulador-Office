@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const EXT_VERSION = '2.5.4';
+  const EXT_VERSION = '2.6.0';
 
   function marcarDisponible() {
     if (document.documentElement) {
@@ -92,8 +92,13 @@
   });
 
   chrome.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.action === 'RENAPER_TAB_CLOSED') {
+    if (!msg) return;
+    if (msg.action === 'RENAPER_TAB_CLOSED') {
       window.postMessage({ type: 'AMMER_RENAPER_CLOSED', tabId: msg.tabId || null }, window.location.origin);
+    } else if (msg.action === 'RENAPER_RESULT_CAPTURED') {
+      window.postMessage({ type: 'AMMER_RENAPER_RESULT', payload: msg.payload || {} }, window.location.origin);
+    } else if (msg.action === 'AMMER_CAPTURA_EXTERNA') {
+      window.postMessage({ type: 'AMMER_CAPTURA_EXTERNA', payload: msg.payload || {} }, window.location.origin);
     }
   });
 })();

@@ -197,6 +197,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn_detener_dom").style.display = grabando ? "inline-block" : "none";
     if (grabando) {
       document.getElementById("tab_macros").click();
+      const btnPicker = document.getElementById("btn_picker_dom");
+      if (btnPicker) btnPicker.style.display = "inline-block";
       setMacroStatus("🔴 Grabación en curso en la pestaña actual. Tocá 'Detener y guardar' al terminar.");
     }
   });
@@ -213,15 +215,29 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!resp || !resp.ok) return setMacroStatus(resp && resp.error ? resp.error : "No se pudo grabar.", true);
         document.getElementById("btn_grabar_dom").style.display = "none";
         document.getElementById("btn_detener_dom").style.display = "inline-block";
+        const btnPicker = document.getElementById("btn_picker_dom");
+        if (btnPicker) btnPicker.style.display = "inline-block";
         setMacroStatus(nomPre ? `🔴 Grabando "${nomPre}" en la pestaña actual...` : "🔴 Grabando clics e inputs en la pestaña actual...");
       });
     });
   });
 
+  const btnPickerDom = document.getElementById("btn_picker_dom");
+  if (btnPickerDom) {
+    btnPickerDom.addEventListener("click", () => {
+      chrome.runtime.sendMessage({ accion: "ACTIVAR_PICKER_EXTRACCION" }, (resp) => {
+        if (!resp || !resp.ok) return setMacroStatus((resp && resp.error) || "No se pudo activar el extractor.", true);
+        setMacroStatus("🎯 Hacé clic sobre el dato o tabla en la página para agregarlo a la macro.");
+      });
+    });
+  }
+
   document.getElementById("btn_detener_dom").addEventListener("click", () => {
     chrome.runtime.sendMessage({ accion: "DETENER_GRABACION_DOM" }, (resp) => {
       document.getElementById("btn_grabar_dom").style.display = "inline-block";
       document.getElementById("btn_detener_dom").style.display = "none";
+      const btnPicker = document.getElementById("btn_picker_dom");
+      if (btnPicker) btnPicker.style.display = "none";
       const pasos = (resp && resp.pasos) || [];
       if (!pasos.length) return setMacroStatus("No se registraron pasos.", true);
       chrome.storage.local.get({ ammerPendingMacroName: "", ammerPendingMacroShared: false }, (st) => {
@@ -247,7 +263,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!id) return setMacroStatus("Seleccioná una macro primero.", true);
     chrome.runtime.sendMessage({ accion: "EJECUTAR_MACRO_DOM", id }, (resp) => {
       if (!resp || !resp.ok) return setMacroStatus(resp && resp.error ? resp.error : "Error ejecutando macro.", true);
-      setMacroStatus(`▶️ Ejecutados ${resp.ejecutados}/${resp.total} pasos.`);
+      const extKeys = resp.datosExtraidos ? Object.keys(resp.datosExtraidos) : [];
+      const extraMsg = extKeys.length ? ` · Extraídos: ${extKeys.join(", ")}` : "";
+      setMacroStatus(`▶️ Ejecutados ${resp.ejecutados}/${resp.total} pasos.${extraMsg}`);
     });
   });
 

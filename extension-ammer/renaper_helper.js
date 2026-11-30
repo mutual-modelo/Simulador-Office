@@ -246,8 +246,76 @@
       if (!data || !data.ts || (Date.now() - Number(data.ts)) > MAX_AGE_MS) return;
 
       renderBarraFlotante(data);
+
+      let ultimoDictamenKey = '';
+      const extraerDictamenRenaper = () => {
+        const bodyTxt = String((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').trim();
+        if (!bodyTxt) return null;
+
+        const mEj =
+          bodyTxt.match(/el\s+ejemplar\s+vigente\s+para\s+el\s+documento[^:.\n]*?(?:es(?:\s+el)?|:)\s*([A-Z])\b/i) ||
+          bodyTxt.match(/ejemplar\s+vigente\s*[:\-]?\s*([A-Z])\b/i) ||
+          bodyTxt.match(/\bejemplar\s*[:\-]\s*([A-Z])\b/i);
+        const mFec =
+          bodyTxt.match(/fecha\s+de\s+emisi[oó]n\s*[:\-]?\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/i) ||
+          bodyTxt.match(/emitido\s+el\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/i);
+        const esNoVigente = /no\s+es\s+el\s+ejemplar\s+vigente|no\s+se\s+registran\s+datos|documento\s+no\s+vigente|ejemplar\s+inv[aá]lido/i.test(bodyTxt);
+
+        if (!mEj && !esNoVigente) return null;
+        const ejRen = mEj ? String(mEj[1] || '').trim().toUpperCase() : null;
+        const fecRen = mFec ? String(mFec[1] || '').trim() : null;
+        const ejDni = String((data && data.ejemplar) || '').trim().toUpperCase() || null;
+        const fecDni = String((data && data.fecha_emision) || '').trim() || null;
+
+        let valido = null;
+        if (esNoVigente) valido = false;
+        else if (ejRen && ejDni) valido = (ejRen === ejDni);
+        else if (ejRen) valido = true;
+
+        return {
+          solicitud_id: (data && data.solicitud_id) || null,
+          dni: String((data && data.dni) || '').replace(/\D/g, ''),
+          ejemplar_dni: ejDni,
+          fecha_emision_dni: fecDni,
+          ejemplar_renaper: ejRen,
+          fecha_emision_renaper: fecRen,
+          valido,
+          resumen_texto: bodyTxt.slice(0, 320),
+          openerTabId: (data && data.openerTabId) || null,
+        };
+      };
+
+      const procesarSiHayResultado = () => {
+        const res = extraerDictamenRenaper();
+        if (!res) return;
+        const key = `${res.dni}|${res.ejemplar_renaper || ''}|${res.fecha_emision_renaper || ''}|${res.valido}`;
+        if (key === ultimoDictamenKey) return;
+        ultimoDictamenKey = key;
+
+        const bar = document.getElementById('ammer-renaper-split-bar');
+        if (bar) {
+          const estadoTxt = res.valido === true
+            ? `✅ Válido · Ejemplar ${res.ejemplar_renaper || '-'}${res.fecha_emision_renaper ? ' (' + res.fecha_emision_renaper + ')' : ''}`
+            : (res.valido === false
+              ? `⛔ No coincide · RENAPER ${res.ejemplar_renaper || '-'} vs DNI ${res.ejemplar_dni || '-'}`
+              : `🪪 Leído · Ejemplar ${res.ejemplar_renaper || '-'}`);
+          bar.style.borderColor = res.valido === false ? '#f87171' : '#34d399';
+          const infoEl = bar.querySelector('div > div:last-child');
+          if (infoEl) infoEl.textContent = estadoTxt + ' · Enviado a AMMER';
+        }
+        try {
+          chrome.runtime.sendMessage({ action: 'RENAPER_RESULT_CAPTURED', payload: res });
+        } catch (_e) {}
+      };
+
+      try {
+        const obs = new MutationObserver(() => procesarSiHayResultado());
+        obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+      } catch (_e) {}
+
       setTimeout(() => autocompletarFormulario(data, false), 350);
       setTimeout(() => autocompletarFormulario(data, true), 1100);
+      setTimeout(() => procesarSiHayResultado(), 1800);
     });
   }
 })();

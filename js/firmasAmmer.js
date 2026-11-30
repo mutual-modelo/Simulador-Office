@@ -5770,6 +5770,29 @@
         renaperAssistState.abierta = false;
         renaperAssistState.extTabId = null;
         actualizarUiEstadoRenaperModal();
+      } else if (ev.data.type === 'AMMER_RENAPER_RESULT') {
+        const pay = ev.data.payload || {};
+        const inpEj = document.getElementById('inpRenaperCompEjemplar');
+        const inpEm = document.getElementById('inpRenaperCompEmision');
+        const inpObs = document.getElementById('inpRenaperCompObs');
+        if (inpEj && pay.ejemplar_renaper) inpEj.value = String(pay.ejemplar_renaper).toUpperCase();
+        if (inpEm && pay.fecha_emision_renaper) inpEm.value = String(pay.fecha_emision_renaper);
+        if (inpObs && !inpObs.value) {
+          inpObs.value = 'Capturado automáticamente desde RENAPER Mi Ejemplar';
+        }
+        if (pay.valido === true || pay.valido === false) {
+          guardarDecisionManualRenaperModal(pay.valido);
+        } else {
+          notify(`RENAPER leído: Ejemplar ${pay.ejemplar_renaper || '-'}. Confirmá el resultado en el modal.`, 'info');
+        }
+      } else if (ev.data.type === 'AMMER_CAPTURA_EXTERNA') {
+        const cap = ev.data.payload || {};
+        global._ultimaCapturaExtensionAmmer = cap;
+        const keys = cap.datos ? Object.keys(cap.datos) : [];
+        notify(
+          `📤 Datos recibidos de "${cap.macro_nombre || 'Extensión AMMER'}"${keys.length ? ': ' + keys.join(', ') : ''}.`,
+          'success'
+        );
       }
     });
   }

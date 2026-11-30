@@ -2132,10 +2132,17 @@
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="zoomEditorPdf(0.2)" title="Acercar zoom (+)">+</button>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;" onclick="ajustarZoomEditorPdf()" title="Ajustar el documento al ancho visible">↔️ Ajustar</button>
                       </div>
-                      <div style="display:inline-flex;align-items:center;gap:0.3rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:2px 5px;">
+                      <div style="display:inline-flex;align-items:center;gap:0.3rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:2px 5px;flex-wrap:wrap;">
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="cambiarPaginaEditor(-1)" title="Página anterior">◀</button>
                         <span id="lblEditorPaginaActual" style="font-size:0.73rem;font-weight:800;color:#0f172a;padding:0 3px;">Página 1 de 1</span>
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="cambiarPaginaEditor(1)" title="Página siguiente">▶</button>
+                        <span style="width:1px;height:16px;background:#cbd5e1;margin:0 2px;"></span>
+                        <button type="button" id="btnMoverHojaIzqEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(-1)" title="Mover esta hoja una página hacia atrás" disabled>⬅️</button>
+                        <select id="selEditorCambiarNumHoja" class="firmas-select firmas-select--sm" style="height:25px;padding:0 6px;font-size:0.72rem;font-weight:700;width:auto;min-width:108px;" onchange="window.moverHojaActualAPaginaEditorPdf && window.moverHojaActualAPaginaEditorPdf(this.value)" aria-label="Cambiar de número de página la hoja actual" title="Cambiar de número de página la hoja actual" disabled>
+                          <option value="1">Hoja → Pág. 1</option>
+                        </select>
+                        <button type="button" id="btnMoverHojaDerEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(1)" title="Mover esta hoja una página hacia adelante" disabled>➡️</button>
+                        <button type="button" id="btnOrdenarPaginasEditor" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="window.abrirModalOrdenarPaginasEditorPdf && window.abrirModalOrdenarPaginasEditorPdf()" title="Ver todas las páginas y modificar su orden" disabled>📑 Ordenar</button>
                         <span style="width:1px;height:16px;background:#cbd5e1;margin:0 2px;"></span>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="window.agregarHojaBlancoEditorPdf && window.agregarHojaBlancoEditorPdf()" title="Añadir una hoja A4 en blanco después de la página actual">➕ Hoja</button>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="document.getElementById('inpInsertarPdfEditor')?.click()" title="Insertar hojas desde otro archivo PDF después de la página actual">📄➕ PDF</button>
@@ -7672,7 +7679,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=9', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=52', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=53', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',

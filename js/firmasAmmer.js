@@ -4654,6 +4654,7 @@
       if (state.editor._renderTask === renderTask) state.editor._renderTask = null;
     }
     renderCajasOverlayEditor();
+    sincronizarControlesPaginaEditor_();
   }
 
   function setZoomEditorPdf(newZoom, anchorRatio) {
@@ -4802,9 +4803,314 @@
     }
   }
 
+  function sincronizarControlesPaginaEditor_() {
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const cur = Math.max(1, Math.min(tot, Number(state.editor.currentPage || 1)));
+    const hasPdf = Boolean(state.editor && state.editor.pdfBase64);
+    const sel = document.getElementById('selEditorCambiarNumHoja');
+    if (sel) {
+      let opts = '';
+      for (let i = 1; i <= tot; i += 1) {
+        opts += `<option value="${i}" ${i === cur ? 'selected' : ''}>Hoja → Pág. ${i}</option>`;
+      }
+      sel.innerHTML = opts;
+      sel.disabled = !hasPdf || tot <= 1;
+    }
+    const btnIzq = document.getElementById('btnMoverHojaIzqEditor');
+    if (btnIzq) btnIzq.disabled = !hasPdf || tot <= 1 || cur <= 1;
+    const btnDer = document.getElementById('btnMoverHojaDerEditor');
+    if (btnDer) btnDer.disabled = !hasPdf || tot <= 1 || cur >= tot;
+    const btnOrd = document.getElementById('btnOrdenarPaginasEditor');
+    if (btnOrd) btnOrd.disabled = !hasPdf || tot <= 1;
+  }
+
+  async function aplicarNuevoOrdenPaginasEditorPdf_(newOrderOldPages, focusOldPage) {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const orden = Array.isArray(newOrderOldPages) ? newOrderOldPages.map((x) => Number(x)) : [];
+    if (orden.length !== tot || new Set(orden).size !== tot || orden.some((p) => p < 1 || p > tot || !Number.isInteger(p))) {
+      return notify('El nuevo orden de páginas no es válido.', 'error');
+    }
+    if (orden.every((p, idx) => p === idx + 1)) {
+      return false;
+    }
+    try {
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const srcDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const outDoc = await PDFLib.PDFDocument.create();
+      const copied = await outDoc.copyPages(srcDoc, orden.map((p) => p - 1));
+      copied.forEach((p) => outDoc.addPage(p));
+      const outBytes = await outDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+
+      const oldToNew = {};
+      orden.forEach((oldPag, idx) => {
+        oldToNew[oldPag] = idx + 1;
+      });
+      (state.editor.campos || []).forEach((c) => {
+        const oldP = Number(c.pagina || 1);
+        if (oldToNew[oldP]) c.pagina = oldToNew[oldP];
+      });
+
+      state.editor.pdfBase64 = newB64;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDoc = null;
+      state.editor.pdfDirty = true;
+      state.editor.sourcePdfParts = [];
+      renderMultiPdfQueueEditor_();
+
+      const nextFocus = oldToNew[Number(focusOldPage || state.editor.currentPage || 1)] || 1;
+      await cargarPdfEnCanvasEditor(newB64, nextFocus);
+      renderInspectorCamposEditor();
+      return true;
+    } catch (e) {
+      notify('No se pudo reordenar las páginas: ' + (e.message || e), 'error');
+      return false;
+    }
+  }
+
+  async function moverHojaActualAPaginaEditorPdf(targetPageRaw) {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    if (tot <= 1) return notify('El PDF tiene una sola página.', 'info');
+    const cur = Math.max(1, Math.min(tot, Number(state.editor.currentPage || 1)));
+    const target = Math.max(1, Math.min(tot, Number(targetPageRaw) || cur));
+    if (target === cur) {
+      sincronizarControlesPaginaEditor_();
+      return;
+    }
+    const order = Array.from({ length: tot }, (_, i) => i + 1);
+    const [moved] = order.splice(cur - 1, 1);
+    order.splice(target - 1, 0, moved);
+    const ok = await aplicarNuevoOrdenPaginasEditorPdf_(order, cur);
+    if (ok) {
+      notify(`Hoja movida de la página ${cur} a la página ${target} (campos actualizados).`, 'success');
+    } else {
+      sincronizarControlesPaginaEditor_();
+    }
+  }
+
+  async function moverHojaActualDeltaEditorPdf(delta) {
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const cur = Math.max(1, Math.min(tot, Number(state.editor.currentPage || 1)));
+    const target = Math.max(1, Math.min(tot, cur + Number(delta || 0)));
+    if (target === cur) return;
+    await moverHojaActualAPaginaEditorPdf(target);
+  }
+
+  async function abrirModalOrdenarPaginasEditorPdf() {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    if (tot <= 1) return notify('El documento tiene solo 1 página; agregá más hojas o PDFs para reordenar.', 'info');
+
+    let ov = document.getElementById('modalOrdenarPaginasEditorOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'modalOrdenarPaginasEditorOverlay';
+      ov.className = 'firmas-ficha-overlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:1060;background:rgba(15,23,42,0.68);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:1rem;';
+      ov.addEventListener('click', (ev) => {
+        if (ev.target === ov) ov.style.display = 'none';
+      });
+      document.body.appendChild(ov);
+    }
+
+    if (!state.editor.pdfDoc || state.editor._loadedB64 !== state.editor.pdfBase64) {
+      state.editor.pdfDoc = await cargarDocumentoPdfJs(base64ToUint8Array(state.editor.pdfBase64));
+      state.editor._loadedB64 = state.editor.pdfBase64;
+    }
+
+    let workingOrder = Array.from({ length: tot }, (_, i) => i + 1);
+    const thumbCache = {};
+    const fieldsPerOldPage = {};
+    (state.editor.campos || []).forEach((c) => {
+      const p = Number(c.pagina || 1);
+      fieldsPerOldPage[p] = (fieldsPerOldPage[p] || 0) + 1;
+    });
+
+    const renderThumbs = async () => {
+      for (const oldP of workingOrder) {
+        if (!thumbCache[oldP] && state.editor.pdfDoc) {
+          try {
+            const page = await state.editor.pdfDoc.getPage(oldP);
+            const vp = page.getViewport({ scale: 0.42 });
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(60, Math.round(vp.width));
+            cv.height = Math.max(80, Math.round(vp.height));
+            await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+            thumbCache[oldP] = cv.toDataURL('image/png');
+          } catch (_e) {
+            thumbCache[oldP] = '';
+          }
+        }
+        const imgEl = ov.querySelector(`[data-thumb-old-page="${oldP}"]`);
+        if (imgEl && thumbCache[oldP]) {
+          imgEl.src = thumbCache[oldP];
+        }
+      }
+    };
+
+    const renderModal = () => {
+      const changed = !workingOrder.every((p, idx) => p === idx + 1);
+      const cardsHtml = workingOrder.map((oldP, idx) => {
+        const newP = idx + 1;
+        const isCurrent = oldP === state.editor.currentPage;
+        const cnt = fieldsPerOldPage[oldP] || 0;
+        const pageOpts = Array.from({ length: tot }, (_, k) => {
+          const pDest = k + 1;
+          return `<option value="${pDest}" ${pDest === newP ? 'selected' : ''}>Pág. ${pDest}</option>`;
+        }).join('');
+        return `
+          <div class="firmas-page-order-card${isCurrent ? ' is-current' : ''}" draggable="true" data-card-idx="${idx}" data-old-page="${oldP}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+              <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">Pág. ${newP}${oldP !== newP ? ` <span style="color:#0369a1;font-weight:700;">(antes ${oldP})</span>` : ''}</span>
+              ${cnt > 0 ? `<span style="font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:9999px;background:#fef3c7;color:#92400e;">${cnt} campo${cnt === 1 ? '' : 's'}</span>` : '<span style="font-size:0.66rem;color:#64748b;">Sin campos</span>'}
+            </div>
+            <div class="firmas-page-order-thumb">
+              <img data-thumb-old-page="${oldP}" src="${thumbCache[oldP] || ''}" alt="Vista previa hoja ${oldP}" />
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;justify-content:space-between;">
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="prev" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Mover hoja a página anterior">⬅️</button>
+              <select class="firmas-select firmas-select--sm" data-act="jump" data-idx="${idx}" aria-label="Cambiar número de página de la hoja ${oldP}" style="height:28px;padding:0 6px;font-size:0.73rem;font-weight:700;flex:1;min-width:0;">${pageOpts}</select>
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="next" data-idx="${idx}" ${idx === tot - 1 ? 'disabled' : ''} title="Mover hoja a página siguiente">➡️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      ov.innerHTML = `
+        <div class="firmas-ficha-dialog" style="max-width:980px;">
+          <div class="firmas-ficha-header">
+            <div>
+              <div style="font-size:1.02rem;font-weight:800;">📑 Ordenar Páginas y Cambiar Número de Hoja</div>
+              <div style="font-size:0.77rem;color:rgba(226,232,240,0.92);margin-top:3px;">Arrastrá las hojas, usá las flechas ⬅️ ➡️ o elegí el nuevo número de página. Los campos mapeados acompañan automáticamente a su hoja.</div>
+            </div>
+            <button type="button" id="btnCerrarModalOrdenPaginas" aria-label="Cerrar organizador de páginas" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:9px;width:34px;height:34px;font-weight:800;cursor:pointer;">✕</button>
+          </div>
+          <div class="firmas-ficha-body">
+            <div class="firmas-page-order-grid">${cardsHtml}</div>
+          </div>
+          <div class="firmas-ficha-actions" style="justify-content:space-between;border-top:1px solid #e2e8f0;border-bottom:none;">
+            <button type="button" id="btnResetOrdenPaginas" class="firmas-btn firmas-btn--sm" ${!changed ? 'disabled' : ''}>↺ Restablecer orden original</button>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <button type="button" id="btnCancelarOrdenPaginas" class="firmas-btn firmas-btn--sm">Cancelar</button>
+              <button type="button" id="btnAplicarOrdenPaginas" class="firmas-btn firmas-btn--sm firmas-btn-emerald" ${!changed ? 'disabled' : ''}>✅ Aplicar Nuevo Orden</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const closeBtn = ov.querySelector('#btnCerrarModalOrdenPaginas');
+      const cancelBtn = ov.querySelector('#btnCancelarOrdenPaginas');
+      const resetBtn = ov.querySelector('#btnResetOrdenPaginas');
+      const applyBtn = ov.querySelector('#btnAplicarOrdenPaginas');
+      if (closeBtn) closeBtn.onclick = () => { ov.style.display = 'none'; };
+      if (cancelBtn) cancelBtn.onclick = () => { ov.style.display = 'none'; };
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          workingOrder = Array.from({ length: tot }, (_, i) => i + 1);
+          renderModal();
+        };
+      }
+      if (applyBtn) {
+        applyBtn.onclick = async () => {
+          applyBtn.disabled = true;
+          applyBtn.textContent = '⏳ Reordenando PDF...';
+          const ok = await aplicarNuevoOrdenPaginasEditorPdf_(workingOrder, state.editor.currentPage);
+          ov.style.display = 'none';
+          if (ok) notify(`Orden de ${tot} páginas actualizado correctamente.`, 'success');
+        };
+      }
+
+      ov.querySelectorAll('button[data-act]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const idx = Number(b.getAttribute('data-idx'));
+          const act = b.getAttribute('data-act');
+          const dest = act === 'prev' ? idx - 1 : idx + 1;
+          if (dest < 0 || dest >= tot) return;
+          const [item] = workingOrder.splice(idx, 1);
+          workingOrder.splice(dest, 0, item);
+          renderModal();
+        });
+      });
+
+      ov.querySelectorAll('select[data-act="jump"]').forEach((selEl) => {
+        selEl.addEventListener('change', () => {
+          const idx = Number(selEl.getAttribute('data-idx'));
+          const destIdx = Math.max(0, Math.min(tot - 1, (Number(selEl.value) || 1) - 1));
+          if (destIdx === idx) return;
+          const [item] = workingOrder.splice(idx, 1);
+          workingOrder.splice(destIdx, 0, item);
+          renderModal();
+        });
+      });
+
+      let dragFromIdx = null;
+      ov.querySelectorAll('.firmas-page-order-card').forEach((card) => {
+        card.addEventListener('dragstart', (ev) => {
+          dragFromIdx = Number(card.getAttribute('data-card-idx'));
+          card.classList.add('is-dragging');
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = 'move';
+            ev.dataTransfer.setData('text/plain', String(dragFromIdx));
+          }
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('is-dragging');
+          ov.querySelectorAll('.firmas-page-order-card').forEach((c2) => c2.classList.remove('is-drop-target'));
+        });
+        card.addEventListener('dragover', (ev) => {
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+          card.classList.add('is-drop-target');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('is-drop-target');
+        });
+        card.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          card.classList.remove('is-drop-target');
+          const toIdx = Number(card.getAttribute('data-card-idx'));
+          if (dragFromIdx === null || Number.isNaN(dragFromIdx) || dragFromIdx === toIdx) return;
+          const [item] = workingOrder.splice(dragFromIdx, 1);
+          workingOrder.splice(toIdx, 0, item);
+          dragFromIdx = null;
+          renderModal();
+        });
+      });
+
+      renderThumbs();
+    };
+
+    ov.style.display = 'flex';
+    renderModal();
+  }
+
+  async function moverCampoAPaginaEditor(targetPageRaw) {
+    const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
+    if (!c) return;
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const dest = Math.max(1, Math.min(tot, Number(targetPageRaw) || 1));
+    if (Number(c.pagina || 1) === dest) return;
+    pushUndoEditor_();
+    c.pagina = dest;
+    if (state.editor.pdfBase64 && dest !== state.editor.currentPage) {
+      await cargarPdfEnCanvasEditor(state.editor.pdfBase64, dest);
+    } else {
+      renderCajasOverlayEditor();
+    }
+    renderInspectorCamposEditor();
+    notify(`Campo movido a la página ${dest}.`, 'info');
+  }
+
   window.agregarHojaBlancoEditorPdf = agregarHojaBlancoEditorPdf;
   window.insertarHojasDesdePdfEditor = insertarHojasDesdePdfEditor;
   window.eliminarHojaActualEditorPdf = eliminarHojaActualEditorPdf;
+  window.moverHojaActualAPaginaEditorPdf = moverHojaActualAPaginaEditorPdf;
+  window.moverHojaActualDeltaEditorPdf = moverHojaActualDeltaEditorPdf;
+  window.abrirModalOrdenarPaginasEditorPdf = abrirModalOrdenarPaginasEditorPdf;
+  window.moverCampoAPaginaEditor = moverCampoAPaginaEditor;
 
   function actualizarBotonesModoEditor() {
     ['texto', 'borrador', 'firma', 'sello', 'pan'].forEach((k) => {
@@ -5369,6 +5675,17 @@
           <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.alinearCampoEditor('alto_std')" title="Ajustar alto estándar según tipo de campo">📐 Alto est.</button>
         </div>
         ${textoPrevBox}
+        ${Number(state.editor.totalPages || 1) > 1 ? `
+          <div>
+            <label for="editCampoPagina" class="firmas-label" style="margin-bottom:4px;">Página donde se estampa</label>
+            <select id="editCampoPagina" class="firmas-select firmas-select--sm" onchange="window.moverCampoAPaginaEditor && window.moverCampoAPaginaEditor(this.value)">
+              ${Array.from({ length: Number(state.editor.totalPages || 1) }, (_, idxP) => {
+                const pNum = idxP + 1;
+                return `<option value="${pNum}" ${Number(c.pagina || 1) === pNum ? 'selected' : ''}>Página ${pNum}</option>`;
+              }).join('')}
+            </select>
+          </div>
+        ` : ''}
         <div>
           <label for="editCampoEtiqueta" class="firmas-label" style="margin-bottom:4px;">Etiqueta visible</label>
           <input type="text" id="editCampoEtiqueta" class="firmas-input firmas-input--sm" value="${escHtml(c.etiqueta || '')}" oninput="window.actualizarPropCampoEditor('etiqueta', this.value)"/>
@@ -5620,6 +5937,7 @@
 
     const lblPag = document.getElementById('lblEditorPaginaActual');
     if (lblPag) lblPag.textContent = 'Página 1 de 1';
+    sincronizarControlesPaginaEditor_();
     const estBox = document.getElementById('lblEditorEstadoPdf');
     if (estBox) {
       estBox.style.display = 'none';

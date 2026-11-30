@@ -1720,7 +1720,8 @@
       cardTpl.style.opacity = vals.requiere_pdf ? '1' : '0.45';
       cardTpl.style.pointerEvents = vals.requiere_pdf ? '' : 'none';
     }
-    if (accPaq) accPaq.style.display = vals.requiere_pdf ? '' : 'none';
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    if (accPaq) accPaq.style.display = (!soloAnalista && vals.requiere_pdf) ? '' : 'none';
     if (wrapTitSinPdf) wrapTitSinPdf.style.display = vals.requiere_pdf ? 'none' : 'block';
     if (wrapVoz) wrapVoz.style.display = vals.selfie_voz_consentimiento ? 'block' : 'none';
 
@@ -1742,7 +1743,6 @@
       });
     });
 
-    const soloAnalista = esRolSoloAnalistaFirmas();
     const lblAccCampos = document.getElementById('lblAccFirmasCamposResumen');
     const actualizarBadgeCamposAcc = (txt, cls) => {
       if (!lblAccCampos) return;
@@ -1861,36 +1861,12 @@
       actualizarBadgeCamposAcc(`Todos completos (${itemsPreparados.length})`, 'firmas-analista-summary-pill--ok');
     }
 
-    if (soloAnalista) {
-      const ordenados = [...itemsPreparados].sort((a, b) => Number(b.vacio) - Number(a.vacio));
-      cont.innerHTML = '<div class="firmas-campos-grid">' +
-        ordenados.map(({ c, sharedOrigen, val, vacio }) => {
-          const attr = sharedOrigen
-            ? `data-firma-origen-valor="${escHtml(sharedOrigen)}"`
-            : `data-firma-campo-valor="${escHtml(c.id)}"`;
-          const cardStyle = vacio ? 'border-color:#fcd34d;background:#fffbeb;' : '';
-          const ph = vacio ? 'Completar dato faltante...' : 'Ingresar...';
-          return `
-            <div class="firmas-field-card" style="${cardStyle}">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
-                <label class="firmas-label" style="margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">
-                  ${escHtml(c.etiqueta || c.id)}
-                </label>
-                ${vacio
-                  ? '<span style="font-size:0.65rem;font-weight:800;padding:1px 6px;border-radius:9999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">Faltante</span>'
-                  : '<span style="font-size:0.65rem;font-weight:700;padding:1px 6px;border-radius:9999px;background:#dcfce7;color:#166534;">OK</span>'}
-              </div>
-              <input type="text" class="firmas-input firmas-input--sm" ${attr} value="${escHtml(val)}" oninput="this.dataset.userEdited='1'" placeholder="${escHtml(ph)}"/>
-            </div>
-          `;
-        }).join('') +
-        '</div>' + fechaAutoStripHtml;
-      if (modoBar) modoBar.style.display = 'none';
-      return;
-    }
+    const itemsOrdenados = soloAnalista
+      ? [...itemsPreparados].sort((a, b) => Number(b.vacio) - Number(a.vacio))
+      : itemsPreparados;
 
     cont.innerHTML = '<div class="firmas-campos-grid">' +
-      itemsPreparados.map(({ c, docs, sharedOrigen, asigKey, val }) => {
+      itemsOrdenados.map(({ c, docs, sharedOrigen, asigKey, val, vacio }) => {
         const modoCampo = state.asignacionCamposGenerar[asigKey] === 'asociado' ? 'asociado' : 'analista';
         if (modoCampo === 'asociado') cantAsociado += 1;
         else cantAnalista += 1;
@@ -1904,7 +1880,9 @@
         const esAsoc = modoCampo === 'asociado';
         const cardStyle = esAsoc
           ? 'border:1.5px solid #0284c7;background:#f0f9ff;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;'
-          : 'border:1px solid #cbd5e1;background:#ffffff;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;';
+          : (vacio && soloAnalista
+            ? 'border:1.5px solid #fcd34d;background:#fffbeb;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;'
+            : 'border:1px solid #cbd5e1;background:#ffffff;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;');
         const ph = esAsoc ? 'Opcional: valor sugerido para el asociado' : 'Ingresá el valor o dejá vacío...';
         return `
           <div class="firmas-field-card" style="${cardStyle}">

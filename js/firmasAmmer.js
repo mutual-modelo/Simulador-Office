@@ -93,6 +93,8 @@
     firmantesGenerar: [
       { clave: 'firmante_1', etiqueta: 'Titular / Asociado', nombre: '', dni: '', telefono: '' },
     ],
+    canalEntregaAnalista: 'link', // 'link' | 'whatsapp' | 'email'
+    _lastAutoExpId: '',
     ultimoPdfPreviewB64: '',
     editor: {
       plantillaId: null,
@@ -150,11 +152,30 @@
     }
   }
 
+  function _obtenerRolActualFirmas() {
+    try {
+      const sess = (typeof global.getSession === 'function') ? global.getSession() : null;
+      return String((sess && (sess.rol || sess.role)) || '').trim().toLowerCase();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function esRolAdminFirmas() {
+    const rol = _obtenerRolActualFirmas();
+    return rol === 'admin' || rol === 'administrador';
+  }
+
+  function esRolSoloAnalistaFirmas() {
+    const rol = _obtenerRolActualFirmas();
+    return rol === 'analista';
+  }
+
   function esAdminOAnalista() {
     if (typeof tieneAccesoFirmasAmmer === 'function') {
       return !!tieneAccesoFirmasAmmer();
     }
-    return false;
+    return esRolAdminFirmas() || esRolSoloAnalistaFirmas();
   }
 
   function asegurarPdfJs() {
@@ -640,27 +661,150 @@
     return cur != null ? String(cur) : (campo.valor_manual || '');
   }
 
-  // ==================== CAMBIO DE SUBTABS ====================
+  // ==================== MODO SIMPLIFICADO POR ROL & CAMBIO DE SUBTABS ====================
+  function setCanalEntregaAnalistaFirma(canal) {
+    const raw = String(canal || '').toLowerCase();
+    const selVal = (raw === 'whatsapp' || raw === 'email') ? raw : 'manual';
+    state.canalEntregaAnalista = selVal;
+    const sel = document.getElementById('selFirmaCanalPin');
+    if (sel && sel.value !== selVal) {
+      sel.value = selVal;
+    }
+    if (typeof global.onToggleCanalPinGenerador === 'function') {
+      global.onToggleCanalPinGenerador();
+    }
+  }
+
+  function aplicarModoGeneradorPorRol_() {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    const setVis = (id, show, disp = '') => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? disp : 'none';
+    };
+
+    const lblTabGen = document.getElementById('lblTabFirmaGenerar');
+    if (lblTabGen) {
+      lblTabGen.textContent = soloAnalista ? 'Generar y Firmar' : 'Generar y Enviar a Firma';
+    }
+    const lblHeroTit = document.getElementById('lblGenerarHeroTitle');
+    if (lblHeroTit) {
+      lblHeroTit.textContent = soloAnalista ? 'Generar Firma Electrónica AMMER' : 'Generación y Envío de Solicitud de Firma';
+    }
+    const lblHeroSub = document.getElementById('lblGenerarHeroSub');
+    if (lblHeroSub) {
+      lblHeroSub.textContent = soloAnalista
+        ? 'Elegí el documento, vinculalo a un expediente y elegí cómo enviar la firma.'
+        : 'Completá los datos faltantes, verificá las validaciones requeridas y generá el enlace seguro.';
+    }
+
+    setVis('firmasModalidadAccordion', !soloAnalista);
+    setVis('firmaModalidadSeguridadBox', !soloAnalista);
+    setVis('btnEditarPlantillaDesdeGenerar', !soloAnalista, 'inline-flex');
+    setVis('btnLegajoZipFirmas', !soloAnalista, 'inline-flex');
+    if (soloAnalista) setVis('wrapChkFirmaMostrarVerValidacion', false);
+    setVis('firmaStepCardWhatsapp', true);
+    setVis('badgeEstadoBotWaFirmas', !soloAnalista, 'inline-flex');
+    if (soloAnalista) setVis('wrapFirmaEmailPin', false);
+    setVis('firmaPaqueteAccordion', !soloAnalista);
+    setVis('firmaValidacionesResumen', !soloAnalista, 'flex');
+    if (soloAnalista) setVis('firmaSelloInstitucionalWrap', false);
+    setVis('accFirmasPruebaPresencial', !soloAnalista);
+    setVis('btnGenerarPreviewPdfFirma', !soloAnalista, 'inline-flex');
+    setVis('btnGenerarDescargarPdfFirma', !soloAnalista, 'inline-flex');
+    setVis('firmaFirmantesHeaderAdmin', !soloAnalista, 'flex');
+    setVis('firmaCamposSectionHead', !soloAnalista, 'flex');
+    if (soloAnalista) setVis('firmaCamposModoBar', false);
+
+    const lblCamposTit = document.getElementById('lblAccFirmasCamposTitulo');
+    if (lblCamposTit) {
+      lblCamposTit.textContent = soloAnalista
+        ? '📝 Completar campos faltantes del documento'
+        : '3. Datos del documento y campos faltantes';
+    }
+
+    if (soloAnalista) {
+      const chkPdf = document.getElementById('chkGenReqPdf');
+      if (chkPdf) chkPdf.checked = true;
+      if (typeof global.onToggleCanalPinGenerador === 'function') {
+        global.onToggleCanalPinGenerador();
+      }
+    } else {
+      const lblBtn = document.getElementById('lblBtnGenerarFirmaPrincipal');
+      if (lblBtn) lblBtn.textContent = 'Generar Enlace(s) de Firma (24 h)';
+    }
+
+    const accFirm = document.getElementById('accFirmasFirmantes');
+    const accCamp = document.getElementById('firmasCamposDocAccordion');
+    const firmBox = document.getElementById('firmaFirmantesBox');
+    if (accFirm) {
+      accFirm.classList.toggle('firmas-accordion--admin-flat', !soloAnalista);
+      accFirm.classList.toggle('firmas-accordion--analista-box', soloAnalista);
+      if (soloAnalista) {
+        if (!state._accordionsInitializedAnalista) accFirm.open = false;
+      } else {
+        accFirm.open = true;
+      }
+    }
+    if (firmBox) {
+      firmBox.style.marginTop = soloAnalista ? '0.65rem' : '0';
+      if (soloAnalista) {
+        firmBox.style.background = 'transparent';
+        firmBox.style.border = 'none';
+        firmBox.style.padding = '0';
+      } else {
+        firmBox.style.background = '';
+        firmBox.style.border = '';
+        firmBox.style.padding = '';
+      }
+    }
+    if (accCamp) {
+      accCamp.classList.toggle('firmas-accordion--analista-box', soloAnalista);
+      if (soloAnalista && !state._accordionsInitializedAnalista) {
+        accCamp.open = false;
+      }
+    }
+    if (soloAnalista) {
+      state._accordionsInitializedAnalista = true;
+    }
+  }
+
+  function aplicarModoBandejaPorRol_() {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    const thEv = document.getElementById('thBandejaFirmaEvidencia');
+    if (thEv) {
+      thEv.style.display = soloAnalista ? 'none' : '';
+    }
+  }
+
   function cambiarTabFirmas(tabKey) {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    const esAdmin = esRolAdminFirmas();
+    let targetTab = tabKey || 'generar';
+    if (soloAnalista && (targetTab === 'eliminados' || targetTab === 'editor')) {
+      targetTab = 'generar';
+    }
+    aplicarModoGeneradorPorRol_();
+    aplicarModoBandejaPorRol_();
+
     const tabs = ['generar', 'bandeja', 'eliminados', 'editor'];
     tabs.forEach((k) => {
       const btn = document.getElementById('btnTabFirma_' + k);
       const pnl = document.getElementById('panelFirmas_' + k);
       if (btn) {
-        if (k === 'editor' && !esAdminOAnalista()) {
+        if ((k === 'editor' || k === 'eliminados') && !esAdmin) {
           btn.style.display = 'none';
         } else {
           btn.style.display = 'inline-flex';
         }
-        btn.classList.toggle('active', k === tabKey);
+        btn.classList.toggle('active', k === targetTab);
         btn.style.background = '';
         btn.style.color = '';
         btn.style.borderColor = '';
         btn.style.boxShadow = '';
       }
-      if (pnl) pnl.style.display = k === tabKey ? 'block' : 'none';
+      if (pnl) pnl.style.display = k === targetTab ? 'block' : 'none';
     });
-    if (tabKey === 'bandeja' || tabKey === 'eliminados') cargarBandejaFirmas();
+    if (targetTab === 'bandeja' || (targetTab === 'eliminados' && esAdmin)) cargarBandejaFirmas();
   }
 
   // ==================== SELLO PNG OFICIAL ====================
@@ -1227,7 +1371,7 @@
     setC('chkGenReqPinEmail', Boolean(valsTpl.requiere_pin_email));
     sincronizarAsignacionCamposDesdePlantillas_(activas, true);
     state.firmantesGenerar = derivarFirmantesDePlantillas(activas);
-    renderCamposCompletarFormulario();
+    aplicarCambioExpedienteGenerador_();
   }
 
   function getExpedienteSeleccionadoEnGenerador() {
@@ -1267,19 +1411,38 @@
     renderFirmantesGenerar();
   }
 
+  function actualizarResumenAcordeonFirmantes_() {
+    const lbl = document.getElementById('lblAccFirmasFirmantesResumen');
+    if (!lbl) return;
+    const f1 = state.firmantesGenerar[0] || {};
+    const partes = [];
+    if (f1.nombre) partes.push(f1.nombre);
+    if (f1.dni) partes.push(`DNI ${f1.dni}`);
+    if (f1.telefono) partes.push(`WA ${f1.telefono}`);
+    if (partes.length > 0) {
+      lbl.textContent = partes.join(' · ');
+      lbl.className = 'firmas-analista-summary-pill firmas-analista-summary-pill--ok';
+    } else {
+      lbl.textContent = 'Sin datos aún (vincular expediente o completar)';
+      lbl.className = 'firmas-analista-summary-pill firmas-analista-summary-pill--warn';
+    }
+  }
+
   function actualizarDatoFirmanteGenerador(idx, prop, val) {
     if (state.firmantesGenerar[idx]) {
       state.firmantesGenerar[idx][prop] = val;
       if (idx === 0 && (prop === 'nombre' || prop === 'dni')) {
         actualizarPreviewFraseVozGenerador();
       }
+      actualizarResumenAcordeonFirmantes_();
     }
   }
 
   function renderFirmantesGenerar(ctxOpt) {
     const cont = document.getElementById('firmaMultifirmantesContainer');
     if (!cont) return;
-    const ctx = ctxOpt || construirContextoDesdeExpediente(getExpedienteSeleccionadoEnGenerador());
+    const expSel = getExpedienteSeleccionadoEnGenerador();
+    const ctx = ctxOpt || construirContextoDesdeExpediente(expSel);
     const mpCtx = global._mpContextoParaFirmas;
     if (mpCtx && state.firmantesGenerar[0]) {
       if (mpCtx.fullName && (mpCtx._forceApply || !state.firmantesGenerar[0].nombre)) {
@@ -1297,6 +1460,28 @@
       if (!state.firmantesGenerar[0].nombre && ctx.solicitante.nombre) state.firmantesGenerar[0].nombre = ctx.solicitante.nombre;
       if (!state.firmantesGenerar[0].dni && ctx.solicitante.dni) state.firmantesGenerar[0].dni = ctx.solicitante.dni;
       if (!state.firmantesGenerar[0].telefono && ctx.solicitante.telefono) state.firmantesGenerar[0].telefono = ctx.solicitante.telefono;
+    }
+
+    actualizarResumenAcordeonFirmantes_();
+
+    if (esRolSoloAnalistaFirmas()) {
+      cont.innerHTML = state.firmantesGenerar.map((f, idx) => `
+        <div class="firmas-multifirmante-row firmas-multifirmante-row--simple">
+          <div>
+            <label class="firmas-label" style="margin-bottom:4px;">Apellido y Nombre${state.firmantesGenerar.length > 1 ? ` (Firmante #${idx + 1})` : ''}</label>
+            <input type="text" class="firmas-input firmas-input--sm" value="${escHtml(f.nombre)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'nombre', this.value)" placeholder="Apellido y Nombre"/>
+          </div>
+          <div>
+            <label class="firmas-label" style="margin-bottom:4px;">DNI</label>
+            <input type="text" class="firmas-input firmas-input--sm font-mono tabular-nums" value="${escHtml(f.dni)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'dni', this.value)" placeholder="Sin puntos"/>
+          </div>
+          <div>
+            <label class="firmas-label" style="margin-bottom:4px;">WhatsApp</label>
+            <input type="text" class="firmas-input firmas-input--sm font-mono tabular-nums" value="${escHtml(f.telefono)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'telefono', this.value)" placeholder="3434..."/>
+          </div>
+        </div>
+      `).join('');
+      return;
     }
 
     cont.innerHTML = state.firmantesGenerar.map((f, idx) => `
@@ -1526,8 +1711,16 @@
       });
     });
 
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    const lblAccCampos = document.getElementById('lblAccFirmasCamposResumen');
+    const actualizarBadgeCamposAcc = (txt, cls) => {
+      if (!lblAccCampos) return;
+      lblAccCampos.textContent = txt;
+      lblAccCampos.className = 'firmas-analista-summary-pill ' + (cls || '');
+    };
+
     const usaSello = Boolean(vals.requiere_sello_png) || todosCampos.some(({ campo }) => String(campo.tipo || '').toLowerCase() === 'sello');
-    if (selloWrap) selloWrap.style.display = (vals.requiere_pdf && usaSello) ? 'block' : 'none';
+    if (selloWrap) selloWrap.style.display = (!soloAnalista && vals.requiere_pdf && usaSello) ? 'block' : 'none';
     renderPreviewSelloPng();
 
     if (badgeVal) {
@@ -1557,12 +1750,14 @@
 
     if (!vals.requiere_pdf) {
       if (modoBar) modoBar.style.display = 'none';
+      actualizarBadgeCamposAcc('Sin documento PDF', '');
       cont.innerHTML = '<div style="padding:1.15rem;text-align:center;color:#0f2744;font-size:0.84rem;background:#f0fdf4;border-radius:12px;border:1.5px solid #86efac;">✅ <strong>Validación modular sin PDF previo:</strong> no necesitás elegir plantilla. Al emitir el enlace, se generará una Constancia Probatoria A4 AMMER con las validaciones marcadas arriba.</div>';
       return;
     }
 
     if (tpls.length === 0) {
       if (modoBar) modoBar.style.display = 'none';
+      actualizarBadgeCamposAcc('Elegí un documento arriba', '');
       cont.innerHTML = '<div style="padding:1.4rem;text-align:center;color:#64748b;font-size:0.84rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;">Seleccioná una plantilla arriba (o desmarcá <strong>📄 Con documento PDF</strong> para solicitar solo identidad).</div>';
       return;
     }
@@ -1580,6 +1775,7 @@
     const camposEditables = todosCampos.filter(({ campo }) => !esCampoNoEditableGenerador_(campo));
     if (camposEditables.length === 0) {
       if (modoBar) modoBar.style.display = 'none';
+      actualizarBadgeCamposAcc('Sin campos faltantes', 'firmas-analista-summary-pill--ok');
       const autoFechaNote = camposFechaAuto.length > 0
         ? ` Además, los campos de fecha automática (${camposFechaAuto.map((f) => escHtml(f.etiqueta || f.origen_campo) + ': ' + escHtml(resolverPreviewLocal(f, ctx))).join(' · ')}) se completan automáticamente al generar/firmar.`
         : '';
@@ -1618,17 +1814,55 @@
          </div>`
       : '';
 
+    const itemsPreparados = itemsUnificados.map(({ campo: c, docs, sharedOrigen }) => {
+      const asigKey = obtenerClaveAsignacionCampo_(c);
+      let val = resolverPreviewLocal(c, ctx);
+      if (Object.prototype.hasOwnProperty.call(prevValsMap, asigKey)) {
+        val = prevValsMap[asigKey];
+      }
+      return { c, docs, sharedOrigen, asigKey, val, vacio: !String(val || '').trim() };
+    });
+
+    const cantFaltantes = itemsPreparados.filter((x) => x.vacio).length;
+    if (cantFaltantes > 0) {
+      actualizarBadgeCamposAcc(`${cantFaltantes} faltante(s) de ${itemsPreparados.length}`, 'firmas-analista-summary-pill--warn');
+    } else {
+      actualizarBadgeCamposAcc(`Todos completos (${itemsPreparados.length})`, 'firmas-analista-summary-pill--ok');
+    }
+
+    if (soloAnalista) {
+      const ordenados = [...itemsPreparados].sort((a, b) => Number(b.vacio) - Number(a.vacio));
+      cont.innerHTML = '<div class="firmas-campos-grid">' +
+        ordenados.map(({ c, sharedOrigen, val, vacio }) => {
+          const attr = sharedOrigen
+            ? `data-firma-origen-valor="${escHtml(sharedOrigen)}"`
+            : `data-firma-campo-valor="${escHtml(c.id)}"`;
+          const cardStyle = vacio ? 'border-color:#fcd34d;background:#fffbeb;' : '';
+          const ph = vacio ? 'Completar dato faltante...' : 'Ingresar...';
+          return `
+            <div class="firmas-field-card" style="${cardStyle}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+                <label class="firmas-label" style="margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">
+                  ${escHtml(c.etiqueta || c.id)}
+                </label>
+                ${vacio
+                  ? '<span style="font-size:0.65rem;font-weight:800;padding:1px 6px;border-radius:9999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">Faltante</span>'
+                  : '<span style="font-size:0.65rem;font-weight:700;padding:1px 6px;border-radius:9999px;background:#dcfce7;color:#166534;">OK</span>'}
+              </div>
+              <input type="text" class="firmas-input firmas-input--sm" ${attr} value="${escHtml(val)}" oninput="this.dataset.userEdited='1'" placeholder="${escHtml(ph)}"/>
+            </div>
+          `;
+        }).join('') +
+        '</div>' + fechaAutoStripHtml;
+      if (modoBar) modoBar.style.display = 'none';
+      return;
+    }
+
     cont.innerHTML = '<div class="firmas-campos-grid">' +
-      itemsUnificados.map(({ campo: c, docs, sharedOrigen }) => {
-        const asigKey = obtenerClaveAsignacionCampo_(c);
+      itemsPreparados.map(({ c, docs, sharedOrigen, asigKey, val }) => {
         const modoCampo = state.asignacionCamposGenerar[asigKey] === 'asociado' ? 'asociado' : 'analista';
         if (modoCampo === 'asociado') cantAsociado += 1;
         else cantAnalista += 1;
-
-        let val = resolverPreviewLocal(c, ctx);
-        if (Object.prototype.hasOwnProperty.call(prevValsMap, asigKey)) {
-          val = prevValsMap[asigKey];
-        }
 
         const attr = sharedOrigen
           ? `data-firma-origen-valor="${escHtml(sharedOrigen)}"`
@@ -1846,6 +2080,7 @@
   };
 
   window.onToggleCanalPinGenerador = function () {
+    const soloAnalista = esRolSoloAnalistaFirmas();
     const sel = document.getElementById('selFirmaCanalPin');
     const inpWa = document.getElementById('inpFirmaTelefonoWa');
     const inpEm = document.getElementById('inpFirmaEmailPin');
@@ -1857,15 +2092,21 @@
     if (inpWa) inpWa.style.display = isEmail ? 'none' : '';
     if (inpEm) inpEm.style.display = isEmail ? '' : 'none';
     if (lbl) lbl.setAttribute('for', isEmail ? 'inpFirmaEmailPin' : 'inpFirmaTelefonoWa');
-    if (wrap) wrap.style.display = isEmail ? 'flex' : 'none';
+    if (wrap) wrap.style.display = (isEmail && !soloAnalista) ? 'flex' : 'none';
     if (hint) {
       if (val === 'whatsapp') {
         hint.textContent = 'Envía automáticamente el link y el PIN 2FA al WhatsApp indicado arriba al generar.';
       } else if (val === 'email') {
         hint.textContent = 'Envía automáticamente el link y el PIN 2FA al Email indicado arriba al generar.';
       } else {
-        hint.textContent = 'Genera el link para copiar junto al código QR para escanear o compartir.';
+        hint.textContent = 'Genera el link para copiar o compartir manualmente.';
       }
+    }
+    const lblBtn = document.getElementById('lblBtnGenerarFirmaPrincipal');
+    if (lblBtn && soloAnalista) {
+      if (val === 'whatsapp') lblBtn.textContent = 'Generar Firma y Enviar por WhatsApp';
+      else if (val === 'email') lblBtn.textContent = 'Generar Firma y Enviar por Email';
+      else lblBtn.textContent = 'Generar Firma (Link Manual)';
     }
   };
 
@@ -1988,7 +2229,12 @@
         }
       });
 
+      const soloAnalista = esRolSoloAnalistaFirmas();
+      const wrapHashGen = document.getElementById('wrapFirmaHashOriginalGen');
+      if (wrapHashGen) wrapHashGen.style.display = soloAnalista ? 'none' : '';
+
       if (listCont) {
+        const emailExpDef = (ctx.solicitante && ctx.solicitante.email) || '';
         listCont.innerHTML = enlaces.map((item, idx) => {
           const sId = item.solicitud_id || (idx === 0 ? res.solicitud_id : '');
           const itemCanalPin = String(item.canal_pin || canalPin || 'whatsapp').toLowerCase();
@@ -2010,8 +2256,9 @@
               ? '<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:0.68rem;font-weight:700;">⏳ Se habilita al firmar turno previo</span>'
               : '');
           const botSendBtn = sId
-            ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.enviarDirectoBotWaGenerado('${escHtml(sId)}', ${idx})" title="Enviar el enlace y PIN automáticamente desde el Bot WhatsApp institucional">🤖 Enviar por Bot WA ahora</button>`
+            ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.enviarDirectoBotWaGenerado('${escHtml(sId)}', ${idx})" title="Enviar el enlace y PIN automáticamente desde el Bot WhatsApp institucional">🤖 Enviar por Bot WA</button>`
             : '';
+          const emailVal = idx === 0 ? emailExpDef : (item.email || '');
           return `
             <div style="background:#ffffff;border:1px solid #a7f3d0;border-radius:12px;padding:0.95rem 1.05rem;box-shadow:0 2px 8px rgba(5,150,105,0.06);display:flex;gap:0.95rem;flex-wrap:wrap;align-items:stretch;">
               <div style="flex:1 1 320px;min-width:0;">
@@ -2027,12 +2274,17 @@
                   <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-share-link" data-share-url="${escHtml(item.url_firma)}" data-share-msg="txtMsgWaFirmante_${idx}" data-share-nombre="${escHtml(item.nombre || 'Firmante')}">📤 Compartir</button>
                 </div>
                 <textarea id="txtMsgWaFirmante_${idx}" class="firmas-textarea" rows="3" style="border-color:#6ee7b7;font-size:0.78rem;margin-bottom:0.55rem;">${escHtml(msg)}</textarea>
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarInputPorId('txtMsgWaFirmante_${idx}', 'Mensaje WhatsApp')" style="border-color:#059669;color:#047857;">📋 Copiar Mensaje</button>
-                  ${botSendBtn}
-                  <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald js-firmas-wa-open" data-wa-tel="${escHtml(item.telefono || telWa)}" data-wa-input="txtMsgWaFirmante_${idx}">💬 Abrir Chat WhatsApp</button>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+                  <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarInputPorId('txtMsgWaFirmante_${idx}', 'Mensaje')" style="border-color:#059669;color:#047857;">📋 Copiar Mensaje</button>
+                  ${!soloAnalista ? botSendBtn : ''}
+                  <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald js-firmas-wa-open" data-wa-tel="${escHtml(item.telefono || telWa)}" data-wa-input="txtMsgWaFirmante_${idx}" data-sol-id="${escHtml(sId)}" data-idx="${idx}">💬 Enviar por WhatsApp</button>
+                  <div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                    <input type="email" id="txtEmailFirmante_${idx}" class="firmas-input firmas-input--sm" value="${escHtml(emailVal)}" placeholder="email@asociado.com" style="width:185px;height:33px;font-size:0.76rem;"/>
+                    <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-email-open" data-email-input="txtEmailFirmante_${idx}" data-msg-input="txtMsgWaFirmante_${idx}" data-doc-nombre="${escHtml(nombreDocLabel)}">✉️ Enviar por Email</button>
+                  </div>
                 </div>
               </div>
+              ${!soloAnalista ? `
               <div class="firmas-qr-card">
                 <div id="qrFirmaGenBox_${idx}" class="firmas-qr-svg" title="Generando QR...">
                   <span style="font-size:0.68rem;color:#64748b;">QR...</span>
@@ -2042,19 +2294,36 @@
                   <button type="button" class="firmas-btn firmas-btn--xs js-firmas-qr-zoom" style="width:100%;" data-qr-url="${escHtml(item.url_firma)}" data-qr-nombre="${escHtml(item.nombre || 'Firmante')}">🔍 Ampliar QR</button>
                   <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue js-firmas-share-link" style="width:100%;" data-share-url="${escHtml(item.url_firma)}" data-share-msg="txtMsgWaFirmante_${idx}" data-share-nombre="${escHtml(item.nombre || 'Firmante')}">📤 Compartir</button>
                 </div>
-              </div>
+              </div>` : ''}
             </div>
           `;
         }).join('');
-        enlaces.forEach((item, idx) => {
-          if (item.url_firma) {
-            renderQrEnElemento(`qrFirmaGenBox_${idx}`, item.url_firma, `${item.nombre || 'Firmante'} — Firma AMMER`);
-          }
-        });
+        if (!soloAnalista) {
+          enlaces.forEach((item, idx) => {
+            if (item.url_firma) {
+              renderQrEnElemento(`qrFirmaGenBox_${idx}`, item.url_firma, `${item.nombre || 'Firmante'} — Firma AMMER`);
+            }
+          });
+        }
         if (listCont) {
           listCont.querySelectorAll('.js-firmas-wa-open').forEach((btn) => {
             btn.addEventListener('click', () => {
-              abrirWhatsAppFirmante(btn.getAttribute('data-wa-tel') || '', btn.getAttribute('data-wa-input') || '');
+              const sIdBtn = btn.getAttribute('data-sol-id') || '';
+              const idxBtn = Number(btn.getAttribute('data-idx') || 0);
+              if (soloAnalista && sIdBtn) {
+                notificarWhatsappSolicitud(sIdBtn, 'envio', { url_firma: (document.getElementById('txtEnlaceFirmante_' + idxBtn) || {}).value || '' });
+              } else {
+                abrirWhatsAppFirmante(btn.getAttribute('data-wa-tel') || '', btn.getAttribute('data-wa-input') || '');
+              }
+            });
+          });
+          listCont.querySelectorAll('.js-firmas-email-open').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              abrirEmailFirmante(
+                btn.getAttribute('data-email-input') || '',
+                btn.getAttribute('data-msg-input') || '',
+                btn.getAttribute('data-doc-nombre') || 'Documento AMMER'
+              );
             });
           });
           listCont.querySelectorAll('.js-firmas-qr-zoom').forEach((btn) => {
@@ -2086,6 +2355,17 @@
         try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
       }
       notify(`Se generaron ${enlaces.length} enlace(s) de firma correctamente.`, 'success');
+      if (soloAnalista && enlaces.length > 0) {
+        const canal = state.canalEntregaAnalista || 'link';
+        const firstId = enlaces[0].solicitud_id || res.solicitud_id || '';
+        if (canal === 'link' && enlaces[0].url_firma) {
+          copiarTextoSeguro(enlaces[0].url_firma, 'Link manual de firma');
+        } else if (canal === 'whatsapp' && firstId) {
+          notificarWhatsappSolicitud(firstId, 'envio', { url_firma: enlaces[0].url_firma, pin_otp: enlaces[0].pin_otp });
+        } else if (canal === 'email') {
+          abrirEmailFirmante('txtEmailFirmante_0', 'txtMsgWaFirmante_0', nombreDocLabel);
+        }
+      }
       if (exp && typeof cargarIndiceFirmasPorExpediente === 'function') {
         cargarIndiceFirmasPorExpediente(true);
       }
@@ -2115,6 +2395,15 @@
     }
     const base = tel ? `https://wa.me/${tel}?text=` : 'https://wa.me/?text=';
     window.open(base + encodeURIComponent(msg), '_blank', 'noopener');
+  }
+
+  function abrirEmailFirmante(emailInputId, textareaId, docNombre) {
+    const emailEl = document.getElementById(emailInputId);
+    const email = emailEl ? String(emailEl.value || '').trim() : '';
+    const msg = (document.getElementById(textareaId) || {}).value || '';
+    const subject = `AMMER — Enlace seguro para firmar: ${docNombre || 'Documento'}`;
+    const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`;
+    window.open(mailtoUrl, '_blank', 'noopener');
   }
 
   // ==================== BANDEJA DE FIRMAS, MÉTRICAS & BOT WA ====================
@@ -2407,13 +2696,16 @@
 
     const chipBadge = (txt, bg, col, bd) => `<span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:9999px;font-size:0.67rem;font-weight:700;background:${bg};color:${col};border:1px solid ${bd || 'transparent'};white-space:nowrap;">${txt}</span>`;
 
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    aplicarModoBandejaPorRol_();
+
     if (tbody) {
       const filtradas = obtenerSolicitudesFiltradasBandeja_();
       const pageItems = (typeof window.paginarYRenderizarBarra_ === 'function')
         ? window.paginarYRenderizarBarra_('firmasBandeja', filtradas, 'paginacionBandejaFirmas', () => renderBandejaFirmas())
         : filtradas;
       if (filtradas.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="padding:2rem;text-align:center;color:#64748b;font-size:0.84rem;">No hay solicitudes que coincidan con el filtro seleccionado.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${soloAnalista ? 5 : 6}" style="padding:2rem;text-align:center;color:#64748b;font-size:0.84rem;">No hay solicitudes que coincidan con el filtro seleccionado.</td></tr>`;
       } else {
         tbody.innerHTML = pageItems.map((r) => {
           const est = String(r.estado || 'PENDIENTE').toUpperCase();
@@ -2512,6 +2804,14 @@
             ? `<button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarORenovarEnlaceFila('${escHtml(r.id)}')" title="Copiar enlace activo de firma (o generar uno nuevo si no está en caché)">🔗 Enlace</button>`
             : '';
 
+          const tdEvidenciaHtml = soloAnalista
+            ? ''
+            : `<td data-label="Evidencia y Ubicación" style="padding:0.85rem 0.78rem;font-size:0.72rem;">
+                <div class="font-mono" style="color:#334155;" title="${escHtml(shaFull)}">SHA256: ${escHtml(shaShort)}…</div>
+                <div style="margin-top:3px;color:#475569;">IP: <span class="font-mono">${escHtml(r.ip_origen || '-')}</span> · ${gpsHtml}</div>
+                ${badgesHtml ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${badgesHtml}</div>` : ''}
+              </td>`;
+
           return `
             <tr>
               <td data-label="Asociado / Exp." style="padding:0.85rem 0.78rem;font-size:0.83rem;">
@@ -2528,11 +2828,7 @@
                 <div>Creada: <strong class="font-mono">${escHtml(fechaCreadaTxt)}</strong></div>
                 ${fechaFirmadaTxt ? `<div style="color:#166534;font-weight:700;">Firmada: <span class="font-mono">${escHtml(fechaFirmadaTxt)}</span></div>` : ''}
               </td>
-              <td data-label="Evidencia y Ubicación" style="padding:0.85rem 0.78rem;font-size:0.72rem;">
-                <div class="font-mono" style="color:#334155;" title="${escHtml(shaFull)}">SHA256: ${escHtml(shaShort)}…</div>
-                <div style="margin-top:3px;color:#475569;">IP: <span class="font-mono">${escHtml(r.ip_origen || '-')}</span> · ${gpsHtml}</div>
-                ${badgesHtml ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${badgesHtml}</div>` : ''}
-              </td>
+              ${tdEvidenciaHtml}
               <td class="firmas-td-actions" style="padding:0.85rem 0.78rem;">
                 <div class="firmas-td-actions-inner">
                   ${quickRecordarBtn}
@@ -2809,8 +3105,9 @@
   }
 
   function cambiarTabFichaSolicitudModal(tabKey) {
-    fichaModalState.tab = tabKey || 'pdf';
-    ['pdf', 'review', 'ekyc', 'evidencia', 'eventos'].forEach((k) => {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    fichaModalState.tab = tabKey || (soloAnalista ? 'review' : 'pdf');
+    ['pdf', 'review', 'ekyc', 'evidencia', 'eventos', 'tecnico'].forEach((k) => {
       const btn = document.getElementById('btnFichaModalTab_' + k);
       const pnl = document.getElementById('pnlFichaModalTab_' + k);
       const act = k === fichaModalState.tab;
@@ -2819,7 +3116,7 @@
       }
       if (pnl) pnl.style.display = act ? 'block' : 'none';
     });
-    if (fichaModalState.tab === 'pdf') {
+    if (fichaModalState.tab === 'pdf' || fichaModalState.tab === 'review') {
       const wrap = document.getElementById('fichaModalPdfPagesWrap');
       if (wrap && !wrap.querySelector('canvas')) {
         renderizarPdfEnFichaModal();
@@ -2888,8 +3185,9 @@
 
   async function abrirFichaSolicitudFirma(solId) {
     const ov = ensureModalFichaSolicitudShell();
+    const soloAnalista = esRolSoloAnalistaFirmas();
     fichaModalState.solId = solId;
-    fichaModalState.tab = 'pdf';
+    fichaModalState.tab = soloAnalista ? 'review' : 'pdf';
     fichaModalState.pdfB64 = '';
     fichaModalState.pdfZoom = 1.0;
 
@@ -3071,7 +3369,7 @@
         </div>
       `).join('');
 
-    const esAdminFirmas = (typeof window.tieneAccesoFirmasAmmer === 'function') ? window.tieneAccesoFirmasAmmer() : false;
+    const esAdminFirmas = esRolAdminFirmas();
     const verifyTechBtn = esAdminFirmas
       ? `<a href="${verifyUrl}&modo=tecnico" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm firmas-btn-indigo">🛡️ Validación Técnica (Admin)</a>`
       : '';
@@ -3088,6 +3386,440 @@
           ${brInfo.telefono_validacion ? `<span style="font-size:0.73rem;font-weight:700;background:#ffffff;border:1px solid #fecaca;padding:2px 9px;border-radius:9999px;">📲 Validado WA ${escHtml(brInfo.telefono_validacion)}</span>` : ''}
         </div>`
       : '';
+
+    const cfObj = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
+    const cfPct = cfObj && cfObj.firma_match_pct;
+    const cfMotor = cfObj.motor_usado === 'hibrido_gemini_y_local' ? 'IA + Local' : (cfObj.motor_usado === 'gemini_vision' ? 'Gemini IA' : 'Motor Local');
+    const cfTxt = cfPct != null ? `${cfPct}% coincidencia · ${cfMotor}` : (cfObj && cfObj.observaciones ? 'Revisión visual' : 'No ejecutado');
+    const cfBg = cfPct == null ? '#f8fafc' : (cfPct >= 62 ? '#f0fdf4' : (cfPct >= 48 ? '#fffbeb' : '#fef2f2'));
+    const cfCol = cfPct == null ? '#475569' : (cfPct >= 62 ? '#166534' : (cfPct >= 48 ? '#92400e' : '#b91c1c'));
+
+    const vvObj = (ek && ek.voz_validacion) || null;
+    const reqVoz = Boolean((r.validaciones_requeridas_json || {}).selfie_voz_consentimiento || vvObj);
+    let vozKpiHtml = '';
+    if (reqVoz) {
+      if (!vvObj) {
+        vozKpiHtml = kpiItem('Voz + Frase Dinámica', 'Solicitada (pendiente)', '#fffbeb', '#92400e');
+      } else {
+        const pctV = vvObj.coincidencia_frase_pct;
+        const okV = vvObj.audio_presente !== false && !vvObj.posible_coaccion_o_spoofing && vvObj.lipsync_coherente !== false && vvObj.codigo_dicho_ok !== false && (pctV == null || pctV >= 60);
+        const txtV = vvObj.audio_presente === false
+          ? 'Sin audio (revisión)'
+          : (pctV != null ? `${pctV}% frase · ${vvObj.codigo_dicho_ok === false ? 'Cód. obs.' : 'Cód. OK'}` : 'Resguardada');
+        vozKpiHtml = kpiItem('Voz + Frase Dinámica', txtV, okV ? '#f0fdf4' : '#fef2f2', okV ? '#166534' : '#b91c1c');
+      }
+    }
+
+    const ekycKpisGridHtml = `
+      <div class="firmas-ficha-kpis">
+        ${kpiItem('Dictamen eKYC', (ek && ek.estado_ekyc) || 'Sin captura eKYC', (ek && ek.estado_ekyc === 'APROBADO') ? '#f0fdf4' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#fef2f2' : '#fffbeb'), (ek && ek.estado_ekyc === 'APROBADO') ? '#166534' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#b91c1c' : '#92400e'))}
+        ${kpiItem('Cotejo Facial (Selfie vs DNI)', ek && ek.face_match_pct != null ? `${ek.face_match_pct}% coincidencia${ek.motor_biometria === 'biometria_local_offline' ? ' · Motor Local' : (ek.motor_biometria === 'gemini_vision' ? ' · Gemini IA' : '')}` : 'No ejecutado', '#eff6ff', '#135596')}
+        ${kpiItem('Cotejo Firma (DNI vs Trazo)', cfTxt, cfBg, cfCol)}
+        ${kpiItem('Prueba de Vida (Liveness)', ek && ek.liveness_ok === true ? 'Aprobada' : (ek && ek.liveness_ok === false ? 'Observada' : 'No ejecutada'))}
+        ${vozKpiHtml}
+        ${kpiItem('Código DNI (PDF417 / QR)', codKpiTxt)}
+        ${kpiItem('Validación RENAPER (Asesor)', ejManKpi, ejManBg, ejManCol)}
+        ${kpiItem('Boletín Oficial Entre Ríos', bo.consultado ? (bo.tiene_alerta_critica ? `⚠️ ${bo.total_resultados || 0} alerta(s)` : `Limpio (${bo.total_resultados || 0} menc.)`) : 'No consultado', bo.tiene_alerta_critica ? '#fef2f2' : '#f0fdf4', bo.tiene_alerta_critica ? '#b91c1c' : '#166534')}
+        ${kpiItem('CajaJPER Entre Ríos', cj.consultado ? `${cj.cantidad_expedientes || 0} expediente(s)` : 'No consultado')}
+      </div>
+    `;
+
+    const scoreRiesgoHtml = (() => {
+      const sc = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
+      if (!sc || sc.confianza_pct == null) return '';
+      const conf = Number(sc.confianza_pct);
+      const nivel = String(sc.nivel_riesgo || 'BAJO').toUpperCase();
+      const scBg = nivel === 'BAJO' ? '#f0fdf4' : (nivel === 'MEDIO' ? '#fffbeb' : '#fef2f2');
+      const scBorder = nivel === 'BAJO' ? '#86efac' : (nivel === 'MEDIO' ? '#fde68a' : '#fecaca');
+      const scCol = nivel === 'BAJO' ? '#166534' : (nivel === 'MEDIO' ? '#92400e' : '#b91c1c');
+      const dup = (ek && ek.duplicado_facial_1n) || sc.duplicado_facial_1n || {};
+      const red = sc.riesgo_red || (ek && ek.riesgo_red) || {};
+      const facs = Array.isArray(sc.factores) ? sc.factores : [];
+      return `
+        <div style="margin-bottom:0.85rem;background:${scBg};border:1.5px solid ${scBorder};border-radius:12px;padding:0.8rem 1rem;color:${scCol};">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
+            <div style="font-size:0.84rem;font-weight:800;">🛡️ Score de Confianza AMMER (Estilo MetaMap/Didit): ${conf}/100 · Riesgo ${escHtml(nivel)}</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;font-size:0.71rem;font-weight:700;">
+              ${dup.duplicado_detectado ? `<span style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:2px 8px;border-radius:999px;">🚨 Rostro duplicado 1:N</span>` : (dup.ejecutado ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">✅ 1:N sin duplicados (${dup.total_comparados || 0})</span>` : '')}
+              ${(red.posible_vpn_proxy || red.ua_automatizado) ? `<span style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:2px 8px;border-radius:999px;">🌐 Alerta IP/VPN</span>` : (red.ip ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">🌐 Red OK (${escHtml(red.ip)})</span>` : '')}
+            </div>
+          </div>
+          ${facs.length ? `
+            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;font-size:0.73rem;">
+              ${facs.map((f) => {
+                const fCol = f.estado === 'CRITICO' ? '#b91c1c' : (f.estado === 'ALERTA' ? '#b45309' : '#166534');
+                const fIco = f.estado === 'CRITICO' ? '⛔' : (f.estado === 'ALERTA' ? '⚠️' : '✅');
+                return `<span style="background:rgba(255,255,255,0.85);border:1px solid #e2e8f0;color:${fCol};padding:2px 8px;border-radius:8px;font-weight:600;">${fIco} ${escHtml(f.detalle || f.clave)}</span>`;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    })();
+
+    const valsR = r.validaciones_requeridas_json || {};
+    const modularBannerHtml = (valsR.requiere_pdf === false || valsR.firma_olografa === false)
+      ? `<div style="margin-bottom:0.85rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:0.6rem 0.9rem;font-size:0.77rem;color:#1e3a8a;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+          <strong>🎛️ Trámite modular:</strong>
+          ${valsR.requiere_pdf === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">📄 Constancia generada sin PDF previo</span>' : ''}
+          ${valsR.firma_olografa === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">🪪 Validación sin firma ológrafa requerida</span>' : ''}
+          ${valsR.declaracion_uif === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">Sin DDJJ UIF</span>' : ''}
+        </div>`
+      : '';
+
+    let vozBoxHtml = '';
+    if (vvObj) {
+      const pctV = vvObj.coincidencia_frase_pct;
+      const lsTxt = vvObj.lipsync_coherente === true ? '✅ Coherente' : (vvObj.lipsync_coherente === false ? '⛔ Desincronizado' : '—');
+      const codTxtV = vvObj.codigo_dicho_ok === true ? '✅ Verificado' : (vvObj.codigo_dicho_ok === false ? '⛔ No coincide' : '—');
+      const spoTxt = vvObj.posible_coaccion_o_spoofing ? '⛔ Alerta coacción / playback' : '✅ Sin señales';
+      vozBoxHtml = `
+        <div class="firmas-section-box" style="margin-bottom:0.85rem;background:#f0fdf4;border-color:#86efac;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
+            <strong style="font-size:0.83rem;color:#065f46;">🎙️ Validación Extra por Voz + Sincronización Labial (Lip-Sync)</strong>
+            ${pctV != null ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:#ffffff;border:1px solid #86efac;color:${pctV >= 65 ? '#166534' : '#b91c1c'};">Coincidencia: ${pctV}%</span>` : ''}
+          </div>
+          <div style="font-size:0.77rem;color:#1e293b;display:flex;flex-direction:column;gap:0.35rem;">
+            ${vvObj.frase_esperada ? `<div><strong>Frase esperada:</strong> <em>"${escHtml(vvObj.frase_esperada)}"</em></div>` : ''}
+            <div><strong>Transcripción detectada:</strong> ${vvObj.transcripcion ? `"${escHtml(vvObj.transcripcion)}"` : '<span style="color:#64748b;">(No transcripta / sin audio)</span>'}</div>
+            <div style="display:flex;gap:0.8rem;flex-wrap:wrap;font-size:0.75rem;margin-top:2px;">
+              <span><strong>Código DNI:</strong> ${codTxtV}</span>
+              <span><strong>Lip-Sync:</strong> ${lsTxt}</span>
+              <span><strong>Integridad audio:</strong> ${spoTxt}</span>
+            </div>
+            ${vvObj.observaciones ? `<div style="font-size:0.74rem;color:#475569;"><strong>Obs.:</strong> ${escHtml(vvObj.observaciones)}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    const hayObsBio = Boolean((ek && ek.observaciones_biometria) || cfObj.observaciones || (ek && Array.isArray(ek.alertas) && ek.alertas.length));
+    const obsBiometriaHtml = hayObsBio
+      ? `<div class="firmas-section-box" style="margin-bottom:0.85rem;font-size:0.78rem;color:#334155;">
+          ${(ek && ek.observaciones_biometria) ? `<div><strong>Detalle biométrico facial:</strong> ${escHtml(ek.observaciones_biometria)}</div>` : ''}
+          ${cfObj.observaciones ? `<div style="margin-top:4px;"><strong>Análisis biométrico de firma:</strong> ${escHtml(cfObj.observaciones)}</div>` : ''}
+          ${(ek && Array.isArray(ek.alertas) && ek.alertas.length) ? `<div style="margin-top:4px;color:#b45309;"><strong>Alertas eKYC:</strong> ${ek.alertas.map(a => escHtml(a)).join(' · ')}</div>` : ''}
+        </div>`
+      : '';
+
+    const renaperBoxHtml = ejManual
+      ? `<div style="background:${ejManBg};border:1px solid ${ejManual.valido ? '#86efac' : '#fecaca'};border-radius:12px;padding:0.75rem 0.95rem;margin-bottom:0.85rem;font-size:0.79rem;color:${ejManCol};display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong>${ejManual.valido ? '✅ Ejemplar validado manualmente contra RENAPER' : '⛔ Ejemplar marcado NO VÁLIDO contra RENAPER'}</strong><br/>
+            <span>DNI: Ejemplar <strong>${escHtml(ejManual.ejemplar_dni || dniEx.ejemplar || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_dni || dniEx.fecha_emision || '-')}</strong></span>
+            ${(ejManual.ejemplar_renaper || ejManual.fecha_emision_renaper) ? ` · <span>RENAPER: Ejemplar <strong>${escHtml(ejManual.ejemplar_renaper || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_renaper || '-')}</strong></span>` : ''}
+            ${ejManual.observaciones ? `<div style="margin-top:2px;">Obs.: <em>${escHtml(ejManual.observaciones)}</em></div>` : ''}
+          </div>
+          <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">✏️ Editar comparación</button>
+        </div>`
+      : '';
+
+    const dniExtraidoBoxHtml = (dniEx.dni || dniEx.nombre || dniEx.fecha_nacimiento || dniEx.ejemplar || dniEx.fecha_emision)
+      ? `<div class="firmas-section-box" style="margin-bottom:0.85rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
+            <strong style="font-size:0.83rem;color:#0f2744;">🪪 Datos completos extraídos del DNI</strong>
+            ${dniEx.formato_dni ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:#e0f2fe;color:#0369a1;">${escHtml(dniEx.formato_dni)}</span>` : ''}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.6rem;font-size:0.78rem;color:#334155;">
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Apellido y Nombre</span><div style="font-weight:800;color:#0f172a;">${escHtml(dniEx.nombre || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">DNI / CUIL</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.dni || '-')}${dniEx.cuil ? ` · ${escHtml(dniEx.cuil)}` : ''}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Ejemplar / Sexo</span><div style="font-weight:800;color:#0f172a;">Ejemplar ${escHtml(dniEx.ejemplar || '-')} · ${escHtml(dniEx.sexo || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Emisión</span><div class="font-mono" style="font-weight:800;color:#135596;">${escHtml(dniEx.fecha_emision || 'No detectada')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Vencimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_vencimiento || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Nacimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_nacimiento || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Trámite N° / Of. Ident.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.nro_tramite || '-')}${dniEx.oficina_identificadora ? ` · Of. ${escHtml(dniEx.oficina_identificadora)}` : ''}${dniEx.nro_serie ? ` · Serie ${escHtml(dniEx.nro_serie)}` : ''}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Lugar de Nacimiento / Nac.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.lugar_nacimiento || '-')}${dniEx.nacionalidad ? ` (${escHtml(dniEx.nacionalidad)})` : ''}</div></div>
+            <div style="grid-column:1/-1;"><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Domicilio en DNI</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.domicilio || 'No detectado')}${dniEx.progenitores ? ` · Hijo/a de: ${escHtml(dniEx.progenitores)}` : ''}</div></div>
+          </div>
+        </div>`
+      : '';
+
+    const fotosGridHtml = `
+      <div style="font-size:0.83rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">Capturas Documentales, 3 Momentos Biométricos y Cotejo de Firma (clic para ampliar)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0.75rem;">
+        ${fotoCard('🪪 DNI Frente', imgs.dni_frente_b64, 'image/jpeg', 'Sin foto DNI frente')}
+        ${fotoCard('🪪 DNI Dorso', imgs.dni_dorso_b64, 'image/jpeg', 'Sin foto DNI dorso')}
+        ${fotoCard('🤳 Selfie 1 · Mirada Frontal', imgs.selfie_b64, 'image/jpeg', 'Sin captura de selfie')}
+        ${(imgs.selfie_2_b64 || imgs.selfie_desafio_b64) ? fotoCard('🤳 Selfie 2 · Sonrisa', imgs.selfie_2_b64 || imgs.selfie_desafio_b64, 'image/jpeg', '') : ''}
+        ${imgs.selfie_3_b64 ? fotoCard('🤳 Selfie 3 · Giro de Cabeza', imgs.selfie_3_b64, 'image/jpeg', '') : ''}
+        ${cfObj.recorte_firma_dni_b64 ? fotoCard('✒️ Firma Aislada del DNI', cfObj.recorte_firma_dni_b64, 'image/png', '') : ''}
+        ${fotoCard('✍️ Firma Ológrafa Capturada', imgs.firma_png_b64, 'image/png', 'Aún sin firma manuscrita')}
+      </div>
+    `;
+
+    const videoLivenessHtml = (() => {
+      const vidB64 = imgs.selfie_video_b64 || '';
+      const vidMime = imgs.selfie_video_mime || 'video/webm';
+      const vidMeta = (ek && ek.video_prueba_vida) || {};
+      const ext = vidMime.includes('mp4') ? 'mp4' : 'webm';
+      const kbTxt = vidMeta.tamano_bytes ? `${Math.round(vidMeta.tamano_bytes / 1024)} KB` : '';
+      const driveFileId = extraerDriveFileId_(vidMeta);
+      const migradoDrive = vidMeta.estado_migracion_drive === 'MIGRADO_A_DRIVE' && Boolean(vidMeta.drive_url || vidMeta.drive_preview_url || driveFileId);
+      const destTxt = vidMeta.destino_drive === 'expediente' ? 'Carpeta del Expediente' : 'FICHAS DE IDENTIDAD (Drive)';
+
+      if (!vidB64 && !migradoDrive) {
+        return `
+          <div style="margin-top:0.9rem;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem 1rem;">
+            <div style="font-size:0.82rem;font-weight:800;color:#334155;margin-bottom:0.2rem;">🎥 Prueba de Vida (Video en vivo)</div>
+            <div style="font-size:0.76rem;color:#64748b;">Sin video grabado adjunto (captura previa o dispositivo sin MediaRecorder).</div>
+          </div>
+        `;
+      }
+
+      const badgeEstado = migradoDrive
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.69rem;font-weight:800;">☁️ Migrado a Drive (${escHtml(destTxt)}) · Copia Supabase liberada</span>`
+        : `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.69rem;font-weight:800;">🗄️ En Supabase (pendiente migrar a Drive)</span>`;
+
+      const vidSrcRaw = vidB64 ? (vidB64.startsWith('data:') ? vidB64 : `data:${vidMime};base64,${vidB64}`) : '';
+      const vidSrc = vidSrcRaw ? (dataUriVideoABlobUrl_(vidSrcRaw, vidMime) || vidSrcRaw) : '';
+      const dlName = `prueba_vida_${(r.dni_solicitante || 'firmante').replace(/\W+/g, '')}.${ext}`;
+      const vidDomId = `mpVidLiv_${String(r.id || '0').replace(/[^A-Za-z0-9_-]/g, '')}`;
+      const puedeReproducirNativo = Boolean(vidSrc || driveFileId);
+      return `
+        <div style="margin-top:0.9rem;background:#f8fafc;border:1px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};border-radius:13px;padding:0.95rem 1.1rem;" data-vid-dom-id="${escHtml(vidDomId)}" data-vid-drive-id="${escHtml(vidSrc ? '' : driveFileId)}" data-vid-dl-name="${escHtml(dlName)}" data-vid-mime="${escHtml(vidMime)}" data-vid-drive-url="${escHtml(vidMeta.drive_url || '')}">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.85rem;color:#0f2744;">🎥 Prueba de Vida (Video completo de validación facial)</strong>
+                ${badgeEstado}
+              </div>
+              <div style="font-size:0.72rem;color:#475569;margin-top:3px;">
+                ${escHtml(vidMime.toUpperCase())}${kbTxt ? ` · ${escHtml(kbTxt)}` : ''}${vidMeta.sha256 ? ` · SHA-256: <span class="font-mono">${escHtml(String(vidMeta.sha256).slice(0, 18))}…</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+              ${vidMeta.drive_url ? `<a href="${escHtml(vidMeta.drive_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">▶️ Ver video en Drive</a>` : ''}
+              ${vidMeta.carpeta_url ? `<a href="${escHtml(vidMeta.carpeta_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#15803d;background:#ecfdf5;color:#065f46;">📁 Carpeta Drive</a>` : ''}
+              ${vidSrc
+                ? `<a id="dlVid_${vidDomId}" href="${escHtml(vidSrc)}" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy">⬇️ Descargar video</a>`
+                : (driveFileId ? `<a id="dlVid_${vidDomId}" href="#" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy" style="display:none;">⬇️ Descargar video</a>` : '')}
+              ${!migradoDrive ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">📤 Migrar a Drive ahora</button>` : ''}
+            </div>
+          </div>
+          ${puedeReproducirNativo
+            ? `<div id="wrap_${vidDomId}" style="position:relative;width:100%;max-width:480px;border-radius:12px;overflow:hidden;border:1.5px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};background:#020617;box-shadow:0 4px 12px rgba(15,23,42,0.12);">
+                <div id="vidLoad_${vidDomId}" style="position:absolute;inset:0 0 42px 0;display:${!vidSrc ? 'flex' : 'none'};align-items:center;justify-content:center;background:rgba(2,6,23,0.88);color:#e2e8f0;font-size:0.8rem;font-weight:700;z-index:2;">⏳ Cargando video seguro desde Drive...</div>
+                <video id="${vidDomId}" playsinline preload="metadata" ${vidSrc ? `src="${escHtml(vidSrc)}"` : ''} style="width:100%;height:260px;object-fit:contain;display:block;background:#020617;cursor:pointer;" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" onloadedmetadata="window.syncLivenessVideoMeta('${vidDomId}')" ontimeupdate="window.syncLivenessVideoTime('${vidDomId}')" onended="window.onLivenessVideoEnded('${vidDomId}')" onerror="window.mostrarErrorVideoLiveness_ && window.mostrarErrorVideoLiveness_('${vidDomId}', 'codec no soportado por el navegador', '${escHtml(vidMeta.drive_url || '')}')"></video>
+                <div style="background:#0f172a;border-top:1px solid #1e293b;padding:7px 10px;display:flex;align-items:center;gap:8px;color:#f8fafc;">
+                  <button type="button" id="btnPlay_${vidDomId}" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" title="Reproducir / Pausar" style="border:none;background:#2563eb;color:#ffffff;width:30px;height:28px;border-radius:7px;font-size:0.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">▶</button>
+                  <input type="range" id="rng_${vidDomId}" min="0" max="1000" value="0" oninput="window.seekLivenessVideo('${vidDomId}', this.value)" style="flex:1;min-width:80px;accent-color:#38bdf8;cursor:pointer;height:5px;"/>
+                  <span id="lblTime_${vidDomId}" style="font-size:0.71rem;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap;">00:00 / 00:00</span>
+                  <button type="button" id="btnSpd_${vidDomId}" onclick="window.toggleLivenessVideoSpeed('${vidDomId}')" title="Cambiar velocidad (1x / 0.5x)" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">1x</button>
+                  <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">🔊</button>
+                  <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">⛶</button>
+                </div>
+              </div>`
+            : `<div style="padding:0.9rem;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.78rem;">Video resguardado de forma privada en Google Drive. Usá el botón <strong>Ver video en Drive</strong> superior para abrirlo con tu sesión autorizada.</div>`}
+        </div>
+      `;
+    })();
+
+    const pdfPreviewToolbarHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
+        <div style="font-size:0.8rem;font-weight:700;color:#334155;">
+          📑 <strong style="color:#0f2744;">${pdfRes && pdfRes.tipo === 'firmado' ? 'PDF Firmado con Evidencia' : 'PDF Original de la Solicitud'}</strong>
+        </div>
+        <div style="display:inline-flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:3px 6px;">
+          <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(-0.2)">−</button>
+          <span id="lblFichaModalPdfZoom" style="font-size:0.75rem;font-weight:800;min-width:44px;text-align:center;">100%</span>
+          <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(0.2)">+</button>
+        </div>
+      </div>
+      <div id="fichaModalPdfPagesWrap" style="background:#94a3b8;border:1px solid #cbd5e1;border-radius:12px;padding:0.9rem;overflow:auto;max-height:${soloAnalista ? '68vh' : '60vh'};"></div>
+    `;
+
+    const evidenciaTecnicaGridHtml = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0.65rem;">
+        ${kpiItem('Fecha Creación (AR)', formatearFechaHoraAr(r.created_at))}
+        ${kpiItem('Primera Lectura (AR)', r.leido_en ? formatearFechaHoraAr(r.leido_en) : '-')}
+        ${kpiItem('Fecha Firma (AR)', r.firmado_en ? formatearFechaHoraAr(r.firmado_en) : 'Pendiente')}
+        ${kpiItem('IP Pública del Firmante', r.ip_origen || '-')}
+        ${kpiItem('PIN / OTP (2FA)', r.pin_otp_verificado ? (r.domicilio_electronico_validado ? `Verificado · Domicilio electrónico (${r.email_pin_enmascarado || 'Email'})` : 'Verificado correctamente') : (r.pin_otp_requerido ? `Pendiente (${r.canal_pin === 'email' ? 'Email' : (r.canal_pin === 'ambos' ? 'WA + Email' : 'WhatsApp')})` : 'No requerido'))}
+        ${kpiItem('Puntos de Trazo Firma', r.puntos_trazo != null ? `${r.puntos_trazo} puntos` : '-')}
+        ${kpiItem('Impacto en Padrón / Ficha', (r.impacto_expediente && r.impacto_expediente.ok) ? `Impactado (${r.impacto_expediente.tipo_validacion || 'OK'})` : 'Pendiente / Sin expediente')}
+        ${kpiItem('Sello Temporal TSA RFC 3161', tsa.ok ? `${tsa.authority || 'TSA'} (${tsa.timestamp_utc || 'OK'})` : 'No emitido')}
+        ${kpiItem('Certificado Criptográfico PAdES (.p12)', pades.ok ? `${pades.subject_cn || 'AMMER'} (Emisor: ${pades.issuer_cn || '-'})` : 'No aplicado')}
+      </div>
+      <div class="firmas-section-box" style="margin-top:0.85rem;font-size:0.78rem;color:#334155;display:flex;flex-direction:column;gap:0.45rem;">
+        <div><strong>Geolocalización GPS:</strong> ${gpsLink}</div>
+        <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Original:</strong> ${escHtml(r.hash_sha256_original || '-')}</div>
+        <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Final Firmado:</strong> ${escHtml(r.hash_sha256_firmado || '-')}</div>
+        <div style="word-break:break-word;"><strong>Dispositivo / User-Agent:</strong> ${escHtml(r.user_agent || '-')}</div>
+      </div>
+    `;
+
+    const reviewModeHtml = (() => {
+      const revMan = r.revision_manual || null;
+      const cfRev = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
+      const scRev = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
+      const evImgs = [
+        { k: 'dni_f', lbl: '🪪 DNI Frente', b64: imgs.dni_frente_b64, mime: 'image/jpeg' },
+        { k: 'dni_d', lbl: '🪪 DNI Dorso', b64: imgs.dni_dorso_b64, mime: 'image/jpeg' },
+        { k: 'selfie', lbl: '🤳 Selfie', b64: imgs.selfie_b64, mime: 'image/jpeg' },
+        { k: 'firma_dni', lbl: '✒️ Firma DNI', b64: cfRev.recorte_firma_dni_b64, mime: 'image/png' },
+        { k: 'firma_trazo', lbl: '✍️ Trazo Firma', b64: imgs.firma_png_b64, mime: 'image/png' },
+      ].filter((it) => Boolean(it.b64));
+      const firstImg = evImgs[0] || null;
+      const toSrc = (it) => !it ? '' : (String(it.b64).startsWith('data:') ? it.b64 : `data:${it.mime};base64,${it.b64}`);
+      return `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0.9rem;align-items:start;">
+          <!-- IZQUIERDA: EVIDENCIA VISUAL CON ZOOM -->
+          <div class="firmas-section-box" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.6rem;">
+              <strong id="reviewSplitImgTitle" style="font-size:0.82rem;color:#0f2744;">${firstImg ? escHtml(firstImg.lbl) : 'Sin imágenes adjuntas'}</strong>
+              <div style="display:flex;gap:0.25rem;flex-wrap:wrap;">
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(-0.25, 0, false)">🔍-</button>
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0.25, 0, false)">🔍+</button>
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 90, false)">↻ 90°</button>
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 0, true)">Reset</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.6rem;">
+              ${evImgs.map((it) => `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.seleccionarEvidenciaReviewMode('${escHtml(toSrc(it))}', '${escHtml(it.lbl)}')">${escHtml(it.lbl)}</button>`).join('')}
+            </div>
+            <div style="height:310px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0.5rem;">
+              ${firstImg
+                ? `<img id="reviewSplitImg" src="${escHtml(toSrc(firstImg))}" alt="Evidencia" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.18s ease;transform-origin:center center;"/>`
+                : '<span style="color:#94a3b8;font-size:0.78rem;">No hay capturas de DNI/Selfie/Firma en esta solicitud.</span>'}
+            </div>
+          </div>
+
+          <!-- DERECHA: DATOS OCR + SCORE + DECISIÓN HÍBRIDA CON NOTA OBLIGATORIA -->
+          <div style="display:flex;flex-direction:column;gap:0.75rem;">
+            <div class="firmas-section-box" style="margin-bottom:0;font-size:0.77rem;">
+              <div style="font-weight:800;color:#0f2744;margin-bottom:0.45rem;">📋 Datos Declarados vs. Extraídos (OCR / PDF417)</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem 0.65rem;">
+                <div><strong>Titular:</strong> ${escHtml(r.nombre_solicitante || '-')}</div>
+                <div><strong>DNI Esperado:</strong> ${escHtml(r.dni_solicitante || '-')}</div>
+                <div><strong>Nombre DNI:</strong> ${escHtml(dniEx.nombre || '-')}</div>
+                <div><strong>DNI Leído:</strong> ${escHtml(dniEx.dni || '-')}</div>
+                <div><strong>Ejemplar / Trámite:</strong> ${escHtml((dniEx.ejemplar || '-') + ' / ' + (dniEx.nro_tramite || '-'))}</div>
+                <div><strong>Vencimiento DNI:</strong> ${escHtml(dniEx.fecha_vencimiento || '-')}</div>
+              </div>
+              ${scRev && scRev.confianza_pct != null ? `<div style="margin-top:0.5rem;font-weight:800;color:${scRev.confianza_pct >= 85 ? '#166534' : (scRev.confianza_pct >= 65 ? '#92400e' : '#b91c1c')};">🛡️ Score Confianza AMMER: ${scRev.confianza_pct}/100 (Riesgo ${escHtml(scRev.nivel_riesgo || '')})</div>` : ''}
+            </div>
+
+            ${revMan ? `
+              <div style="padding:0.65rem 0.85rem;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;font-size:0.76rem;color:#166534;">
+                <strong>Última revisión manual (${escHtml(revMan.decision || '-')})</strong> · Por <strong>${escHtml(revMan.analista_nombre || '-')}</strong> (${escHtml(revMan.revisado_en ? formatearFechaHoraAr(revMan.revisado_en) : '-')})<br/>
+                <em>Nota: "${escHtml(revMan.nota || '')}"</em>
+              </div>
+            ` : ''}
+
+            <div class="firmas-section-box" style="margin-bottom:0;background:#fffbeb;border-color:#fde68a;">
+              <label for="txtReviewNotaObligatoria" style="display:block;font-size:0.78rem;font-weight:800;color:#92400e;margin-bottom:0.35rem;">✍️ Nota de Auditoría Obligatoria (Audit Trail) *</label>
+              <textarea id="txtReviewNotaObligatoria" rows="3" placeholder="Explicá el motivo de aprobación, pedido de reenvío o rechazo (mínimo 5 caracteres)..." style="width:100%;box-sizing:border-box;padding:0.5rem 0.65rem;border:1px solid #fcd34d;border-radius:8px;font-size:0.77rem;font-family:inherit;resize:vertical;background:#ffffff;"></textarea>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.6rem;">
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">🔄 Solicitar Reenvío</button>
+                <button type="button" class="firmas-btn firmas-btn--sm" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c;" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">⛔ Rechazar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    })();
+
+    const tabsHtml = soloAnalista
+      ? `<div class="firmas-ficha-tabs">
+          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('review')">🪪 Identidad, Fotos, Review y PDF</button>
+          <button type="button" id="btnFichaModalTab_tecnico" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('tecnico')">🔐 Detalle Técnico e Informático (${evs.length})</button>
+        </div>`
+      : `<div class="firmas-ficha-tabs">
+          <button type="button" id="btnFichaModalTab_pdf" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('pdf')">📑 Previsualización PDF</button>
+          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('review')">🔍 Review Mode (Dividido)</button>
+          <button type="button" id="btnFichaModalTab_ekyc" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('ekyc')">🪪 Identidad, Fotos y Cruces</button>
+          <button type="button" id="btnFichaModalTab_evidencia" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('evidencia')">🔐 Evidencia Técnica y Legal</button>
+          <button type="button" id="btnFichaModalTab_eventos" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('eventos')">📜 Historial (${evs.length})</button>
+        </div>`;
+
+    const bodyHtml = soloAnalista
+      ? `
+        <div id="pnlFichaModalTab_review" style="display:block;">
+          <div class="firmas-ficha-review-split">
+            <div style="min-width:0;">
+              <div class="firmas-ficha-sector-card">
+                <div class="firmas-ficha-sector-title">
+                  <span>🪪 Identidad, Cruces y Score</span>
+                  <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">🪪 Validar Ejemplar (RENAPER)</button>
+                </div>
+                ${ekycKpisGridHtml}
+                ${scoreRiesgoHtml}
+                ${modularBannerHtml}
+                ${renaperBoxHtml}
+                ${vozBoxHtml}
+                ${obsBiometriaHtml}
+              </div>
+              ${dniExtraidoBoxHtml ? `<div class="firmas-ficha-sector-card">${dniExtraidoBoxHtml}</div>` : ''}
+              <div class="firmas-ficha-sector-card">
+                <div class="firmas-ficha-sector-title">
+                  <span>🔍 Review Mode (Inspector y Decisión de Auditoría)</span>
+                </div>
+                ${reviewModeHtml}
+              </div>
+              <div class="firmas-ficha-sector-card">
+                ${fotosGridHtml}
+                ${videoLivenessHtml}
+              </div>
+            </div>
+            <div class="firmas-ficha-review-pdf-pane">
+              ${pdfPreviewToolbarHtml}
+            </div>
+          </div>
+        </div>
+        <div id="pnlFichaModalTab_tecnico" style="display:none;">
+          <div class="firmas-ficha-sector-card">
+            <div class="firmas-ficha-sector-title">
+              <span>🔐 Evidencia Técnica, Criptográfica y Red</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${tsrBtn}
+                <a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs">🔍 Validación Pública</a>
+              </div>
+            </div>
+            ${evidenciaTecnicaGridHtml}
+          </div>
+          <div class="firmas-ficha-sector-card">
+            <div class="firmas-ficha-sector-title">
+              <span>📜 Historial y Bitácora Forense (${evs.length})</span>
+            </div>
+            ${evHtml}
+          </div>
+        </div>
+      `
+      : `
+        <!-- TAB 1: PDF PREVIEW -->
+        <div id="pnlFichaModalTab_pdf" style="display:block;">
+          ${pdfPreviewToolbarHtml}
+        </div>
+
+        <!-- TAB 2: REVIEW MODE DIVIDIDO -->
+        <div id="pnlFichaModalTab_review" style="display:none;">
+          ${reviewModeHtml}
+        </div>
+
+        <!-- TAB 3: IDENTIDAD, FOTOS & CRUCES -->
+        <div id="pnlFichaModalTab_ekyc" style="display:none;">
+          ${ekycKpisGridHtml}
+          ${scoreRiesgoHtml}
+          ${modularBannerHtml}
+          ${vozBoxHtml}
+          ${obsBiometriaHtml}
+          ${renaperBoxHtml}
+          ${dniExtraidoBoxHtml}
+          ${fotosGridHtml}
+          ${videoLivenessHtml}
+        </div>
+
+        <!-- TAB 4: EVIDENCIA TÉCNICA Y LEGAL -->
+        <div id="pnlFichaModalTab_evidencia" style="display:none;">
+          ${evidenciaTecnicaGridHtml}
+        </div>
+
+        <!-- TAB 5: HISTORIAL -->
+        <div id="pnlFichaModalTab_eventos" style="display:none;">
+          ${evHtml}
+        </div>
+      `;
 
     ov.innerHTML = `
       <div class="firmas-ficha-dialog">
@@ -3111,11 +3843,11 @@
         <!-- BARRA DE ACCIONES -->
         <div class="firmas-ficha-actions">
           <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.descargarPdfSolicitudFirma('${escHtml(r.id)}', '${tipoDescarga}')">📥 ${labelDescarga}</button>
-          ${tsrBtn}
+          ${!soloAnalista ? tsrBtn : ''}
           ${driveBtn}
           ${driveCarpetaBtn}
           <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">🪪 Validar Ejemplar (RENAPER)</button>
-          <a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm">🔍 Validación Pública</a>
+          ${!soloAnalista ? `<a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm">🔍 Validación Pública</a>` : ''}
           ${verifyTechBtn}
           ${recordarWaBtn}
           ${regenerarPdfBtn}
@@ -3124,364 +3856,11 @@
         </div>
 
         <!-- PESTAÑAS INTERNAS DE LA FICHA -->
-        <div class="firmas-ficha-tabs">
-          <button type="button" id="btnFichaModalTab_pdf" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('pdf')">📑 Previsualización PDF</button>
-          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('review')">🔍 Review Mode (Dividido)</button>
-          <button type="button" id="btnFichaModalTab_ekyc" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('ekyc')">🪪 Identidad, Fotos y Cruces</button>
-          <button type="button" id="btnFichaModalTab_evidencia" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('evidencia')">🔐 Evidencia Técnica y Legal</button>
-          <button type="button" id="btnFichaModalTab_eventos" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('eventos')">📜 Historial (${evs.length})</button>
-        </div>
+        ${tabsHtml}
 
         <!-- CUERPO SCROLLEABLE -->
         <div class="firmas-ficha-body">
-          <!-- TAB 1: PDF PREVIEW -->
-          <div id="pnlFichaModalTab_pdf" style="display:block;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
-              <div style="font-size:0.8rem;font-weight:700;color:#334155;">
-                Visualizando: <strong style="color:#0f2744;">${pdfRes && pdfRes.tipo === 'firmado' ? 'PDF Firmado con Evidencia y Audit Trail' : 'PDF Original de la Solicitud'}</strong>
-              </div>
-              <div style="display:inline-flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:3px 6px;">
-                <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(-0.2)">−</button>
-                <span id="lblFichaModalPdfZoom" style="font-size:0.75rem;font-weight:800;min-width:44px;text-align:center;">100%</span>
-                <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(0.2)">+</button>
-              </div>
-            </div>
-            <div id="fichaModalPdfPagesWrap" style="background:#94a3b8;border:1px solid #cbd5e1;border-radius:12px;padding:0.9rem;overflow:auto;max-height:60vh;"></div>
-          </div>
-
-          <!-- TAB 2: IDENTIDAD, FOTOS & CRUCES -->
-          <div id="pnlFichaModalTab_ekyc" style="display:none;">
-            <div class="firmas-ficha-kpis">
-              ${kpiItem('Dictamen eKYC', (ek && ek.estado_ekyc) || 'Sin captura eKYC', (ek && ek.estado_ekyc === 'APROBADO') ? '#f0fdf4' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#fef2f2' : '#fffbeb'), (ek && ek.estado_ekyc === 'APROBADO') ? '#166534' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#b91c1c' : '#92400e'))}
-              ${kpiItem('Cotejo Facial (Selfie vs DNI)', ek && ek.face_match_pct != null ? `${ek.face_match_pct}% coincidencia${ek.motor_biometria === 'biometria_local_offline' ? ' · Motor Local' : (ek.motor_biometria === 'gemini_vision' ? ' · Gemini IA' : '')}` : 'No ejecutado', '#eff6ff', '#135596')}
-              ${(() => {
-                const cf = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-                const cfPct = cf && cf.firma_match_pct;
-                const cfMotor = cf.motor_usado === 'hibrido_gemini_y_local' ? 'IA + Local' : (cf.motor_usado === 'gemini_vision' ? 'Gemini IA' : 'Motor Local');
-                const cfTxt = cfPct != null ? `${cfPct}% coincidencia · ${cfMotor}` : (cf && cf.observaciones ? 'Revisión visual' : 'No ejecutado');
-                const cfBg = cfPct == null ? '#f8fafc' : (cfPct >= 62 ? '#f0fdf4' : (cfPct >= 48 ? '#fffbeb' : '#fef2f2'));
-                const cfCol = cfPct == null ? '#475569' : (cfPct >= 62 ? '#166534' : (cfPct >= 48 ? '#92400e' : '#b91c1c'));
-                return kpiItem('Cotejo Firma (DNI vs Trazo)', cfTxt, cfBg, cfCol);
-              })()}
-              ${kpiItem('Prueba de Vida (Liveness)', ek && ek.liveness_ok === true ? 'Aprobada' : (ek && ek.liveness_ok === false ? 'Observada' : 'No ejecutada'))}
-              ${(() => {
-                const vv = (ek && ek.voz_validacion) || null;
-                const reqVoz = Boolean((r.validaciones_requeridas_json || {}).selfie_voz_consentimiento || vv);
-                if (!reqVoz) return '';
-                if (!vv) return kpiItem('Voz + Frase Dinámica', 'Solicitada (pendiente)', '#fffbeb', '#92400e');
-                const pctV = vv.coincidencia_frase_pct;
-                const okV = vv.audio_presente !== false && !vv.posible_coaccion_o_spoofing && vv.lipsync_coherente !== false && vv.codigo_dicho_ok !== false && (pctV == null || pctV >= 60);
-                const txtV = vv.audio_presente === false
-                  ? 'Sin audio (revisión)'
-                  : (pctV != null ? `${pctV}% frase · ${vv.codigo_dicho_ok === false ? 'Cód. obs.' : 'Cód. OK'}` : 'Resguardada');
-                return kpiItem('Voz + Frase Dinámica', txtV, okV ? '#f0fdf4' : '#fef2f2', okV ? '#166534' : '#b91c1c');
-              })()}
-              ${kpiItem('Código DNI (PDF417 / QR)', codKpiTxt)}
-              ${kpiItem('Validación RENAPER (Asesor)', ejManKpi, ejManBg, ejManCol)}
-              ${kpiItem('Boletín Oficial Entre Ríos', bo.consultado ? (bo.tiene_alerta_critica ? `⚠️ ${bo.total_resultados || 0} alerta(s)` : `Limpio (${bo.total_resultados || 0} menc.)`) : 'No consultado', bo.tiene_alerta_critica ? '#fef2f2' : '#f0fdf4', bo.tiene_alerta_critica ? '#b91c1c' : '#166534')}
-              ${kpiItem('CajaJPER Entre Ríos', cj.consultado ? `${cj.cantidad_expedientes || 0} expediente(s)` : 'No consultado')}
-            </div>
-
-            ${(() => {
-              const sc = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
-              if (!sc || sc.confianza_pct == null) return '';
-              const conf = Number(sc.confianza_pct);
-              const nivel = String(sc.nivel_riesgo || 'BAJO').toUpperCase();
-              const scBg = nivel === 'BAJO' ? '#f0fdf4' : (nivel === 'MEDIO' ? '#fffbeb' : '#fef2f2');
-              const scBorder = nivel === 'BAJO' ? '#86efac' : (nivel === 'MEDIO' ? '#fde68a' : '#fecaca');
-              const scCol = nivel === 'BAJO' ? '#166534' : (nivel === 'MEDIO' ? '#92400e' : '#b91c1c');
-              const dup = (ek && ek.duplicado_facial_1n) || sc.duplicado_facial_1n || {};
-              const red = sc.riesgo_red || (ek && ek.riesgo_red) || {};
-              const facs = Array.isArray(sc.factores) ? sc.factores : [];
-              return `
-                <div style="margin-bottom:0.9rem;background:${scBg};border:1.5px solid ${scBorder};border-radius:12px;padding:0.8rem 1rem;color:${scCol};">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
-                    <div style="font-size:0.84rem;font-weight:800;">🛡️ Score de Confianza AMMER (Estilo MetaMap/Didit): ${conf}/100 · Riesgo ${escHtml(nivel)}</div>
-                    <div style="display:flex;gap:0.4rem;flex-wrap:wrap;font-size:0.71rem;font-weight:700;">
-                      ${dup.duplicado_detectado ? `<span style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:2px 8px;border-radius:999px;">🚨 Rostro duplicado 1:N</span>` : (dup.ejecutado ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">✅ 1:N sin duplicados (${dup.total_comparados || 0})</span>` : '')}
-                      ${(red.posible_vpn_proxy || red.ua_automatizado) ? `<span style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:2px 8px;border-radius:999px;">🌐 Alerta IP/VPN</span>` : (red.ip ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">🌐 Red OK (${escHtml(red.ip)})</span>` : '')}
-                    </div>
-                  </div>
-                  ${facs.length ? `
-                    <div style="display:flex;flex-wrap:wrap;gap:0.35rem;font-size:0.73rem;">
-                      ${facs.map((f) => {
-                        const fCol = f.estado === 'CRITICO' ? '#b91c1c' : (f.estado === 'ALERTA' ? '#b45309' : '#166534');
-                        const fIco = f.estado === 'CRITICO' ? '⛔' : (f.estado === 'ALERTA' ? '⚠️' : '✅');
-                        return `<span style="background:rgba(255,255,255,0.85);border:1px solid #e2e8f0;color:${fCol};padding:2px 8px;border-radius:8px;font-weight:600;">${fIco} ${escHtml(f.detalle || f.clave)}</span>`;
-                      }).join('')}
-                    </div>
-                  ` : ''}
-                </div>
-              `;
-            })()}
-
-            ${(() => {
-              const valsR = r.validaciones_requeridas_json || {};
-              if (valsR.requiere_pdf !== false && valsR.firma_olografa !== false) return '';
-              return `
-                <div style="margin-bottom:0.85rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:0.6rem 0.9rem;font-size:0.77rem;color:#1e3a8a;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-                  <strong>🎛️ Trámite modular:</strong>
-                  ${valsR.requiere_pdf === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">📄 Constancia generada sin PDF previo</span>' : ''}
-                  ${valsR.firma_olografa === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">🪪 Validación sin firma ológrafa requerida</span>' : ''}
-                  ${valsR.declaracion_uif === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">Sin DDJJ UIF</span>' : ''}
-                </div>
-              `;
-            })()}
-
-            ${(() => {
-              const vv = (ek && ek.voz_validacion) || null;
-              if (!vv) return '';
-              const pctV = vv.coincidencia_frase_pct;
-              const lsTxt = vv.lipsync_coherente === true ? '✅ Coherente' : (vv.lipsync_coherente === false ? '⛔ Desincronizado' : '—');
-              const codTxtV = vv.codigo_dicho_ok === true ? '✅ Verificado' : (vv.codigo_dicho_ok === false ? '⛔ No coincide' : '—');
-              const spoTxt = vv.posible_coaccion_o_spoofing ? '⛔ Alerta coacción / playback' : '✅ Sin señales';
-              return `
-                <div class="firmas-section-box" style="margin-bottom:1rem;background:#f0fdf4;border-color:#86efac;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
-                    <strong style="font-size:0.83rem;color:#065f46;">🎙️ Validación Extra por Voz + Sincronización Labial (Lip-Sync)</strong>
-                    ${pctV != null ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:#ffffff;border:1px solid #86efac;color:${pctV >= 65 ? '#166534' : '#b91c1c'};">Coincidencia: ${pctV}%</span>` : ''}
-                  </div>
-                  <div style="font-size:0.77rem;color:#1e293b;display:flex;flex-direction:column;gap:0.35rem;">
-                    ${vv.frase_esperada ? `<div><strong>Frase esperada:</strong> <em>"${escHtml(vv.frase_esperada)}"</em></div>` : ''}
-                    <div><strong>Transcripción detectada:</strong> ${vv.transcripcion ? `"${escHtml(vv.transcripcion)}"` : '<span style="color:#64748b;">(No transcripta / sin audio)</span>'}</div>
-                    <div style="display:flex;gap:0.8rem;flex-wrap:wrap;font-size:0.75rem;margin-top:2px;">
-                      <span><strong>Código DNI:</strong> ${codTxtV}</span>
-                      <span><strong>Lip-Sync:</strong> ${lsTxt}</span>
-                      <span><strong>Integridad audio:</strong> ${spoTxt}</span>
-                    </div>
-                    ${vv.observaciones ? `<div style="font-size:0.74rem;color:#475569;"><strong>Obs.:</strong> ${escHtml(vv.observaciones)}</div>` : ''}
-                  </div>
-                </div>
-              `;
-            })()}
-
-            ${(() => {
-              const cf = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-              const hayObs = Boolean((ek && ek.observaciones_biometria) || cf.observaciones || (ek && Array.isArray(ek.alertas) && ek.alertas.length));
-              if (!hayObs) return '';
-              return `
-                <div class="firmas-section-box" style="margin-bottom:1rem;font-size:0.78rem;color:#334155;">
-                  ${(ek && ek.observaciones_biometria) ? `<div><strong>Detalle biométrico facial:</strong> ${escHtml(ek.observaciones_biometria)}</div>` : ''}
-                  ${cf.observaciones ? `<div style="margin-top:4px;"><strong>Análisis biométrico de firma:</strong> ${escHtml(cf.observaciones)}</div>` : ''}
-                  ${(ek && Array.isArray(ek.alertas) && ek.alertas.length) ? `<div style="margin-top:4px;color:#b45309;"><strong>Alertas eKYC:</strong> ${ek.alertas.map(a => escHtml(a)).join(' · ')}</div>` : ''}
-                </div>
-              `;
-            })()}
-
-            ${ejManual ? `
-              <div style="background:${ejManBg};border:1px solid ${ejManual.valido ? '#86efac' : '#fecaca'};border-radius:12px;padding:0.75rem 0.95rem;margin-bottom:1rem;font-size:0.79rem;color:${ejManCol};display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-                <div>
-                  <strong>${ejManual.valido ? '✅ Ejemplar validado manualmente contra RENAPER' : '⛔ Ejemplar marcado NO VÁLIDO contra RENAPER'}</strong><br/>
-                  <span>DNI: Ejemplar <strong>${escHtml(ejManual.ejemplar_dni || dniEx.ejemplar || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_dni || dniEx.fecha_emision || '-')}</strong></span>
-                  ${(ejManual.ejemplar_renaper || ejManual.fecha_emision_renaper) ? ` · <span>RENAPER: Ejemplar <strong>${escHtml(ejManual.ejemplar_renaper || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_renaper || '-')}</strong></span>` : ''}
-                  ${ejManual.observaciones ? `<div style="margin-top:2px;">Obs.: <em>${escHtml(ejManual.observaciones)}</em></div>` : ''}
-                </div>
-                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">✏️ Editar comparación</button>
-              </div>
-            ` : ''}
-
-            ${(dniEx.dni || dniEx.nombre || dniEx.fecha_nacimiento || dniEx.ejemplar || dniEx.fecha_emision) ? `
-              <div class="firmas-section-box" style="margin-bottom:1rem;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
-                  <strong style="font-size:0.83rem;color:#0f2744;">🪪 Datos completos extraídos del DNI</strong>
-                  ${dniEx.formato_dni ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:#e0f2fe;color:#0369a1;">${escHtml(dniEx.formato_dni)}</span>` : ''}
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.6rem;font-size:0.78rem;color:#334155;">
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Apellido y Nombre</span><div style="font-weight:800;color:#0f172a;">${escHtml(dniEx.nombre || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">DNI / CUIL</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.dni || '-')}${dniEx.cuil ? ` · ${escHtml(dniEx.cuil)}` : ''}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Ejemplar / Sexo</span><div style="font-weight:800;color:#0f172a;">Ejemplar ${escHtml(dniEx.ejemplar || '-')} · ${escHtml(dniEx.sexo || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Emisión</span><div class="font-mono" style="font-weight:800;color:#135596;">${escHtml(dniEx.fecha_emision || 'No detectada')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Vencimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_vencimiento || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Nacimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_nacimiento || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Trámite N° / Of. Ident.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.nro_tramite || '-')}${dniEx.oficina_identificadora ? ` · Of. ${escHtml(dniEx.oficina_identificadora)}` : ''}${dniEx.nro_serie ? ` · Serie ${escHtml(dniEx.nro_serie)}` : ''}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Lugar de Nacimiento / Nac.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.lugar_nacimiento || '-')}${dniEx.nacionalidad ? ` (${escHtml(dniEx.nacionalidad)})` : ''}</div></div>
-                  <div style="grid-column:1/-1;"><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Domicilio en DNI</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.domicilio || 'No detectado')}${dniEx.progenitores ? ` · Hijo/a de: ${escHtml(dniEx.progenitores)}` : ''}</div></div>
-                </div>
-              </div>
-            ` : ''}
-
-            <div style="font-size:0.83rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">Capturas Documentales, 3 Momentos Biométricos y Cotejo de Firma (clic para ampliar)</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0.8rem;">
-              ${fotoCard('🪪 DNI Frente', imgs.dni_frente_b64, 'image/jpeg', 'Sin foto DNI frente')}
-              ${fotoCard('🪪 DNI Dorso', imgs.dni_dorso_b64, 'image/jpeg', 'Sin foto DNI dorso')}
-              ${fotoCard('🤳 Selfie 1 · Mirada Frontal', imgs.selfie_b64, 'image/jpeg', 'Sin captura de selfie')}
-              ${(imgs.selfie_2_b64 || imgs.selfie_desafio_b64) ? fotoCard('🤳 Selfie 2 · Sonrisa', imgs.selfie_2_b64 || imgs.selfie_desafio_b64, 'image/jpeg', '') : ''}
-              ${imgs.selfie_3_b64 ? fotoCard('🤳 Selfie 3 · Giro de Cabeza', imgs.selfie_3_b64, 'image/jpeg', '') : ''}
-              ${(() => {
-                const cf = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-                return cf.recorte_firma_dni_b64 ? fotoCard('✒️ Firma Aislada del DNI', cf.recorte_firma_dni_b64, 'image/png', '') : '';
-              })()}
-              ${fotoCard('✍️ Firma Ológrafa Capturada', imgs.firma_png_b64, 'image/png', 'Aún sin firma manuscrita')}
-            </div>
-
-            ${(() => {
-              const vidB64 = imgs.selfie_video_b64 || '';
-              const vidMime = imgs.selfie_video_mime || 'video/webm';
-              const vidMeta = (ek && ek.video_prueba_vida) || {};
-              const ext = vidMime.includes('mp4') ? 'mp4' : 'webm';
-              const kbTxt = vidMeta.tamano_bytes ? `${Math.round(vidMeta.tamano_bytes / 1024)} KB` : '';
-              const driveFileId = extraerDriveFileId_(vidMeta);
-              const migradoDrive = vidMeta.estado_migracion_drive === 'MIGRADO_A_DRIVE' && Boolean(vidMeta.drive_url || vidMeta.drive_preview_url || driveFileId);
-              const destTxt = vidMeta.destino_drive === 'expediente' ? 'Carpeta del Expediente' : 'FICHAS DE IDENTIDAD (Drive)';
-
-              if (!vidB64 && !migradoDrive) {
-                return `
-                  <div style="margin-top:1rem;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem 1rem;">
-                    <div style="font-size:0.82rem;font-weight:800;color:#334155;margin-bottom:0.2rem;">🎥 Prueba de Vida (Video en vivo)</div>
-                    <div style="font-size:0.76rem;color:#64748b;">Sin video grabado adjunto (captura previa o dispositivo sin MediaRecorder).</div>
-                  </div>
-                `;
-              }
-
-              const badgeEstado = migradoDrive
-                ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.69rem;font-weight:800;">☁️ Migrado a Drive (${escHtml(destTxt)}) · Copia Supabase liberada</span>`
-                : `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.69rem;font-weight:800;">🗄️ En Supabase (pendiente migrar a Drive)</span>`;
-
-              const vidSrcRaw = vidB64 ? (vidB64.startsWith('data:') ? vidB64 : `data:${vidMime};base64,${vidB64}`) : '';
-              const vidSrc = vidSrcRaw ? (dataUriVideoABlobUrl_(vidSrcRaw, vidMime) || vidSrcRaw) : '';
-              const dlName = `prueba_vida_${(r.dni_solicitante || 'firmante').replace(/\W+/g, '')}.${ext}`;
-              const vidDomId = `mpVidLiv_${String(r.id || '0').replace(/[^A-Za-z0-9_-]/g, '')}`;
-              const puedeReproducirNativo = Boolean(vidSrc || driveFileId);
-              return `
-                <div style="margin-top:1rem;background:#f8fafc;border:1px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};border-radius:13px;padding:0.95rem 1.1rem;" data-vid-dom-id="${escHtml(vidDomId)}" data-vid-drive-id="${escHtml(vidSrc ? '' : driveFileId)}" data-vid-dl-name="${escHtml(dlName)}" data-vid-mime="${escHtml(vidMime)}" data-vid-drive-url="${escHtml(vidMeta.drive_url || '')}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
-                    <div>
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <strong style="font-size:0.85rem;color:#0f2744;">🎥 Prueba de Vida (Video completo de validación facial)</strong>
-                        ${badgeEstado}
-                      </div>
-                      <div style="font-size:0.72rem;color:#475569;margin-top:3px;">
-                        ${escHtml(vidMime.toUpperCase())}${kbTxt ? ` · ${escHtml(kbTxt)}` : ''}${vidMeta.sha256 ? ` · SHA-256: <span class="font-mono">${escHtml(String(vidMeta.sha256).slice(0, 18))}…</span>` : ''}
-                      </div>
-                    </div>
-                    <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-                      ${vidMeta.drive_url ? `<a href="${escHtml(vidMeta.drive_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">▶️ Ver video en Drive</a>` : ''}
-                      ${vidMeta.carpeta_url ? `<a href="${escHtml(vidMeta.carpeta_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#15803d;background:#ecfdf5;color:#065f46;">📁 Carpeta Drive</a>` : ''}
-                      ${vidSrc
-                        ? `<a id="dlVid_${vidDomId}" href="${escHtml(vidSrc)}" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy">⬇️ Descargar video</a>`
-                        : (driveFileId ? `<a id="dlVid_${vidDomId}" href="#" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy" style="display:none;">⬇️ Descargar video</a>` : '')}
-                      ${!migradoDrive ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">📤 Migrar a Drive ahora</button>` : ''}
-                    </div>
-                  </div>
-                  ${puedeReproducirNativo
-                    ? `<div id="wrap_${vidDomId}" style="position:relative;width:100%;max-width:480px;border-radius:12px;overflow:hidden;border:1.5px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};background:#020617;box-shadow:0 4px 12px rgba(15,23,42,0.12);">
-                        <div id="vidLoad_${vidDomId}" style="position:absolute;inset:0 0 42px 0;display:${!vidSrc ? 'flex' : 'none'};align-items:center;justify-content:center;background:rgba(2,6,23,0.88);color:#e2e8f0;font-size:0.8rem;font-weight:700;z-index:2;">⏳ Cargando video seguro desde Drive...</div>
-                        <video id="${vidDomId}" playsinline preload="metadata" ${vidSrc ? `src="${escHtml(vidSrc)}"` : ''} style="width:100%;height:260px;object-fit:contain;display:block;background:#020617;cursor:pointer;" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" onloadedmetadata="window.syncLivenessVideoMeta('${vidDomId}')" ontimeupdate="window.syncLivenessVideoTime('${vidDomId}')" onended="window.onLivenessVideoEnded('${vidDomId}')" onerror="window.mostrarErrorVideoLiveness_ && window.mostrarErrorVideoLiveness_('${vidDomId}', 'codec no soportado por el navegador', '${escHtml(vidMeta.drive_url || '')}')"></video>
-                        <div style="background:#0f172a;border-top:1px solid #1e293b;padding:7px 10px;display:flex;align-items:center;gap:8px;color:#f8fafc;">
-                          <button type="button" id="btnPlay_${vidDomId}" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" title="Reproducir / Pausar" style="border:none;background:#2563eb;color:#ffffff;width:30px;height:28px;border-radius:7px;font-size:0.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">▶</button>
-                          <input type="range" id="rng_${vidDomId}" min="0" max="1000" value="0" oninput="window.seekLivenessVideo('${vidDomId}', this.value)" style="flex:1;min-width:80px;accent-color:#38bdf8;cursor:pointer;height:5px;"/>
-                          <span id="lblTime_${vidDomId}" style="font-size:0.71rem;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap;">00:00 / 00:00</span>
-                          <button type="button" id="btnSpd_${vidDomId}" onclick="window.toggleLivenessVideoSpeed('${vidDomId}')" title="Cambiar velocidad (1x / 0.5x)" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">1x</button>
-                          <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">🔊</button>
-                          <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">⛶</button>
-                        </div>
-                      </div>`
-                    : `<div style="padding:0.9rem;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.78rem;">Video resguardado de forma privada en Google Drive. Usá el botón <strong>Ver video en Drive</strong> superior para abrirlo con tu sesión autorizada.</div>`}
-                </div>
-              `;
-            })()}
-          </div>
-
-          <!-- TAB 3: EVIDENCIA TÉCNICA Y LEGAL -->
-          <div id="pnlFichaModalTab_evidencia" style="display:none;">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:0.65rem;">
-              ${kpiItem('Fecha Creación (AR)', formatearFechaHoraAr(r.created_at))}
-              ${kpiItem('Primera Lectura (AR)', r.leido_en ? formatearFechaHoraAr(r.leido_en) : '-')}
-              ${kpiItem('Fecha Firma (AR)', r.firmado_en ? formatearFechaHoraAr(r.firmado_en) : 'Pendiente')}
-              ${kpiItem('IP Pública del Firmante', r.ip_origen || '-')}
-              ${kpiItem('PIN / OTP (2FA)', r.pin_otp_verificado ? (r.domicilio_electronico_validado ? `Verificado · Domicilio electrónico (${r.email_pin_enmascarado || 'Email'})` : 'Verificado correctamente') : (r.pin_otp_requerido ? `Pendiente (${r.canal_pin === 'email' ? 'Email' : (r.canal_pin === 'ambos' ? 'WA + Email' : 'WhatsApp')})` : 'No requerido'))}
-              ${kpiItem('Puntos de Trazo Firma', r.puntos_trazo != null ? `${r.puntos_trazo} puntos` : '-')}
-              ${kpiItem('Impacto en Padrón / Ficha', (r.impacto_expediente && r.impacto_expediente.ok) ? `Impactado (${r.impacto_expediente.tipo_validacion || 'OK'})` : 'Pendiente / Sin expediente')}
-              ${kpiItem('Sello Temporal TSA RFC 3161', tsa.ok ? `${tsa.authority || 'TSA'} (${tsa.timestamp_utc || 'OK'})` : 'No emitido')}
-              ${kpiItem('Certificado Criptográfico PAdES (.p12)', pades.ok ? `${pades.subject_cn || 'AMMER'} (Emisor: ${pades.issuer_cn || '-'})` : 'No aplicado')}
-            </div>
-            <div class="firmas-section-box" style="margin-top:0.9rem;font-size:0.78rem;color:#334155;display:flex;flex-direction:column;gap:0.45rem;">
-              <div><strong>Geolocalización GPS:</strong> ${gpsLink}</div>
-              <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Original:</strong> ${escHtml(r.hash_sha256_original || '-')}</div>
-              <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Final Firmado:</strong> ${escHtml(r.hash_sha256_firmado || '-')}</div>
-              <div style="word-break:break-word;"><strong>Dispositivo / User-Agent:</strong> ${escHtml(r.user_agent || '-')}</div>
-            </div>
-          </div>
-
-          <!-- TAB 4: HISTORIAL -->
-          <div id="pnlFichaModalTab_eventos" style="display:none;">
-            ${evHtml}
-          </div>
-
-          <!-- TAB 5: REVIEW MODE DIVIDIDO (EVIDENCIA + DATOS/DECISIÓN CON NOTA OBLIGATORIA) -->
-          <div id="pnlFichaModalTab_review" style="display:none;">
-            ${(() => {
-              const revMan = r.revision_manual || null;
-              const cfRev = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-              const scRev = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
-              const evImgs = [
-                { k: 'dni_f', lbl: '🪪 DNI Frente', b64: imgs.dni_frente_b64, mime: 'image/jpeg' },
-                { k: 'dni_d', lbl: '🪪 DNI Dorso', b64: imgs.dni_dorso_b64, mime: 'image/jpeg' },
-                { k: 'selfie', lbl: '🤳 Selfie', b64: imgs.selfie_b64, mime: 'image/jpeg' },
-                { k: 'firma_dni', lbl: '✒️ Firma DNI', b64: cfRev.recorte_firma_dni_b64, mime: 'image/png' },
-                { k: 'firma_trazo', lbl: '✍️ Trazo Firma', b64: imgs.firma_png_b64, mime: 'image/png' },
-              ].filter((it) => Boolean(it.b64));
-              const firstImg = evImgs[0] || null;
-              const toSrc = (it) => !it ? '' : (String(it.b64).startsWith('data:') ? it.b64 : `data:${it.mime};base64,${it.b64}`);
-              return `
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:1rem;align-items:start;">
-                  <!-- IZQUIERDA: EVIDENCIA VISUAL CON ZOOM -->
-                  <div class="firmas-section-box" style="margin-bottom:0;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.6rem;">
-                      <strong id="reviewSplitImgTitle" style="font-size:0.82rem;color:#0f2744;">${firstImg ? escHtml(firstImg.lbl) : 'Sin imágenes adjuntas'}</strong>
-                      <div style="display:flex;gap:0.25rem;flex-wrap:wrap;">
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(-0.25, 0, false)">🔍-</button>
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0.25, 0, false)">🔍+</button>
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 90, false)">↻ 90°</button>
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 0, true)">Reset</button>
-                      </div>
-                    </div>
-                    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.6rem;">
-                      ${evImgs.map((it) => `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.seleccionarEvidenciaReviewMode('${escHtml(toSrc(it))}', '${escHtml(it.lbl)}')">${escHtml(it.lbl)}</button>`).join('')}
-                    </div>
-                    <div style="height:340px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0.5rem;">
-                      ${firstImg
-                        ? `<img id="reviewSplitImg" src="${escHtml(toSrc(firstImg))}" alt="Evidencia" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.18s ease;transform-origin:center center;"/>`
-                        : '<span style="color:#94a3b8;font-size:0.78rem;">No hay capturas de DNI/Selfie/Firma en esta solicitud.</span>'}
-                    </div>
-                  </div>
-
-                  <!-- DERECHA: DATOS OCR + SCORE + DECISIÓN HÍBRIDA CON NOTA OBLIGATORIA -->
-                  <div style="display:flex;flex-direction:column;gap:0.75rem;">
-                    <div class="firmas-section-box" style="margin-bottom:0;font-size:0.77rem;">
-                      <div style="font-weight:800;color:#0f2744;margin-bottom:0.45rem;">📋 Datos Declarados vs. Extraídos (OCR / PDF417)</div>
-                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem 0.65rem;">
-                        <div><strong>Titular:</strong> ${escHtml(r.nombre_solicitante || '-')}</div>
-                        <div><strong>DNI Esperado:</strong> ${escHtml(r.dni_solicitante || '-')}</div>
-                        <div><strong>Nombre DNI:</strong> ${escHtml(dniEx.nombre || '-')}</div>
-                        <div><strong>DNI Leído:</strong> ${escHtml(dniEx.dni || '-')}</div>
-                        <div><strong>Ejemplar / Trámite:</strong> ${escHtml((dniEx.ejemplar || '-') + ' / ' + (dniEx.nro_tramite || '-'))}</div>
-                        <div><strong>Vencimiento DNI:</strong> ${escHtml(dniEx.fecha_vencimiento || '-')}</div>
-                      </div>
-                      ${scRev && scRev.confianza_pct != null ? `<div style="margin-top:0.5rem;font-weight:800;color:${scRev.confianza_pct >= 85 ? '#166534' : (scRev.confianza_pct >= 65 ? '#92400e' : '#b91c1c')};">🛡️ Score Confianza AMMER: ${scRev.confianza_pct}/100 (Riesgo ${escHtml(scRev.nivel_riesgo || '')})</div>` : ''}
-                    </div>
-
-                    ${revMan ? `
-                      <div style="padding:0.65rem 0.85rem;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;font-size:0.76rem;color:#166534;">
-                        <strong>Última revisión manual (${escHtml(revMan.decision || '-')})</strong> · Por <strong>${escHtml(revMan.analista_nombre || '-')}</strong> (${escHtml(revMan.revisado_en ? formatearFechaHoraAr(revMan.revisado_en) : '-')})<br/>
-                        <em>Nota: "${escHtml(revMan.nota || '')}"</em>
-                      </div>
-                    ` : ''}
-
-                    <div class="firmas-section-box" style="margin-bottom:0;background:#fffbeb;border-color:#fde68a;">
-                      <label for="txtReviewNotaObligatoria" style="display:block;font-size:0.78rem;font-weight:800;color:#92400e;margin-bottom:0.35rem;">✍️ Nota de Auditoría Obligatoria (Audit Trail) *</label>
-                      <textarea id="txtReviewNotaObligatoria" rows="3" placeholder="Explicá el motivo de aprobación, pedido de reenvío o rechazo (mínimo 5 caracteres)..." style="width:100%;box-sizing:border-box;padding:0.5rem 0.65rem;border:1px solid #fcd34d;border-radius:8px;font-size:0.77rem;font-family:inherit;resize:vertical;background:#ffffff;"></textarea>
-                      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.6rem;">
-                        <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
-                        <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">🔄 Solicitar Reenvío</button>
-                        <button type="button" class="firmas-btn firmas-btn--sm" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c;" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">⛔ Rechazar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `;
-            })()}
-          </div>
+          ${bodyHtml}
         </div>
       </div>
     `;
@@ -5673,15 +6052,22 @@
 
   // ==================== INICIALIZACIÓN VISTA FIRMAS AMMER ====================
   async function initFirmasAmmerView() {
+    const esAdmin = esRolAdminFirmas();
     const btnEditorTab = document.getElementById('btnTabFirma_editor');
     if (btnEditorTab) {
-      btnEditorTab.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
+      btnEditorTab.style.display = esAdmin ? 'inline-flex' : 'none';
     }
     const btnRepararPdfs = document.getElementById('btnRepararPdfsFirmasBandeja');
     if (btnRepararPdfs) {
       btnRepararPdfs.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
       btnRepararPdfs.onclick = () => repararTodosPdfsFirmasCorruptos();
     }
+    const btnElimTab = document.getElementById('btnTabFirma_eliminados');
+    if (btnElimTab) {
+      btnElimTab.style.display = esAdmin ? 'inline-flex' : 'none';
+    }
+    aplicarModoGeneradorPorRol_();
+    aplicarModoBandejaPorRol_();
     cargarSelloGuardado();
     setupOverlayClickListener();
     setupCanvasFirmaPrueba();
@@ -5691,6 +6077,9 @@
     if (!state.initialized) {
       state.initialized = true;
       cambiarTabFirmas('generar');
+    } else {
+      aplicarModoGeneradorPorRol_();
+      aplicarModoBandejaPorRol_();
     }
   }
 
@@ -7033,4 +7422,6 @@
   global.fullscreenLivenessVideo = fullscreenLivenessVideo;
   global.validarEjemplarRenaperAuto = validarEjemplarRenaperAuto;
   global.normalizarPdfPlantillaEditor = normalizarPdfPlantillaEditor;
+  global.setCanalEntregaAnalistaFirma = setCanalEntregaAnalistaFirma;
+  global.abrirEmailFirmante = abrirEmailFirmante;
 })(window);

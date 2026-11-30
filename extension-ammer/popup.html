@@ -133,6 +133,16 @@
       <button id="btn_ahk" class="btn" style="width:100%;border-color:#0f2744;color:#0f2744;">⬇️ Descargar Script .ahk con datos</button>
     </div>
 
+    <div class="card">
+      <h3>4. 📄 Captura PDF Externa → Legajo Drive</h3>
+      <input type="text" id="inp_pdf_ext_tipo" value="COMPROBANTE EXTERNO" placeholder="Tipo documental (ej: COMPROBANTE SIDECREER)" style="width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.72rem;margin-bottom:5px;"/>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button id="btn_enviar_pdf_drive" class="btn btn-pri" style="flex:1;">📄 Normalizar PDF → Drive</button>
+        <button id="btn_abrir_mapeador" class="btn" title="Configurar Mapeador Bidireccional de Campos">🔄 Mapeos</button>
+      </div>
+      <input type="file" id="inp_pdf_ext_file" accept="application/pdf,.pdf" style="display:none;"/>
+    </div>
+
     <div id="macro_status" style="font-size:0.74rem;color:#0369a1;font-weight:600;text-align:center;"></div>
   </div>
 

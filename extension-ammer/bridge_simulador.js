@@ -99,6 +99,8 @@
       window.postMessage({ type: 'AMMER_RENAPER_RESULT', payload: msg.payload || {} }, window.location.origin);
     } else if (msg.action === 'AMMER_CAPTURA_EXTERNA') {
       window.postMessage({ type: 'AMMER_CAPTURA_EXTERNA', payload: msg.payload || {} }, window.location.origin);
+    } else if (msg.action === 'AMMER_PDF_CAPTURADO_DRIVE') {
+      window.postMessage({ type: 'AMMER_PDF_CAPTURADO_DRIVE', payload: msg.payload || {} }, window.location.origin);
     }
   });
 })();

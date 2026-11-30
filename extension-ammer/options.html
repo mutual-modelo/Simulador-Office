@@ -129,6 +129,30 @@
     </div>
   </div>
 
+  <div class="section">
+    <div class="section-title">5. 🔄 Mapeador Bidireccional de Campos &amp; Captura PDF Externa (Fase X6)</div>
+    <p class="help-text" style="margin-bottom:10px;">Vinculá campos del Expediente (ej. <span class="badge">solicitante.dni</span>, <span class="badge">solicitante.fechaNacimiento</span>, <span class="badge">solicitante.sexo</span>, <span class="badge">prestamo.monto</span>, <span class="badge">solicitante.cbu</span>) hacia formularios externos y retorná datos extraídos a la Ficha.</p>
+    <div style="display:grid;grid-template-columns:130px 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:10px;">
+      <select id="sel_map_dir" title="Dirección de mapeo">
+        <option value="salida">➡️ Expediente → Portal</option>
+        <option value="retorno">⬅️ Extraído → Ficha</option>
+      </select>
+      <input type="text" id="inp_map_ammer" placeholder="Campo Expediente (ej: prestamo.disponible_externo)">
+      <input type="text" id="inp_map_ext" placeholder="Token o dato (ej: {MONTO} o disponible_sidecreer)">
+      <button id="btn_agregar_mapeo" type="button" class="btn-sec" style="border-color:#0284c7;color:#0369a1;">➕ Agregar</button>
+    </div>
+    <div id="lista_mapeo_bidireccional" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:12px;"></div>
+    <div class="checkbox-grid">
+      <label class="checkbox-item"><input type="checkbox" id="pdf_ext_comprimir" checked> Comprimir PDF externo (Stirling-PDF)</label>
+      <label class="checkbox-item"><input type="checkbox" id="pdf_ext_ocr"> Aplicar OCR al capturar PDF externo</label>
+      <label class="checkbox-item"><input type="checkbox" id="pdf_ext_subir_drive" checked> Adjuntar automáticamente al Legajo Drive</label>
+    </div>
+    <div class="form-group" style="margin-top:10px;">
+      <label for="pdf_ext_tipo_doc">Tipo Documental por defecto para PDF capturado:</label>
+      <input type="text" id="pdf_ext_tipo_doc" value="COMPROBANTE EXTERNO" placeholder="Ej: COMPROBANTE SIDECREER">
+    </div>
+  </div>
+
   <div class="actions-row">
     <button id="btn_guardar" class="btn-save">💾 Guardar Preferencias</button>
     <button id="btn_exportar" type="button" class="btn-sec">📤 Exportar Perfil JSON</button>

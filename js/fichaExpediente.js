@@ -159,6 +159,8 @@
               nombre: String(s.solicitante?.nombre || ''),
               cbu: String(s.solicitante?.cbu || ''),
               monto: s.prestamo?.monto || '',
+              fechaNacimiento: String(s.solicitante?.fechaNacimiento || s.solicitante?.fecha_nacimiento || ''),
+              sexo: String(s.solicitante?.sexo || ''),
             },
           },
           window.location.origin
@@ -4273,5 +4275,44 @@
         showToast('📥 ' + enviados + ' documento(s) enviado(s) a la Extensión AMMER.');
       }
     };
+
+    if (!window.__ammerFichaExtListenerInit) {
+      window.__ammerFichaExtListenerInit = true;
+      window.addEventListener('message', (ev) => {
+        if (ev.source !== window || !ev.data || typeof ev.data !== 'object') return;
+        const t = ev.data.type;
+        if (t === 'AMMER_CAPTURA_EXTERNA') {
+          const cap = ev.data.payload || {};
+          const map = cap.camposMapeados && typeof cap.camposMapeados === 'object' ? cap.camposMapeados : null;
+          if (map && solicitudSeleccionada && typeof _timeline360State === 'object') {
+            _timeline360State.eventos.unshift({
+              id: 'ext_cap_' + Date.now(),
+              categoria: 'expediente',
+              titulo: `Captura Externa Mapeada (${cap.macro_nombre || 'Extensión AMMER'})`,
+              detalle: Object.entries(map).map(([k, v]) => `${k}: ${v}`).join(' · '),
+              fecha: cap.capturado_en || new Date().toISOString(),
+              autor: 'Extensión AMMER',
+            });
+            if (typeof renderTimeline360Expediente === 'function') renderTimeline360Expediente();
+          }
+        } else if (t === 'AMMER_PDF_CAPTURADO_DRIVE') {
+          const pay = ev.data.payload || {};
+          if (typeof showToast === 'function') {
+            showToast(`📄 PDF adjuntado desde Extensión: ${pay.nombre_archivo || 'Comprobante'} (${pay.drive && pay.drive.ok ? 'Drive OK' : 'Normalizado'})`);
+          }
+          if (typeof _timeline360State === 'object' && Array.isArray(_timeline360State.eventos)) {
+            _timeline360State.eventos.unshift({
+              id: 'ext_pdf_' + Date.now(),
+              categoria: 'expediente',
+              titulo: `PDF Externo Adjuntado (${pay.nombre_archivo || 'COMPROBANTE.PDF'})`,
+              detalle: pay.drive && pay.drive.url ? `Drive: ${pay.drive.url}` : `Motor ${pay.engine || 'Stirling-PDF'}`,
+              fecha: new Date().toISOString(),
+              autor: 'Extensión AMMER (X6)',
+            });
+            if (typeof renderTimeline360Expediente === 'function') renderTimeline360Expediente();
+          }
+        }
+      });
+    }
 
 

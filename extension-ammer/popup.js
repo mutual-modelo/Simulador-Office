@@ -527,4 +527,43 @@ document.addEventListener("DOMContentLoaded", () => {
       setMacroStatus("⌨️ Script .ahk descargado en Downloads/AMMER_Macros.");
     });
   });
+
+  const btnMapeador = document.getElementById("btn_abrir_mapeador");
+  if (btnMapeador) {
+    btnMapeador.addEventListener("click", () => chrome.runtime.openOptionsPage());
+  }
+
+  const btnPdfDrive = document.getElementById("btn_enviar_pdf_drive");
+  const inpPdfDrive = document.getElementById("inp_pdf_ext_file");
+  if (btnPdfDrive && inpPdfDrive) {
+    btnPdfDrive.addEventListener("click", () => inpPdfDrive.click());
+    inpPdfDrive.addEventListener("change", (ev) => {
+      const f = ev.target && ev.target.files && ev.target.files[0];
+      if (ev.target) ev.target.value = "";
+      if (!f) return;
+      const tipoDoc = (document.getElementById("inp_pdf_ext_tipo")?.value || "COMPROBANTE EXTERNO").trim().toUpperCase();
+      setMacroStatus(`⏳ Normalizando "${f.name}" y enviando al Legajo Drive...`);
+      const reader = new FileReader();
+      reader.onload = () => {
+        chrome.runtime.sendMessage(
+          {
+            accion: "PROCESAR_PDF_EXTERNO_DRIVE",
+            pdfBase64: String(reader.result || ""),
+            nombreArchivo: f.name,
+            tipoDoc,
+          },
+          (resp) => {
+            if (!resp || !resp.ok) {
+              return setMacroStatus((resp && resp.error) || "Error enviando PDF externo a Drive.", true);
+            }
+            const msgDrive = resp.drive && resp.drive.ok
+              ? `✅ Adjuntado en Drive: ${resp.nombre_archivo}`
+              : `✅ PDF normalizado (${resp.engine || "local"}): ${resp.nombre_archivo}`;
+            setMacroStatus(msgDrive);
+          }
+        );
+      };
+      reader.readAsDataURL(f);
+    });
+  }
 });

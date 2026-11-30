@@ -17,7 +17,52 @@ const DEFAULT_CONFIG = {
   carpetaPowerAutomate: "AMMER_Trigger",
   flujoPowerAutomate: "",
   plantillaAhk: "; Macro AMMER AutoHotkey\n; Expediente: {ID_EXPEDIENTE}\n^!a::\n{\n  SendText \"{DNI}{Tab}{NOMBRE}{Tab}{CBU}{Tab}{MONTO}\"\n}\n",
+  pdfExtComprimir: true,
+  pdfExtOcr: false,
+  pdfExtSubirDrive: true,
+  pdfExtTipoDoc: "COMPROBANTE EXTERNO",
+  mapeoBidireccional: [
+    { direccion: "salida", campoAmmer: "solicitante.dni", destino: "{DNI}" },
+    { direccion: "salida", campoAmmer: "solicitante.fechaNacimiento", destino: "{FECHA_NAC}" },
+    { direccion: "salida", campoAmmer: "solicitante.sexo", destino: "{SEXO}" },
+    { direccion: "salida", campoAmmer: "prestamo.monto", destino: "{MONTO}" },
+    { direccion: "salida", campoAmmer: "solicitante.cbu", destino: "{CBU}" },
+    { direccion: "retorno", campoAmmer: "ekyc.ejemplar_renaper", destino: "ejemplar_vigente" },
+    { direccion: "retorno", campoAmmer: "prestamo.disponible_externo", destino: "disponible_sidecreer" },
+  ],
 };
+
+let mapeoBidireccionalCache = [...DEFAULT_CONFIG.mapeoBidireccional];
+
+function renderizarListaMapeo() {
+  const box = document.getElementById("lista_mapeo_bidireccional");
+  if (!box) return;
+  if (!mapeoBidireccionalCache.length) {
+    box.innerHTML = '<div style="padding:10px;font-size:0.8rem;color:#64748b;text-align:center;">Sin reglas configuradas.</div>';
+    return;
+  }
+  box.innerHTML = mapeoBidireccionalCache.map((r, idx) => {
+    const dirLabel = r.direccion === "retorno" ? "⬅️ Retorno a Ficha" : "➡️ Salida a Portal";
+    const bg = r.direccion === "retorno" ? "#ecfdf5" : "#eff6ff";
+    const col = r.direccion === "retorno" ? "#065f46" : "#1e40af";
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:0.82rem;">` +
+      `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">` +
+        `<span style="background:${bg};color:${col};padding:2px 7px;border-radius:999px;font-size:0.74rem;font-weight:700;">${dirLabel}</span>` +
+        `<code class="badge">${String(r.campoAmmer || "").replace(/</g, "&lt;")}</code>` +
+        `<span>↔</span>` +
+        `<code class="badge">${String(r.destino || "").replace(/</g, "&lt;")}</code>` +
+      `</div>` +
+      `<button type="button" data-del-map="${idx}" class="btn-sec" style="padding:3px 8px;color:#b91c1c;border-color:#fecaca;">🗑️</button>` +
+    `</div>`;
+  }).join("");
+  box.querySelectorAll("[data-del-map]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.getAttribute("data-del-map"));
+      mapeoBidireccionalCache.splice(i, 1);
+      renderizarListaMapeo();
+    });
+  });
+}
 
 function leerFormulario() {
   return {
@@ -41,6 +86,11 @@ function leerFormulario() {
     carpetaPowerAutomate: document.getElementById("carpeta_power_automate").value.trim() || "AMMER_Trigger",
     flujoPowerAutomate: document.getElementById("flujo_power_automate").value.trim(),
     plantillaAhk: document.getElementById("plantilla_ahk").value,
+    pdfExtComprimir: document.getElementById("pdf_ext_comprimir")?.checked !== false,
+    pdfExtOcr: Boolean(document.getElementById("pdf_ext_ocr")?.checked),
+    pdfExtSubirDrive: document.getElementById("pdf_ext_subir_drive")?.checked !== false,
+    pdfExtTipoDoc: (document.getElementById("pdf_ext_tipo_doc")?.value || "COMPROBANTE EXTERNO").trim().toUpperCase(),
+    mapeoBidireccional: mapeoBidireccionalCache,
   };
 }
 
@@ -66,6 +116,14 @@ function aplicarFormulario(items) {
   document.getElementById("carpeta_power_automate").value = cfg.carpetaPowerAutomate;
   document.getElementById("flujo_power_automate").value = cfg.flujoPowerAutomate;
   document.getElementById("plantilla_ahk").value = cfg.plantillaAhk;
+  if (document.getElementById("pdf_ext_comprimir")) document.getElementById("pdf_ext_comprimir").checked = cfg.pdfExtComprimir !== false;
+  if (document.getElementById("pdf_ext_ocr")) document.getElementById("pdf_ext_ocr").checked = Boolean(cfg.pdfExtOcr);
+  if (document.getElementById("pdf_ext_subir_drive")) document.getElementById("pdf_ext_subir_drive").checked = cfg.pdfExtSubirDrive !== false;
+  if (document.getElementById("pdf_ext_tipo_doc")) document.getElementById("pdf_ext_tipo_doc").value = cfg.pdfExtTipoDoc || "COMPROBANTE EXTERNO";
+  mapeoBidireccionalCache = Array.isArray(cfg.mapeoBidireccional) && cfg.mapeoBidireccional.length
+    ? cfg.mapeoBidireccional
+    : [...DEFAULT_CONFIG.mapeoBidireccional];
+  renderizarListaMapeo();
   actualizarVistaPrevia();
 }
 
@@ -189,6 +247,21 @@ function aplicarFormulario(items) {
         chrome.storage.local.remove("ammerCarpetaPcPendientePermiso");
         await refrescarEstadoCarpetaPc();
         mostrarEstado("📥 Restablecido a Descargas/AMMER_LEGAJOS por defecto.");
+      });
+    }
+    const btnAddMap = document.getElementById("btn_agregar_mapeo");
+    if (btnAddMap) {
+      btnAddMap.addEventListener("click", () => {
+        const dir = document.getElementById("sel_map_dir")?.value || "salida";
+        const campoAmmer = (document.getElementById("inp_map_ammer")?.value || "").trim();
+        const destino = (document.getElementById("inp_map_ext")?.value || "").trim();
+        if (!campoAmmer || !destino) {
+          return mostrarEstado("⚠️ Completá el campo AMMER y el token/clave destino.", true);
+        }
+        mapeoBidireccionalCache.push({ direccion: dir, campoAmmer, destino });
+        document.getElementById("inp_map_ammer").value = "";
+        document.getElementById("inp_map_ext").value = "";
+        renderizarListaMapeo();
       });
     }
   });

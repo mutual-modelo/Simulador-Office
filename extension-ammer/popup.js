@@ -269,6 +269,34 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  const btnCompilarApi = document.getElementById("btn_compilar_extractor");
+  if (btnCompilarApi) {
+    btnCompilarApi.addEventListener("click", () => {
+      const id = document.getElementById("sel_macro_dom").value;
+      if (!id) return setMacroStatus("Seleccioná una macro primero.", true);
+      setMacroStatus("⚡ Compilando extractor API...");
+      chrome.runtime.sendMessage({ accion: "COMPILAR_MACRO_API", id }, (resp) => {
+        if (!resp || !resp.ok) return setMacroStatus((resp && resp.error) || "No se pudo compilar el extractor.", true);
+        const fCount = (resp.schema_css && resp.schema_css.fields && resp.schema_css.fields.length) || 0;
+        setMacroStatus(`⚡ Extractor API listo (${fCount} campos · /api/extension/macros/${id}/ejecutar-remoto).`);
+      });
+    });
+  }
+
+  const btnAutoReparar = document.getElementById("btn_auto_reparar_dom");
+  if (btnAutoReparar) {
+    btnAutoReparar.addEventListener("click", () => {
+      const id = document.getElementById("sel_macro_dom").value;
+      if (!id) return setMacroStatus("Seleccioná una macro primero.", true);
+      setMacroStatus("🩹 Inspeccionando selectores en Worker RPA...");
+      chrome.runtime.sendMessage({ accion: "AUTO_REPARAR_MACRO", id }, (resp) => {
+        if (!resp || !resp.ok) return setMacroStatus((resp && resp.error) || "No se pudo auto-reparar.", true);
+        cargarContextoYMacros();
+        setMacroStatus(`🩹 Selector reparado: ${resp.selector_reparado || "OK"}`);
+      });
+    });
+  }
+
   document.getElementById("btn_exportar_dom").addEventListener("click", () => {
     const id = document.getElementById("sel_macro_dom").value;
     if (!id) return setMacroStatus("Seleccioná una macro para exportar.", true);

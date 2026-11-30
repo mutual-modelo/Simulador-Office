@@ -6111,6 +6111,7 @@
       </div>
 
       <div style="display:flex;gap:0.45rem;margin-top:0.45rem;flex-wrap:wrap;">
+        ${info.solicitudId ? `<button type="button" id="btnValidarRenaperWorkerAuto" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" style="flex:1;" onclick="window.validarEjemplarRenaperAuto('${escHtml(info.solicitudId)}')">⚡ Validar Automático</button>` : ''}
         <button type="button" id="btnCerrarVentanaRenaperModal" class="firmas-btn firmas-btn--sm" style="flex:1;" onclick="window.cerrarVentanaRenaperMiEjemplar()">✕ Cerrar RENAPER</button>
         <button type="button" id="btnReabrirVentanaRenaperModal" class="firmas-btn firmas-btn--sm firmas-btn-primary" style="display:none;flex:1;" onclick="window.abrirAsistenteRenaperMiEjemplar(window._ultimoPayloadRenaperModal)">↗️ Reabrir RENAPER</button>
       </div>
@@ -6902,6 +6903,109 @@
     });
   }
 
+  async function validarEjemplarRenaperAuto(solId) {
+    const id = String(solId || (global._ultimoPayloadRenaperModal && global._ultimoPayloadRenaperModal.solicitudId) || '').trim();
+    if (!id) {
+      notify('No se identificó la solicitud de firma para consulta automática.', 'warning');
+      return;
+    }
+    const btn = document.getElementById('btnValidarRenaperWorkerAuto');
+    const origText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Consultando worker...';
+    }
+    try {
+      const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(id)}/validar-ejemplar-auto`, {
+        method: 'POST',
+      });
+      if (res && res.ok) {
+        const reg = res.validacion_ejemplar_manual || {};
+        const inpEj = document.getElementById('inpRenaperCompEjemplar');
+        const inpEm = document.getElementById('inpRenaperCompEmision');
+        const inpObs = document.getElementById('inpRenaperCompObs');
+        if (inpEj && reg.ejemplar_renaper) inpEj.value = reg.ejemplar_renaper;
+        if (inpEm && reg.fecha_emision_renaper) inpEm.value = reg.fecha_emision_renaper;
+        if (inpObs && reg.observaciones) inpObs.value = reg.observaciones;
+
+        const box = document.getElementById('boxEstadoManualEjemplarModal');
+        if (box) {
+          box.style.display = 'block';
+          box.style.background = reg.valido ? '#ecfdf5' : '#fef2f2';
+          box.style.borderColor = reg.valido ? '#6ee7b7' : '#fca5a5';
+          box.style.color = reg.valido ? '#065f46' : '#991b1b';
+          box.textContent = `${reg.valido ? '✅ VÁLIDO (Worker RPA)' : '⛔ NO VÁLIDO (Worker RPA)'} · Ejemplar ${reg.ejemplar_renaper || '-'}`;
+        }
+
+        const row = (state.solicitudesFirma || []).find((x) => String(x.id) === id);
+        if (row) {
+          row.validacion_ejemplar_manual = reg;
+        }
+        if (global._ultimoPayloadRenaperModal && String(global._ultimoPayloadRenaperModal.solicitudId) === id) {
+          global._ultimoPayloadRenaperModal.validacionManual = reg;
+        }
+        renderBandejaFirmas();
+        const modalFicha = document.getElementById('modalFichaSolicitudFirma');
+        if (modalFicha && modalFicha.style.display && modalFicha.style.display !== 'none') {
+          abrirFichaSolicitudFirma(id);
+        }
+        notify(`RENAPER validado automáticamente: ${reg.valido ? 'Válido' : 'No válido'}.`, reg.valido ? 'success' : 'warning');
+      } else if (res && res.requires_human_captcha) {
+        notify(res.motivo || 'El portal requiere validación CAPTCHA humana: completala en Chrome Split View.', 'warning');
+      } else {
+        notify((res && (res.detail || res.motivo)) || 'No se pudo completar la consulta automática.', 'error');
+      }
+    } catch (err) {
+      notify('Error consultando Worker RPA RENAPER: ' + err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText || '⚡ Validar Automático';
+      }
+    }
+  }
+
+  async function normalizarPdfPlantillaEditor() {
+    if (!state.editor || !state.editor.pdfBase64) {
+      notify('Cargá primero un PDF en el editor para normalizarlo.', 'warning');
+      return;
+    }
+    const btn = document.getElementById('btnNormalizarPdfEditor');
+    const origText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Normalizando...';
+    }
+    try {
+      const res = await apiFetchJson('/api/firmas/plantillas/normalizar-pdf', {
+        method: 'POST',
+        body: JSON.stringify({
+          pdfBase64: state.editor.pdfBase64,
+          comprimir: true,
+          aplicar_ocr: false,
+        }),
+      });
+      if (!res || !res.ok || !res.pdfBase64) {
+        throw new Error((res && res.detail) || 'Respuesta inválida del normalizador PDF.');
+      }
+      state.editor.pdfBase64 = res.pdfBase64;
+      state.editor.pdfDoc = null;
+      state.editor._loadedB64 = null;
+      state.editor.pdfDirty = true;
+      await cargarPdfEnCanvasEditor(res.pdfBase64, state.editor.currentPage || 1);
+      const kbIn = Math.max(1, Math.round((Number(res.bytes_entrada) || 0) / 1024));
+      const kbOut = Math.max(1, Math.round((Number(res.bytes_salida) || 0) / 1024));
+      notify(`PDF normalizado (${res.engine || 'local'}): ${kbIn} KB → ${kbOut} KB.`, 'success');
+    } catch (err) {
+      notify('Error normalizando PDF: ' + err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText || '🛠️ Normalizar PDF';
+      }
+    }
+  }
+
   global.esAdminOAnalistaFirma = esAdminOAnalistaFirma;
   global.cargarIndiceFirmasPorExpediente = cargarIndiceFirmasPorExpediente;
   global.obtenerFirmaVinculadaAExpediente = obtenerFirmaVinculadaAExpediente;
@@ -6927,4 +7031,6 @@
   global.toggleLivenessVideoSpeed = toggleLivenessVideoSpeed;
   global.toggleLivenessVideoMute = toggleLivenessVideoMute;
   global.fullscreenLivenessVideo = fullscreenLivenessVideo;
+  global.validarEjemplarRenaperAuto = validarEjemplarRenaperAuto;
+  global.normalizarPdfPlantillaEditor = normalizarPdfPlantillaEditor;
 })(window);

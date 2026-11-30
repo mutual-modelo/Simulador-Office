@@ -411,6 +411,34 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     });
     return true;
   }
+  if (request.accion === "COMPILAR_MACRO_API" || request.accion === "AUTO_REPARAR_MACRO") {
+    chrome.storage.local.get({ ammerMacrosDom: [], ammerAuthContext: null }, async (res) => {
+      const auth = res.ammerAuthContext;
+      if (!auth || !auth.authToken || !auth.apiBase) {
+        return sendResponse({ ok: false, error: "Iniciá sesión en Simulador-Office primero." });
+      }
+      const macro = (res.ammerMacrosDom || []).find((m) => m.id === request.id) || request.macro;
+      if (!macro) return sendResponse({ ok: false, error: "Macro no encontrada." });
+      const endpoint = request.accion === "COMPILAR_MACRO_API" ? "compilar-extractor" : "auto-reparar";
+      try {
+        const r = await fetch(`${auth.apiBase}/api/extension/macros/${encodeURIComponent(macro.id)}/${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.authToken}` },
+          body: JSON.stringify({ macro }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) return sendResponse({ ok: false, error: data.detail || `HTTP ${r.status}` });
+        if (endpoint === "auto-reparar" && data.ok && Array.isArray(data.pasos)) {
+          const updated = (res.ammerMacrosDom || []).map((m) => (m.id === macro.id ? { ...m, pasos: data.pasos } : m));
+          chrome.storage.local.set({ ammerMacrosDom: updated });
+        }
+        sendResponse({ ok: true, ...data });
+      } catch (err) {
+        sendResponse({ ok: false, error: String((err && err.message) || err) });
+      }
+    });
+    return true;
+  }
   if (request.accion === "OBTENER_ESTADO_GRABACION") {
     chrome.storage.local.get({ ammerGrabandoMacro: false }, (res) => {
       sendResponse({ ok: true, grabando: Boolean(res.ammerGrabandoMacro) });

@@ -438,6 +438,18 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 ? "." + el.className.trim().split(/\s+/).slice(0, 2).map((c) => CSS.escape(c)).join(".")
                 : "");
             }
+            function metaParaEl(el) {
+              if (!el || el.nodeType !== 1) return null;
+              return {
+                tag: String(el.tagName || "").toLowerCase(),
+                id: el.id || "",
+                name: el.getAttribute("name") || "",
+                type: el.getAttribute("type") || "",
+                ariaLabel: el.getAttribute("aria-label") || "",
+                placeholder: el.getAttribute("placeholder") || "",
+                texto: String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().slice(0, 60),
+              };
+            }
             const oldBanner = document.getElementById("ammerMacroRecBanner");
             if (oldBanner) oldBanner.remove();
             if (start) {
@@ -450,14 +462,15 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
               document.body.appendChild(banner);
               const onClick = (ev) => {
                 if (ev.target && ev.target.id === "ammerMacroRecBanner") return;
+                if (window.__ammerPickerActivo) return;
                 const sel = selectorParaEl(ev.target);
-                if (sel) window.__ammerMacroPasos.push({ tipo: "click", selector: sel });
+                if (sel) window.__ammerMacroPasos.push({ tipo: "click", selector: sel, metaSelector: metaParaEl(ev.target) });
               };
               const onChange = (ev) => {
                 const el = ev.target;
                 if (!el || !("value" in el)) return;
                 const sel = selectorParaEl(el);
-                if (sel) window.__ammerMacroPasos.push({ tipo: "input", selector: sel, valor: String(el.value || "") });
+                if (sel) window.__ammerMacroPasos.push({ tipo: "input", selector: sel, metaSelector: metaParaEl(el), valor: String(el.value || "") });
               };
               document.addEventListener("click", onClick, true);
               document.addEventListener("change", onChange, true);
@@ -481,6 +494,92 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
           const res = results && results[0] && results[0].result;
           const tabUrl = (tabs && tabs[0] && tabs[0].url) || "";
           sendResponse({ ok: true, urlInicial: tabUrl, ...(res || {}) });
+        }
+      );
+    });
+    return true;
+  }
+  if (request.accion === "ACTIVAR_PICKER_EXTRACCION") {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tabId = tabs && tabs[0] && tabs[0].id;
+      if (!tabId) return sendResponse({ ok: false, error: "No hay pestaña activa." });
+      chrome.scripting.executeScript(
+        {
+          target: { tabId },
+          func: () => {
+            if (window.__ammerPickerActivo) return { ok: true, yaActivo: true };
+            window.__ammerPickerActivo = true;
+            let lastEl = null;
+            let prevOutline = "";
+            const banner = document.createElement("div");
+            banner.id = "ammerPickerBanner";
+            banner.textContent = "🎯 Modo Extractor AMMER: hacé clic sobre el dato o tabla a capturar (ESC para cancelar)";
+            banner.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#0f2744;color:#fff;padding:8px 14px;border-radius:999px;font:700 12px/1.2 sans-serif;border:2px solid #38bdf8;box-shadow:0 8px 24px rgba(0,0,0,0.3);pointer-events:none;";
+            document.body.appendChild(banner);
+
+            const selectorParaEl = (el) => {
+              if (!el || el.nodeType !== 1) return "";
+              if (el.id) return "#" + CSS.escape(el.id);
+              const name = el.getAttribute("name");
+              if (name) return `${el.tagName.toLowerCase()}[name="${name.replace(/"/g, '\\"')}"]`;
+              const tid = el.getAttribute("data-testid");
+              if (tid) return `[data-testid="${tid.replace(/"/g, '\\"')}"]`;
+              return el.tagName.toLowerCase() + (el.className && typeof el.className === "string"
+                ? "." + el.className.trim().split(/\s+/).slice(0, 2).map((c) => CSS.escape(c)).join(".")
+                : "");
+            };
+            const limpiar = () => {
+              window.__ammerPickerActivo = false;
+              if (lastEl) lastEl.style.outline = prevOutline;
+              const b = document.getElementById("ammerPickerBanner");
+              if (b) b.remove();
+              document.removeEventListener("mouseover", onOver, true);
+              document.removeEventListener("click", onPick, true);
+              document.removeEventListener("keydown", onKey, true);
+            };
+            const onOver = (ev) => {
+              if (lastEl) lastEl.style.outline = prevOutline;
+              lastEl = ev.target;
+              if (lastEl && lastEl.style) {
+                prevOutline = lastEl.style.outline || "";
+                lastEl.style.outline = "2px dashed #0284c7";
+              }
+            };
+            const onKey = (ev) => { if (ev.key === "Escape") limpiar(); };
+            const onPick = (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              const target = ev.target;
+              limpiar();
+              const tbl = target && target.closest ? target.closest("table") : null;
+              const esTabla = Boolean(tbl && confirm("¿Capturar toda la tabla como lista? (Aceptar = Tabla, Cancelar = Solo este valor)"));
+              const elFinal = esTabla ? tbl : target;
+              const campo = prompt("Nombre del campo para AMMER (ej: ejemplar_renaper, disponible, estado):", esTabla ? "tabla_datos" : "dato_extraido");
+              if (!campo) return;
+              const paso = {
+                tipo: esTabla ? "extraer_tabla" : "extraer_valor",
+                selector: selectorParaEl(elFinal),
+                valor: campo.trim(),
+                metaSelector: {
+                  tag: String(elFinal.tagName || "").toLowerCase(),
+                  id: elFinal.id || "",
+                  name: elFinal.getAttribute("name") || "",
+                  ariaLabel: elFinal.getAttribute("aria-label") || "",
+                  texto: String(elFinal.innerText || elFinal.value || "").replace(/\s+/g, " ").trim().slice(0, 60),
+                },
+              };
+              window.__ammerMacroPasos = Array.isArray(window.__ammerMacroPasos) ? window.__ammerMacroPasos : [];
+              window.__ammerMacroPasos.push(paso);
+            };
+            document.addEventListener("mouseover", onOver, true);
+            document.addEventListener("click", onPick, true);
+            document.addEventListener("keydown", onKey, true);
+            return { ok: true };
+          },
+        },
+        (results) => {
+          if (chrome.runtime.lastError) return sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+          sendResponse({ ok: true, ...(results && results[0] && results[0].result) });
         }
       );
     });
@@ -566,6 +665,40 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     });
     return true;
   }
+  if (request.action === "RENAPER_RESULT_CAPTURED") {
+    const payload = request.payload || {};
+    const senderTabId = _sender && _sender.tab && _sender.tab.id;
+    const openerTabId = payload.openerTabId || (senderTabId ? _splitOpenerByTab.get(senderTabId) : null);
+    if (openerTabId) {
+      chrome.tabs.sendMessage(openerTabId, { action: "RENAPER_RESULT_CAPTURED", payload }).catch(() => {});
+    } else {
+      chrome.tabs.query({ url: ["https://mutual-modelo.github.io/Simulador-Office/*", "http://localhost:*/*", "http://127.0.0.1:*/*"] }, (tabs) => {
+        (tabs || []).forEach((t) => chrome.tabs.sendMessage(t.id, { action: "RENAPER_RESULT_CAPTURED", payload }).catch(() => {}));
+      });
+    }
+    sendResponse({ ok: true });
+    return;
+  }
+  if (request.action === "AMMER_CAPTURA_EXTERNA") {
+    const payload = request.payload || {};
+    chrome.tabs.query({ url: ["https://mutual-modelo.github.io/Simulador-Office/*", "http://localhost:*/*", "http://127.0.0.1:*/*"] }, (tabs) => {
+      (tabs || []).forEach((t) => chrome.tabs.sendMessage(t.id, { action: "AMMER_CAPTURA_EXTERNA", payload }).catch(() => {}));
+    });
+    chrome.storage.local.get({ ammerAuthContext: null }, async (stAuth) => {
+      const auth = stAuth.ammerAuthContext;
+      if (auth && auth.authToken && auth.apiBase) {
+        try {
+          await fetch(`${auth.apiBase}/api/extension/capturas`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.authToken}` },
+            body: JSON.stringify(payload),
+          });
+        } catch (_e) {}
+      }
+    });
+    sendResponse({ ok: true });
+    return;
+  }
   if (request.accion === "EJECUTAR_MACRO_DOM") {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tabId = tabs && tabs[0] && tabs[0].id;
@@ -624,30 +757,88 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 for (const [k, v] of Object.entries(tokens)) out = out.replaceAll(k, v);
                 return out;
               };
-              const esperarSelector = (sel, ms = 4000) => {
-                if (!sel) return Promise.resolve(document.activeElement || document.body);
+              const buscarPorMeta = (meta) => {
+                if (!meta || typeof meta !== "object") return null;
+                const tagSel = meta.tag || "*";
+                const cands = Array.from(document.querySelectorAll(tagSel));
+                if (meta.id) {
+                  const byId = document.getElementById(meta.id);
+                  if (byId) return byId;
+                }
+                if (meta.ariaLabel) {
+                  const f = cands.find((el) => (el.getAttribute("aria-label") || "").trim() === meta.ariaLabel);
+                  if (f) return f;
+                }
+                if (meta.placeholder) {
+                  const f = cands.find((el) => (el.getAttribute("placeholder") || "").trim() === meta.placeholder);
+                  if (f) return f;
+                }
+                if (meta.name) {
+                  const f = cands.find((el) => (el.getAttribute("name") || "").trim() === meta.name);
+                  if (f) return f;
+                }
+                if (meta.texto) {
+                  const tLow = String(meta.texto).toLowerCase();
+                  const f = cands.find((el) => String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().toLowerCase().includes(tLow));
+                  if (f) return f;
+                }
+                return null;
+              };
+              const esperarSelector = (sel, meta, ms = 4000) => {
+                if (!sel && !meta) return Promise.resolve(document.activeElement || document.body);
                 return new Promise((res) => {
-                  const found = document.querySelector(sel);
+                  const intentar = () => (sel ? document.querySelector(sel) : null) || buscarPorMeta(meta);
+                  const found = intentar();
                   if (found) return res(found);
                   const obs = new MutationObserver(() => {
-                    const f = document.querySelector(sel);
+                    const f = intentar();
                     if (f) { obs.disconnect(); res(f); }
                   });
                   obs.observe(document.body, { childList: true, subtree: true });
-                  setTimeout(() => { obs.disconnect(); res(document.querySelector(sel)); }, ms);
+                  setTimeout(() => { obs.disconnect(); res(intentar()); }, ms);
                 });
               };
               let ejecutados = 0;
               let clipMem = "";
+              const datosExtraidos = {};
               for (const p of pasos) {
                 if (p.tipo === "esperar") {
                   await new Promise((r) => setTimeout(r, Math.max(100, Number(p.valor || 500))));
                   ejecutados += 1;
                   continue;
                 }
-                const el = await esperarSelector(p.selector);
+                if (p.tipo === "enviar_a_ammer") {
+                  try {
+                    chrome.runtime.sendMessage({
+                      action: "AMMER_CAPTURA_EXTERNA",
+                      payload: {
+                        macro_id: macroMeta.id || null,
+                        macro_nombre: macroMeta.nombre || "Macro AMMER",
+                        url: window.location.href,
+                        dni: tokens["{DNI}"] || null,
+                        id_expediente: tokens["{ID_EXPEDIENTE}"] || null,
+                        datos: datosExtraidos,
+                        capturado_en: new Date().toISOString(),
+                      },
+                    });
+                  } catch (_e) {}
+                  ejecutados += 1;
+                  continue;
+                }
+                const el = await esperarSelector(p.selector, p.metaSelector);
                 if (!el) continue;
-                if (p.tipo === "input") {
+                if (p.tipo === "extraer_valor") {
+                  const key = String(p.valor || "dato_extraido").trim();
+                  const valExt = el.value !== undefined && el.tagName !== "LI" ? String(el.value || "").trim() : String(el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+                  datosExtraidos[key] = valExt;
+                  clipMem = valExt;
+                } else if (p.tipo === "extraer_tabla") {
+                  const key = String(p.valor || "tabla_datos").trim();
+                  const rows = Array.from(el.querySelectorAll("tr")).map((tr) =>
+                    Array.from(tr.querySelectorAll("th,td")).map((c) => String(c.innerText || "").replace(/\s+/g, " ").trim())
+                  ).filter((r) => r.length > 0);
+                  datosExtraidos[key] = rows;
+                } else if (p.tipo === "input") {
                   el.focus();
                   el.value = resolverTokens(p.valor);
                   el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -687,9 +878,9 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 }
                 ejecutados += 1;
               }
-              return { ejecutados, total: pasos.length };
+              return { ejecutados, total: pasos.length, datosExtraidos };
             },
-            args: [domPasos, exp],
+            args: [domPasos, exp, { id: macro.id || null, nombre: macro.nombre || "" }],
           },
           (results) => {
             if (chrome.runtime.lastError) {

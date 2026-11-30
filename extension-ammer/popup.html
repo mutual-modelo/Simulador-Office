@@ -76,6 +76,7 @@
       </div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">
         <button id="btn_grabar_dom" class="btn btn-red" style="flex:1;">🔴 Grabar pasos</button>
+        <button id="btn_picker_dom" class="btn btn-pri" style="display:none;" title="Marcar un dato o tabla en pantalla para extraer">🎯 Capturar Dato</button>
         <button id="btn_detener_dom" class="btn" style="flex:1;display:none;">⏹️ Detener y guardar</button>
       </div>
       <select id="sel_macro_dom"><option value="">-- Sin macros guardadas --</option></select>
@@ -100,6 +101,9 @@
         <option value="abrir_url">🌐 Abrir URL en pestaña</option>
         <option value="input">⌨️ Completar campo (selector + texto o {DNI}/{NOMBRE}/{CBU})</option>
         <option value="click">🖱️ Clic en elemento (selector CSS)</option>
+        <option value="extraer_valor">🎯 Extraer valor de texto (selector + nombre campo)</option>
+        <option value="extraer_tabla">📊 Extraer tabla completa (selector + nombre campo)</option>
+        <option value="enviar_a_ammer">📤 Enviar datos extraídos a AMMER</option>
         <option value="seleccionar_todo">🔲 Seleccionar todo (Ctrl+A)</option>
         <option value="copiar">📋 Copiar texto / selección</option>
         <option value="cortar">✂️ Cortar texto / selección</option>

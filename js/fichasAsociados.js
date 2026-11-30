@@ -354,14 +354,17 @@
     detEl.innerHTML = '<div style="padding:1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;">⏳ Cargando ficha del asociado DNI ' + sanitizeHTML(dniClean) + '...</div>';
 
     try {
-      const [resp, respFirmas] = await Promise.all([
+      const [resp, respFirmas, respTimeline] = await Promise.all([
         fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/ficha`, { method: 'GET' }, 25000),
         fetchConTimeout(`${RENDER_API_URL}/api/firmas/solicitudes?dni=${encodeURIComponent(dniClean)}`, { method: 'GET' }, 15000).catch(() => null),
+        fetchConTimeout(`${RENDER_API_URL}/api/crm/timeline-360?dni=${encodeURIComponent(dniClean)}`, { method: 'GET' }, 15000).catch(() => null),
       ]);
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
       const dataFirmas = respFirmas && respFirmas.ok ? await respFirmas.json().catch(() => ({})) : {};
       const rawFirmas = Array.isArray(dataFirmas.solicitudes || dataFirmas.items) ? (dataFirmas.solicitudes || dataFirmas.items) : [];
+      const dataTimeline = respTimeline && respTimeline.ok ? await respTimeline.json().catch(() => ({})) : {};
+      const rawTimeline360 = Array.isArray(dataTimeline.eventos) ? dataTimeline.eventos : [];
 
       if (!data.encontrado) {
         detEl.innerHTML =
@@ -536,12 +539,19 @@
             '</div>' +
           '</div>' +
         '</details>' +
-        '<details class="ui-accordion">' +
+        '<details class="ui-accordion" style="margin-bottom:0.95rem;">' +
           '<summary>🕒 Historial de Validaciones (' + hist.length + ')</summary>' +
           '<div class="ui-accordion-body">' +
             '<div style="max-height:320px;overflow-y:auto;padding-right:4px;">' + timelineHtml + '</div>' +
           '</div>' +
+        '</details>' +
+        '<details class="ui-accordion" open>' +
+          '<summary>🌐 Timeline Unificado 360° (Expediente · Firmas · eKYC · WhatsApp)</summary>' +
+          '<div class="ui-accordion-body" id="padronTimeline360Body">' +
+            _renderizarTimeline360PadronHtml(rawTimeline360, sols, hist, firmasDni, 'todos') +
+          '</div>' +
         '</details>';
+      global._padronTimeline360Cache = { rawTimeline360, sols, hist, firmasDni };
     } catch (err) {
       detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
     }
@@ -561,10 +571,102 @@
     });
   }
 
+  function _renderizarTimeline360PadronHtml(raw360, sols, hist, firmasDni, catActiva) {
+    const eventos = [];
+    const seen = new Set();
+    (Array.isArray(raw360) ? raw360 : []).forEach((ev) => {
+      if (!ev || seen.has(ev.id)) return;
+      seen.add(ev.id);
+      eventos.push(ev);
+    });
+    (Array.isArray(sols) ? sols : []).forEach((s, idx) => {
+      const id = `sol_p_${s.id || idx}`;
+      if (seen.has(id)) return;
+      seen.add(id);
+      eventos.push({
+        id,
+        categoria: 'expediente',
+        titulo: `Solicitud ${s.id_definitivo || s.id_provisorio || ''} (${s.estado || 'INGRESADO'})`,
+        detalle: `${s.linea_ayuda || 'Ayuda Económica'} · $${Number(s.monto_solicitado || 0).toLocaleString('es-AR')} (${s.cuotas_pactadas || 0} cuotas)`,
+        fecha: s.updated_at || s.created_at || '',
+        autor: s.comercializador || 'Mutual',
+      });
+    });
+    (Array.isArray(hist) ? hist : []).forEach((h, idx) => {
+      const id = `val_${h.id || idx}`;
+      if (seen.has(id)) return;
+      seen.add(id);
+      eventos.push({
+        id,
+        categoria: 'ekyc',
+        titulo: `Validación ${_nombrePilar(h.tipo_validacion)}: ${h.estado_resultado || 'PENDIENTE'}`,
+        detalle: h.resumen || '',
+        fecha: h.created_at || '',
+        autor: h.analista_nombre || 'Auditoría IA',
+      });
+    });
+    (Array.isArray(firmasDni) ? firmasDni : []).forEach((fm, idx) => {
+      const id = `firma_${fm.id || idx}`;
+      if (seen.has(id)) return;
+      seen.add(id);
+      eventos.push({
+        id,
+        categoria: 'firmas',
+        titulo: `Firma AMMER: ${fm.plantilla_nombre || 'Documento'} (${fm.estado || 'PENDIENTE'})`,
+        detalle: `Expediente ${fm.expediente_id || '—'}`,
+        fecha: fm.firmado_en || fm.created_at || '',
+        autor: fm.nombre_solicitante || 'Solicitante',
+      });
+    });
+
+    eventos.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    const cat = catActiva || 'todos';
+    const filtrados = cat === 'todos' ? eventos : eventos.filter((e) => e.categoria === cat);
+
+    const pills = [
+      { k: 'todos', lbl: `Todos (${eventos.length})` },
+      { k: 'expediente', lbl: `📁 Solicitudes (${eventos.filter((e) => e.categoria === 'expediente').length})` },
+      { k: 'firmas', lbl: `✍️ Firmas (${eventos.filter((e) => e.categoria === 'firmas').length})` },
+      { k: 'ekyc', lbl: `🛡️ eKYC/IA (${eventos.filter((e) => e.categoria === 'ekyc').length})` },
+      { k: 'whatsapp', lbl: `💬 WhatsApp (${eventos.filter((e) => e.categoria === 'whatsapp').length})` },
+    ];
+
+    const bar = '<div class="timeline-360-toolbar"><div class="timeline-360-pills">' +
+      pills.map((p) => `<button type="button" class="timeline-360-pill${cat === p.k ? ' is-active' : ''}" onclick="window.filtrarTimelinePadron360('${p.k}')">${p.lbl}</button>`).join('') +
+      '</div></div>';
+
+    if (filtrados.length === 0) {
+      return bar + '<div style="padding:0.85rem;border-radius:10px;background:#f8fafc;border:1px dashed #e2e8f0;color:#64748b;font-size:0.76rem;text-align:center;">Sin eventos registrados en esta categoría.</div>';
+    }
+
+    const list = '<div style="max-height:300px;overflow-y:auto;padding-right:4px;">' +
+      filtrados.slice(0, 50).map((ev) => {
+        const fTxt = ev.fecha ? new Date(ev.fecha).toLocaleString('es-AR') : '—';
+        return `<div class="timeline-360-item" data-cat="${sanitizeHTML(ev.categoria || 'expediente')}">` +
+          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.35rem;">' +
+            `<strong style="font-size:0.77rem;color:#0f172a;">${sanitizeHTML(ev.titulo || 'Evento')}</strong>` +
+            `<span style="font-size:11px;color:#64748b;">${sanitizeHTML(fTxt)}${ev.autor ? (' · ' + sanitizeHTML(ev.autor)) : ''}</span>` +
+          '</div>' +
+          (ev.detalle ? `<div style="font-size:0.74rem;color:#334155;margin-top:3px;">${sanitizeHTML(ev.detalle)}</div>` : '') +
+        '</div>';
+      }).join('') +
+      '</div>';
+
+    return bar + list;
+  }
+
+  function filtrarTimelinePadron360(cat) {
+    const cache = global._padronTimeline360Cache;
+    const box = document.getElementById('padronTimeline360Body');
+    if (!cache || !box) return;
+    box.innerHTML = _renderizarTimeline360PadronHtml(cache.rawTimeline360, cache.sols, cache.hist, cache.firmasDni, cat || 'todos');
+  }
+
   global.guardarValidacionesEnFichaAsociado = guardarValidacionesEnFichaAsociado;
   global.abrirFichaHistoricaAsociado = abrirFichaHistoricaAsociado;
   global.irAAuditoria20DesdeFicha = irAAuditoria20DesdeFicha;
   global.buscarPadronFichasAsociados = buscarPadronFichasAsociados;
   global.cargarFichaDetalleAsociado = cargarFichaDetalleAsociado;
   global.eliminarAsociadoPadron = eliminarAsociadoPadron;
+  global.filtrarTimelinePadron360 = filtrarTimelinePadron360;
 })(window);

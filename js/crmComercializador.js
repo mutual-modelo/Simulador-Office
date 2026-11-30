@@ -89,6 +89,10 @@
         });
         filtrarGestionesMutual();
       }
+      if (typeof _vistaActivaPorModulo === 'object') {
+        _vistaActivaPorModulo[modulo] = 'preset_todas';
+        renderVistasGuardadas(modulo);
+      }
     }
 
     function navegarCalendario(moduloKey, delta) {
@@ -194,6 +198,7 @@
 
     function renderModuloComercializador() {
       const session = getSession(); if (!session) return;
+      renderVistasGuardadas('comercializador');
       const isTitular = !!session.es_titular_organizacion;
       const isAdmin = (session.rol === 'Admin');
 
@@ -1275,4 +1280,178 @@
         cargarSolicitudesDesdeNube(true);
       }, 1500);
     }
+
+    /* ========================================================================
+       VISTAS GUARDADAS PERSISTENTES (PATRÓN TWENTY CRM - FASE A3)
+       ======================================================================== */
+    const _vistaActivaPorModulo = {
+      comercializador: 'preset_todas',
+      mutualPropias: 'preset_todas',
+      mutual: 'preset_todas',
+    };
+
+    const _MODULO_FILTROS_MAP = {
+      comercializador: {
+        containerId: 'vistasGuardadasComercializador',
+        fields: {
+          texto: 'filtroComercialTexto',
+          estado: 'filtroComercialEstado',
+          linea: 'filtroComercialLinea',
+          fechaDesde: 'filtroComercialFechaDesde',
+          fechaHasta: 'filtroComercialFechaHasta',
+          asesor: 'filtroComercialAsesor',
+        },
+        applyFn: () => typeof filtrarGestionesComercializador === 'function' && filtrarGestionesComercializador(),
+      },
+      mutualPropias: {
+        containerId: 'vistasGuardadasMutualPropias',
+        fields: {
+          texto: 'filtroMutualPropiasTexto',
+          estado: 'filtroMutualPropiasEstado',
+          linea: 'filtroMutualPropiasLinea',
+          fechaDesde: 'filtroMutualPropiasFechaDesde',
+          fechaHasta: 'filtroMutualPropiasFechaHasta',
+          canal: 'filtroMutualPropiasCanal',
+          organismo: 'filtroMutualPropiasOrganismo',
+        },
+        applyFn: () => typeof filtrarGestionesMutualPropias === 'function' && filtrarGestionesMutualPropias(),
+      },
+      mutual: {
+        containerId: 'vistasGuardadasMutual',
+        fields: {
+          texto: 'filtroMutualTexto',
+          estado: 'filtroMutualEstado',
+          linea: 'filtroMutualLinea',
+          fechaDesde: 'filtroMutualFechaDesde',
+          fechaHasta: 'filtroMutualFechaHasta',
+          organizacion: 'filtroMutualOrganizacion',
+          comercial: 'filtroMutualComercial',
+          organismo: 'filtroMutualOrganismo',
+        },
+        applyFn: () => typeof filtrarGestionesMutual === 'function' && filtrarGestionesMutual(),
+      },
+    };
+
+    function _fechaHaceDiasIso(dias) {
+      const d = new Date(Date.now() - dias * 86400000);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function _getPresetsModulo(modulo) {
+      return [
+        { id: 'preset_todas', nombre: 'Todas', builtin: true, filtros: {} },
+        { id: 'preset_pend_48h', nombre: '⏳ Pendientes >48h', builtin: true, filtros: { estado: 'Pendiente', fechaHasta: _fechaHaceDiasIso(2) } },
+        { id: 'preset_sidecreer_pend', nombre: '💳 Sidecreer Pendientes', builtin: true, filtros: { linea: 'Convenio Sidecreer', estado: 'Pendiente' } },
+        { id: 'preset_observados', nombre: '🟠 Observados', builtin: true, filtros: { estado: 'Observado' } },
+        { id: 'preset_aprobados', nombre: '🟢 Aprobados', builtin: true, filtros: { estado: 'Aprobado' } },
+      ];
+    }
+
+    function _storageKeyVistas(modulo) {
+      const ses = typeof getSession === 'function' ? getSession() : null;
+      const uid = String((ses && (ses.id || ses.usuario_id || ses.idUsuario || ses.usuario)) || 'anon').trim();
+      return `ammer_vistas_guardadas_v1_${uid}_${modulo}`;
+    }
+
+    function _leerVistasCustom(modulo) {
+      try {
+        const raw = localStorage.getItem(_storageKeyVistas(modulo));
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (_e) {
+        return [];
+      }
+    }
+
+    function _guardarVistasCustom(modulo, lista) {
+      try {
+        localStorage.setItem(_storageKeyVistas(modulo), JSON.stringify(lista || []));
+      } catch (_e) {}
+    }
+
+    function _escVista(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderVistasGuardadas(modulo) {
+      const cfg = _MODULO_FILTROS_MAP[modulo];
+      if (!cfg) return;
+      const box = document.getElementById(cfg.containerId);
+      if (!box) return;
+      const vistas = [..._getPresetsModulo(modulo), ..._leerVistasCustom(modulo)];
+      const activeId = _vistaActivaPorModulo[modulo] || 'preset_todas';
+
+      box.innerHTML = vistas.map((v) => {
+        const isAct = v.id === activeId;
+        const delBtn = !v.builtin
+          ? `<span class="saved-view-del" role="button" tabindex="0" title="Eliminar vista" onclick="event.stopPropagation();window.eliminarVistaGuardada('${_escVista(modulo)}','${_escVista(v.id)}')">×</span>`
+          : '';
+        return `<button type="button" class="saved-view-chip${isAct ? ' is-active' : ''}" onclick="window.aplicarVistaGuardada('${_escVista(modulo)}','${_escVista(v.id)}')">${_escVista(v.nombre)}${delBtn}</button>`;
+      }).join('') +
+      `<button type="button" class="saved-view-add-btn" onclick="window.guardarVistaActual('${_escVista(modulo)}')" title="Guardar combinación actual de filtros">+ Guardar vista</button>`;
+    }
+
+    function aplicarVistaGuardada(modulo, vistaId) {
+      const cfg = _MODULO_FILTROS_MAP[modulo];
+      if (!cfg) return;
+      const vistas = [..._getPresetsModulo(modulo), ..._leerVistasCustom(modulo)];
+      const vista = vistas.find((v) => v.id === vistaId);
+      if (!vista) return;
+
+      const filtros = vista.filtros || {};
+      Object.entries(cfg.fields).forEach(([key, elId]) => {
+        const el = document.getElementById(elId);
+        if (el) el.value = filtros[key] != null ? String(filtros[key]) : '';
+      });
+      _vistaActivaPorModulo[modulo] = vista.id;
+      cfg.applyFn();
+      renderVistasGuardadas(modulo);
+    }
+
+    function guardarVistaActual(modulo) {
+      const cfg = _MODULO_FILTROS_MAP[modulo];
+      if (!cfg) return;
+      const current = {};
+      let hasAny = false;
+      Object.entries(cfg.fields).forEach(([key, elId]) => {
+        const val = String(document.getElementById(elId)?.value || '').trim();
+        if (val) {
+          current[key] = val;
+          hasAny = true;
+        }
+      });
+      if (!hasAny) {
+        if (typeof mostrarNotificacionToast === 'function') mostrarNotificacionToast('Aplicá al menos un filtro antes de guardar la vista.', 'warning');
+        return;
+      }
+      const nombre = (typeof window.prompt === 'function' ? window.prompt('Nombre para esta vista guardada (ej: Mis Sidecreer Hoy):', '') : '') || '';
+      const cleanName = nombre.trim().slice(0, 40);
+      if (!cleanName) return;
+
+      const custom = _leerVistasCustom(modulo);
+      const id = 'cv_' + Date.now();
+      custom.push({ id, nombre: cleanName, builtin: false, filtros: current });
+      _guardarVistasCustom(modulo, custom);
+      _vistaActivaPorModulo[modulo] = id;
+      renderVistasGuardadas(modulo);
+      if (typeof mostrarNotificacionToast === 'function') mostrarNotificacionToast(`Vista "${cleanName}" guardada.`, 'success');
+    }
+
+    function eliminarVistaGuardada(modulo, vistaId) {
+      const custom = _leerVistasCustom(modulo).filter((v) => v.id !== vistaId);
+      _guardarVistasCustom(modulo, custom);
+      if (_vistaActivaPorModulo[modulo] === vistaId) {
+        _vistaActivaPorModulo[modulo] = 'preset_todas';
+      }
+      renderVistasGuardadas(modulo);
+    }
+
+    window.renderVistasGuardadas = renderVistasGuardadas;
+    window.aplicarVistaGuardada = aplicarVistaGuardada;
+    window.guardarVistaActual = guardarVistaActual;
+    window.eliminarVistaGuardada = eliminarVistaGuardada;
+
 

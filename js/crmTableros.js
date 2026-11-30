@@ -334,6 +334,7 @@
     }
 
     function renderModuloMutualPropias() {
+      if (typeof window.renderVistasGuardadas === 'function') window.renderVistasGuardadas('mutualPropias');
       const filtered = getListaFiltradaMutualPropias();
       const lbl = document.getElementById('lblTotalMutualPropias');
       if (lbl) lbl.textContent = filtered.length + ' solicitudes sede central';
@@ -480,6 +481,7 @@
     }
 
     function renderModuloMutual() {
+      if (typeof window.renderVistasGuardadas === 'function') window.renderVistasGuardadas('mutual');
       const session = getSession();
       const all = session ? filtrarSolicitudesParaBandeja(getStoredSolicitudes(), session) : getStoredSolicitudes();
       const cboOrg = document.getElementById('filtroMutualOrganizacion');

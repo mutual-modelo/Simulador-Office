@@ -920,6 +920,12 @@
       s.comentarios = listaBitacora;
 
       html += '</div><div class="ficha-tab-panel' + (tabFichaAct === 'bitacora' ? ' is-active' : '') + '" data-ficha-panel="bitacora">' +
+        '<details class="ui-accordion" id="fichaTimeline360Details" open style="margin-bottom:0.75rem;">' +
+          '<summary>🕒 Timeline Unificado 360° (Expediente · Firmas · eKYC · WhatsApp)</summary>' +
+          '<div class="ui-accordion-body" id="fichaTimeline360Body">' +
+            '<div style="font-size:0.74rem;color:#64748b;">⏳ Sincronizando eventos del expediente, Firmas AMMER, eKYC y WhatsApp...</div>' +
+          '</div>' +
+        '</details>' +
         '<div class="section-title-divider">Chat de Auditoría y Línea de Tiempo (' + listaBitacora.length + ')</div>' +
         '<div class="chat-container" id="fichaChatContainer">';
 
@@ -1020,12 +1026,133 @@
       }
       handleOrganismoChange(s.solicitante?.organismo || 'Provincial', 'editLegajo');
       abrirModal('modalFichaCompleta');
+      cargarTimeline360Expediente(s);
 
       // Scroll abajo chat
       setTimeout(() => {
         const ch = document.getElementById('fichaChatContainer');
         if (ch) ch.scrollTop = ch.scrollHeight;
       }, 50);
+    }
+
+    let _timeline360State = { id: '', cat: 'todos', eventos: [] };
+
+    function _badgeCategoriaTimeline(cat) {
+      if (cat === 'firmas') return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#dbeafe;color:#1e40af;">✍️ Firmas</span>';
+      if (cat === 'ekyc') return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#dcfce7;color:#166534;">🛡️ eKYC</span>';
+      if (cat === 'whatsapp') return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#dcfce7;color:#15803d;">💬 WhatsApp</span>';
+      return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#ede9fe;color:#5b21b6;">📁 Expediente</span>';
+    }
+
+    function renderTimeline360Expediente() {
+      const box = document.getElementById('fichaTimeline360Body');
+      if (!box) return;
+      const evs = _timeline360State.eventos || [];
+      const cat = _timeline360State.cat || 'todos';
+      const filtrados = cat === 'todos' ? evs : evs.filter(e => e.categoria === cat);
+
+      const counts = {
+        todos: evs.length,
+        expediente: evs.filter(e => e.categoria === 'expediente').length,
+        firmas: evs.filter(e => e.categoria === 'firmas').length,
+        ekyc: evs.filter(e => e.categoria === 'ekyc').length,
+        whatsapp: evs.filter(e => e.categoria === 'whatsapp').length,
+      };
+      const pills = [
+        { k: 'todos', lbl: `Todos (${counts.todos})` },
+        { k: 'expediente', lbl: `📁 Expediente (${counts.expediente})` },
+        { k: 'firmas', lbl: `✍️ Firmas (${counts.firmas})` },
+        { k: 'ekyc', lbl: `🛡️ eKYC (${counts.ekyc})` },
+        { k: 'whatsapp', lbl: `💬 WhatsApp (${counts.whatsapp})` },
+      ];
+
+      const toolbarHtml = '<div class="timeline-360-toolbar">' +
+        '<div class="timeline-360-pills">' +
+          pills.map(p => `<button type="button" class="timeline-360-pill${cat === p.k ? ' is-active' : ''}" onclick="window.filtrarTimeline360Expediente('${p.k}')">${p.lbl}</button>`).join('') +
+        '</div>' +
+      '</div>';
+
+      if (filtrados.length === 0) {
+        box.innerHTML = toolbarHtml + '<div style="font-size:0.74rem;color:#64748b;padding:0.65rem;text-align:center;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">Sin eventos registrados en esta categoría.</div>';
+        return;
+      }
+
+      const itemsHtml = '<div style="max-height:250px;overflow-y:auto;padding-right:4px;">' +
+        filtrados.slice(0, 40).map(ev => {
+          const fechaTxt = ev.fecha ? (typeof formatearFechaHoraChat === 'function' ? formatearFechaHoraChat(ev.fecha) : String(ev.fecha).slice(0, 16).replace('T', ' ')) : '—';
+          return `<div class="timeline-360-item" data-cat="${sanitizeHTML(ev.categoria || 'expediente')}">` +
+            '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.35rem;">' +
+              `<div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">${_badgeCategoriaTimeline(ev.categoria)}<strong style="font-size:0.76rem;color:#0f172a;">${sanitizeHTML(ev.titulo || 'Evento')}</strong></div>` +
+              `<span style="font-size:0.68rem;color:#64748b;">${sanitizeHTML(fechaTxt)}${ev.autor ? (' · ' + sanitizeHTML(ev.autor)) : ''}</span>` +
+            '</div>' +
+            (ev.detalle ? `<div style="font-size:0.73rem;color:#334155;margin-top:3px;line-height:1.35;">${sanitizeHTML(ev.detalle)}</div>` : '') +
+          '</div>';
+        }).join('') +
+      '</div>';
+
+      box.innerHTML = toolbarHtml + itemsHtml;
+    }
+
+    function filtrarTimeline360Expediente(cat) {
+      _timeline360State.cat = cat || 'todos';
+      renderTimeline360Expediente();
+    }
+    window.filtrarTimeline360Expediente = filtrarTimeline360Expediente;
+
+    async function cargarTimeline360Expediente(s) {
+      if (!s) return;
+      const expId = String(s.id_definitivo || s.id_provisorio || s.id || '').trim();
+      const dni = String((s.solicitante && s.solicitante.dni) || s.dni || '').replace(/\D/g, '').trim();
+      const tel = String((s.solicitante && (s.solicitante.telefono || s.solicitante.celular)) || s.telefono || '').replace(/\D/g, '').trim();
+
+      const locales = [];
+      (Array.isArray(s.observaciones) ? s.observaciones : []).forEach((o, idx) => {
+        if (!o || o.eliminado) return;
+        locales.push({
+          id: `exp_obs_${o.id || idx}`,
+          categoria: 'expediente',
+          titulo: o.tipo === 'AUDITORIA_IA_DOCUMENTAL' ? 'Auditoría IA Documental' : (o.autor ? `Bitácora · ${o.autor}` : 'Movimiento en Bitácora'),
+          detalle: String(o.texto || o.contenido || '').slice(0, 220),
+          fecha: o.fecha || (o.timestamp ? new Date(o.timestamp).toISOString() : ''),
+          autor: o.autor || 'Sistema',
+        });
+      });
+      (Array.isArray(s.historialPropuestas) ? s.historialPropuestas : []).forEach((p, idx) => {
+        locales.push({
+          id: `exp_prop_${p.version || idx}`,
+          categoria: 'expediente',
+          titulo: `Propuesta Mutual v${p.version || (idx + 1)} (${p.estado || 'Emitida'})`,
+          detalle: `$${Number(p.monto || 0).toLocaleString('es-AR')} en ${p.cuotas || '-'} cuotas`,
+          fecha: p.fecha || p.created_at || '',
+          autor: p.analista || 'Mutual',
+        });
+      });
+
+      _timeline360State = { id: expId, cat: 'todos', eventos: locales.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''))) };
+      renderTimeline360Expediente();
+
+      if (typeof RENDER_API_URL !== 'string' || !RENDER_API_URL || (!dni && !expId && !tel)) return;
+      try {
+        const qs = new URLSearchParams({ dni, expediente_id: expId, telefono: tel, limit: '60' });
+        const headers = typeof getAuthHeaders === 'function' ? getAuthHeaders() : {};
+        const resp = await fetch(`${RENDER_API_URL}/api/crm/timeline-360?${qs.toString()}`, { method: 'GET', headers });
+        if (!resp.ok) return;
+        const data = await resp.json().catch(() => null);
+        if (!data || !Array.isArray(data.eventos)) return;
+        if (_timeline360State.id !== expId) return;
+
+        const seen = new Set(locales.map(x => x.id));
+        const merged = [...locales];
+        data.eventos.forEach(ev => {
+          if (ev && !seen.has(ev.id)) {
+            seen.add(ev.id);
+            merged.push(ev);
+          }
+        });
+        merged.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+        _timeline360State.eventos = merged;
+        renderTimeline360Expediente();
+      } catch (_e) {}
     }
 
     function formatearFechaHoraChat(fechaStr) {

@@ -699,6 +699,8 @@
 
     setVis('firmasModalidadAccordion', !soloAnalista);
     setVis('firmaModalidadSeguridadBox', !soloAnalista);
+    setVis('selFirmaPlantilla', !soloAnalista);
+    setVis('firmaPlantillaRadioList', soloAnalista, 'flex');
     setVis('btnEditarPlantillaDesdeGenerar', !soloAnalista, 'inline-flex');
     setVis('btnLegajoZipFirmas', !soloAnalista, 'inline-flex');
     if (soloAnalista) setVis('wrapChkFirmaMostrarVerValidacion', false);
@@ -922,6 +924,29 @@
         }).join('');
       if (prev && state.plantillas.some((p) => p.id === prev)) selGen.value = prev;
       else if (state.plantillas.length > 0 && !selGen.value) selGen.value = state.plantillas[0].id;
+      const radioList = document.getElementById('firmaPlantillaRadioList');
+      if (radioList) {
+        if (state.plantillas.length === 0) {
+          radioList.innerHTML = '<div style="font-size:0.78rem;color:#64748b;padding:0.4rem;">No hay documentos disponibles.</div>';
+        } else {
+          radioList.innerHTML = state.plantillas.map((p) => {
+            const checked = selGen.value === p.id;
+            return `<label class="firmas-radio-option${checked ? ' is-selected' : ''}">
+              <input type="radio" name="radFirmaPlantilla" value="${escHtml(p.id)}" ${checked ? 'checked' : ''} />
+              <span>${escHtml(p.nombre)}</span>
+            </label>`;
+          }).join('');
+          radioList.querySelectorAll('input[name="radFirmaPlantilla"]').forEach((rad) => {
+            rad.addEventListener('change', () => {
+              selGen.value = rad.value;
+              radioList.querySelectorAll('.firmas-radio-option').forEach((lbl) => {
+                lbl.classList.toggle('is-selected', lbl.contains(rad));
+              });
+              onPlantillaGenerarChange();
+            });
+          });
+        }
+      }
       renderSelectorPaquetePlantillas();
       onPlantillaGenerarChange();
     } else {

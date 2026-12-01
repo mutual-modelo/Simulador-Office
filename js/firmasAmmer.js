@@ -1683,8 +1683,8 @@
     const selCanal = document.getElementById('selFirmaCanalPin');
     if (selCanal && (elPinWa || elPinEmail)) {
       const emOn = Boolean(elPinEmail && elPinEmail.checked);
-      if (emOn) selCanal.value = 'email';
-      else if (selCanal.value === 'email') selCanal.value = 'manual';
+      if (emOn && selCanal.value !== 'wa_link_email_pin') selCanal.value = 'email';
+      else if (!emOn && (selCanal.value === 'email' || selCanal.value === 'wa_link_email_pin')) selCanal.value = 'manual';
       if (typeof window.onToggleCanalPinGenerador === 'function') {
         window.onToggleCanalPinGenerador();
       }
@@ -1717,7 +1717,7 @@
       selfie_voz_consentimiento: reqVoz,
       firma_olografa: getC('chkGenReqFirma', reqPdf),
       gps_obligatorio: getC('chkGenReqGps', false) || Boolean(baseTpl.gps_obligatorio),
-      requiere_pin_otp: getC('chkGenReqPin', false) || Boolean(baseTpl.requiere_pin_otp),
+      requiere_pin_otp: getC('chkGenReqPin', false) || getC('chkGenReqPinEmail', false) || Boolean(baseTpl.requiere_pin_otp),
       requiere_sello_png: reqPdf ? Boolean(baseTpl.requiere_sello_png) : false,
       tapar_resaltados: reqPdf ? (baseTpl.tapar_resaltados !== false) : true,
     };
@@ -2129,17 +2129,24 @@
     const lbl = document.getElementById('lblFirmaStep3Contacto');
     const wrap = document.getElementById('wrapFirmaEmailPin');
     const hint = document.getElementById('txtAyudaCanalPinFirmas');
+    const btnTestSmtp = document.getElementById('btnProbarEmailSmtpFirma');
     const val = String((sel && sel.value) || 'manual').toLowerCase();
-    const isEmail = (val === 'email' || val === 'ambos');
-    if (inpWa) inpWa.style.display = isEmail ? 'none' : '';
-    if (inpEm) inpEm.style.display = isEmail ? '' : 'none';
-    if (lbl) lbl.setAttribute('for', isEmail ? 'inpFirmaEmailPin' : 'inpFirmaTelefonoWa');
-    if (wrap) wrap.style.display = (isEmail && !soloAnalista) ? 'flex' : 'none';
+    const isCombo = (val === 'wa_link_email_pin' || val === 'ambos');
+    const isSoloEmail = (val === 'email');
+    const usaEmail = isSoloEmail || isCombo;
+    const usaWa = (val !== 'email');
+    if (inpWa) inpWa.style.display = usaWa ? '' : 'none';
+    if (inpEm) inpEm.style.display = usaEmail ? '' : 'none';
+    if (lbl) lbl.setAttribute('for', isSoloEmail ? 'inpFirmaEmailPin' : 'inpFirmaTelefonoWa');
+    if (wrap) wrap.style.display = (usaEmail && !soloAnalista) ? 'flex' : 'none';
+    if (btnTestSmtp) btnTestSmtp.style.display = esRolAdminFirmas() ? 'inline-flex' : 'none';
     if (hint) {
       if (val === 'whatsapp') {
         hint.textContent = 'Envía automáticamente el link y el PIN 2FA al WhatsApp indicado arriba al generar.';
       } else if (val === 'email') {
-        hint.textContent = 'Envía automáticamente el link y el PIN 2FA al Email indicado arriba al generar.';
+        hint.textContent = 'Envía automáticamente el link de validación y/o token de seguridad al Email indicado al generar.';
+      } else if (isCombo) {
+        hint.textContent = 'Envía el link de validación por WhatsApp y el token PIN de domicilio electrónico por Email (DonWeb/SMTP).';
       } else {
         hint.textContent = 'Genera el link para copiar o compartir manualmente.';
       }
@@ -2148,6 +2155,7 @@
     if (lblBtn && soloAnalista) {
       if (val === 'whatsapp') lblBtn.textContent = 'Generar Firma y Enviar por WhatsApp';
       else if (val === 'email') lblBtn.textContent = 'Generar Firma y Enviar por Email';
+      else if (isCombo) lblBtn.textContent = 'Generar Firma (WA + Email)';
       else lblBtn.textContent = 'Generar Firma (Link Manual)';
     }
   };
@@ -2177,9 +2185,13 @@
     const telWa = (inpWa && inpWa.value.trim()) || ctx.solicitante.telefono || '';
     const selCanalPin = document.getElementById('selFirmaCanalPin');
     const canalSeleccionado = String((selCanalPin && selCanalPin.value) || 'manual').trim().toLowerCase();
-    const canalPin = canalSeleccionado === 'email' ? 'email' : 'whatsapp';
-    const enviarWaAuto = canalSeleccionado === 'whatsapp';
-    const enviarEmailAuto = canalSeleccionado === 'email';
+    const isSoloEmail = canalSeleccionado === 'email';
+    const isComboWaEmail = canalSeleccionado === 'wa_link_email_pin' || canalSeleccionado === 'ambos';
+    const canalPin = (isSoloEmail || canalSeleccionado === 'wa_link_email_pin')
+      ? 'email'
+      : (canalSeleccionado === 'ambos' ? 'ambos' : 'whatsapp');
+    const enviarWaAuto = (canalSeleccionado === 'whatsapp' || isComboWaEmail);
+    const enviarEmailAuto = (isSoloEmail || isComboWaEmail);
     const inpEmailPin = document.getElementById('inpFirmaEmailPin');
     const emailPin = String((inpEmailPin && inpEmailPin.value) || (ctx.solicitante && (ctx.solicitante.email || ctx.solicitante.correo)) || '').trim().toLowerCase();
     const selEmailProv = document.getElementById('selFirmaEmailProvider');
@@ -2190,7 +2202,7 @@
       return;
     }
     if (enviarEmailAuto && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPin)) {
-      notify('Para enviar el enlace por Email, ingresá un correo electrónico válido del firmante.', 'warning');
+      notify('Para enviar por Email, ingresá un correo electrónico válido del firmante.', 'warning');
       if (inpEmailPin) inpEmailPin.focus();
       return;
     }
@@ -2291,7 +2303,9 @@
             : '';
           const emailAutoBadge = item.email_auto && item.email_auto.ok
             ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;font-size:0.68rem;font-weight:800;">📧 Email (${escHtml(item.email_auto.provider || 'auto')}) → ${escHtml(item.email_enmascarado || '')}</span>`
-            : '';
+            : (item.email_auto && item.email_auto.ok === false
+              ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;font-size:0.68rem;font-weight:800;" title="${escHtml(item.email_auto.error || 'Error enviando email')}">⚠️ Email falló</span>`
+              : '');
           const waAutoBadge = item.whatsapp_auto && item.whatsapp_auto.ok
             ? '<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#dcfce7;border:1px solid #86efac;color:#166534;font-size:0.68rem;font-weight:800;">🤖 Enviado por Bot WA</span>'
             : (ordenSecuencial && (item.orden || idx + 1) > 1
@@ -2300,7 +2314,7 @@
           const botSendBtn = sId
             ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.enviarDirectoBotWaGenerado('${escHtml(sId)}', ${idx})" title="Enviar el enlace y PIN automáticamente desde el Bot WhatsApp institucional">🤖 Enviar por Bot WA</button>`
             : '';
-          const emailVal = idx === 0 ? emailExpDef : (item.email || '');
+          const emailVal = idx === 0 ? (emailPin || emailExpDef) : (item.email || '');
           return `
             <div style="background:#ffffff;border:1px solid #a7f3d0;border-radius:12px;padding:0.95rem 1.05rem;box-shadow:0 2px 8px rgba(5,150,105,0.06);display:flex;gap:0.95rem;flex-wrap:wrap;align-items:stretch;">
               <div style="flex:1 1 320px;min-width:0;">
@@ -2322,7 +2336,7 @@
                   <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald js-firmas-wa-open" data-wa-tel="${escHtml(item.telefono || telWa)}" data-wa-input="txtMsgWaFirmante_${idx}" data-sol-id="${escHtml(sId)}" data-idx="${idx}">💬 Enviar por WhatsApp</button>
                   <div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">
                     <input type="email" id="txtEmailFirmante_${idx}" class="firmas-input firmas-input--sm" value="${escHtml(emailVal)}" placeholder="email@asociado.com" style="width:185px;height:33px;font-size:0.76rem;"/>
-                    <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-email-open" data-email-input="txtEmailFirmante_${idx}" data-msg-input="txtMsgWaFirmante_${idx}" data-doc-nombre="${escHtml(nombreDocLabel)}">✉️ Enviar por Email</button>
+                    <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-email-open" data-email-input="txtEmailFirmante_${idx}" data-msg-input="txtMsgWaFirmante_${idx}" data-doc-nombre="${escHtml(nombreDocLabel)}" data-sol-id="${escHtml(sId)}" data-url-firma="${escHtml(item.url_firma || '')}" data-pin-otp="${escHtml(item.pin_otp || '')}" title="Enviar enlace y token de seguridad directamente por correo (DonWeb SMTP / Auto)">✉️ Enviar por Email</button>
                   </div>
                 </div>
               </div>
@@ -2361,11 +2375,15 @@
           });
           listCont.querySelectorAll('.js-firmas-email-open').forEach((btn) => {
             btn.addEventListener('click', () => {
-              abrirEmailFirmante(
-                btn.getAttribute('data-email-input') || '',
-                btn.getAttribute('data-msg-input') || '',
-                btn.getAttribute('data-doc-nombre') || 'Documento AMMER'
-              );
+              enviarEmailSolicitudBackend({
+                solId: btn.getAttribute('data-sol-id') || '',
+                emailInputId: btn.getAttribute('data-email-input') || '',
+                textareaId: btn.getAttribute('data-msg-input') || '',
+                docNombre: btn.getAttribute('data-doc-nombre') || 'Documento AMMER',
+                urlFirma: btn.getAttribute('data-url-firma') || '',
+                pinOtp: btn.getAttribute('data-pin-otp') || '',
+                btnEl: btn,
+              });
             });
           });
           listCont.querySelectorAll('.js-firmas-qr-zoom').forEach((btn) => {
@@ -2405,7 +2423,11 @@
         } else if (canal === 'whatsapp' && firstId) {
           notificarWhatsappSolicitud(firstId, 'envio', { url_firma: enlaces[0].url_firma, pin_otp: enlaces[0].pin_otp });
         } else if (canal === 'email') {
-          abrirEmailFirmante('txtEmailFirmante_0', 'txtMsgWaFirmante_0', nombreDocLabel);
+          if (enlaces[0].email_auto && enlaces[0].email_auto.ok) {
+            notify(`📧 Enlace y token enviados por email (${enlaces[0].email_auto.provider || 'smtp'}).`, 'success');
+          } else {
+            abrirEmailFirmante('txtEmailFirmante_0', 'txtMsgWaFirmante_0', nombreDocLabel);
+          }
         }
       }
       if (exp && typeof cargarIndiceFirmasPorExpediente === 'function') {
@@ -2448,7 +2470,124 @@
     window.open(mailtoUrl, '_blank', 'noopener');
   }
 
+  async function enviarEmailSolicitudBackend(opts) {
+    const o = opts || {};
+    const emailEl = o.emailInputId ? document.getElementById(o.emailInputId) : null;
+    const email = String((emailEl && emailEl.value) || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      notify('Ingresá un correo electrónico válido para enviar el enlace/token.', 'warning');
+      if (emailEl) emailEl.focus();
+      return;
+    }
+    if (!o.solId) {
+      abrirEmailFirmante(o.emailInputId, o.textareaId, o.docNombre);
+      return;
+    }
+    const selProv = document.getElementById('selFirmaEmailProvider');
+    const prov = String((selProv && selProv.value) || 'auto').trim().toLowerCase();
+    const btn = o.btnEl || null;
+    const origTxt = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Enviando...';
+    }
+    try {
+      const d = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(o.solId)}/reenviar-pin`, {
+        method: 'POST',
+        body: JSON.stringify({
+          canal_pin: 'email',
+          email,
+          email_provider: prov,
+          regenerar_pin: false,
+          url_firma: o.urlFirma || undefined,
+          pin_otp: o.pinOtp || undefined,
+        }),
+      });
+      if (d && d.email_res && d.email_res.ok) {
+        notify(`📧 Correo enviado por ${d.email_res.provider || prov} a ${d.email_enmascarado || email}.`, 'success');
+        if (btn) btn.textContent = '✅ Email enviado';
+        setTimeout(() => { if (btn) btn.textContent = origTxt || '✉️ Enviar por Email'; }, 2400);
+      } else {
+        const errTxt = (d && d.email_res && d.email_res.error) || 'No se pudo enviar por el servidor';
+        notify(`⚠️ ${errTxt}. Abriendo cliente de correo local como respaldo...`, 'warning');
+        abrirEmailFirmante(o.emailInputId, o.textareaId, o.docNombre);
+        if (btn) btn.textContent = origTxt || '✉️ Enviar por Email';
+      }
+    } catch (err) {
+      notify(`⚠️ Error enviando por backend (${err.message}). Abriendo correo local...`, 'warning');
+      abrirEmailFirmante(o.emailInputId, o.textareaId, o.docNombre);
+      if (btn) btn.textContent = origTxt || '✉️ Enviar por Email';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   // ==================== BANDEJA DE FIRMAS, MÉTRICAS & BOT WA ====================
+  async function cargarEstadoEmailFirmas() {
+    const badge = document.getElementById('badgeEstadoEmailFirmas');
+    if (!badge) return;
+    try {
+      const d = await apiFetchJson('/api/firmas/email/estado', { method: 'GET' });
+      const smtp = d && d.providers && d.providers.smtp;
+      const resend = d && d.providers && d.providers.resend;
+      if (smtp && smtp.configured) {
+        badge.style.background = '#dcfce7';
+        badge.style.color = '#166534';
+        badge.textContent = `🟢 SMTP DonWeb (${smtp.host}:${smtp.port || 465})`;
+      } else if (resend && resend.configured) {
+        badge.style.background = '#dbeafe';
+        badge.style.color = '#1e40af';
+        badge.textContent = '🔵 Resend API Activo';
+      } else if (d && d.active_provider === 'apps_script') {
+        badge.style.background = '#fef3c7';
+        badge.style.color = '#92400e';
+        badge.textContent = '🟡 Fallback MailApp (sin SMTP DonWeb)';
+      } else {
+        badge.style.background = '#fee2e2';
+        badge.style.color = '#991b1b';
+        badge.textContent = '🔴 Sin correo configurado';
+      }
+    } catch (_e) {
+      badge.style.background = '#f1f5f9';
+      badge.style.color = '#64748b';
+      badge.textContent = '📧 Estado Email no disponible';
+    }
+  }
+
+  async function probarEnvioEmailSmtpFirma() {
+    const inpEm = document.getElementById('inpFirmaEmailPin');
+    const selProv = document.getElementById('selFirmaEmailProvider');
+    const prov = String((selProv && selProv.value) || 'smtp').trim().toLowerCase();
+    const sess = typeof getSession === 'function' ? getSession() : null;
+    const defEmail = (inpEm && inpEm.value.trim()) || (sess && sess.email) || '';
+    const dest = window.prompt('Ingresá el correo destino para probar el envío (' + prov.toUpperCase() + '):', defEmail);
+    if (!dest) return;
+    const btn = document.getElementById('btnProbarEmailSmtpFirma');
+    const orig = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Probando...';
+    }
+    try {
+      const r = await apiFetchJson('/api/firmas/email/probar', {
+        method: 'POST',
+        body: JSON.stringify({ email: dest.trim(), provider: prov }),
+      });
+      if (r && r.ok) {
+        notify(`✅ Correo de prueba enviado correctamente vía ${r.provider || prov} (${r.host || 'OK'}).`, 'success');
+      } else {
+        notify(`⛔ Falló la prueba de correo: ${(r && r.error) || 'Error desconocido'}`, 'error');
+      }
+    } catch (err) {
+      notify('⛔ Error ejecutando prueba de email: ' + err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = orig || '🧪 Probar Email';
+      }
+    }
+  }
+
   async function cargarEstadoBotWhatsappFirmas() {
     const badge = document.getElementById('badgeEstadoBotWaFirmas');
     if (!badge) return;
@@ -7452,6 +7591,7 @@
     setupCanvasFirmaPrueba();
     poblarSelectorExpedientes();
     cargarEstadoBotWhatsappFirmas();
+    cargarEstadoEmailFirmas();
     await cargarPlantillas();
     if (!state.initialized) {
       state.initialized = true;
@@ -9167,4 +9307,7 @@
   global.abrirPantallaRegenerarModelo = abrirPantallaRegenerarModelo;
   global.setCanalEntregaAnalistaFirma = setCanalEntregaAnalistaFirma;
   global.abrirEmailFirmante = abrirEmailFirmante;
+  global.enviarEmailSolicitudBackend = enviarEmailSolicitudBackend;
+  global.cargarEstadoEmailFirmas = cargarEstadoEmailFirmas;
+  global.probarEnvioEmailSmtpFirma = probarEnvioEmailSmtpFirma;
 })(window);

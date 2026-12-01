@@ -1788,18 +1788,24 @@
                       <select id="selFirmaCanalPin" class="firmas-select" onchange="if(window.onToggleCanalPinGenerador)window.onToggleCanalPinGenerador()" style="flex:1;min-width:165px;height:34px;font-size:0.77rem;">
                         <option value="manual" selected>🔗 Link manual (copiar / QR)</option>
                         <option value="whatsapp">💬 Link por WhatsApp</option>
-                        <option value="email">📧 Link por Email</option>
+                        <option value="email">📧 Link + Token por Email</option>
+                        <option value="wa_link_email_pin">💬🔗 Link WhatsApp + 📧 Token por Email</option>
                       </select>
                     </div>
                     <div id="txtAyudaCanalPinFirmas" style="font-size:0.71rem;color:#475569;line-height:1.35;">Genera el link para copiar junto al código QR para escanear o compartir.</div>
-                    <div id="wrapFirmaEmailPin" style="display:none;flex-direction:column;gap:0.32rem;">
-                      <div style="display:flex;gap:0.4rem;align-items:center;">
+                    <div id="wrapFirmaEmailPin" style="display:none;flex-direction:column;gap:0.35rem;">
+                      <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
                         <label for="selFirmaEmailProvider" class="firmas-label" style="margin:0;font-size:0.71rem;color:#475569;">Proveedor:</label>
-                        <select id="selFirmaEmailProvider" class="firmas-select" style="flex:1;height:30px;font-size:0.74rem;">
-                          <option value="auto">Automático (Resend → fallback MailApp)</option>
+                        <select id="selFirmaEmailProvider" class="firmas-select" style="flex:1;min-width:165px;height:30px;font-size:0.74rem;">
+                          <option value="auto">Automático (SMTP DonWeb → Resend → MailApp)</option>
+                          <option value="smtp">SMTP Directo (DonWeb / Institucional)</option>
                           <option value="resend">Resend API</option>
                           <option value="apps_script">Google Apps Script (MailApp)</option>
                         </select>
+                      </div>
+                      <div style="display:flex;gap:0.4rem;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+                        <span id="badgeEstadoEmailFirmas" style="font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:9999px;background:#e2e8f0;color:#475569;">📧 Email: verificando...</span>
+                        <button type="button" id="btnProbarEmailSmtpFirma" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="if(window.probarEnvioEmailSmtpFirma)window.probarEnvioEmailSmtpFirma()" title="Enviar un correo de prueba usando el proveedor seleccionado (Admin)">🧪 Probar Email</button>
                       </div>
                     </div>
                   </div>
@@ -8134,7 +8140,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=12', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=12', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=62', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=63', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',

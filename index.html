@@ -4980,13 +4980,16 @@
     <div class="modal-window modal-large">
       <div class="modal-header-bar">
         <div class="modal-header-title"><span id="modalFichaTitulo"><span id="fichaModalTitle">Ficha de Expediente</span></span></div>
-        <button type="button" class="btn-close-modal" onclick="cerrarModal('modalFichaCompleta')" aria-label="Cerrar">&times;</button>
+        <button type="button" class="btn-close-modal" onclick="cerrarFichaExpedienteConVerificacion()" aria-label="Cerrar">&times;</button>
       </div>
       <div class="modal-body-scroll" id="fichaModalBody"></div>
-      <div class="modal-footer-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+      <div class="modal-footer-bar" id="modalFichaFooterBar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
         <div id="footerCicloVidaFicha"></div>
-        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-          <button type="button" class="btn-restore" onclick="cerrarModal('modalFichaCompleta')">Cerrar Expediente</button>
+        <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;margin-left:auto;">
+          <span id="fichaFooterUploadStatus" style="display:none;font-size:0.75rem;font-weight:700;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;padding:4px 10px;border-radius:999px;align-items:center;gap:5px;"></span>
+          <button type="button" id="btnCerrarFichaSimple" class="btn-restore" onclick="cerrarFichaExpedienteConVerificacion()">Cerrar Ficha</button>
+          <button type="button" id="btnCancelarCambiosFicha" class="btn-restore" style="display:none;color:#475569;" onclick="cancelarCambiosFichaExpediente()">Cancelar Cambios</button>
+          <button type="button" id="btnGuardarCambiosYCerrarFicha" class="audit20-btn audit20-btn--navy" style="display:none;font-weight:700;" onclick="guardarCambiosYCerrarFicha()">💾 Guardar Cambios y Cerrar</button>
         </div>
       </div>
     </div>
@@ -6855,11 +6858,13 @@
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ' + token
         };
+        const accionesPesadas = ['subirAdjuntoAdicional', 'crearSolicitud', 'subirVideoPruebaVidaDrive', 'obtenerSolicitudes'];
+        const reqTimeoutMs = accionesPesadas.includes(bodyPayload.action) ? 95000 : 45000;
         const response = await fetchConTimeout(`${apiBase}/api/gas/proxy`, {
           method: 'POST',
           headers: headers,
           body: JSON.stringify(bodyPayload)
-        }, 45000);
+        }, reqTimeoutMs);
 
         const text = await response.text();
         let parsed;
@@ -9097,12 +9102,14 @@
       const nowStr = obtenerFechaHora24hs();
       const prefijoOficial = obtenerPrefijoOficialExpediente(s);
       const expDefinitivo = (s.idDefinitivoExpediente || s.ID_Definitivo_Expediente || s.id_definitivo || s.Nro_Definitivo || '').toString().trim();
+      const idSolGas = String(s.id_provisorio || s.idProvisorio || s.id || '').replace(/^PROV-/i, '').trim() || s.id;
       const generatedName = normalizarNombreArchivoDrive(prefijoOficial, tipo, 'PDF');
 
       const resApi = await callApi({
         action: 'subirAdjuntoAdicional',
-        id: s.id,
-        idSolicitud: s.id,
+        id: idSolGas,
+        idSolicitud: idSolGas,
+        idProvisorio: s.id_provisorio || '',
         idDefinitivoExpediente: expDefinitivo,
         ID_Definitivo_Expediente: expDefinitivo,
         tipo: tipo,
@@ -9114,9 +9121,17 @@
         autor: operadorActual,
         rol: session.rol + (session.es_titular_organizacion ? ' - Titular' : ' - Asesor')
       }, {
-        title: '🔒 Almacenando PDF A4 en Legajo Digital...',
-        sub: 'Archivando ' + generatedName
+        title: '🕒 Almacenando PDF A4 en Drive y Expediente...',
+        sub: 'Archivando ' + generatedName + ' (verificando confirmación en Drive)'
       });
+
+      const archSub = resApi && resApi.data && resApi.data.archivoSubido;
+      const driveConfirmado = Boolean(resApi && resApi.ok && archSub && (archSub.fileId || archSub.urlDrive) && !archSub.errorSubida);
+      if (!driveConfirmado) {
+        const errMsg = (resApi && resApi.error) || (archSub && archSub.errorSubida) || 'Google Drive no confirmó el guardado del archivo.';
+        showToast('⚠️ No se pudo guardar en Drive: ' + errMsg);
+        return;
+      }
 
       const localItem = {
         tipo,
@@ -9126,14 +9141,13 @@
         autor: operadorActual,
         dataUrl: pdfRes.dataUrl,
         tipoMime: 'application/pdf',
-        fileId: '',
-        urlDrive: '',
-        previewUrl: '',
+        fileId: archSub.fileId || '',
+        urlDrive: archSub.urlDrive || '',
+        previewUrl: archSub.previewUrl || '',
         observado: false
       };
       const listaSync = sincronizarAdjuntosSolicitudLocal(s, resApi, localItem);
-      const docSubido = (resApi && resApi.data && resApi.data.archivoSubido) ||
-        (listaSync.length > 0 ? listaSync[listaSync.length - 1] : localItem);
+      const docSubido = archSub || (listaSync.length > 0 ? listaSync[listaSync.length - 1] : localItem);
       const nombreFinalGuardado = (docSubido && docSubido.nombre) || generatedName;
 
       verificarSalidaEstadoObservado(s);
@@ -9144,7 +9158,7 @@
       renderModuloMutual();
       actualizarContadorBoveda(s.id);
       verFichaCompleta(solicitudId);
-      showToast('✅ PDF unificado adjuntado al legajo como ' + nombreFinalGuardado);
+      showToast('✅ PDF unificado archivado y confirmado en Drive como ' + nombreFinalGuardado);
     }
 
     async function handleDocRowFileChange(inputEl, idKey, defaultBadgeType) {
@@ -11659,7 +11673,7 @@
 
   </script>
   <script src="js/crmComercializador.js?v=7"></script>
-  <script src="js/fichaExpediente.js?v=15"></script>
+  <script src="js/fichaExpediente.js?v=16"></script>
   <script src="js/crmTableros.js?v=3"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>
   <script>

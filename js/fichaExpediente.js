@@ -390,9 +390,6 @@
               '<div class="form-group"><label class="form-label">Teléfono Pareja</label><input type="text" id="editParejaTelefono" class="input-text" value="' + sanitizeHTML(s.solicitante?.parejaTelefono || '') + '"/></div>' +
             '</div>' +
           '</div>' +
-          '<div style="text-align:right;margin-top:.65rem;margin-bottom:1rem;">' +
-            '<button type="submit" class="btn-restore" style="border-color:#3b82f6;color:#1d4ed8;font-weight:700;">💾 Guardar Cambios del Solicitante</button>' +
-          '</div>' +
         '</form>';
 
       // 4. SECCIÓN 2: CONDICIONES DESEADAS VS. PROPUESTA OFICIAL DE LA MUTUAL
@@ -834,6 +831,7 @@
       } else if (listaArchivosFicha.length > 0) {
         listaArchivosFicha.forEach((a, idx) => {
           const esObs = Boolean(a.observado);
+          const tieneRespaldoDrive = Boolean(a.fileId || a.urlDrive);
           const rowCls = esObs ? 'doc-compact-card is-observed' : 'doc-compact-card';
           const nombreVisualRaw = String(a.nombre || 'DOCUMENTO.PDF');
           const nombreVisual = (String(a.tipoMime || '').toLowerCase() === 'application/pdf')
@@ -841,7 +839,9 @@
             : nombreVisualRaw;
           const badgeEstadoHtml = esObs
             ? '<span class="doc-compact-pill-obs">⚠️ Requerido</span>'
-            : '<span class="doc-compact-pill-ok">✓ Legajo</span>';
+            : (tieneRespaldoDrive
+                ? '<span class="doc-compact-pill-ok" title="Confirmado en Google Drive">☁️ Drive OK</span>'
+                : '<span class="doc-compact-pill-obs" title="Guardado solo localmente; sin confirmación de Google Drive">⚠️ Sin confirmar Drive</span>');
           const replaceTooltip = esObs ? 'Subsanar / Reemplazar Archivo' : 'Reemplazar Archivo';
 
           html += '<div class="' + rowCls + '">' +
@@ -888,6 +888,7 @@
       }
 
       html += '</div>';
+      html += '<div id="fichaLegajoQueueStatusBanner" style="display:none;"></div>';
 
       // Subir nuevo documento (Rediseño Corporativo Azul Institucional + Banner Destacado Frente y Dorso)
       const prefijoOficialFicha = obtenerPrefijoOficialExpediente(s);
@@ -1061,6 +1062,17 @@
       if (footerCiclo) {
         footerCiclo.innerHTML = (typeof renderBotonCicloVida === 'function') ? renderBotonCicloVida(s, true) : '';
       }
+      window._fichaEdicionFormDirty = false;
+      const formSolEl = document.getElementById('formEditSolicitante');
+      if (formSolEl && !formSolEl.dataset.dirtyBound) {
+        formSolEl.dataset.dirtyBound = '1';
+        const onDirty = () => marcarFichaExpedienteModificada(true);
+        formSolEl.addEventListener('input', onDirty);
+        formSolEl.addEventListener('change', onDirty);
+      }
+      sincronizarFooterAccionesFicha();
+      if (typeof renderizarBannerColaLegajo === 'function') renderizarBannerColaLegajo();
+
       if (s.solicitante?.fechaIngresoLaboral || s.solicitante?.Fecha_Ingreso_Laboral) {
         calcularAntiguedadReactiva(
           String(s.solicitante.fechaIngresoLaboral || s.solicitante.Fecha_Ingreso_Laboral).slice(0, 10),
@@ -1206,26 +1218,27 @@
     }
 
     /* EDICIÓN DE SOLICITANTE BLINDADA */
-    async function guardarEdicionSolicitante(e, id) {
-      e.preventDefault();
+    async function guardarEdicionSolicitante(e, id, opts = {}) {
+      if (e && e.preventDefault) e.preventDefault();
       const all = getStoredSolicitudes();
-      const s = all.find(x => String(x.id) === String(id)); if (!s) return;
+      const s = all.find(x => String(x.id) === String(id));
+      if (!s) return false;
       const session = getSession();
 
       const editDniVal = document.getElementById('editDni')?.value?.trim();
       if (!validarDni(editDniVal)) {
         showToast('⚠️ Error: El DNI debe ser numérico y contener entre 7 y 8 dígitos.');
-        return;
+        return false;
       }
       const editEmailVal = document.getElementById('editEmail')?.value?.trim();
       if (editEmailVal && !validarEmail(editEmailVal)) {
         showToast('⚠️ Error: Ingrese una dirección de email válida.');
-        return;
+        return false;
       }
       const editCelVal = document.getElementById('editCelular')?.value?.trim();
       if (!validarCelular(editCelVal)) {
         showToast('⚠️ Error: Ingrese un número de celular/teléfono válido (entre 8 y 15 dígitos).');
-        return;
+        return false;
       }
 
       s.solicitante.dni = sanitizeHTML(editDniVal);
@@ -1280,16 +1293,34 @@
         texto: 'Datos del solicitante actualizados en el expediente digital.'
       });
 
-      saveStoredSolicitudes(all);
-      callApi({ action: 'actualizarDatosSolicitante', id: s.id, solicitante: s.solicitante }).catch(console.warn);
+      const idSolGas = String(s.id_provisorio || s.idProvisorio || s.id || '').replace(/^PROV-/i, '').trim() || s.id;
+      const resApi = await callApi({
+        action: 'actualizarDatosSolicitante',
+        id: idSolGas,
+        idSolicitud: idSolGas,
+        solicitante: s.solicitante
+      });
+      if (resApi && resApi.ok === false) {
+        showToast('⚠️ Error guardando datos del solicitante en servidor: ' + (resApi.error || 'Error de red'));
+        return false;
+      }
 
-      showToast('Datos del solicitante guardados correctamente 💾');
+      saveStoredSolicitudes(all);
+      window._fichaEdicionFormDirty = false;
+      sincronizarFooterAccionesFicha();
+
+      if (!opts.silentToast) {
+        showToast('Datos del solicitante guardados correctamente 💾');
+      }
       renderModuloComercializador();
       renderModuloMutualPropias();
       renderModuloMutual();
       actualizarCentroNotificaciones();
       actualizarContadorBoveda(s.id);
-      verFichaCompleta(id);
+      if (!opts.skipRerender) {
+        verFichaCompleta(id);
+      }
+      return true;
     }
 
     /* ASIGNAR NÚMERO DEFINITIVO (MUTUAL) */
@@ -1492,7 +1523,7 @@
       }
       const lbl = document.getElementById('lblArchivoComplementarioEstado');
       if (lbl) {
-        lbl.textContent = 'Subiendo archivo seleccionado: ' + inputEl.files[0].name + '...';
+        lbl.textContent = '🕒 Agregando a la cola de subida: ' + inputEl.files[0].name + '...';
       }
       await adjuntarDocumentoAdicionalFicha(idSolicitud);
     }
@@ -2687,113 +2718,36 @@
     }
 
     async function reemplazarDocumentoExistente(solicitudId, adjuntoIndex, inputElement) {
-      const file = inputElement.files && inputElement.files[0]; if (!file) return;
+      const file = inputElement?.files && inputElement.files[0]; if (!file) return;
       const check = validarArchivoAdjunto(file);
       if (!check.valido) {
         showToast('⚠️ ' + check.error);
-        inputElement.value = '';
+        if (inputElement) inputElement.value = '';
         return;
       }
 
       const all = getStoredSolicitudes();
-      const s = all.find(x => String(x.id) === String(solicitudId)); if (!s) return;
-      const session = getSession();
-      const operadorActual = obtenerNombreOperadorActivo();
-      const nowStr = obtenerFechaHora24hs();
-      const listaPrev = normalizarListaArchivos(s);
-      const prevAdj = (s.adjuntos && s.adjuntos[adjuntoIndex]) || listaPrev[adjuntoIndex] || {};
-      const prevTipo = prevAdj.tipo || 'DOCUMENTO';
-      const estabaObservado = Boolean(prevAdj.observado);
-
-      mostrarCargando('Reemplazando archivo en el legajo...', 'Normalizando a PDF A4 y actualizando legajo digital');
-      let b64 = null;
-      try {
-        b64 = await fileToBase64(file);
-      } catch(err) {
-        console.warn(err);
-        ocultarCargando();
-        showToast('⚠️ ' + (err.message || 'Error procesando archivo'));
+      const s = all.find(x => String(x.id) === String(solicitudId));
+      if (!s) {
         if (inputElement) inputElement.value = '';
         return;
       }
-      const ext = 'PDF';
-      const prefijoOficial = obtenerPrefijoOficialExpediente(s);
-      const expDefinitivo = (s.idDefinitivoExpediente || s.ID_Definitivo_Expediente || s.id_definitivo || s.Nro_Definitivo || '').toString().trim();
-      const nuevoNombre = normalizarNombreArchivoDrive(prefijoOficial, prevTipo, ext);
+      const listaPrev = normalizarListaArchivos(s);
+      const prevAdj = (s.adjuntos && s.adjuntos[adjuntoIndex]) || listaPrev[adjuntoIndex] || {};
+      const prevTipo = prevAdj.tipo || 'DOCUMENTO';
 
-      const resApi = await callApi({
-        action: 'subirAdjuntoAdicional',
-        id: s.id,
-        idSolicitud: s.id,
-        idDefinitivoExpediente: expDefinitivo,
-        ID_Definitivo_Expediente: expDefinitivo,
-        reemplazaIndice: adjuntoIndex,
-        tipo: prevTipo,
-        nombre: nuevoNombre,
-        tipoMime: 'application/pdf',
-        base64: b64 ? b64.base64 : '',
-        usuarioOperador: operadorActual,
-        cargadoPor: operadorActual,
-        autor: operadorActual,
-        rol: session?.rol || 'Comercializador'
-      }, {
-        title: '🔄 Actualizando documento en Legajo Digital...',
-        sub: 'Guardando ' + nuevoNombre
-      });
-
-      const localItem = {
-        tipo: prevTipo,
-        nombre: nuevoNombre,
-        fecha: nowStr,
-        cargadoPor: operadorActual,
-        autor: operadorActual,
-        dataUrl: b64 ? b64.dataUrl : '',
-        tipoMime: 'application/pdf',
-        fileId: '',
-        urlDrive: '',
-        previewUrl: '',
-        observado: false,
-        motivoObservacion: ''
-      };
-      const listaSync = sincronizarAdjuntosSolicitudLocal(s, resApi, localItem, { reemplazaIndice: adjuntoIndex });
-      const docReemplazado = (resApi && resApi.data && resApi.data.archivoSubido) ||
-        (listaSync[adjuntoIndex]) || localItem;
-      const nombreFinal = (docReemplazado && docReemplazado.nombre) || nuevoNombre;
-
-      if (Array.isArray(s.requerimientosDocumentales)) {
-        s.requerimientosDocumentales.forEach(r => {
-          if (r.tipo === prevTipo) r.resuelto = true;
-        });
-      }
-      verificarSalidaEstadoObservado(s);
-
-      if (!s.observaciones) s.observaciones = [];
-      s.observaciones.push({
-        autor: operadorActual,
-        rol: session?.rol || 'Comercializador',
-        fecha: nowStr,
-        texto: (estabaObservado ? '✅ Documento observado subsanado: ' : 'Documento reemplazado: ') + prevTipo + ' sustituido por ' + nombreFinal
-      });
-
-      saveStoredSolicitudes(all);
       if (inputElement) inputElement.value = '';
-      // Disparo automático reactivo de Auditoría IA en segundo plano
-      ejecutarAuditoriaAutomaticaExpediente(solicitudId, b64 ? [{ nombre: nombreFinal, mimeType: 'application/pdf', base64: b64.base64 }] : null);
-
-      actualizarCentroNotificaciones();
-      renderModuloComercializador();
-      renderModuloMutualPropias();
-      renderModuloMutual();
-      actualizarContadorBoveda(s.id);
-      showToast(estabaObservado ? '✅ Documento subsanado exitosamente como ' + nombreFinal : 'Documento sustituido exitosamente como ' + nombreFinal + ' 🔄');
-      verFichaCompleta(solicitudId);
+      await encolarSubidaDocumentoLegajo(solicitudId, [{
+        file,
+        tipo: prevTipo,
+        reemplazaIndice: adjuntoIndex
+      }]);
     }
 
     async function adjuntarDocumentoAdicionalFicha(id) {
       const session = getSession(); if (!session) return;
-      const operadorActual = obtenerNombreOperadorActivo();
       const all = getStoredSolicitudes(); const s = all.find(x => String(x.id) === String(id)); if (!s) return;
-      const tipo = document.getElementById('cboFichaDocTipo')?.value || 'Documento Adicional';
+      const tipo = document.getElementById('cboFichaDocTipo')?.value || 'DOCUMENTO';
       const fileInput = document.getElementById('fileFichaAdicional');
       const file = fileInput?.files && fileInput.files[0];
 
@@ -2805,92 +2759,21 @@
       const check = validarArchivoAdjunto(file);
       if (!check.valido) {
         showToast('⚠️ ' + check.error);
-        fileInput.value = '';
-        return;
-      }
-
-      const nowStr = obtenerFechaHora24hs();
-
-      mostrarCargando('Normalizando y subiendo archivo...', 'Preparando documento PDF A4 para el Legajo Digital');
-      let b64Data = null;
-      try {
-        b64Data = await fileToBase64(file);
-      } catch (err) {
-        console.warn(err);
-        ocultarCargando();
-        showToast('⚠️ ' + (err.message || 'Error codificando archivo'));
         if (fileInput) fileInput.value = '';
         return;
       }
-      const extension = 'PDF';
-      const prefijoOficial = obtenerPrefijoOficialExpediente(s);
-      const expDefinitivo = (s.idDefinitivoExpediente || s.ID_Definitivo_Expediente || s.id_definitivo || s.Nro_Definitivo || '').toString().trim();
-      const generatedName = normalizarNombreArchivoDrive(prefijoOficial, tipo, extension);
 
-      const resApi = await callApi({
-        action: 'subirAdjuntoAdicional',
-        id: s.id,
-        idSolicitud: s.id,
-        idDefinitivoExpediente: expDefinitivo,
-        ID_Definitivo_Expediente: expDefinitivo,
-        tipo: tipo,
-        nombre: generatedName,
-        base64: b64Data ? b64Data.base64 : '',
-        tipoMime: 'application/pdf',
-        usuarioOperador: operadorActual,
-        cargadoPor: operadorActual,
-        autor: operadorActual,
-        rol: session.rol + (session.es_titular_organizacion ? ' - Titular' : ' - Asesor')
-      }, {
-        title: '🔒 Almacenando en Legajo Digital Seguro...',
-        sub: 'Guardando ' + generatedName + ' en el expediente #' + prefijoOficial
-      });
-
-      const localItem = {
-        tipo,
-        nombre: generatedName,
-        fecha: nowStr,
-        cargadoPor: operadorActual,
-        autor: operadorActual,
-        dataUrl: b64Data ? b64Data.dataUrl : '',
-        tipoMime: 'application/pdf',
-        fileId: '',
-        urlDrive: '',
-        previewUrl: '',
-        observado: false
-      };
-      const listaSync = sincronizarAdjuntosSolicitudLocal(s, resApi, localItem);
-      const docSubido = (resApi && resApi.data && resApi.data.archivoSubido) ||
-        (listaSync.length > 0 ? listaSync[listaSync.length - 1] : localItem);
-      const nombreFinalGuardado = (docSubido && docSubido.nombre) || generatedName;
-
-      if (Array.isArray(s.requerimientosDocumentales)) {
-        s.requerimientosDocumentales.forEach(r => {
-          if (r.tipo === tipo) r.resuelto = true;
-        });
-      }
-      verificarSalidaEstadoObservado(s);
-
-      if (!s.observaciones) s.observaciones = [];
-      s.observaciones.push({
-        autor: operadorActual,
-        rol: session.rol + (session.es_titular_organizacion ? ' - Titular' : ' - Asesor'),
-        fecha: nowStr,
-        texto: 'Documentación adicional adjuntada: ' + tipo + ' (' + nombreFinalGuardado + ')'
-      });
-
-      saveStoredSolicitudes(all);
       if (fileInput) fileInput.value = '';
-      // Disparo automático reactivo de Auditoría IA en segundo plano
-      ejecutarAuditoriaAutomaticaExpediente(s.id, b64Data ? [{ nombre: nombreFinalGuardado, mimeType: b64Data.tipoMime, base64: b64Data.base64 }] : null);
+      const lbl = document.getElementById('lblArchivoComplementarioEstado');
+      if (lbl) lbl.textContent = '🕒 En cola para subir a Drive y el Expediente: ' + file.name;
 
-      actualizarCentroNotificaciones();
-      renderModuloComercializador();
-      renderModuloMutualPropias();
-      renderModuloMutual();
-      actualizarContadorBoveda(s.id);
-      verFichaCompleta(id);
-      showToast('Documento archivado exitosamente como ' + nombreFinalGuardado + ' 📄');
+      const resCola = await encolarSubidaDocumentoLegajo(s.id, [{ file, tipo }]);
+      const lblAfter = document.getElementById('lblArchivoComplementarioEstado');
+      if (lblAfter) {
+        lblAfter.textContent = (resCola && resCola.ok)
+          ? '✅ Archivo confirmado en Drive y guardado en el Legajo.'
+          : '⚠️ Revisá el estado de subida en el cartel superior del Legajo.';
+      }
     }
 
     /* ========================================================================
@@ -3122,11 +3005,17 @@
       if (items.length === 0) {
         panel.style.display = 'none';
         lista.innerHTML = '';
+        if (key === 'ficha' && typeof sincronizarFooterAccionesFicha === 'function') {
+          sincronizarFooterAccionesFicha();
+        }
         return;
       }
 
       const opciones = obtenerOpcionesTipoDocLoteExpediente();
       panel.style.display = 'block';
+      if (key === 'ficha' && typeof sincronizarFooterAccionesFicha === 'function') {
+        sincronizarFooterAccionesFicha();
+      }
       lista.innerHTML = items.map((item, idx) => {
         const sizeKb = Math.max(1, Math.round(item.file.size / 1024));
         const optionsHtml = opciones.map(opt =>
@@ -3216,7 +3105,6 @@
       }
 
       const session = getSession(); if (!session) return;
-      const operadorActual = obtenerNombreOperadorActivo();
       const all = getStoredSolicitudes();
       const s = all.find(x => String(x.id) === String(id));
       if (!s) {
@@ -3228,15 +3116,11 @@
       const prevBtnText = btnSubir ? btnSubir.textContent : '';
       if (btnSubir) {
         btnSubir.disabled = true;
-        btnSubir.textContent = '⏳ Subiendo...';
+        btnSubir.innerHTML = '<span class="fv-clock-spin" aria-hidden="true">🕒</span> Subiendo...';
       }
 
       const prefijoOficial = obtenerPrefijoOficialExpediente(s);
-      const expDefinitivo = (s.idDefinitivoExpediente || s.ID_Definitivo_Expediente || s.id_definitivo || s.Nro_Definitivo || '').toString().trim();
-      const rolTxt = session.rol + (session.es_titular_organizacion ? ' - Titular' : ' - Asesor');
-
       const fallidos = [];
-      const nombresGuardados = [];
       const auditoriaPayload = [];
       let subidosOk = 0;
 
@@ -3245,87 +3129,22 @@
           const item = items[i];
           const progreso = '(' + (i + 1) + '/' + items.length + ')';
           mostrarCargando(
-            'Subiendo documentación por lote ' + progreso + '...',
-            'Procesando ' + item.file.name + ' hacia el Legajo #' + prefijoOficial
+            '🕒 Guardando documentación en cola ' + progreso + '...',
+            'Subiendo ' + item.file.name + ' hacia Drive y Legajo #' + prefijoOficial
           );
 
-          let b64Data = null;
-          try {
-            b64Data = await fileToBase64(item.file);
-          } catch (errConv) {
-            console.warn('Error convirtiendo archivo:', item.file.name, errConv);
-            fallidos.push({ item, motivo: errConv?.message || 'Error procesando archivo' });
+          const resItem = await _subirItemIndividualColaLegajo(s, {
+            file: item.file,
+            tipo: item.tipo || 'OTROS DOCUMENTOS'
+          });
+          if (!resItem.ok) {
+            fallidos.push({ item, motivo: resItem.error || 'Error confirmando archivo en Google Drive' });
             continue;
           }
-
-          const tipo = item.tipo || 'OTROS DOCUMENTOS';
-          const generatedName = normalizarNombreArchivoDrive(prefijoOficial, tipo, 'PDF');
-          const nowStr = obtenerFechaHora24hs();
-
-          const resApi = await callApi({
-            action: 'subirAdjuntoAdicional',
-            id: s.id,
-            idSolicitud: s.id,
-            idDefinitivoExpediente: expDefinitivo,
-            ID_Definitivo_Expediente: expDefinitivo,
-            tipo: tipo,
-            nombre: generatedName,
-            base64: b64Data ? b64Data.base64 : '',
-            tipoMime: 'application/pdf',
-            usuarioOperador: operadorActual,
-            cargadoPor: operadorActual,
-            autor: operadorActual,
-            rol: rolTxt
-          }, {
-            title: '🔒 Subiendo archivo ' + progreso + '...',
-            sub: 'Archivando ' + generatedName + ' en Legajo #' + prefijoOficial
-          });
-
-          if (resApi && resApi.ok === false) {
-            fallidos.push({ item, motivo: resApi.error || 'Error al guardar en backend' });
-            continue;
-          }
-
-          const localItem = {
-            tipo,
-            nombre: generatedName,
-            fecha: nowStr,
-            cargadoPor: operadorActual,
-            autor: operadorActual,
-            dataUrl: b64Data ? b64Data.dataUrl : '',
-            tipoMime: 'application/pdf',
-            fileId: '',
-            urlDrive: '',
-            previewUrl: '',
-            observado: false
-          };
-          const listaSync = sincronizarAdjuntosSolicitudLocal(s, resApi, localItem);
-          const docSubido = (resApi && resApi.data && resApi.data.archivoSubido) ||
-            (listaSync.length > 0 ? listaSync[listaSync.length - 1] : localItem);
-          const nombreFinalGuardado = (docSubido && docSubido.nombre) || generatedName;
-
-          if (Array.isArray(s.requerimientosDocumentales)) {
-            s.requerimientosDocumentales.forEach(r => {
-              if (r.tipo === tipo) r.resuelto = true;
-            });
-          }
-
-          if (!s.observaciones) s.observaciones = [];
-          s.observaciones.push({
-            autor: operadorActual,
-            rol: rolTxt,
-            fecha: nowStr,
-            texto: 'Documentación adicional adjuntada (lote): ' + tipo + ' (' + nombreFinalGuardado + ')'
-          });
 
           subidosOk++;
-          nombresGuardados.push(nombreFinalGuardado);
-          if (b64Data) {
-            auditoriaPayload.push({
-              nombre: nombreFinalGuardado,
-              mimeType: b64Data.tipoMime,
-              base64: b64Data.base64
-            });
+          if (resItem.auditoriaDoc) {
+            auditoriaPayload.push(resItem.auditoriaDoc);
           }
         }
       } finally {
@@ -3353,22 +3172,23 @@
 
       state.items = fallidos.map(f => f.item);
       renderLoteExpediente(key);
+      if (typeof sincronizarFooterAccionesFicha === 'function') sincronizarFooterAccionesFicha();
 
       if (fallidos.length === 0 && subidosOk > 0) {
-        showToast('✅ ' + subidosOk + ' documento(s) archivado(s) en el expediente #' + prefijoOficial + ' 📄');
+        showToast('✅ ' + subidosOk + ' documento(s) archivado(s) y confirmado(s) en Drive #' + prefijoOficial + ' 📄');
         if (key === 'modal') {
           cerrarModalSubirLoteExpediente();
         }
         const modalFichaAbierto = document.getElementById('modalFichaCompleta')?.classList.contains('open');
         const activeId = (typeof obtenerIdSolicitudActiva === 'function') ? obtenerIdSolicitudActiva() : null;
-        if (key === 'ficha' || (modalFichaAbierto && String(activeId) === String(s.id))) {
+        if (!window._fichaEdicionFormDirty && (key === 'ficha' || (modalFichaAbierto && String(activeId) === String(s.id)))) {
           verFichaCompleta(s.id);
         }
       } else if (subidosOk > 0) {
-        showToast('⚠️ Se subieron ' + subidosOk + ' archivo(s), pero ' + fallidos.length + ' fallaron. Podés reintentarlos.');
-        if (key === 'ficha') verFichaCompleta(s.id);
+        showToast('⚠️ Se confirmaron ' + subidosOk + ' archivo(s), pero ' + fallidos.length + ' fallaron. Podés reintentarlos.');
+        if (key === 'ficha' && !window._fichaEdicionFormDirty) verFichaCompleta(s.id);
       } else if (fallidos.length > 0) {
-        showToast('⚠️ No se pudieron subir los archivos: ' + (fallidos[0].motivo || 'Error de conexión'));
+        showToast('⚠️ No se pudieron guardar los archivos en Drive: ' + (fallidos[0].motivo || 'Error de conexión'));
       }
     }
 
@@ -4356,5 +4176,457 @@
         }
       });
     }
+
+    // =========================================================================
+    // MOTOR DE COLA SECUENCIAL PARA LEGAJO + RELOJ ANIMADO + FOOTER EXPEDIENTE
+    // =========================================================================
+    window._fichaEdicionFormDirty = false;
+    window.__colaSubidaLegajoState = window.__colaSubidaLegajoState || {
+      running: false,
+      idSolicitud: '',
+      pending: [],
+      completed: [],
+      failed: [],
+      total: 0,
+      startedAt: 0,
+      elapsedSec: 0,
+      timerId: null
+    };
+    let _colaSubidaPromise = null;
+
+    function _tienePendientesSubidaFicha() {
+      const st = window.__colaSubidaLegajoState || {};
+      const loteItems = (window.__loteExpedienteState && window.__loteExpedienteState.ficha && Array.isArray(window.__loteExpedienteState.ficha.items))
+        ? window.__loteExpedienteState.ficha.items.length
+        : 0;
+      return Boolean(st.running || (st.pending && st.pending.length > 0) || (st.failed && st.failed.length > 0) || loteItems > 0);
+    }
+
+    function sincronizarFooterAccionesFicha() {
+      const btnCerrar = document.getElementById('btnCerrarFichaSimple');
+      const btnCancelar = document.getElementById('btnCancelarCambiosFicha');
+      const btnGuardar = document.getElementById('btnGuardarCambiosYCerrarFicha');
+      const statusBadge = document.getElementById('fichaFooterUploadStatus');
+
+      const st = window.__colaSubidaLegajoState || {};
+      const dirty = Boolean(window._fichaEdicionFormDirty || _tienePendientesSubidaFicha());
+
+      if (btnCerrar) btnCerrar.style.display = dirty ? 'none' : 'inline-flex';
+      if (btnCancelar) btnCancelar.style.display = dirty ? 'inline-flex' : 'none';
+      if (btnGuardar) {
+        btnGuardar.style.display = dirty ? 'inline-flex' : 'none';
+        btnGuardar.disabled = Boolean(st.running);
+      }
+
+      if (statusBadge) {
+        if (st.running) {
+          const idxActual = Math.min((st.completed ? st.completed.length : 0) + 1, Math.max(1, st.total || 1));
+          const tot = Math.max(1, st.total || idxActual);
+          const seg = String(st.elapsedSec || 0).padStart(2, '0');
+          statusBadge.style.display = 'inline-flex';
+          statusBadge.style.background = '#eff6ff';
+          statusBadge.style.borderColor = '#bfdbfe';
+          statusBadge.style.color = '#1d4ed8';
+          statusBadge.innerHTML = `<span class="fv-clock-spin" aria-hidden="true">🕒</span> Guardando archivo ${idxActual}/${tot} (${seg}s)`;
+        } else if (st.failed && st.failed.length > 0) {
+          statusBadge.style.display = 'inline-flex';
+          statusBadge.style.background = '#fff1f2';
+          statusBadge.style.borderColor = '#fecdd3';
+          statusBadge.style.color = '#be123c';
+          statusBadge.textContent = `⚠️ ${st.failed.length} archivo(s) sin subir a Drive`;
+        } else {
+          statusBadge.style.display = 'none';
+          statusBadge.textContent = '';
+        }
+      }
+    }
+
+    function marcarFichaExpedienteModificada(isDirty = true) {
+      window._fichaEdicionFormDirty = Boolean(isDirty);
+      sincronizarFooterAccionesFicha();
+    }
+
+    function renderizarBannerColaLegajo() {
+      const box = document.getElementById('fichaLegajoQueueStatusBanner');
+      const st = window.__colaSubidaLegajoState || {};
+      sincronizarFooterAccionesFicha();
+      if (!box) return;
+
+      const doneLen = (st.completed && st.completed.length) || 0;
+      const failLen = (st.failed && st.failed.length) || 0;
+      const pendLen = (st.pending && st.pending.length) || 0;
+      const total = Math.max(st.total || (doneLen + failLen + pendLen), 0);
+
+      if (st.running) {
+        const curNum = Math.min(doneLen + 1, Math.max(1, total));
+        const pct = total > 0 ? Math.min(95, Math.round(((doneLen + 0.35) / total) * 100)) : 25;
+        const curItem = st.pending && st.pending[0];
+        const curName = curItem && curItem.file ? curItem.file.name : 'documento';
+        const seg = String(st.elapsedSec || 0).padStart(2, '0');
+        box.style.display = 'block';
+        box.className = 'fv-queue-banner';
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+            `<div style="font-size:0.8rem;font-weight:800;"><span class="fv-clock-spin" aria-hidden="true">🕒</span> Guardando en cola hacia Drive y Expediente (${curNum}/${total})...</div>` +
+            `<span class="tabular-nums" style="font-size:0.74rem;font-weight:700;">⏱️ ${seg}s</span>` +
+          '</div>' +
+          `<div style="font-size:0.74rem;color:#334155;margin-top:3px;">Archivo actual: <strong>${sanitizeHTML(curName)}</strong> · Por favor no cierres la ficha hasta que finalice.</div>` +
+          `<div class="fv-queue-progress-track"><div class="fv-queue-progress-fill" style="width:${pct}%;"></div></div>`;
+        return;
+      }
+
+      if (failLen > 0) {
+        box.style.display = 'block';
+        box.className = 'fv-queue-banner fv-queue-banner--error';
+        const failListHtml = st.failed.map((f) => {
+          const fname = (f.entry && f.entry.file && f.entry.file.name) || 'Archivo';
+          return `<li><strong>${sanitizeHTML(fname)}</strong>: ${sanitizeHTML(f.motivo || 'No se pudo confirmar la subida a Drive')}</li>`;
+        }).join('');
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+            `<div style="font-size:0.8rem;font-weight:800;">⚠️ ${failLen} archivo(s) no se guardaron en Google Drive</div>` +
+            '<button type="button" class="audit20-btn audit20-btn--navy" style="padding:4px 10px;font-size:0.73rem;" onclick="reintentarColaSubidaLegajo()">🔄 Reintentar Fallidos</button>' +
+          '</div>' +
+          `<ul style="margin:6px 0 0 1.1rem;padding:0;font-size:0.74rem;">${failListHtml}</ul>`;
+        return;
+      }
+
+      if (doneLen > 0) {
+        box.style.display = 'block';
+        box.className = 'fv-queue-banner';
+        box.style.borderColor = '#a7f3d0';
+        box.style.background = '#ecfdf5';
+        box.style.color = '#065f46';
+        box.innerHTML = `<div style="font-size:0.78rem;font-weight:800;">✅ ${doneLen} archivo(s) archivado(s) y confirmado(s) en Google Drive y el Expediente.</div>`;
+        return;
+      }
+
+      box.style.display = 'none';
+      box.innerHTML = '';
+    }
+
+    function _verificarConfirmacionDriveUpload(resApi) {
+      if (!resApi || resApi.ok === false) {
+        return {
+          ok: false,
+          error: (resApi && (resApi.error || (resApi.data && (resApi.data.detail || resApi.data.error)))) || 'Error de comunicación con el servidor'
+        };
+      }
+      const archSub = resApi.data && resApi.data.archivoSubido;
+      if (!archSub || typeof archSub !== 'object') {
+        return { ok: false, error: 'El servidor no devolvió confirmación del archivo subido.' };
+      }
+      if (archSub.errorSubida) {
+        return { ok: false, error: String(archSub.errorSubida) };
+      }
+      if (!archSub.fileId && !archSub.urlDrive) {
+        return { ok: false, error: 'Google Drive no generó identificador ni enlace de respaldo (sin fileId).' };
+      }
+      return { ok: true, archivoSubido: archSub };
+    }
+
+    async function _subirItemIndividualColaLegajo(s, item) {
+      const session = getSession();
+      if (!session) return { ok: false, error: 'Sesión vencida. Volvé a iniciar sesión.' };
+      const operadorActual = obtenerNombreOperadorActivo();
+      const chk = validarArchivoAdjunto(item.file);
+      if (!chk.valido) {
+        return { ok: false, error: chk.error || 'Archivo inválido' };
+      }
+
+      let b64Data = null;
+      try {
+        b64Data = await fileToBase64(item.file);
+      } catch (errConv) {
+        return { ok: false, error: (errConv && errConv.message) || 'No se pudo procesar el archivo' };
+      }
+
+      const prefijoOficial = obtenerPrefijoOficialExpediente(s);
+      const expDefinitivo = (s.idDefinitivoExpediente || s.ID_Definitivo_Expediente || s.id_definitivo || s.Nro_Definitivo || '').toString().trim();
+      const idSolGas = String(s.id_provisorio || s.idProvisorio || s.id || '').replace(/^PROV-/i, '').trim() || s.id;
+      const tipo = item.tipo || 'OTROS DOCUMENTOS';
+      const generatedName = normalizarNombreArchivoDrive(prefijoOficial, tipo, 'PDF');
+      const nowStr = obtenerFechaHora24hs();
+      const rolTxt = session.rol + (session.es_titular_organizacion ? ' - Titular' : ' - Asesor');
+
+      let verif = { ok: false, error: 'No se intentó la subida' };
+      for (let intento = 1; intento <= 2; intento++) {
+        const reqPayload = {
+          action: 'subirAdjuntoAdicional',
+          id: idSolGas,
+          idSolicitud: idSolGas,
+          idProvisorio: s.id_provisorio || '',
+          idDefinitivoExpediente: expDefinitivo,
+          ID_Definitivo_Expediente: expDefinitivo,
+          tipo: tipo,
+          nombre: generatedName,
+          base64: b64Data ? b64Data.base64 : '',
+          tipoMime: 'application/pdf',
+          usuarioOperador: operadorActual,
+          cargadoPor: operadorActual,
+          autor: operadorActual,
+          rol: rolTxt
+        };
+        if (item.reemplazaIndice !== undefined && item.reemplazaIndice !== null && !isNaN(Number(item.reemplazaIndice))) {
+          reqPayload.reemplazaIndice = Number(item.reemplazaIndice);
+        }
+
+        const resApi = await callApi(reqPayload);
+        verif = _verificarConfirmacionDriveUpload(resApi);
+        if (verif.ok) {
+          const archSub = verif.archivoSubido;
+          const localItem = {
+            tipo,
+            nombre: generatedName,
+            fecha: nowStr,
+            cargadoPor: operadorActual,
+            autor: operadorActual,
+            dataUrl: b64Data ? b64Data.dataUrl : '',
+            tipoMime: 'application/pdf',
+            fileId: archSub.fileId || '',
+            urlDrive: archSub.urlDrive || '',
+            previewUrl: archSub.previewUrl || '',
+            observado: false,
+            motivoObservacion: ''
+          };
+          const syncOpts = (reqPayload.reemplazaIndice !== undefined) ? { reemplazaIndice: reqPayload.reemplazaIndice } : undefined;
+          const listaSync = sincronizarAdjuntosSolicitudLocal(s, resApi, localItem, syncOpts);
+          const docSubido = archSub || (listaSync.length > 0 ? listaSync[listaSync.length - 1] : localItem);
+          const nombreFinal = (docSubido && docSubido.nombre) || generatedName;
+
+          if (Array.isArray(s.requerimientosDocumentales)) {
+            s.requerimientosDocumentales.forEach((r) => {
+              if (r.tipo === tipo) r.resuelto = true;
+            });
+          }
+          if (!s.observaciones) s.observaciones = [];
+          s.observaciones.push({
+            autor: operadorActual,
+            rol: rolTxt,
+            fecha: nowStr,
+            texto: (reqPayload.reemplazaIndice !== undefined ? 'Documento reemplazado: ' : 'Documentación adjuntada en cola: ') + tipo + ' (' + nombreFinal + ')'
+          });
+
+          return {
+            ok: true,
+            nombreFinal,
+            auditoriaDoc: b64Data ? { nombre: nombreFinal, mimeType: b64Data.tipoMime, base64: b64Data.base64 } : null
+          };
+        }
+
+        if (intento < 2) {
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+      return { ok: false, error: verif.error || 'Error subiendo archivo a Drive' };
+    }
+
+    async function encolarSubidaDocumentoLegajo(idSolicitud, entries) {
+      const arr = Array.isArray(entries) ? entries.filter((x) => x && x.file) : [];
+      if (!arr.length || !idSolicitud) return { ok: false, completed: 0, failed: 0 };
+
+      const st = window.__colaSubidaLegajoState;
+      if (String(st.idSolicitud || '') !== String(idSolicitud)) {
+        st.idSolicitud = String(idSolicitud);
+        st.pending = [];
+        st.completed = [];
+        st.failed = [];
+        st.total = 0;
+      }
+
+      arr.forEach((entry) => st.pending.push(entry));
+      st.total = (st.completed ? st.completed.length : 0) + st.pending.length + (st.failed ? st.failed.length : 0);
+      renderizarBannerColaLegajo();
+
+      if (_colaSubidaPromise) {
+        return _colaSubidaPromise;
+      }
+
+      _colaSubidaPromise = (async () => {
+        st.running = true;
+        st.startedAt = Date.now();
+        st.elapsedSec = 0;
+        if (st.timerId) clearInterval(st.timerId);
+        st.timerId = setInterval(() => {
+          st.elapsedSec = Math.floor((Date.now() - st.startedAt) / 1000);
+          renderizarBannerColaLegajo();
+        }, 1000);
+        renderizarBannerColaLegajo();
+
+        const auditoriaPayload = [];
+        const all = getStoredSolicitudes();
+        const s = all.find((x) => String(x.id) === String(idSolicitud));
+
+        try {
+          while (st.pending.length > 0 && s) {
+            const nextEntry = st.pending[0];
+            renderizarBannerColaLegajo();
+            const res = await _subirItemIndividualColaLegajo(s, nextEntry);
+            st.pending.shift();
+            if (res.ok) {
+              st.completed.push({ entry: nextEntry, nombreFinal: res.nombreFinal });
+              if (res.auditoriaDoc) auditoriaPayload.push(res.auditoriaDoc);
+              verificarSalidaEstadoObservado(s);
+              saveStoredSolicitudes(all);
+              actualizarContadorBoveda(s.id);
+            } else {
+              st.failed.push({ entry: nextEntry, motivo: res.error });
+            }
+            renderizarBannerColaLegajo();
+          }
+        } finally {
+          st.running = false;
+          if (st.timerId) {
+            clearInterval(st.timerId);
+            st.timerId = null;
+          }
+          _colaSubidaPromise = null;
+        }
+
+        if (st.completed.length > 0 && s) {
+          if (auditoriaPayload.length > 0) {
+            ejecutarAuditoriaAutomaticaExpediente(s.id, auditoriaPayload);
+          }
+          actualizarCentroNotificaciones();
+          renderModuloComercializador();
+          renderModuloMutualPropias();
+          renderModuloMutual();
+        }
+
+        renderizarBannerColaLegajo();
+        const formDirty = Boolean(window._fichaEdicionFormDirty);
+        const modalAbierto = document.getElementById('modalFichaCompleta')?.classList.contains('open');
+        const activeId = (typeof obtenerIdSolicitudActiva === 'function') ? obtenerIdSolicitudActiva() : null;
+        if (modalAbierto && String(activeId) === String(idSolicitud) && !formDirty) {
+          verFichaCompleta(idSolicitud);
+          if (typeof cambiarTabFichaCompleta === 'function') cambiarTabFichaCompleta('legajo');
+          renderizarBannerColaLegajo();
+        }
+
+        if (st.failed.length > 0) {
+          showToast(`⚠️ ${st.failed.length} archivo(s) no se subieron a Drive. Revisá el detalle en Legajo y reintentá.`);
+        } else if (st.completed.length > 0) {
+          showToast(`✅ ${st.completed.length} documento(s) guardado(s) y confirmado(s) en Google Drive.`);
+        }
+
+        return { ok: st.failed.length === 0, completed: st.completed.length, failed: st.failed.length };
+      })();
+
+      return _colaSubidaPromise;
+    }
+
+    async function reintentarColaSubidaLegajo() {
+      const st = window.__colaSubidaLegajoState;
+      if (!st || !st.failed || st.failed.length === 0) return;
+      const aReintentar = st.failed.map((f) => f.entry).filter(Boolean);
+      const sid = st.idSolicitud || (typeof obtenerIdSolicitudActiva === 'function' ? obtenerIdSolicitudActiva() : '');
+      st.failed = [];
+      st.completed = [];
+      st.total = 0;
+      await encolarSubidaDocumentoLegajo(sid, aReintentar);
+    }
+
+    async function guardarCambiosYCerrarFicha() {
+      const id = (typeof obtenerIdSolicitudActiva === 'function') ? obtenerIdSolicitudActiva() : (window._fichaExpedienteActivoId || '');
+      const st = window.__colaSubidaLegajoState || {};
+      const btnGuardar = document.getElementById('btnGuardarCambiosYCerrarFicha');
+      if (btnGuardar) {
+        btnGuardar.disabled = true;
+        btnGuardar.innerHTML = '<span class="fv-clock-spin" aria-hidden="true">🕒</span> Guardando y verificando...';
+      }
+
+      try {
+        mostrarCargando('🕒 Guardando solicitud y verificando Drive...', 'Confirmando cambios del solicitante y archivos del legajo');
+
+        // 1. Si hay lote pendiente en #loteFichaPanel, subirlo por la cola secuencial
+        const loteFicha = window.__loteExpedienteState && window.__loteExpedienteState.ficha;
+        if (loteFicha && Array.isArray(loteFicha.items) && loteFicha.items.length > 0) {
+          await subirLoteExpedienteConfirmar('ficha');
+        }
+
+        // 2. Si hay cola de subida activa, esperar que termine
+        if (_colaSubidaPromise) {
+          await _colaSubidaPromise;
+        }
+
+        // 3. Si hay archivos fallidos sin confirmar en Drive, intentar reenviar una vez antes de salir
+        if (st.failed && st.failed.length > 0) {
+          await reintentarColaSubidaLegajo();
+        }
+
+        // 4. Si todavía fallaron archivos, NO cerrar modal para evitar pérdida silenciosa
+        const stillFailing = (st.failed && st.failed.length > 0) || (loteFicha && Array.isArray(loteFicha.items) && loteFicha.items.length > 0);
+        if (stillFailing) {
+          if (typeof cambiarTabFichaCompleta === 'function') cambiarTabFichaCompleta('legajo');
+          showToast('⚠️ Hay documentos sin confirmar en Google Drive. Reintentá la carga antes de cerrar.');
+          sincronizarFooterAccionesFicha();
+          return;
+        }
+
+        // 5. Si el formulario del solicitante fue modificado, persistirlo y verificar respuesta
+        if (window._fichaEdicionFormDirty && id) {
+          const okForm = await guardarEdicionSolicitante(null, id, { skipRerender: true, silentToast: true });
+          if (!okForm) return;
+        }
+
+        window._fichaEdicionFormDirty = false;
+        showToast('✅ Solicitud y documentación verificadas y guardadas correctamente.');
+        cerrarModal('modalFichaCompleta');
+      } finally {
+        ocultarCargando();
+        if (btnGuardar) {
+          btnGuardar.disabled = false;
+          btnGuardar.textContent = '💾 Guardar Cambios y Cerrar';
+        }
+        sincronizarFooterAccionesFicha();
+      }
+    }
+
+    function cancelarCambiosFichaExpediente() {
+      const st = window.__colaSubidaLegajoState || {};
+      if (st.running) {
+        showToast('🕒 Hay una carga de archivos en curso. Esperá unos segundos a que finalice.');
+        return;
+      }
+      if (_tienePendientesSubidaFicha() || window._fichaEdicionFormDirty) {
+        if (!confirm('Hay cambios o archivos sin guardar/confirmar en la ficha. ¿Descartar y cerrar de todos modos?')) {
+          return;
+        }
+      }
+      window._fichaEdicionFormDirty = false;
+      if (st) {
+        st.pending = [];
+        st.failed = [];
+        st.completed = [];
+        st.total = 0;
+      }
+      if (window.__loteExpedienteState && window.__loteExpedienteState.ficha) {
+        window.__loteExpedienteState.ficha.items = [];
+      }
+      cerrarModal('modalFichaCompleta');
+    }
+
+    function cerrarFichaExpedienteConVerificacion() {
+      const st = window.__colaSubidaLegajoState || {};
+      if (st.running) {
+        showToast('🕒 Subiendo documentación al expediente. Aguardá un instante a que finalice.');
+        return;
+      }
+      if (window._fichaEdicionFormDirty || _tienePendientesSubidaFicha()) {
+        cancelarCambiosFichaExpediente();
+        return;
+      }
+      cerrarModal('modalFichaCompleta');
+    }
+
+    window.marcarFichaExpedienteModificada = marcarFichaExpedienteModificada;
+    window.sincronizarFooterAccionesFicha = sincronizarFooterAccionesFicha;
+    window.guardarCambiosYCerrarFicha = guardarCambiosYCerrarFicha;
+    window.cancelarCambiosFichaExpediente = cancelarCambiosFichaExpediente;
+    window.cerrarFichaExpedienteConVerificacion = cerrarFichaExpedienteConVerificacion;
+    window.encolarSubidaDocumentoLegajo = encolarSubidaDocumentoLegajo;
+    window.reintentarColaSubidaLegajo = reintentarColaSubidaLegajo;
+    window.renderizarBannerColaLegajo = renderizarBannerColaLegajo;
+
 
 

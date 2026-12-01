@@ -247,6 +247,13 @@
     if (btnLimpiarPadron) {
       btnLimpiarPadron.style.display = _esAdminActual() ? 'inline-flex' : 'none';
     }
+    try {
+      const expsMem = _obtenerTodosExpedientesMemoria();
+      const prevFp = sessionStorage.getItem('AMMER_EXP_SYNC_FP') || '';
+      if (expsMem.length > 0 && prevFp !== String(expsMem.length)) {
+        setTimeout(() => { sincronizarAsociadosDesdeExpedientes(false); }, 450);
+      }
+    } catch (_e) {}
   }
 
   function cerrarSugerenciasPadron() {
@@ -320,7 +327,29 @@
         throw new Error(data.detail || ('HTTP ' + resp.status));
       }
 
-      const rows = Array.isArray(data.asociados) ? data.asociados : [];
+      const rows = Array.isArray(data.asociados) ? [...data.asociados] : [];
+      const seenDnis = new Set(rows.map((r) => String(r.dni || '').replace(/\D/g, '').trim()).filter(Boolean));
+      if (!est || est === 'TODOS' || est === 'PENDIENTE') {
+        const qNorm = q.toLowerCase();
+        const expsMem = _obtenerTodosExpedientesMemoria();
+        for (const ex of expsMem) {
+          if (rows.length >= 12) break;
+          const solEx = (ex && ex.solicitante) || {};
+          const dniEx = String(solEx.dni || ex.DNI_Asociado || ex.dni || '').replace(/\D/g, '').trim();
+          const nomEx = String(solEx.nombre || ex.Apellido_Nombre || '').trim();
+          if (dniEx.length < 7 || seenDnis.has(dniEx)) continue;
+          if (!qNorm || dniEx.includes(qNorm.replace(/\D/g, '')) || nomEx.toLowerCase().includes(qNorm)) {
+            seenDnis.add(dniEx);
+            rows.push({
+              dni: dniEx,
+              apellido_nombres: nomEx || ('Asociado DNI ' + dniEx),
+              organismo: solEx.organismo || ex.organismo || '',
+              perfil_validacion_estado: 'PENDIENTE',
+              ultimo_disponible: null,
+            });
+          }
+        }
+      }
       const cleanDig = q.replace(/\D/g, '');
 
       if (opts.selectExactIfSingle && rows.length === 1 && cleanDig.length >= 7 && String(rows[0].dni || '') === cleanDig) {
@@ -645,7 +674,9 @@
       const dataTimeline = respTimeline && respTimeline.ok ? await respTimeline.json().catch(() => ({})) : {};
       const rawTimeline360 = Array.isArray(dataTimeline.eventos) ? dataTimeline.eventos : [];
 
-      if (!data.encontrado) {
+      const expsLocales = _obtenerExpedientesLocalesPorDni(dniClean);
+
+      if (!data.encontrado && expsLocales.length === 0) {
         global._fichaAsociadoActivoCache = { dni: dniClean, asociado: { dni: dniClean }, sols: [], documentos_legajo: [], firmasDni: [], hist: [], vigentes_por_tipo: {} };
         detEl.innerHTML =
           '<div style="padding:2rem 1.25rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;">' +
@@ -659,11 +690,74 @@
         return;
       }
 
-      const asoc = data.asociado || {};
+      const rawAsoc = (data.asociado && typeof data.asociado === 'object') ? data.asociado : { dni: dniClean };
+      const mergeInfo = _fusionarAsociadoConExpedientes(rawAsoc, dniClean, expsLocales);
+      const asoc = mergeInfo.asociado;
       const vig = data.vigentes_por_tipo || {};
       const hist = Array.isArray(data.historial_validaciones) ? data.historial_validaciones : [];
-      const sols = Array.isArray(data.solicitudes) ? data.solicitudes : [];
-      const docsLegajo = Array.isArray(data.documentos_legajo) ? data.documentos_legajo : [];
+
+      const solsSupa = Array.isArray(data.solicitudes) ? data.solicitudes : [];
+      const seenSolKeys = new Set(
+        solsSupa.flatMap((sx) => [sx.id_definitivo, sx.id_provisorio, sx.id].filter(Boolean).map((v) => String(v).trim().toUpperCase()))
+      );
+      const solsLocalesExtra = expsLocales
+        .filter((ex) => {
+          const ks = [ex.id_definitivo, ex.idDefinitivoExpediente, ex.id_provisorio, ex.idProvisorio, ex.id, ex.supabase_id]
+            .filter(Boolean)
+            .map((v) => String(v).trim().toUpperCase());
+          return !ks.some((k) => seenSolKeys.has(k));
+        })
+        .map(_normalizarSolicitudLocalParaPanel);
+      const sols = [...solsSupa, ...solsLocalesExtra];
+
+      const docsLegajo = Array.isArray(data.documentos_legajo) ? [...data.documentos_legajo] : [];
+      if (expsLocales.length > 0) {
+        const seenDocNames = new Set(docsLegajo.map((d) => String(d.nombre_archivo || '').trim().toUpperCase()).filter(Boolean));
+        expsLocales.forEach((ex) => {
+          const expRef = ex.id_definitivo || ex.idDefinitivoExpediente || ex.id_provisorio || ex.id || '';
+          const adjArr = ex.archivosAdjuntos || ex.adjuntos || ex.archivos || [];
+          if (Array.isArray(adjArr)) {
+            adjArr.forEach((adj) => {
+              if (!adj || typeof adj !== 'object') return;
+              const nom = String(adj.nombre || adj.nombreArchivo || adj.name || '').trim().toUpperCase();
+              if (!nom || seenDocNames.has(nom)) return;
+              seenDocNames.add(nom);
+              docsLegajo.push({
+                id: adj.fileId || adj.id || ('locdoc-' + nom),
+                tipo_documento: String(adj.tipo || adj.tipoDocumento || 'ADJUNTO EXPEDIENTE').toUpperCase(),
+                nombre_archivo: nom,
+                origen: expRef ? ('Expediente ' + expRef) : 'Expediente',
+                expediente_id: expRef || null,
+                estado: (adj.fileId || adj.urlDrive) ? 'VERIFICADO' : 'LOCAL',
+                drive_url: adj.urlDrive || adj.url || null,
+                mime_type: adj.mimeType || 'application/pdf',
+                created_at: adj.fecha || ex.fecha || ex.created_at || '',
+              });
+            });
+          }
+        });
+      }
+
+      if ((mergeInfo.camposRecuperados.length > 0 || !data.encontrado) && expsLocales.length > 0) {
+        try {
+          const payloadSync = expsLocales.map((ex) => ({
+            id: ex.id,
+            id_provisorio: ex.id_provisorio || ex.idProvisorio,
+            id_definitivo: ex.id_definitivo || ex.idDefinitivoExpediente,
+            fecha: ex.fecha || ex.created_at || ex.Fecha_Registro,
+            carpetaDriveUrl: ex.carpetaDriveUrl,
+            solicitante: ex.solicitante || {},
+            datosContacto: ex.datosContacto || {},
+            datosLaborales: ex.datosLaborales || {},
+            auditoriaIA: ex.auditoriaIA ? { resumenDecision: ex.auditoriaIA.resumenDecision, analisisMargen: ex.auditoriaIA.analisisMargen } : undefined,
+          }));
+          fetchConTimeout(`${RENDER_API_URL}/api/asociados/sincronizar-desde-expedientes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ expedientes: payloadSync, sobreescribir: false }),
+          }, 20000).catch(() => {});
+        } catch (_eSync) {}
+      }
 
       const expedientesSocioSet = new Set(
         sols.flatMap(sx => [sx.id_definitivo, sx.id_provisorio, sx.id].filter(Boolean).map(v => String(v).trim().toUpperCase()))
@@ -1623,6 +1717,270 @@
     return bar + list;
   }
 
+  function _esCampoVacioAsoc(val) {
+    if (val === null || val === undefined) return true;
+    if (Array.isArray(val)) return val.length === 0;
+    const s = String(val).trim();
+    if (!s) return true;
+    const low = s.toLowerCase();
+    return ['-', '—', 'sin especificar', 'sin_especificar', 'sin asignar', 'no registrado', 'no disponible', 'sin_nombre', 'socio', 'null', 'none', 'undefined', '[]'].includes(low);
+  }
+
+  function _obtenerTodosExpedientesMemoria() {
+    let lista = [];
+    if (typeof global.getStoredSolicitudes === 'function') {
+      const st = global.getStoredSolicitudes();
+      if (Array.isArray(st)) lista = st;
+    } else if (global.estadoApp && Array.isArray(global.estadoApp.solicitudes)) {
+      lista = global.estadoApp.solicitudes;
+    }
+    return [...lista].sort((a, b) => {
+      const fa = String((a && (a.fecha || a.created_at || a.updated_at || a.Fecha_Registro)) || '');
+      const fb = String((b && (b.fecha || b.created_at || b.updated_at || b.Fecha_Registro)) || '');
+      return fb.localeCompare(fa);
+    });
+  }
+
+  function _obtenerExpedientesLocalesPorDni(dniClean) {
+    const clean = String(dniClean || '').replace(/\D/g, '').trim();
+    if (clean.length < 7) return [];
+    return _obtenerTodosExpedientesMemoria().filter((ex) => {
+      if (!ex || typeof ex !== 'object') return false;
+      const d = String(
+        (ex.solicitante && ex.solicitante.dni)
+        || (ex.datosContacto && ex.datosContacto.dni)
+        || ex.DNI_Asociado
+        || ex.dni
+        || ''
+      ).replace(/\D/g, '').trim();
+      return d === clean;
+    });
+  }
+
+  function _extraerDatosAsociadoDesdeExpedientes(dniClean, expedientes) {
+    const lista = Array.isArray(expedientes) ? expedientes : [];
+    const out = { dni: String(dniClean || '').replace(/\D/g, '').trim() };
+    const gfAcc = [];
+
+    const pick = (sources, keys) => {
+      for (const src of sources) {
+        if (!src || typeof src !== 'object') continue;
+        for (const k of keys) {
+          if (!_esCampoVacioAsoc(src[k])) return String(src[k]).trim();
+        }
+      }
+      return '';
+    };
+
+    const mapa = {
+      apellido_nombres: ['apellido_nombres', 'nombre', 'Apellido_Nombre', 'apellidoNombre', 'nombreCompleto'],
+      cuil: ['cuil', 'CUIL'],
+      fecha_nacimiento: ['fechaNacimiento', 'fecha_nacimiento', 'fechaNac', 'Fecha_Nacimiento'],
+      sexo: ['sexo', 'Sexo'],
+      estado_civil: ['estadoCivil', 'estado_civil', 'Estado_Civil'],
+      celular: ['celular', 'Celular', 'telefono', 'Telefono'],
+      telefono: ['telefono', 'Telefono', 'celular', 'Celular'],
+      email: ['email', 'Email', 'correo'],
+      domicilio: ['domicilio', 'Domicilio', 'domicilio_historico', 'Domicilio_Historico_Solicitud', 'domicilioHistorico'],
+      localidad: ['localidad', 'Localidad'],
+      condicion: ['condicion', 'Condicion'],
+      organismo: ['organismo', 'Organismo'],
+      legajo: ['legajo', 'Legajo', 'legajoMunicipal', 'Legajo_Municipal'],
+      dependencia: ['dependencia', 'Dependencia', 'dependencia_laboral'],
+      dependencia_laboral: ['dependencia_laboral', 'dependencia', 'Dependencia'],
+      cargo: ['cargo', 'Cargo'],
+      fecha_ingreso_laboral: ['fechaIngresoLaboral', 'Fecha_Ingreso_Laboral', 'fecha_ingreso_laboral', 'fechaIngreso'],
+      antiguedad: ['antiguedad', 'Antiguedad', 'antiguedad_texto'],
+      situacion_revista: ['situacionRevista', 'situacion_revista', 'Situacion_Revista'],
+      banco: ['banco', 'Banco', 'banco_nombre', 'nombreBanco'],
+      tipo_cuenta: ['tipoCuenta', 'Tipo_Cuenta', 'tipo_cuenta'],
+      nro_cuenta: ['nroCuenta', 'Nro_Cuenta', 'nro_cuenta', 'numeroCuenta'],
+      cbu: ['cbu', 'CBU', 'cbu_22'],
+      alias: ['alias', 'Alias', 'aliasCbu', 'Alias_CBU', 'alias_cbu'],
+      tarjeta_sidecreer_numero: ['tarjetaSidecreerNumero', 'Tarjeta_Sidecreer_Numero', 'tarjeta_sidecreer_numero', 'sidecreerNumero'],
+      tarjeta_sidecreer_vencimiento: ['tarjetaSidecreerVencimiento', 'Tarjeta_Sidecreer_Vencimiento', 'tarjeta_sidecreer_vencimiento', 'sidecreerVencimiento'],
+      tarjeta_sidecreer_cvv: ['tarjetaSidecreerCvv', 'Tarjeta_Sidecreer_CVV', 'tarjeta_sidecreer_cvv', 'sidecreerCvv'],
+      tarjeta_sidecreer_titular: ['tarjetaSidecreerTitular', 'Tarjeta_Sidecreer_Titular', 'tarjeta_sidecreer_titular'],
+      drive_folder_url: ['carpetaDriveUrl', 'Carpeta_Drive_URL', 'carpeta_drive_url', 'drive_folder_url'],
+    };
+
+    for (const ex of lista) {
+      if (!ex || typeof ex !== 'object') continue;
+      const sol = (ex.solicitante && typeof ex.solicitante === 'object') ? ex.solicitante : {};
+      const dc = (ex.datosContacto && typeof ex.datosContacto === 'object') ? ex.datosContacto : {};
+      const dl = (ex.datosLaborales && typeof ex.datosLaborales === 'object') ? ex.datosLaborales : {};
+      const sources = [sol, dc, dl, ex];
+
+      Object.keys(mapa).forEach((col) => {
+        if (_esCampoVacioAsoc(out[col])) {
+          const val = pick(sources, mapa[col]);
+          if (val) out[col] = val;
+        }
+      });
+
+      const pNom = pick(sources, ['parejaNombre', 'Pareja_Nombre', 'pareja_nombre']);
+      const pDni = pick(sources, ['parejaDni', 'Pareja_DNI', 'pareja_dni']).replace(/\D/g, '');
+      const pEmail = pick(sources, ['parejaEmail', 'Pareja_Email', 'pareja_email']);
+      const pTel = pick(sources, ['parejaTelefono', 'Pareja_Telefono', 'pareja_telefono']);
+      if (pNom || pDni) {
+        const ya = gfAcc.some((g) => (pDni && g.dni === pDni) || (pNom && g.nombre === pNom.toUpperCase()));
+        if (!ya) {
+          gfAcc.push({
+            parentesco: 'Pareja / Cónyuge',
+            nombre: pNom.toUpperCase(),
+            dni: pDni,
+            fecha_nacimiento: '',
+            email: pEmail,
+            telefono: pTel,
+          });
+        }
+      }
+
+      const aud = (ex.auditoriaIA && typeof ex.auditoriaIA === 'object') ? ex.auditoriaIA : {};
+      const resDec = (aud.resumenDecision && typeof aud.resumenDecision === 'object') ? aud.resumenDecision : {};
+      const am = (aud.analisisMargen && typeof aud.analisisMargen === 'object') ? aud.analisisMargen : {};
+      if (_esCampoVacioAsoc(out.ultimo_recibo_periodo)) {
+        const per = pick([resDec, am, aud, ex], ['periodo', 'periodoRecibo', 'periodo_recibo']);
+        if (per) out.ultimo_recibo_periodo = per;
+      }
+      if (out.ultimo_disponible === undefined || out.ultimo_disponible === null) {
+        const dNum = Number(am.disponibleRecibo ?? resDec.disponibleRecibo ?? resDec.margenDisponible ?? aud.margenComputable ?? 0);
+        if (Number.isFinite(dNum) && dNum > 0) out.ultimo_disponible = dNum;
+      }
+      if (out.ultimo_sueldo_liquido === undefined || out.ultimo_sueldo_liquido === null) {
+        const lNum = Number(am.netoLiquido ?? resDec.sueldoLiquido ?? resDec.sueldoNeto ?? aud.sueldoLiquido ?? 0);
+        if (Number.isFinite(lNum) && lNum > 0) out.ultimo_sueldo_liquido = lNum;
+      }
+      if (out.ultimo_sueldo_bruto === undefined || out.ultimo_sueldo_bruto === null) {
+        const bNum = Number(am.totalHaberes ?? resDec.sueldoBrutoTotal ?? aud.sueldoBrutoTotal ?? 0);
+        if (Number.isFinite(bNum) && bNum > 0) out.ultimo_sueldo_bruto = bNum;
+      }
+    }
+
+    if (gfAcc.length > 0) {
+      out.grupo_familiar_json = gfAcc;
+    }
+    return out;
+  }
+
+  function _fusionarAsociadoConExpedientes(asocBase, dniClean, expedientes) {
+    const extra = _extraerDatosAsociadoDesdeExpedientes(dniClean, expedientes);
+    const merged = Object.assign({ dni: dniClean }, asocBase || {});
+    const camposRecuperados = [];
+
+    Object.keys(extra).forEach((k) => {
+      if (k === 'dni') return;
+      if (k === 'grupo_familiar_json') {
+        const curGf = _obtenerGrupoFamiliarDeAsociado(merged);
+        const addGf = Array.isArray(extra.grupo_familiar_json) ? extra.grupo_familiar_json : [];
+        const combinados = [...curGf];
+        let added = false;
+        addGf.forEach((f) => {
+          const ya = combinados.some((c) => (f.dni && c.dni === f.dni) || (f.nombre && c.nombre === f.nombre));
+          if (!ya) {
+            combinados.push(f);
+            added = true;
+          }
+        });
+        if (added) {
+          merged.grupo_familiar_json = combinados;
+          camposRecuperados.push('grupo_familiar_json');
+        }
+        return;
+      }
+      if (_esCampoVacioAsoc(merged[k]) && !_esCampoVacioAsoc(extra[k])) {
+        merged[k] = extra[k];
+        camposRecuperados.push(k);
+      }
+    });
+
+    if (!_esCampoVacioAsoc(merged.dependencia_laboral) && _esCampoVacioAsoc(merged.dependencia)) {
+      merged.dependencia = merged.dependencia_laboral;
+    }
+    if (!_esCampoVacioAsoc(merged.telefono) && _esCampoVacioAsoc(merged.celular)) {
+      merged.celular = merged.telefono;
+    }
+    return { asociado: merged, camposRecuperados };
+  }
+
+  function _normalizarSolicitudLocalParaPanel(ex) {
+    const p = (ex && ex.prestamo) || {};
+    const est = String(ex.estado || 'Pendiente').trim();
+    return {
+      id: ex.supabase_id || ex.id || ex.id_provisorio || ex.idDefinitivoExpediente,
+      id_provisorio: ex.id_provisorio || ex.idProvisorio || ex.id || '',
+      id_definitivo: ex.id_definitivo || ex.idDefinitivoExpediente || '',
+      linea_ayuda: p.lineaNombre || p.linea || ex.linea_ayuda || ex.linea || 'FEDEM',
+      monto_solicitado: Number(p.monto || ex.monto_solicitado || ex.monto || 0),
+      cuotas_pactadas: Number(p.cuotas || ex.cuotas_pactadas || ex.cuotas || 0),
+      estado: est,
+      created_at: ex.created_at || ex.fecha || ex.Fecha_Registro || '',
+    };
+  }
+
+  let _syncExpedientesEnCurso = false;
+  async function sincronizarAsociadosDesdeExpedientes(manual = false) {
+    if (!_usuarioPuedeVerPadronFichas()) return null;
+    if (_syncExpedientesEnCurso) return null;
+    _syncExpedientesEnCurso = true;
+    const btn = document.getElementById('btnSincronizarPadronDesdeExpedientes');
+    const prevTxt = btn ? btn.innerHTML : '';
+    if (manual && btn) {
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Analizando expedientes...';
+    }
+    try {
+      let exps = _obtenerTodosExpedientesMemoria();
+      if (manual && exps.length === 0 && typeof global.cargarSolicitudesDesdeNube === 'function') {
+        await global.cargarSolicitudesDesdeNube(true).catch(() => {});
+        exps = _obtenerTodosExpedientesMemoria();
+      }
+      const slim = exps.slice(0, 400).map((ex) => ({
+        id: ex.id,
+        id_provisorio: ex.id_provisorio || ex.idProvisorio,
+        id_definitivo: ex.id_definitivo || ex.idDefinitivoExpediente,
+        fecha: ex.fecha || ex.created_at || ex.Fecha_Registro,
+        carpetaDriveUrl: ex.carpetaDriveUrl,
+        solicitante: ex.solicitante || {},
+        datosContacto: ex.datosContacto || {},
+        datosLaborales: ex.datosLaborales || {},
+        auditoriaIA: ex.auditoriaIA ? { resumenDecision: ex.auditoriaIA.resumenDecision, analisisMargen: ex.auditoriaIA.analisisMargen } : undefined,
+      }));
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/sincronizar-desde-expedientes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expedientes: slim, sobreescribir: false }),
+      }, 30000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || ('HTTP ' + resp.status));
+      }
+      try {
+        sessionStorage.setItem('AMMER_EXP_SYNC_FP', String(exps.length));
+      } catch (_e) {}
+      if (manual) {
+        if (typeof showToast === 'function') {
+          showToast(`✅ Padrón sincronizado desde ${data.analizados || slim.length} expedientes (${data.actualizados || 0} actualizados, ${data.creados || 0} nuevos).`);
+        }
+        if (global._fichaPadronDniActivo) {
+          cargarFichaDetalleAsociado(global._fichaPadronDniActivo);
+        }
+      }
+      return data;
+    } catch (err) {
+      if (manual && typeof showToast === 'function') {
+        showToast('⚠️ Error sincronizando desde expedientes: ' + (err.message || String(err)));
+      }
+      return null;
+    } finally {
+      _syncExpedientesEnCurso = false;
+      if (manual && btn) {
+        btn.disabled = false;
+        btn.innerHTML = prevTxt || '🔄 Sincronizar Expedientes';
+      }
+    }
+  }
+
   function filtrarTimelinePadron360(cat) {
     const cache = global._padronTimeline360Cache;
     const box = document.getElementById('padronTimeline360Body');
@@ -1662,5 +2020,8 @@
   global.enviarDocumentoAsociadoModal = enviarDocumentoAsociadoModal;
   global.abrirModalVincularValidacionExpediente = abrirModalVincularValidacionExpediente;
   global.confirmarVincularValidacionExpediente = confirmarVincularValidacionExpediente;
+  global._extraerDatosAsociadoDesdeExpedientes = _extraerDatosAsociadoDesdeExpedientes;
+  global._fusionarAsociadoConExpedientes = _fusionarAsociadoConExpedientes;
+  global.sincronizarAsociadosDesdeExpedientes = sincronizarAsociadosDesdeExpedientes;
 })(window);
 

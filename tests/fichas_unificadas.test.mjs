@@ -77,3 +77,51 @@ test('Fase 3: Carga de documentación histórica, vinculación de validaciones y
   assert.match(cssText, /\.fv-kpi-row/);
   assert.match(cssText, /\.fv-sidecreer-card/);
 });
+
+test('Sincronización Expedientes -> Asociado: recupera datos bancarios, Sidecreer y laborales vacíos sin pisar existentes', () => {
+  const fns = cargarFichasSandbox();
+  const baseAsoc = {
+    dni: '30111222',
+    apellido_nombres: 'SOCIO TEST',
+    email: 'correo.nuevo@entrerios.gob.ar',
+    banco: '',
+    tipo_cuenta: null,
+    nro_cuenta: '',
+    cbu: '',
+    alias: '',
+    tarjeta_sidecreer_numero: '',
+  };
+  const expPrevio = {
+    id: 'SOL-101',
+    fecha: '2026-11-28T10:00:00Z',
+    solicitante: {
+      dni: '30111222',
+      email: 'correo.viejo@gmail.com',
+      banco: 'BANCO ENTRE RIOS',
+      tipoCuenta: 'Cuenta Corriente',
+      nroCuenta: '024004054515',
+      cbu: '3860024905000040545155',
+      alias: 'NIDO.TOMATE.BOINA',
+      tarjetaSidecreerNumero: '5049620725841123',
+      tarjetaSidecreerVencimiento: '08/30',
+      tarjetaSidecreerCvv: '426',
+    },
+  };
+
+  const res = fns._fusionarAsociadoConExpedientes(baseAsoc, '30111222', [expPrevio]);
+  assert.equal(res.asociado.banco, 'BANCO ENTRE RIOS');
+  assert.equal(res.asociado.tipo_cuenta, 'Cuenta Corriente');
+  assert.equal(res.asociado.nro_cuenta, '024004054515');
+  assert.equal(res.asociado.cbu, '3860024905000040545155');
+  assert.equal(res.asociado.alias, 'NIDO.TOMATE.BOINA');
+  assert.equal(res.asociado.tarjeta_sidecreer_numero, '5049620725841123');
+  assert.equal(res.asociado.tarjeta_sidecreer_vencimiento, '08/30');
+  assert.equal(res.asociado.tarjeta_sidecreer_cvv, '426');
+  assert.equal(res.asociado.email, 'correo.nuevo@entrerios.gob.ar');
+  assert.ok(res.camposRecuperados.includes('banco'));
+  assert.ok(res.camposRecuperados.includes('tarjeta_sidecreer_numero'));
+
+  assert.match(indexHtml, /id="btnSincronizarPadronDesdeExpedientes"/);
+  assert.match(fichasJs, /global\.sincronizarAsociadosDesdeExpedientes = sincronizarAsociadosDesdeExpedientes/);
+  assert.match(crmJs, /tarjeta_sidecreer_numero:/);
+});

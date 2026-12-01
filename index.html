@@ -1555,6 +1555,7 @@
                   <option value="RECHAZADO">Rechazado</option>
                   <option value="PENDIENTE">Pendiente</option>
                 </select>
+                <button type="button" id="btnSincronizarPadronDesdeExpedientes" onclick="if(typeof sincronizarAsociadosDesdeExpedientes==='function')sincronizarAsociadosDesdeExpedientes(true)" class="audit20-btn audit20-btn--secondary audit20-btn--lg" title="Analizar expedientes cargados y completar datos faltantes del padrón (bancarios, Sidecreer, domicilio, laborales)">🔄 Sincronizar Expedientes</button>
                 <button type="button" id="btnNuevoAsociadoPadron" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
                 <button type="button" id="btnLimpiarPadronPruebasAdmin" onclick="limpiarDatosPruebaSistema('all')" class="audit20-btn audit20-btn--secondary audit20-btn--lg" style="display:none;color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar registros de prueba del padrón y gestiones">🧹 Limpiar Pruebas</button>
               </div>
@@ -8132,7 +8133,7 @@
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=11', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=11', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=12', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=60', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
@@ -11672,7 +11673,7 @@
     }
 
   </script>
-  <script src="js/crmComercializador.js?v=7"></script>
+  <script src="js/crmComercializador.js?v=8"></script>
   <script src="js/fichaExpediente.js?v=16"></script>
   <script src="js/crmTableros.js?v=4"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>

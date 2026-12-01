@@ -22,6 +22,7 @@ function makeMockEl(initial = {}) {
         contains() { return false; },
       },
       addEventListener() {},
+      setAttribute() {},
       querySelectorAll() { return []; },
       getContext() { return null; },
     },
@@ -44,6 +45,14 @@ function loadFirmasAmmerSandbox(fetchImpl) {
     ['listaCamposPlantilla', makeMockEl()],
     ['panelPropsCampoEditor', makeMockEl()],
     ['btnDeshacerCampoEditor', makeMockEl()],
+    ['chkValRequierePinOtp', makeMockEl()],
+    ['chkValRequierePinEmail', makeMockEl()],
+    ['chkGenReqPdf', makeMockEl({ checked: true })],
+    ['chkGenReqPin', makeMockEl()],
+    ['chkGenReqPinEmail', makeMockEl()],
+    ['selFirmaCanalPin', makeMockEl({ value: 'manual' })],
+    ['selFirmaPlantilla', makeMockEl()],
+    ['firmaValidacionesResumen', makeMockEl()],
   ]);
 
   const doc = {
@@ -94,7 +103,7 @@ function loadFirmasAmmerSandbox(fetchImpl) {
 
 test('Resiliencia de guardado de plantilla: index.html actualiza cache bust y firmasAmmer.js incluye timeout/lock/estado', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('js/firmasAmmer.js?v=65'), 'Debe actualizar ?v=65 en index.html');
+  assert.ok(html.includes('js/firmasAmmer.js?v=66'), 'Debe actualizar ?v=66 en index.html');
 
   const js = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   assert.ok(js.includes('AbortController'), 'apiFetchJson debe usar AbortController para timeout');
@@ -187,4 +196,105 @@ test('guardarPlantillaDesdeEditor traduce AbortError de timeout a mensaje claro 
   const estado = elements.get('lblEditorEstadoPdf');
   assert.equal(btn.disabled, false);
   assert.match(estado.textContent, /Tiempo de espera agotado/);
+});
+
+test('Editor y Generador guardan, recargan y sincronizan chkValRequierePinEmail y chkValRequierePinOtp sin perder estado', async () => {
+  let savedPlantilla = {
+    id: 'tpl_cuota',
+    nombre: 'CUOTA SOCIAL (Municipalidad Paraná)',
+    categoria: 'AUTORIZACION',
+    descripcion: '',
+    archivo_nombre: 'cuota.pdf',
+    paginas: 3,
+    campos_json: [],
+    validaciones_json: {
+      firma_olografa: true,
+      declaracion_uif: true,
+      tapar_resaltados: false,
+      requiere_sello_png: false,
+      gps_obligatorio: true,
+      dni_frente_dorso: false,
+      selfie_liveness: false,
+      selfie_voz_consentimiento: false,
+      requiere_pin_whatsapp: false,
+      requiere_pin_email: false,
+      requiere_pin_otp: false,
+    },
+  };
+  let lastSavedPayload = null;
+
+  const { sandbox, elements } = loadFirmasAmmerSandbox(async (url, opts) => {
+    if (String(url).endsWith('/api/firmas/plantillas/tpl_cuota/pdf')) {
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { ok: true, plantilla: savedPlantilla, pdfBase64: '' };
+        },
+      };
+    }
+    if (String(url).endsWith('/api/firmas/plantillas/tpl_cuota') && opts && opts.method === 'PUT') {
+      lastSavedPayload = JSON.parse(opts.body);
+      savedPlantilla = Object.assign({}, savedPlantilla, {
+        nombre: lastSavedPayload.nombre,
+        validaciones_json: lastSavedPayload.validaciones,
+      });
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { ok: true, plantilla: savedPlantilla };
+        },
+      };
+    }
+    if (String(url).endsWith('/api/firmas/plantillas')) {
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { ok: true, plantillas: [savedPlantilla] };
+        },
+      };
+    }
+    throw new Error('Unexpected URL: ' + url);
+  });
+
+  // 1) Cargar plantilla inicial
+  await sandbox.cargarPlantillaEnEditor('tpl_cuota');
+  assert.equal(elements.get('chkValRequierePinEmail').checked, false);
+  assert.equal(elements.get('chkValRequierePinOtp').checked, false);
+
+  // 2) Marcar "Confirmar con PIN por Email (Domicilio Electrónico)" y guardar
+  elements.get('chkValRequierePinEmail').checked = true;
+  await sandbox.guardarPlantillaDesdeEditor();
+
+  assert.ok(lastSavedPayload && lastSavedPayload.validaciones, 'Debe enviar validaciones en PUT');
+  assert.equal(lastSavedPayload.validaciones.requiere_pin_email, true, 'Debe guardar requiere_pin_email=true');
+  assert.equal(lastSavedPayload.validaciones.requiere_pin_whatsapp, false, 'Debe guardar requiere_pin_whatsapp=false');
+  assert.equal(lastSavedPayload.validaciones.requiere_pin_otp, true, 'Debe activar requiere_pin_otp=true en backend');
+
+  // 3) Verificar sincronización inmediata en Generador (checkboxes, canal y pills)
+  assert.equal(elements.get('chkGenReqPinEmail').checked, true, 'Generador debe marcar chkGenReqPinEmail');
+  assert.equal(elements.get('chkGenReqPin').checked, false, 'Generador no debe marcar WhatsApp si solo se eligió Email');
+  assert.equal(elements.get('selFirmaCanalPin').value, 'email', 'Canal PIN 2FA debe sincronizarse a email');
+  assert.match(elements.get('firmaValidacionesResumen').innerHTML, /PIN Email/);
+
+  // 4) Recargar plantilla en el editor (simulando F5 / volver a abrir) y confirmar que sigue marcado
+  elements.get('chkValRequierePinEmail').checked = false;
+  await sandbox.cargarPlantillaEnEditor('tpl_cuota');
+  assert.equal(elements.get('chkValRequierePinEmail').checked, true, 'Al recargar plantilla debe mantener chkValRequierePinEmail marcado');
+  assert.equal(elements.get('chkValRequierePinOtp').checked, false, 'Al recargar plantilla debe mantener chkValRequierePinOtp desmarcado');
+
+  // 5) Marcar ambos (WhatsApp + Email), guardar, recargar y verificar que ambos permanecen marcados
+  elements.get('chkValRequierePinOtp').checked = true;
+  await sandbox.guardarPlantillaDesdeEditor();
+  elements.get('chkValRequierePinOtp').checked = false;
+  elements.get('chkValRequierePinEmail').checked = false;
+  await sandbox.cargarPlantillaEnEditor('tpl_cuota');
+  assert.equal(elements.get('chkValRequierePinOtp').checked, true, 'Debe conservar chkValRequierePinOtp al recargar');
+  assert.equal(elements.get('chkValRequierePinEmail').checked, true, 'Debe conservar chkValRequierePinEmail al recargar');
+  assert.equal(elements.get('chkGenReqPin').checked, true);
+  assert.equal(elements.get('chkGenReqPinEmail').checked, true);
+  assert.equal(elements.get('selFirmaCanalPin').value, 'wa_link_email_pin');
+  assert.match(elements.get('firmaValidacionesResumen').innerHTML, /PIN WhatsApp \+ Email/);
 });

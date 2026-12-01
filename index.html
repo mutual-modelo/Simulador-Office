@@ -21,7 +21,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css?v=7"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=8"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -8373,6 +8373,7 @@
       const appLayout = document.getElementById('appLayout');
 
       if (!session) {
+        if (typeof window.actualizarVisibilidadCommandBtn === 'function') window.actualizarVisibilidadCommandBtn();
         cerrarModalAvisoInactividad();
         if (window.estadoApp) window.estadoApp.usuarioActual = null;
         if (appLayout) appLayout.style.display = 'none';
@@ -8393,6 +8394,7 @@
       }
 
       if (window.estadoApp) window.estadoApp.usuarioActual = session;
+      if (typeof window.actualizarVisibilidadCommandBtn === 'function') window.actualizarVisibilidadCommandBtn();
       if (loginWrapper) loginWrapper.style.display = 'none';
       if (appLayout) appLayout.style.display = 'flex';
 
@@ -11677,7 +11679,7 @@
 
   </script>
   <script src="js/crmComercializador.js?v=8"></script>
-  <script src="js/fichaExpediente.js?v=16"></script>
+  <script src="js/fichaExpediente.js?v=17"></script>
   <script src="js/crmTableros.js?v=4"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>
   <script>
@@ -12581,15 +12583,16 @@
       function tieneAccesoCommandMenu() {
         const sess = (typeof getSession === 'function') ? getSession() : null;
         if (!sess) return false;
-        if (typeof tieneAccesoPadronFichas === 'function') return tieneAccesoPadronFichas(sess);
-        const r = String(sess.rol || '').toLowerCase();
-        return r === 'admin' || r === 'analista';
+        if (typeof esAdminAuditoria === 'function') return Boolean(esAdminAuditoria());
+        const r = String(sess.rol || '').trim().toLowerCase();
+        return r === 'admin' || r === 'administrador';
       }
 
       function actualizarVisibilidadCommandBtn() {
         const btn = document.getElementById('btnCommandMenuTopbar');
         if (btn) btn.style.display = tieneAccesoCommandMenu() ? 'inline-flex' : 'none';
       }
+      window.actualizarVisibilidadCommandBtn = actualizarVisibilidadCommandBtn;
       actualizarVisibilidadCommandBtn();
       window.addEventListener('storage', actualizarVisibilidadCommandBtn);
 

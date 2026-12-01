@@ -23,4 +23,5 @@ test('js/firmasAmmer.js soporta SMTP DonWeb, chkGenReqPinEmail y envío por API 
   assert.ok(firmasJs.includes('/api/firmas/email/estado'), 'Debe consultar estado de correo SMTP/Resend');
   assert.ok(firmasJs.includes('/api/firmas/email/probar'), 'Debe permitir probar envío SMTP');
   assert.ok(firmasJs.includes('enviarEmailSolicitudBackend'), 'Botón Enviar por Email debe despachar vía backend API');
+  assert.ok(firmasJs.includes('emailErrorBox'), 'Debe mostrar un bloque visible emailErrorBox con el detalle del error de email en la tarjeta');
 });

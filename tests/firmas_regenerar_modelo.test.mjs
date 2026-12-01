@@ -25,6 +25,8 @@ test('Regeneración Controlada de PDF: firmasAmmer.js restringe a Admin, usa col
   assert.ok(js.includes("k === 'regenerar') && !esAdmin"));
   assert.ok(js.includes('btnRegenTab.style.display = esAdmin ?'));
   assert.ok(js.includes('!esSolicitudEnBaja(r) && esRolAdminFirmas()'));
+  assert.ok(js.includes('Array.isArray(state.plantillas)'));
+  assert.ok(!js.includes('plantillasFirma'));
   assert.ok(js.includes('/preview-regeneracion'));
   assert.ok(js.includes('global.cargarPantallaRegenerarModelo = cargarPantallaRegenerarModelo'));
   assert.ok(js.includes('global.cargarPreviewRegeneracionPdf = cargarPreviewRegeneracionPdf'));

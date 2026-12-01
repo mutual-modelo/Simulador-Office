@@ -8853,11 +8853,19 @@
   function poblarSelectorPlantillasRegen(actualId) {
     const sel = document.getElementById('selRegenNuevaPlantilla');
     if (!sel) return;
-    const plts = Array.isArray(state.plantillasFirma) ? state.plantillasFirma : [];
+    const plts = Array.isArray(state.plantillas) ? state.plantillas : [];
     const curVal = _regenCtrlState.nuevaPlantillaId || sel.value || actualId || '';
+    if (!plts.length) {
+      sel.innerHTML = '<option value="">-- Sin plantillas PDF cargadas --</option>';
+      _regenCtrlState.nuevaPlantillaId = '';
+      return;
+    }
     sel.innerHTML = plts.map((p) => {
       const esAct = String(p.id) === String(actualId);
-      return `<option value="${escHtml(p.id)}">${escHtml(p.nombre || 'Plantilla')} ${esAct ? '(Actual)' : ''}</option>`;
+      const nom = String(p.nombre || 'Plantilla');
+      const arch = p.archivo_nombre && String(p.archivo_nombre).trim() !== nom ? ` · ${p.archivo_nombre}` : '';
+      const meta = ` (${p.categoria || 'GENERAL'} · ${p.paginas || 1} pág. · ${(p.campos_json || []).length} campos${arch})`;
+      return `<option value="${escHtml(p.id)}">${escHtml(nom)}${escHtml(meta)}${esAct ? ' [Actual]' : ''}</option>`;
     }).join('');
     if (curVal && plts.some((p) => String(p.id) === String(curVal))) {
       sel.value = curVal;
@@ -8914,14 +8922,13 @@
     if (!state.solicitudesFirma || !state.solicitudesFirma.length) {
       await cargarBandejaFirmas();
     }
-    if (!state.plantillasFirma || !state.plantillasFirma.length) {
-      await cargarPlantillas();
-    }
+    await cargarPlantillas();
     if (preselectId) {
       _regenCtrlState.solicitudId = String(preselectId);
       _regenCtrlState.valoresEditados = {};
       _regenCtrlState.nuevaPlantillaId = '';
     }
+    poblarSelectorPlantillasRegen('');
     renderListaRegenerarModelo();
     if (_regenCtrlState.solicitudId) {
       await seleccionarSolicitudRegenerar(_regenCtrlState.solicitudId);

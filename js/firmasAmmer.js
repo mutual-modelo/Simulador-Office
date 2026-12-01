@@ -7551,7 +7551,7 @@
         if (pay.valido === true || pay.valido === false) {
           guardarDecisionManualRenaperModal(pay.valido);
         } else {
-          notify(`RENAPER leído: Ejemplar ${pay.ejemplar_renaper || '-'}. Confirmá el resultado en el modal.`, 'info');
+          notify(`RENAPER leído: Ejemplar ${pay.ejemplar_renaper || '-'}${pay.fecha_emision_renaper ? ' (' + pay.fecha_emision_renaper + ')' : ''}. Confirmá el resultado en el modal.`, 'info');
         }
       } else if (ev.data.type === 'AMMER_CAPTURA_EXTERNA') {
         const cap = ev.data.payload || {};

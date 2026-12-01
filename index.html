@@ -8134,7 +8134,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=11', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=12', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=60', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=61', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
@@ -12590,8 +12590,8 @@
       actualizarVisibilidadCommandBtn();
       window.addEventListener('storage', actualizarVisibilidadCommandBtn);
 
-      const AMMER_EXT_LATEST_VER = '3.0.0';
-      const AMMER_EXT_ZIP_URL = 'https://mutual-modelo.github.io/Simulador-Office/downloads/ammer-extension-v3.0.0.zip';
+      const AMMER_EXT_LATEST_VER = '3.0.1';
+      const AMMER_EXT_ZIP_URL = 'https://mutual-modelo.github.io/Simulador-Office/downloads/ammer-extension-v3.0.1.zip';
 
       function compararVersionesAmmer(a, b) {
         const pa = String(a || '0').replace(/[^0-9.]/g, '').split('.').map(Number);

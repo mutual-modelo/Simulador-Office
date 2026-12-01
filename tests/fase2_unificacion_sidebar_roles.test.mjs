@@ -59,3 +59,21 @@ test('Fase 2: Control de roles estricto (Comercializador bloqueado, Analista sim
   assert.match(firmasAmmerJs, /const esAdminFirmas = esRolAdminFirmas\(\);[\s\S]*?esAdminFirmas && ev\.detalle_json/);
   assert.match(firmasAmmerJs, /const esAdminBit = esRolAdminFirmas\(\);[\s\S]*?esAdminBit && ev\.detalle_json/);
 });
+
+test('Bandeja y Plantillas de Firmas: Analista usa diseño simplificado y Admin conserva control completo', () => {
+  assert.match(indexHtml, /id="firmasBreadcrumb"/);
+  assert.match(indexHtml, /id="firmasHeroBanner"/);
+  assert.match(indexHtml, /id="lblTabFirmaBandeja"/);
+  assert.match(indexHtml, /id="btnExportarBandejaFirmasCsv"/);
+  assert.match(indexHtml, /id="btnCertificadoPadesFirmas"/);
+  assert.match(indexHtml, /id="thBandejaFirmaAcciones"/);
+
+  assert.match(firmasAmmerJs, /setVis\('firmasBreadcrumb', !soloAnalista\)/);
+  assert.match(firmasAmmerJs, /setVis\('firmasHeroBanner', !soloAnalista\)/);
+  assert.match(firmasAmmerJs, /setVis\('btnExportarBandejaFirmasCsv', !soloAnalista/);
+  assert.match(firmasAmmerJs, /setVis\('btnCertificadoPadesFirmas', !soloAnalista/);
+  assert.match(firmasAmmerJs, /setVis\('btnRepararPdfsFirmasBandeja', esAdmin/);
+  assert.match(firmasAmmerJs, /btnRepararPdfs\.style\.display = esAdmin \? 'inline-flex' : 'none'/);
+  assert.match(firmasAmmerJs, /function renderMetricasFirmas[\s\S]*?if \(esRolSoloAnalistaFirmas\(\)\)/);
+  assert.match(firmasAmmerJs, /regenerarPdfBtn = \(\(est === 'FIRMADO' \|\| est === 'PARCIAL'\) && esRolAdminFirmas\(\)\)/);
+});

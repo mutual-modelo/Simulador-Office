@@ -686,13 +686,20 @@
       if (el) el.style.display = show ? disp : 'none';
     };
 
+    setVis('firmasBreadcrumb', !soloAnalista);
+    setVis('firmasHeroBanner', !soloAnalista);
+
     const lblTabGen = document.getElementById('lblTabFirmaGenerar');
     if (lblTabGen) {
-      lblTabGen.textContent = soloAnalista ? 'Generar y Firmar' : 'Generar y Enviar a Firma';
+      lblTabGen.textContent = soloAnalista ? 'Generar Firma' : 'Generar y Enviar a Firma';
+    }
+    const lblTabBand = document.getElementById('lblTabFirmaBandeja');
+    if (lblTabBand) {
+      lblTabBand.textContent = soloAnalista ? 'Bandeja de Firmas' : 'Bandeja de Documentos y Evidencia';
     }
     const lblHeroTit = document.getElementById('lblGenerarHeroTitle');
     if (lblHeroTit) {
-      lblHeroTit.textContent = soloAnalista ? 'Generar Firma Electrónica AMMER' : 'Generación y Envío de Solicitud de Firma';
+      lblHeroTit.textContent = soloAnalista ? 'Generar Firma Electrónica' : 'Generación y Envío de Solicitud de Firma';
     }
     const lblHeroSub = document.getElementById('lblGenerarHeroSub');
     if (lblHeroSub) {
@@ -776,9 +783,25 @@
 
   function aplicarModoBandejaPorRol_() {
     const soloAnalista = esRolSoloAnalistaFirmas();
+    const esAdmin = esRolAdminFirmas();
+    const setVis = (id, show, disp = 'inline-flex') => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? disp : 'none';
+    };
+    setVis('btnExportarBandejaFirmasCsv', !soloAnalista, 'inline-flex');
+    setVis('btnCertificadoPadesFirmas', !soloAnalista, 'inline-flex');
+    setVis('btnRepararPdfsFirmasBandeja', esAdmin, 'inline-flex');
+
     const thEv = document.getElementById('thBandejaFirmaEvidencia');
     if (thEv) {
       thEv.style.display = soloAnalista ? 'none' : '';
+    }
+    const thAcc = document.getElementById('thBandejaFirmaAcciones');
+    if (thAcc) {
+      thAcc.textContent = soloAnalista ? 'Acciones' : 'Acciones y Descargas';
+    }
+    if (state.metricasFirmas) {
+      renderMetricasFirmas(state.metricasFirmas);
     }
   }
 
@@ -1912,7 +1935,7 @@
       '</div>' + fechaAutoStripHtml;
 
     if (modoBar) {
-      modoBar.style.display = 'flex';
+      modoBar.style.display = soloAnalista ? 'none' : 'flex';
       if (lblModoResumen) {
         lblModoResumen.textContent = cantAsociado > 0
           ? `👨‍💼 ${cantAnalista} Analista · 🧑 ${cantAsociado} Asociado (Paso 1)`
@@ -2448,6 +2471,7 @@
   }
 
   function renderMetricasFirmas(m) {
+    state.metricasFirmas = m || null;
     const bar = document.getElementById('firmaMetricasBar');
     if (!bar) return;
     if (!m || !m.ok) {
@@ -2460,6 +2484,14 @@
         <div class="firmas-kpi-val">${escHtml(val)}</div>
       </div>
     `;
+    if (esRolSoloAnalistaFirmas()) {
+      bar.innerHTML = [
+        card('Total Solicitudes', m.total, '#0f2744', '#0f172a'),
+        card('Firmadas', `${m.firmadas} (${m.tasa_completitud_pct || 0}%)`, '#16a34a', '#166534'),
+        card('Pendientes / En Espera', (m.pendientes || 0) + (m.parciales || 0), '#d97706', '#b45309'),
+      ].join('');
+      return;
+    }
     const promTxt = m.tiempo_promedio_firma_min != null
       ? (m.tiempo_promedio_firma_min >= 60 ? `${(m.tiempo_promedio_firma_min / 60).toFixed(1)} h` : `${m.tiempo_promedio_firma_min} min`)
       : '-';
@@ -2858,9 +2890,9 @@
                   <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.descargarPdfSolicitudFirma('${escHtml(r.id)}', '${tipoDescarga}')" title="${escHtml(labelDescarga)}">
                     📥 Descargar PDF
                   </button>
-                  <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-danger" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')" title="Cancelar, desestimar o eliminar ficha con código de validación por WhatsApp">
+                  ${!soloAnalista ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-danger" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')" title="Cancelar, desestimar o eliminar ficha con código de validación por WhatsApp">
                     🗑️
-                  </button>
+                  </button>` : ''}
                 </div>
               </td>
             </tr>
@@ -3301,13 +3333,13 @@
     const renovarBtn = (est !== 'FIRMADO' && !esSolicitudEnBaja(r))
       ? `<button type="button" class="firmas-btn firmas-btn--sm" onclick="window.renovarEnlaceSolicitudFirma('${escHtml(r.id)}')" style="border-color:#fcd34d;background:#fffbeb;color:#b45309;">🔄 Renovar Enlace</button>`
       : '';
-    const regenerarPdfBtn = ((est === 'FIRMADO' || est === 'PARCIAL') && esAdminOAnalista())
+    const regenerarPdfBtn = ((est === 'FIRMADO' || est === 'PARCIAL') && esRolAdminFirmas())
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.regenerarPdfSolicitudFirma('${escHtml(r.id)}')" title="Regenerar PDF firmado con fuentes embebidas, firma normalizada y fechas en hora Argentina">🔧 Regenerar PDF</button>`
       : '';
     const cambiarModeloBtn = ((est === 'FIRMADO' || est === 'PARCIAL' || est === 'PENDIENTE' || est === 'ENVIADO') && !esSolicitudEnBaja(r) && esRolAdminFirmas())
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-indigo" onclick="window.abrirPantallaRegenerarModelo('${escHtml(r.id)}')" title="Regenerar documento con un nuevo modelo PDF y editar campos sin volver a hacer firmar">🔄 Cambiar Modelo</button>`
       : '';
-    const revocarBtn = !esSolicitudEnBaja(r)
+    const revocarBtn = (!soloAnalista && !esSolicitudEnBaja(r))
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" style="margin-left:auto;font-weight:800;" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')">🗑️ Cancelar / Desestimar / Borrar</button>`
       : '';
 
@@ -7406,7 +7438,7 @@
     }
     const btnRepararPdfs = document.getElementById('btnRepararPdfsFirmasBandeja');
     if (btnRepararPdfs) {
-      btnRepararPdfs.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
+      btnRepararPdfs.style.display = esAdmin ? 'inline-flex' : 'none';
       btnRepararPdfs.onclick = () => repararTodosPdfsFirmasCorruptos();
     }
     const btnElimTab = document.getElementById('btnTabFirma_eliminados');

@@ -17,9 +17,14 @@ test('Regeneración Controlada de PDF: index.html incluye pestaña y comparador 
   assert.ok(html.includes('id="btnConfirmarRegenModelo"'));
 });
 
-test('Regeneración Controlada de PDF: firmasAmmer.js exporta handlers, comparador y limite=25 en reparar-pdfs', () => {
+test('Regeneración Controlada de PDF: firmasAmmer.js restringe a Admin, usa cola en reparar-pdfs y exporta comparador', () => {
   const js = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   assert.ok(js.includes('limite: 25'));
+  assert.ok(js.includes('en_cola: true'));
+  assert.ok(js.includes('/reparar-pdfs/estado/'));
+  assert.ok(js.includes("k === 'regenerar') && !esAdmin"));
+  assert.ok(js.includes('btnRegenTab.style.display = esAdmin ?'));
+  assert.ok(js.includes('!esSolicitudEnBaja(r) && esRolAdminFirmas()'));
   assert.ok(js.includes('/preview-regeneracion'));
   assert.ok(js.includes('global.cargarPantallaRegenerarModelo = cargarPantallaRegenerarModelo'));
   assert.ok(js.includes('global.cargarPreviewRegeneracionPdf = cargarPreviewRegeneracionPdf'));

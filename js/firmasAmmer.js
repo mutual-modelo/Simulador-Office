@@ -642,12 +642,12 @@
 
   // ==================== CAMBIO DE SUBTABS ====================
   function cambiarTabFirmas(tabKey) {
-    const tabs = ['generar', 'bandeja', 'eliminados', 'editor'];
+    const tabs = ['generar', 'bandeja', 'eliminados', 'editor', 'regenerar'];
     tabs.forEach((k) => {
       const btn = document.getElementById('btnTabFirma_' + k);
       const pnl = document.getElementById('panelFirmas_' + k);
       if (btn) {
-        if (k === 'editor' && !esAdminOAnalista()) {
+        if ((k === 'editor' || k === 'regenerar') && !esAdminOAnalista()) {
           btn.style.display = 'none';
         } else {
           btn.style.display = 'inline-flex';
@@ -661,6 +661,7 @@
       if (pnl) pnl.style.display = k === tabKey ? 'block' : 'none';
     });
     if (tabKey === 'bandeja' || tabKey === 'eliminados') cargarBandejaFirmas();
+    if (tabKey === 'regenerar' && typeof cargarPantallaRegenerarModelo === 'function') cargarPantallaRegenerarModelo();
   }
 
   // ==================== SELLO PNG OFICIAL ====================
@@ -2987,6 +2988,9 @@
     const regenerarPdfBtn = ((est === 'FIRMADO' || est === 'PARCIAL') && esAdminOAnalista())
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.regenerarPdfSolicitudFirma('${escHtml(r.id)}')" title="Regenerar PDF firmado con fuentes embebidas, firma normalizada y fechas en hora Argentina">🔧 Regenerar PDF</button>`
       : '';
+    const cambiarModeloBtn = ((est === 'FIRMADO' || est === 'PARCIAL' || est === 'PENDIENTE' || est === 'ENVIADO') && !esSolicitudEnBaja(r) && esAdminOAnalista())
+      ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-indigo" onclick="window.abrirPantallaRegenerarModelo('${escHtml(r.id)}')" title="Regenerar documento con un nuevo modelo PDF y editar campos sin volver a hacer firmar">🔄 Cambiar Modelo</button>`
+      : '';
     const revocarBtn = !esSolicitudEnBaja(r)
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" style="margin-left:auto;font-weight:800;" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')">🗑️ Cancelar / Desestimar / Borrar</button>`
       : '';
@@ -3119,6 +3123,7 @@
           ${verifyTechBtn}
           ${recordarWaBtn}
           ${regenerarPdfBtn}
+          ${cambiarModeloBtn}
           ${renovarBtn}
           ${revocarBtn}
         </div>
@@ -5677,6 +5682,10 @@
     if (btnEditorTab) {
       btnEditorTab.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
     }
+    const btnRegenTab = document.getElementById('btnTabFirma_regenerar');
+    if (btnRegenTab) {
+      btnRegenTab.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
+    }
     const btnRepararPdfs = document.getElementById('btnRepararPdfsFirmasBandeja');
     if (btnRepararPdfs) {
       btnRepararPdfs.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
@@ -6728,7 +6737,7 @@
       const res = await apiFetchJson('/api/firmas/solicitudes/reparar-pdfs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ solo_corruptos: true, actualizar_drive: true }),
+        body: JSON.stringify({ solo_corruptos: true, actualizar_drive: true, limite: 25 }),
       });
       const reparados = Number(res?.reparados || 0);
       const omitidos = Number(res?.omitidos || 0);
@@ -6945,7 +6954,7 @@
           global._ultimoPayloadRenaperModal.validacionManual = reg;
         }
         renderBandejaFirmas();
-        const modalFicha = document.getElementById('modalFichaSolicitudFirma');
+        const modalFicha = document.getElementById('modalFichaSolicitudFirmaOverlay');
         if (modalFicha && modalFicha.style.display && modalFicha.style.display !== 'none') {
           abrirFichaSolicitudFirma(id);
         }
@@ -7006,6 +7015,279 @@
     }
   }
 
+  // ==================== REGENERACIÓN CONTROLADA CON NUEVO MODELO PDF ====================
+  const _regenCtrlState = {
+    solicitudId: '',
+    nuevaPlantillaId: '',
+    campos: [],
+    valoresEditados: {},
+  };
+
+  function _recogerValoresEditadosRegen() {
+    const out = {};
+    document.querySelectorAll('#regenCamposTableContainer [data-regen-campo-id]').forEach((inp) => {
+      const cid = inp.getAttribute('data-regen-campo-id');
+      if (cid) out[cid] = String(inp.value || '');
+    });
+    _regenCtrlState.valoresEditados = out;
+    return out;
+  }
+
+  async function _renderizarPdfEnContenedorRegen(b64, containerId, metaId) {
+    const wrap = document.getElementById(containerId);
+    const meta = document.getElementById(metaId);
+    if (!wrap) return;
+    if (!b64) {
+      wrap.innerHTML = '<div style="padding:1.25rem;color:#64748b;font-size:0.78rem;text-align:center;">Sin documento PDF disponible.</div>';
+      if (meta) meta.textContent = 'Sin PDF';
+      return;
+    }
+    wrap.innerHTML = '<div style="padding:1rem;color:#475569;font-size:0.78rem;">⏳ Renderizando PDF...</div>';
+    try {
+      const pdfDoc = await cargarDocumentoPdfJs(base64ToUint8Array(b64));
+      wrap.innerHTML = '';
+      if (meta) meta.textContent = `${pdfDoc.numPages} pág(s)`;
+      const maxPags = Math.min(pdfDoc.numPages || 1, 15);
+      for (let i = 1; i <= maxPags; i++) {
+        const page = await pdfDoc.getPage(i);
+        const vp = page.getViewport({ scale: 1.05 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        canvas.style.cssText = 'max-width:100%;height:auto;background:#ffffff;border-radius:6px;box-shadow:0 3px 10px rgba(15,23,42,0.12);';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        wrap.appendChild(canvas);
+      }
+    } catch (err) {
+      wrap.innerHTML = `<div style="padding:1rem;color:#b91c1c;font-size:0.76rem;">⚠️ No se pudo renderizar vista previa (${escHtml(err.message)}).</div>`;
+    }
+  }
+
+  function renderCamposEditableRegen(campos) {
+    const box = document.getElementById('regenCamposTableContainer');
+    if (!box) return;
+    const lista = Array.isArray(campos) ? campos : [];
+    _regenCtrlState.campos = lista;
+    if (!lista.length) {
+      box.innerHTML = '<div style="padding:0.9rem;color:#64748b;font-size:0.78rem;text-align:center;">La plantilla destino no tiene campos de texto configurados.</div>';
+      return;
+    }
+    box.innerHTML = `
+      <table style="width:100%;border-collapse:collapse;font-size:0.77rem;">
+        <thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;text-align:left;position:sticky;top:0;">
+          <tr>
+            <th style="padding:0.5rem 0.65rem;">Campo / Etiqueta</th>
+            <th style="padding:0.5rem 0.65rem;">Origen Dato</th>
+            <th style="padding:0.5rem 0.65rem;text-align:center;">Pág.</th>
+            <th style="padding:0.5rem 0.65rem;">Valor que se completará (Editable)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${lista.map((c) => {
+            const valShown = Object.prototype.hasOwnProperty.call(_regenCtrlState.valoresEditados, c.id)
+              ? _regenCtrlState.valoresEditados[c.id]
+              : (c.valor_actual || '');
+            const inputHtml = c.es_editable
+              ? `<input type="text" class="firmas-input firmas-input--sm" data-regen-campo-id="${escHtml(c.id)}" value="${escHtml(valShown)}" placeholder="Vacío / sin dato" style="height:31px;font-size:0.76rem;"/>`
+              : `<span style="font-size:0.74rem;font-weight:700;color:#047857;">${escHtml(c.valor_actual || 'Preservado')}</span>`;
+            return `
+              <tr style="border-bottom:1px solid #f1f5f9;">
+                <td style="padding:0.45rem 0.65rem;font-weight:700;color:#0f172a;">${escHtml(c.etiqueta || c.id)}</td>
+                <td style="padding:0.45rem 0.65rem;"><code style="font-size:0.71rem;background:#f1f5f9;padding:2px 5px;border-radius:4px;">${escHtml(c.origen_campo || 'manual')}</code></td>
+                <td style="padding:0.45rem 0.65rem;text-align:center;color:#64748b;">${escHtml(String(c.pagina || 1))}</td>
+                <td style="padding:0.45rem 0.65rem;">${inputHtml}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function poblarSelectorPlantillasRegen(actualId) {
+    const sel = document.getElementById('selRegenNuevaPlantilla');
+    if (!sel) return;
+    const plts = Array.isArray(state.plantillasFirma) ? state.plantillasFirma : [];
+    const curVal = _regenCtrlState.nuevaPlantillaId || sel.value || actualId || '';
+    sel.innerHTML = plts.map((p) => {
+      const esAct = String(p.id) === String(actualId);
+      return `<option value="${escHtml(p.id)}">${escHtml(p.nombre || 'Plantilla')} ${esAct ? '(Actual)' : ''}</option>`;
+    }).join('');
+    if (curVal && plts.some((p) => String(p.id) === String(curVal))) {
+      sel.value = curVal;
+    } else if (plts.length > 0) {
+      sel.value = plts[0].id;
+    }
+    _regenCtrlState.nuevaPlantillaId = sel.value || '';
+  }
+
+  function renderListaRegenerarModelo() {
+    const box = document.getElementById('regenListaSolicitudes');
+    if (!box) return;
+    const q = String(document.getElementById('inpFiltroRegenSolicitudes')?.value || '').trim().toLowerCase();
+    const lista = (state.solicitudesFirma || []).filter((r) => {
+      const est = String(r.estado || '').toUpperCase();
+      if (!['FIRMADO', 'PARCIAL', 'PENDIENTE', 'ENVIADO'].includes(est)) return false;
+      if (!q) return true;
+      const hay = `${r.nombre_solicitante || ''} ${r.dni_solicitante || ''} ${r.expediente_id || ''} ${r.plantilla_nombre || ''} ${est}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (!lista.length) {
+      box.innerHTML = '<div style="padding:1rem;color:#64748b;font-size:0.78rem;text-align:center;">No se encontraron solicitudes/validaciones aptas para regenerar.</div>';
+      return;
+    }
+
+    box.innerHTML = lista.slice(0, 80).map((r) => {
+      const sid = String(r.id || '');
+      const sel = sid === _regenCtrlState.solicitudId;
+      const est = String(r.estado || 'PENDIENTE').toUpperCase();
+      const estBg = est === 'FIRMADO' ? '#dcfce7' : (est === 'PARCIAL' ? '#fef3c7' : '#e0f2fe');
+      const estCol = est === 'FIRMADO' ? '#166534' : (est === 'PARCIAL' ? '#92400e' : '#0369a1');
+      return `
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:0.55rem 0.75rem;border-bottom:1px solid #f1f5f9;cursor:pointer;background:${sel ? '#eff6ff' : '#ffffff'};">
+          <span style="display:flex;align-items:center;gap:0.55rem;min-width:0;">
+            <input type="radio" name="radRegenSol" value="${escHtml(sid)}" ${sel ? 'checked' : ''} onchange="window.seleccionarSolicitudRegenerar('${escHtml(sid)}')"/>
+            <span style="min-width:0;">
+              <strong style="font-size:0.79rem;color:#0f172a;">${escHtml(r.nombre_solicitante || 'Solicitante')}</strong>
+              <span style="font-size:0.73rem;color:#475569;"> · DNI ${escHtml(r.dni_solicitante || '-')} · Exp. ${escHtml(r.expediente_id || '-')}</span>
+              <div style="font-size:0.72rem;color:#64748b;">Modelo actual: <strong>${escHtml(r.plantilla_nombre || 'Sin plantilla')}</strong></div>
+            </span>
+          </span>
+          <span style="padding:2px 8px;border-radius:999px;font-size:0.69rem;font-weight:800;background:${estBg};color:${estCol};white-space:nowrap;">${escHtml(est)}</span>
+        </label>
+      `;
+    }).join('');
+  }
+
+  async function cargarPantallaRegenerarModelo(preselectId) {
+    if (!state.solicitudesFirma || !state.solicitudesFirma.length) {
+      await cargarBandejaFirmas();
+    }
+    if (!state.plantillasFirma || !state.plantillasFirma.length) {
+      await cargarPlantillas();
+    }
+    if (preselectId) {
+      _regenCtrlState.solicitudId = String(preselectId);
+      _regenCtrlState.valoresEditados = {};
+      _regenCtrlState.nuevaPlantillaId = '';
+    }
+    renderListaRegenerarModelo();
+    if (_regenCtrlState.solicitudId) {
+      await seleccionarSolicitudRegenerar(_regenCtrlState.solicitudId);
+    }
+  }
+
+  async function seleccionarSolicitudRegenerar(solId) {
+    const sid = String(solId || '').trim();
+    if (!sid) return;
+    _regenCtrlState.solicitudId = sid;
+    _regenCtrlState.valoresEditados = {};
+    const row = (state.solicitudesFirma || []).find((x) => String(x.id) === sid);
+    const wrap = document.getElementById('regenWorkspaceWrap');
+    if (wrap) wrap.style.display = 'block';
+    const lblAct = document.getElementById('lblRegenModeloActual');
+    if (lblAct) lblAct.value = row ? `${row.plantilla_nombre || 'Documento AMMER'} (${row.estado || ''})` : sid;
+    _regenCtrlState.nuevaPlantillaId = row && row.plantilla_id ? String(row.plantilla_id) : '';
+    poblarSelectorPlantillasRegen(row ? row.plantilla_id : '');
+    renderListaRegenerarModelo();
+    await cargarPreviewRegeneracionPdf(false);
+  }
+
+  async function cargarPreviewRegeneracionPdf(conCamposEditados) {
+    const sid = _regenCtrlState.solicitudId;
+    if (!sid) {
+      notify('Seleccioná primero un expediente/solicitud de la lista.', 'warning');
+      return;
+    }
+    const sel = document.getElementById('selRegenNuevaPlantilla');
+    const nuevaPlantillaId = sel ? sel.value : _regenCtrlState.nuevaPlantillaId;
+    _regenCtrlState.nuevaPlantillaId = nuevaPlantillaId || '';
+
+    const valoresEditados = conCamposEditados ? _recogerValoresEditadosRegen() : _regenCtrlState.valoresEditados;
+    const btn = document.getElementById(conCamposEditados ? 'btnRegenRefrescarPreview' : 'btnRegenPrevisualizar');
+    const orig = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Generando vista previa...';
+    }
+    try {
+      const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(sid)}/preview-regeneracion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nueva_plantilla_id: nuevaPlantillaId || null,
+          valores_editados: Object.keys(valoresEditados || {}).length ? valoresEditados : null,
+        }),
+      });
+      if (!res || !res.ok) {
+        throw new Error((res && res.detail) || 'Error previsualizando PDF');
+      }
+      renderCamposEditableRegen(res.campos_resueltos || []);
+      await Promise.all([
+        _renderizarPdfEnContenedorRegen(res.pdf_actual_base64, 'regenPreviewActualPages', 'lblRegenActualMeta'),
+        _renderizarPdfEnContenedorRegen(res.pdf_nuevo_preview_base64, 'regenPreviewNuevoPages', 'lblRegenNuevoMeta'),
+      ]);
+    } catch (err) {
+      notify('No se pudo previsualizar la regeneración: ' + err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    }
+  }
+
+  async function confirmarRegeneracionControladaPdf() {
+    const sid = _regenCtrlState.solicitudId;
+    if (!sid) {
+      notify('Seleccioná una solicitud primero.', 'warning');
+      return;
+    }
+    const sel = document.getElementById('selRegenNuevaPlantilla');
+    const nuevaPlantillaId = sel ? sel.value : _regenCtrlState.nuevaPlantillaId;
+    const valoresEditados = _recogerValoresEditadosRegen();
+    const actDrive = document.getElementById('chkRegenActualizarDrive')?.checked !== false;
+
+    const btn = document.getElementById('btnConfirmarRegenModelo');
+    const orig = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Regenerando PDF...';
+    }
+    try {
+      const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(sid)}/regenerar-pdf`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actualizar_drive: actDrive,
+          nueva_plantilla_id: nuevaPlantillaId || null,
+          valores_editados: Object.keys(valoresEditados || {}).length ? valoresEditados : null,
+        }),
+      });
+      if (!res || !res.ok) {
+        throw new Error((res && res.detail) || 'No se pudo regenerar el PDF');
+      }
+      notify(`✅ PDF regenerado correctamente (${res.plantilla_destino_nombre || 'Nuevo Modelo'}) conservando firma original.`, 'success');
+      await cargarBandejaFirmas();
+      await seleccionarSolicitudRegenerar(sid);
+    } catch (err) {
+      notify('Error regenerando PDF: ' + err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = orig || '✅ Confirmar y Regenerar PDF (Conservando Firma Original)';
+      }
+    }
+  }
+
+  async function abrirPantallaRegenerarModelo(solId) {
+    const ov = document.getElementById('modalFichaSolicitudFirmaOverlay');
+    if (ov) ov.style.display = 'none';
+    cambiarTabFirmas('regenerar');
+    await cargarPantallaRegenerarModelo(solId);
+  }
+
   global.esAdminOAnalistaFirma = esAdminOAnalistaFirma;
   global.cargarIndiceFirmasPorExpediente = cargarIndiceFirmasPorExpediente;
   global.obtenerFirmaVinculadaAExpediente = obtenerFirmaVinculadaAExpediente;
@@ -7033,4 +7315,10 @@
   global.fullscreenLivenessVideo = fullscreenLivenessVideo;
   global.validarEjemplarRenaperAuto = validarEjemplarRenaperAuto;
   global.normalizarPdfPlantillaEditor = normalizarPdfPlantillaEditor;
+  global.cargarPantallaRegenerarModelo = cargarPantallaRegenerarModelo;
+  global.renderListaRegenerarModelo = renderListaRegenerarModelo;
+  global.seleccionarSolicitudRegenerar = seleccionarSolicitudRegenerar;
+  global.cargarPreviewRegeneracionPdf = cargarPreviewRegeneracionPdf;
+  global.confirmarRegeneracionControladaPdf = confirmarRegeneracionControladaPdf;
+  global.abrirPantallaRegenerarModelo = abrirPantallaRegenerarModelo;
 })(window);

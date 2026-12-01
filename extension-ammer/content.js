@@ -35,6 +35,6 @@ window.addEventListener("message", (event) => {
     chrome.runtime.sendMessage({
       accion: "GUARDAR_EXPEDIENTE_ACTIVO",
       payload: msg.payload || {},
-    });
+    }, () => { void chrome.runtime.lastError; });
   }
 });

@@ -1633,6 +1633,10 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
               <span>Editor Visual de Plantillas PDF</span>
             </button>
+            <button type="button" id="btnTabFirma_regenerar" class="firmas-tab-btn" onclick="cambiarTabFirmas('regenerar')" style="display:none;" title="Regenerar documento con un nuevo modelo PDF y editar campos antes de aplicar">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+              <span>🔄 Regenerar con Nuevo Modelo</span>
+            </button>
           </div>
 
           <!-- SUB-PANEL 1: GENERAR Y ENVIAR A FIRMA -->
@@ -2151,6 +2155,82 @@
                     <div id="editorListaCamposResumen" class="firmas-editor-fields-list"></div>
                   </div>
                   <div id="editorInspectorCampoContainer"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-PANEL 5: REGENERACIÓN CONTROLADA CON NUEVO MODELO PDF -->
+          <div id="panelFirmas_regenerar" style="display:none;">
+            <div class="firmas-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.85rem;flex-wrap:wrap;padding-bottom:0.85rem;border-bottom:1px solid #e2e8f0;margin-bottom:0.9rem;">
+                <div>
+                  <div style="font-size:1rem;font-weight:800;color:#0f2744;">🔄 Regeneración Controlada de PDF (Sin volver a hacer firmar)</div>
+                  <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">Marcá el expediente/solicitud de la persona, elegí el nuevo modelo de PDF corregido, revisá o modificá los campos a completar y compará el PDF actual contra la vista previa antes de regenerar (conservando firma, eKYC, fecha y trazabilidad original).</div>
+                </div>
+                <button type="button" class="firmas-btn firmas-btn-navy" onclick="window.cargarPantallaRegenerarModelo && window.cargarPantallaRegenerarModelo()">🔄 Actualizar Listado</button>
+              </div>
+
+              <!-- PASO 1: BUSCAR Y MARCAR EXPEDIENTE / PERSONA -->
+              <div class="firmas-section-box" style="margin-bottom:0.9rem;padding:0.9rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+                  <div style="font-size:0.84rem;font-weight:800;color:#0f2744;">1. Seleccionar Expediente / Persona / Validación a Regenerar</div>
+                  <input type="text" id="inpFiltroRegenSolicitudes" class="firmas-input firmas-input--sm" oninput="window.renderListaRegenerarModelo && window.renderListaRegenerarModelo()" placeholder="🔎 Filtrar por Nombre, DNI, Expediente o Modelo actual..." style="max-width:340px;height:34px;font-size:0.77rem;"/>
+                </div>
+                <div id="regenListaSolicitudes" style="max-height:220px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;"></div>
+              </div>
+
+              <!-- PASO 2: MODELO DESTINO Y EDITOR DE CAMPOS -->
+              <div id="regenWorkspaceWrap" style="display:none;">
+                <div class="firmas-section-box" style="margin-bottom:0.9rem;padding:0.9rem;">
+                  <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:0.75rem;margin-bottom:0.75rem;">
+                    <div style="flex:1 1 260px;">
+                      <label class="firmas-label" for="lblRegenModeloActual">Modelo Actual en Solicitud</label>
+                      <input type="text" id="lblRegenModeloActual" class="firmas-input firmas-input--sm" readonly style="background:#f8fafc;color:#475569;font-weight:700;"/>
+                    </div>
+                    <div style="flex:1 1 280px;">
+                      <label class="firmas-label" for="selRegenNuevaPlantilla">2. Nuevo Modelo de PDF Destino</label>
+                      <select id="selRegenNuevaPlantilla" class="firmas-input firmas-input--sm" onchange="window.cargarPreviewRegeneracionPdf && window.cargarPreviewRegeneracionPdf()"></select>
+                    </div>
+                    <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                      <button type="button" id="btnRegenPrevisualizar" class="firmas-btn firmas-btn-soft-blue" onclick="window.cargarPreviewRegeneracionPdf && window.cargarPreviewRegeneracionPdf()">👁️ Previsualizar Comparación y Campos</button>
+                    </div>
+                  </div>
+
+                  <div style="border-top:1px solid #e2e8f0;padding-top:0.75rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+                      <div style="font-size:0.83rem;font-weight:800;color:#0f2744;">📝 Campos que se completarán en el Nuevo PDF (podés editarlos si hace falta)</div>
+                      <button type="button" id="btnRegenRefrescarPreview" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cargarPreviewRegeneracionPdf && window.cargarPreviewRegeneracionPdf(true)">🔄 Actualizar Vista Previa con Cambios</button>
+                    </div>
+                    <div id="regenCamposTableContainer" style="max-height:270px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;"></div>
+                  </div>
+                </div>
+
+                <!-- PASO 3: COMPARACIÓN LADO A LADO PDF ACTUAL VS NUEVO -->
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0.9rem;margin-bottom:0.9rem;">
+                  <div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:12px;padding:0.75rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                      <span style="font-size:0.82rem;font-weight:800;color:#334155;">📄 PDF Actual</span>
+                      <span id="lblRegenActualMeta" style="font-size:0.72rem;color:#64748b;"></span>
+                    </div>
+                    <div id="regenPreviewActualPages" style="max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:0.65rem;align-items:center;"></div>
+                  </div>
+
+                  <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;padding:0.75rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                      <span style="font-size:0.82rem;font-weight:800;color:#1e3a8a;">✨ PDF Nuevo (Vista Previa Completa)</span>
+                      <span id="lblRegenNuevoMeta" style="font-size:0.72rem;color:#1d4ed8;"></span>
+                    </div>
+                    <div id="regenPreviewNuevoPages" style="max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:0.65rem;align-items:center;"></div>
+                  </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding:0.85rem 1rem;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;">
+                  <label class="firmas-check-pill firmas-check-pill--compact" style="background:#ffffff;">
+                    <input type="checkbox" id="chkRegenActualizarDrive" checked/>
+                    <span>☁️ Actualizar también respaldo PDF en Google Drive</span>
+                  </label>
+                  <button type="button" id="btnConfirmarRegenModelo" class="firmas-btn firmas-btn-emerald" onclick="window.confirmarRegeneracionControladaPdf && window.confirmarRegeneracionControladaPdf()" style="font-weight:800;">✅ Confirmar y Regenerar PDF (Conservando Firma Original)</button>
                 </div>
               </div>
             </div>
@@ -7661,7 +7741,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=9', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=51', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=52', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=4', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',

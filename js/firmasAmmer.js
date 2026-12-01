@@ -786,7 +786,7 @@
     const soloAnalista = esRolSoloAnalistaFirmas();
     const esAdmin = esRolAdminFirmas();
     let targetTab = tabKey || 'generar';
-    if (soloAnalista && (targetTab === 'eliminados' || targetTab === 'editor')) {
+    if (!esAdmin && (targetTab === 'eliminados' || targetTab === 'editor' || targetTab === 'regenerar')) {
       targetTab = 'generar';
     }
     aplicarModoGeneradorPorRol_();
@@ -797,9 +797,7 @@
       const btn = document.getElementById('btnTabFirma_' + k);
       const pnl = document.getElementById('panelFirmas_' + k);
       if (btn) {
-        if ((k === 'editor' || k === 'eliminados') && !esAdmin) {
-          btn.style.display = 'none';
-        } else if (k === 'regenerar' && !esAdminOAnalista()) {
+        if ((k === 'editor' || k === 'eliminados' || k === 'regenerar') && !esAdmin) {
           btn.style.display = 'none';
         } else {
           btn.style.display = 'inline-flex';
@@ -3306,7 +3304,7 @@
     const regenerarPdfBtn = ((est === 'FIRMADO' || est === 'PARCIAL') && esAdminOAnalista())
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.regenerarPdfSolicitudFirma('${escHtml(r.id)}')" title="Regenerar PDF firmado con fuentes embebidas, firma normalizada y fechas en hora Argentina">🔧 Regenerar PDF</button>`
       : '';
-    const cambiarModeloBtn = ((est === 'FIRMADO' || est === 'PARCIAL' || est === 'PENDIENTE' || est === 'ENVIADO') && !esSolicitudEnBaja(r) && esAdminOAnalista())
+    const cambiarModeloBtn = ((est === 'FIRMADO' || est === 'PARCIAL' || est === 'PENDIENTE' || est === 'ENVIADO') && !esSolicitudEnBaja(r) && esRolAdminFirmas())
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-indigo" onclick="window.abrirPantallaRegenerarModelo('${escHtml(r.id)}')" title="Regenerar documento con un nuevo modelo PDF y editar campos sin volver a hacer firmar">🔄 Cambiar Modelo</button>`
       : '';
     const revocarBtn = !esSolicitudEnBaja(r)
@@ -7404,7 +7402,7 @@
     }
     const btnRegenTab = document.getElementById('btnTabFirma_regenerar');
     if (btnRegenTab) {
-      btnRegenTab.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
+      btnRegenTab.style.display = esAdmin ? 'inline-flex' : 'none';
     }
     const btnRepararPdfs = document.getElementById('btnRepararPdfsFirmasBandeja');
     if (btnRepararPdfs) {
@@ -8460,14 +8458,33 @@
     const prevHtml = btn ? btn.innerHTML : '';
     if (btn) {
       btn.disabled = true;
-      btn.textContent = '⏳ Reparando PDFs...';
+      btn.textContent = '⏳ Encolando reparación...';
     }
     try {
-      const res = await apiFetchJson('/api/firmas/solicitudes/reparar-pdfs', {
+      let res = await apiFetchJson('/api/firmas/solicitudes/reparar-pdfs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ solo_corruptos: true, actualizar_drive: true, limite: 25 }),
+        body: JSON.stringify({ solo_corruptos: true, actualizar_drive: true, limite: 25, en_cola: true }),
       });
+
+      if (res && res.en_cola && res.job_id) {
+        const jobId = res.job_id;
+        for (let intento = 0; intento < 180; intento += 1) {
+          const est = String(res?.estado || '');
+          const proc = Number(res?.analizados || 0);
+          const tot = Number(res?.total || 0);
+          if (btn) {
+            btn.textContent = tot > 0 ? `⏳ En cola (${proc}/${tot})...` : '⏳ Procesando cola...';
+          }
+          if (est === 'completado' || est === 'error') break;
+          await new Promise((r) => setTimeout(r, 2000));
+          res = await apiFetchJson(`/api/firmas/solicitudes/reparar-pdfs/estado/${encodeURIComponent(jobId)}`);
+        }
+        if (String(res?.estado || '') === 'error') {
+          throw new Error(res?.detalle_error || 'Error procesando cola de reparación');
+        }
+      }
+
       const reparados = Number(res?.reparados || 0);
       const omitidos = Number(res?.omitidos || 0);
       const errores = Array.isArray(res?.errores) ? res.errores.length : Number(res?.errores || 0);
@@ -8890,6 +8907,10 @@
   }
 
   async function cargarPantallaRegenerarModelo(preselectId) {
+    if (!esRolAdminFirmas()) {
+      notify('Acceso restringido: solo usuarios con rol Admin pueden regenerar documentos con otro modelo.', 'warning');
+      return;
+    }
     if (!state.solicitudesFirma || !state.solicitudesFirma.length) {
       await cargarBandejaFirmas();
     }
@@ -8968,6 +8989,10 @@
   }
 
   async function confirmarRegeneracionControladaPdf() {
+    if (!esRolAdminFirmas()) {
+      notify('Acceso restringido: solo usuarios con rol Admin pueden confirmar esta regeneración.', 'warning');
+      return;
+    }
     const sid = _regenCtrlState.solicitudId;
     if (!sid) {
       notify('Seleccioná una solicitud primero.', 'warning');
@@ -9011,6 +9036,10 @@
   }
 
   async function abrirPantallaRegenerarModelo(solId) {
+    if (!esRolAdminFirmas()) {
+      notify('Acceso restringido: solo usuarios con rol Admin pueden acceder a Regenerar con Nuevo Modelo.', 'warning');
+      return;
+    }
     const ov = document.getElementById('modalFichaSolicitudFirmaOverlay');
     if (ov) ov.style.display = 'none';
     cambiarTabFirmas('regenerar');

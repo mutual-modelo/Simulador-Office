@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const EXT_VERSION = '3.0.0';
+  const EXT_VERSION = '3.0.1';
 
   function marcarDisponible() {
     if (document.documentElement) {

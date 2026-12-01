@@ -248,6 +248,11 @@
       renderBarraFlotante(data);
 
       let ultimoDictamenKey = '';
+      const normalizarFechaRenaper = (raw) => {
+        const m = String(raw || '').match(/^\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\s*$/);
+        if (!m) return String(raw || '').trim() || null;
+        return `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3]}`;
+      };
       const extraerDictamenRenaper = () => {
         const bodyTxt = String((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').trim();
         if (!bodyTxt) return null;
@@ -257,13 +262,14 @@
           bodyTxt.match(/ejemplar\s+vigente\s*[:\-]?\s*([A-Z])\b/i) ||
           bodyTxt.match(/\bejemplar\s*[:\-]\s*([A-Z])\b/i);
         const mFec =
-          bodyTxt.match(/fecha\s+de\s+emisi[oó]n\s*[:\-]?\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/i) ||
-          bodyTxt.match(/emitido\s+el\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/i);
+          bodyTxt.match(/fecha\s+de\s+emisi[oó]n\s*(?:[:\-]|(?:es|fue)?\s*(?:el(?:\s+d[ií]a)?|del|en))?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i) ||
+          bodyTxt.match(/emitid[oa]\s*(?:[:\-]|(?:el(?:\s+d[ií]a)?))?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i) ||
+          bodyTxt.match(/el\s+ejemplar\s+vigente\s+para\s+el\s+documento[^.\n]{0,120}?(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i);
         const esNoVigente = /no\s+es\s+el\s+ejemplar\s+vigente|no\s+se\s+registran\s+datos|documento\s+no\s+vigente|ejemplar\s+inv[aá]lido/i.test(bodyTxt);
 
         if (!mEj && !esNoVigente) return null;
         const ejRen = mEj ? String(mEj[1] || '').trim().toUpperCase() : null;
-        const fecRen = mFec ? String(mFec[1] || '').trim() : null;
+        const fecRen = mFec ? normalizarFechaRenaper(mFec[1]) : null;
         const ejDni = String((data && data.ejemplar) || '').trim().toUpperCase() || null;
         const fecDni = String((data && data.fecha_emision) || '').trim() || null;
 

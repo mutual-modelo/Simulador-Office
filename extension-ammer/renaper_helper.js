@@ -179,7 +179,13 @@
     const btnClose = document.getElementById('ammerBtnCerrarSplitRenaper');
     if (btnClose) {
       btnClose.addEventListener('click', () => {
-        chrome.runtime.sendMessage({ action: 'CLOSE_SELF_TAB' });
+        try {
+          if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id) {
+            chrome.runtime.sendMessage({ action: 'CLOSE_SELF_TAB' });
+            return;
+          }
+        } catch (_e) {}
+        try { window.close(); } catch (_e2) {}
       });
     }
   }

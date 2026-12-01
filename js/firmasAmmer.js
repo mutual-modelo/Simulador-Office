@@ -7487,6 +7487,8 @@
     mode: 'none', // 'extension' | 'popup' | 'none'
     abierta: false,
     pollTimer: null,
+    openAckTimer: null,
+    pendingRequestId: null,
     listenerBound: false,
     lastDatos: null,
   };
@@ -7524,15 +7526,31 @@
     global.addEventListener('message', (ev) => {
       if (ev.source !== global || !ev.data || typeof ev.data !== 'object') return;
       if (ev.data.type === 'AMMER_RENAPER_OPENED') {
-        if (ev.data.requestId && String(ev.data.requestId).startsWith('drive_')) return;
+        const reqIdStr = ev.data.requestId ? String(ev.data.requestId) : '';
+        if (reqIdStr.startsWith('drive_') || reqIdStr.startsWith('datuar_')) return;
+        if (renaperAssistState.openAckTimer) {
+          clearTimeout(renaperAssistState.openAckTimer);
+          renaperAssistState.openAckTimer = null;
+        }
+        renaperAssistState.pendingRequestId = null;
         if (ev.data.ok) {
           renaperAssistState.mode = 'extension';
           renaperAssistState.extTabId = ev.data.tabId || null;
           renaperAssistState.extSplitUsed = !!ev.data.splitUsed;
           renaperAssistState.abierta = true;
           actualizarUiEstadoRenaperModal();
-        } else if (renaperAssistState.lastDatos) {
-          abrirPopupRenaperDerechaFallback(renaperAssistState.lastDatos);
+        } else {
+          if (ev.data.invalidated) {
+            try {
+              if (document.documentElement && document.documentElement.dataset) {
+                delete document.documentElement.dataset.ammerSplitExt;
+              }
+            } catch (_e) {}
+            notify('La extensión Chrome fue recargada: se abrió RENAPER en ventana auxiliar. Tocá F5 cuando quieras reactivar Split View.', 'info');
+          }
+          if (renaperAssistState.lastDatos) {
+            abrirPopupRenaperDerechaFallback(renaperAssistState.lastDatos);
+          }
         }
       } else if (ev.data.type === 'AMMER_RENAPER_CLOSED') {
         renaperAssistState.abierta = false;
@@ -7605,11 +7623,21 @@
   }
 
   function cerrarVentanaRenaperMiEjemplar() {
+    if (renaperAssistState.openAckTimer) {
+      clearTimeout(renaperAssistState.openAckTimer);
+      renaperAssistState.openAckTimer = null;
+    }
+    renaperAssistState.pendingRequestId = null;
     if (renaperAssistState.pollTimer) {
       clearInterval(renaperAssistState.pollTimer);
       renaperAssistState.pollTimer = null;
     }
-    if (renaperAssistState.mode === 'extension') {
+    const extActiva = Boolean(
+      document.documentElement &&
+      document.documentElement.dataset &&
+      document.documentElement.dataset.ammerSplitExt
+    );
+    if (renaperAssistState.mode === 'extension' && extActiva) {
       try {
         global.postMessage(
           { type: 'AMMER_CLOSE_RENAPER_SPLIT', tabId: renaperAssistState.extTabId || null },
@@ -7781,11 +7809,29 @@
       document.documentElement.dataset.ammerSplitExt
     );
 
+    if (renaperAssistState.openAckTimer) {
+      clearTimeout(renaperAssistState.openAckTimer);
+      renaperAssistState.openAckTimer = null;
+    }
     if (tieneExt) {
+      const reqId = 'renaper_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      renaperAssistState.pendingRequestId = reqId;
       renaperAssistState.mode = 'extension';
       renaperAssistState.abierta = true;
+      renaperAssistState.openAckTimer = setTimeout(() => {
+        if (renaperAssistState.pendingRequestId !== reqId) return;
+        renaperAssistState.pendingRequestId = null;
+        renaperAssistState.openAckTimer = null;
+        try {
+          if (document.documentElement && document.documentElement.dataset) {
+            delete document.documentElement.dataset.ammerSplitExt;
+          }
+        } catch (_e) {}
+        abrirPopupRenaperDerechaFallback(payloadExt);
+        notify('La extensión Chrome fue actualizada o no respondió; se abrió RENAPER en ventana auxiliar. Tocá F5 para reactivar Split View.', 'info');
+      }, 650);
       global.postMessage(
-        { type: 'AMMER_OPEN_RENAPER_SPLIT', payload: payloadExt, requestId: String(Date.now()) },
+        { type: 'AMMER_OPEN_RENAPER_SPLIT', payload: payloadExt, requestId: reqId },
         global.location.origin
       );
     } else {
@@ -7816,7 +7862,7 @@
         <details class="firmas-accordion" style="margin-top:0.55rem;padding:0.55rem 0.75rem;font-size:0.71rem;color:#334155;">
           <summary style="font-size:0.73rem;">🧩 ¿Querés usar Pestaña Dividida nativa de Chrome + Autocompletado?</summary>
           <div style="margin-top:0.4rem;line-height:1.45;">
-            1. <a href="downloads/ammer-renaper-split-view-ext.zip" download style="color:#135596;font-weight:700;text-decoration:underline;">Descargá la extensión AMMER (.zip)</a> y descomprimila.<br/>
+            1. <a href="downloads/ammer-extension-v3.0.2.zip" download style="color:#135596;font-weight:700;text-decoration:underline;">Descargá la extensión AMMER (.zip)</a> y descomprimila.<br/>
             2. En Chrome abrí <code>chrome://extensions</code>, activá <strong>Modo de desarrollador</strong> y tocá <strong>Cargar descomprimida</strong>.<br/>
             3. Recargá esta página (<code>F5</code>). Desde Chrome 155 abre RENAPER en pestaña dividida real y completa el formulario solo.
           </div>

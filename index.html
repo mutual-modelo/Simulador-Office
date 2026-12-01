@@ -1655,6 +1655,16 @@
                   </button>
                 </div>
               </div>
+              <!-- RESULTADO ENLACE GENERADO -->
+              <div id="firmaEnlaceGeneradoBox" style="display:none;background:linear-gradient(135deg,#ecfdf5 0%,#f0fdf4 100%);border:1px solid #6ee7b7;border-radius:14px;padding:1.1rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.4rem;">
+                  <div style="font-size:0.92rem;font-weight:800;color:#065f46;">✅ ¡Solicitud(es) de firma generada(s) con 24 horas de vigencia!</div>
+                  <div id="wrapFirmaHashOriginalGen" style="font-size:0.72rem;color:#047857;background:#ffffff;border:1px solid #a7f3d0;border-radius:8px;padding:3px 9px;word-break:break-all;">
+                    SHA-256 original: <span id="lblFirmaHashOriginal" class="font-mono">-</span>
+                  </div>
+                </div>
+                <div id="firmaEnlacesListaContainer" style="display:flex;flex-direction:column;gap:0.75rem;margin-top:0.65rem;"></div>
+              </div>
               <!-- MODALIDAD Y VALIDACIONES MODULARES EN ACORDEÓN -->
               <details id="firmasModalidadAccordion" class="ui-accordion" style="margin-bottom:0.75rem;">
                 <summary>🎛️ Modalidad del Trámite y Validaciones de Seguridad (Perfiles PDF, Voz, DNI, eKYC)</summary>
@@ -1904,16 +1914,6 @@
                   </div>
                 </div>
               </details>
-              <!-- RESULTADO ENLACE GENERADO -->
-              <div id="firmaEnlaceGeneradoBox" style="display:none;background:linear-gradient(135deg,#ecfdf5 0%,#f0fdf4 100%);border:1px solid #6ee7b7;border-radius:14px;padding:1.1rem;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.4rem;">
-                  <div style="font-size:0.92rem;font-weight:800;color:#065f46;">✅ ¡Solicitud(es) de firma generada(s) con 24 horas de vigencia!</div>
-                  <div id="wrapFirmaHashOriginalGen" style="font-size:0.72rem;color:#047857;background:#ffffff;border:1px solid #a7f3d0;border-radius:8px;padding:3px 9px;word-break:break-all;">
-                    SHA-256 original: <span id="lblFirmaHashOriginal" class="font-mono">-</span>
-                  </div>
-                </div>
-                <div id="firmaEnlacesListaContainer" style="display:flex;flex-direction:column;gap:0.75rem;margin-top:0.65rem;"></div>
-              </div>
 
               <!-- PREVIEW PDF ESTAMPADO -->
               <div id="firmaPreviewPdfWrap" style="display:none;background:#e2e8f0;border:1px solid #cbd5e1;border-radius:14px;padding:0.95rem;">

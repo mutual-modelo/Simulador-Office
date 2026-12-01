@@ -2146,7 +2146,7 @@
     setVal('inpFirmaTelefonoWa', '');
     setVal('inpFirmaEmailPin', '');
     setVal('selFirmaCanalPin', 'manual');
-    setVal('selFirmaEmailProvider', 'auto');
+    setVal('selFirmaEmailProvider', 'smtp');
     setChk('chkOrdenSecuencialFirma', false);
     if (typeof window.onToggleCanalPinGenerador === 'function') window.onToggleCanalPinGenerador();
 
@@ -2246,7 +2246,8 @@
     const inpEmailPin = document.getElementById('inpFirmaEmailPin');
     const emailPin = String((inpEmailPin && inpEmailPin.value) || (ctx.solicitante && (ctx.solicitante.email || ctx.solicitante.correo)) || '').trim().toLowerCase();
     const selEmailProv = document.getElementById('selFirmaEmailProvider');
-    const emailProvider = String((selEmailProv && selEmailProv.value) || 'auto').trim().toLowerCase();
+    if (selEmailProv && selEmailProv.value !== 'smtp') selEmailProv.value = 'smtp';
+    const emailProvider = 'smtp';
     if (enviarWaAuto && !telWa) {
       notify('Para enviar el enlace por WhatsApp, ingresá el número de WhatsApp de contacto.', 'warning');
       if (inpWa) inpWa.focus();
@@ -2544,7 +2545,8 @@
       return;
     }
     const selProv = document.getElementById('selFirmaEmailProvider');
-    const prov = String((selProv && selProv.value) || 'auto').trim().toLowerCase();
+    if (selProv && selProv.value !== 'smtp') selProv.value = 'smtp';
+    const prov = 'smtp';
     const btn = o.btnEl || null;
     const origTxt = btn ? btn.textContent : '';
     if (btn) {
@@ -2589,25 +2591,16 @@
     try {
       const d = await apiFetchJson('/api/firmas/email/estado', { method: 'GET' });
       const smtp = d && d.providers && d.providers.smtp;
-      const resend = d && d.providers && d.providers.resend;
       if (smtp && smtp.configured) {
         badge.style.background = '#dcfce7';
         badge.style.color = '#166534';
         badge.textContent = smtp.relay_configured
           ? `🟢 SMTP DonWeb (${smtp.host ? smtp.host + ' · ' : ''}Relay HTTPS)`
           : `🟢 SMTP DonWeb (${smtp.host}:${smtp.port || 465})`;
-      } else if (resend && resend.configured) {
-        badge.style.background = '#dbeafe';
-        badge.style.color = '#1e40af';
-        badge.textContent = '🔵 Resend API Activo';
-      } else if (d && d.active_provider === 'apps_script') {
-        badge.style.background = '#fef3c7';
-        badge.style.color = '#92400e';
-        badge.textContent = '🟡 Fallback MailApp (sin SMTP DonWeb)';
       } else {
         badge.style.background = '#fee2e2';
         badge.style.color = '#991b1b';
-        badge.textContent = '🔴 Sin correo configurado';
+        badge.textContent = '🔴 SMTP DonWeb no configurado';
       }
     } catch (_e) {
       badge.style.background = '#f1f5f9';
@@ -2619,7 +2612,8 @@
   async function probarEnvioEmailSmtpFirma() {
     const inpEm = document.getElementById('inpFirmaEmailPin');
     const selProv = document.getElementById('selFirmaEmailProvider');
-    const prov = String((selProv && selProv.value) || 'smtp').trim().toLowerCase();
+    if (selProv && selProv.value !== 'smtp') selProv.value = 'smtp';
+    const prov = 'smtp';
     const sess = typeof getSession === 'function' ? getSession() : null;
     const defEmail = (inpEm && inpEm.value.trim()) || (sess && sess.email) || '';
     const dest = window.prompt('Ingresá el correo destino para probar el envío (' + prov.toUpperCase() + '):', defEmail);

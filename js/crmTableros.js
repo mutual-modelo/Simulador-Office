@@ -382,7 +382,8 @@
 
         const prop = s.propuestaMutual;
         const propHtml = prop && prop.activa ?
-          '<div style="font-size:0.71rem;white-space:nowrap;"><span style="color:#166534;font-weight:700;">' + formatMoney(prop.monto) + '</span> (' + prop.cuotas + 'c) <span style="font-size:0.65rem;color:#0369a1;">· ' + sanitizeHTML(prop.estadoPropuesta || 'Oferta') + '</span></div>' :
+          '<div style="font-size:0.71rem;white-space:nowrap;"><span class="tabular-nums" style="color:#166534;font-weight:700;">' + formatMoney(prop.monto) + '</span> (' + prop.cuotas + 'c)</div>' +
+          '<div style="font-size:0.65rem;color:#0369a1;margin-top:1px;line-height:1.2;">' + sanitizeHTML(prop.estadoPropuesta || 'Oferta') + '</div>' :
           '<span style="font-size:0.69rem;color:var(--text-muted);">En evaluación</span>';
 
         const domHistTxt = sanitizeHTML(s.domicilio_historico || s.solicitante?.domicilio || 'Sin domicilio declarado');
@@ -523,7 +524,8 @@
 
         const prop = s.propuestaMutual;
         const propHtml = prop && prop.activa ?
-          '<div style="font-size:0.71rem;white-space:nowrap;"><span style="color:#166534;font-weight:700;">' + formatMoney(prop.monto) + '</span> (' + prop.cuotas + 'c) <span style="font-size:0.65rem;color:#0369a1;">· ' + sanitizeHTML(prop.estadoPropuesta || 'Oferta') + '</span></div>' :
+          '<div style="font-size:0.71rem;white-space:nowrap;"><span class="tabular-nums" style="color:#166534;font-weight:700;">' + formatMoney(prop.monto) + '</span> (' + prop.cuotas + 'c)</div>' +
+          '<div style="font-size:0.65rem;color:#0369a1;margin-top:1px;line-height:1.2;">' + sanitizeHTML(prop.estadoPropuesta || 'Oferta') + '</div>' :
           '<span style="font-size:0.69rem;color:var(--text-muted);">En evaluación</span>';
 
         const domHistTxt = sanitizeHTML(s.domicilio_historico || s.solicitante?.domicilio || 'Sin domicilio declarado');

@@ -3710,17 +3710,17 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
    MÓDULO DE AUDITORÍA DOCUMENTAL INTELIGENTE (SCORING & FINANZAS IA)
    ======================================================================== */
 .ai-audit-hub{display:flex;flex-direction:column;gap:0.9rem;width:100%;margin-bottom:1.25rem}
-.audit20-hero{background:linear-gradient(135deg,#0c2340 0%,#0f2744 55%,#135596 100%);color:#ffffff;border-radius:16px;padding:1.05rem 1.4rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;box-shadow:0 10px 28px rgba(12,35,64,0.16);border:1px solid rgba(255,255,255,0.08)}
+.audit20-hero{background:#ffffff;color:#0f2744;border-radius:16px;padding:1.05rem 1.4rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;box-shadow:0 2px 10px rgba(15,23,42,0.04);border:1px solid #e2e8f0}
 .audit20-hero-left{display:flex;align-items:center;gap:0.9rem;min-width:0;flex:1 1 340px}
-.audit20-hero-icon{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#ffffff}
-.audit20-hero-title{font-size:clamp(1rem,2vw,1.14rem);font-weight:800;letter-spacing:-0.015em;line-height:1.25;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.audit20-hero-pill{padding:2px 9px;border-radius:9999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.26);font-size:0.65rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#e0f2fe}
-.audit20-hero-status-pill{padding:2px 9px;border-radius:9999px;background:rgba(15,23,42,0.45);border:1px solid rgba(255,255,255,0.25);font-size:0.65rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#f8fafc}
-.audit20-hero-sub{font-size:clamp(0.75rem,1.4vw,0.81rem);color:rgba(226,232,240,0.92);margin-top:3px;line-height:1.42}
-.audit20-btn--hero-ghost{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);color:#ffffff;box-shadow:none}
-.audit20-btn--hero-ghost:hover:not(:disabled){background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.45);color:#ffffff}
-.audit20-btn--hero-glass{background:#ffffff;border-color:#ffffff;color:#0f2744;box-shadow:0 2px 8px rgba(15,23,42,0.18)}
-.audit20-btn--hero-glass:hover:not(:disabled){background:#eff6ff;border-color:#bfdbfe;color:#135596}
+.audit20-hero-icon{width:44px;height:44px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#135596}
+.audit20-hero-title{font-size:clamp(1rem,2vw,1.14rem);font-weight:800;letter-spacing:-0.015em;line-height:1.25;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#0f2744}
+.audit20-hero-pill{padding:2px 9px;border-radius:9999px;background:#eff6ff;border:1px solid #bfdbfe;font-size:0.65rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#1d4ed8}
+.audit20-hero-status-pill{padding:2px 9px;border-radius:9999px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.65rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#334155}
+.audit20-hero-sub{font-size:clamp(0.75rem,1.4vw,0.81rem);color:#64748b;margin-top:3px;line-height:1.42}
+.audit20-btn--hero-ghost{background:#f8fafc;border-color:#cbd5e1;color:#334155;box-shadow:none}
+.audit20-btn--hero-ghost:hover:not(:disabled){background:#f1f5f9;border-color:#94a3b8;color:#0f2744}
+.audit20-btn--hero-glass{background:#ffffff;border-color:#cbd5e1;color:#0f2744;box-shadow:0 1px 3px rgba(15,23,42,0.06)}
+.audit20-btn--hero-glass:hover:not(:disabled){background:#eff6ff;border-color:#93c5fd;color:#135596}
 .ai-audit-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.85rem;border-bottom:1px solid #e2e8f0;padding-bottom:.95rem}
 .ai-audit-title{font-size:1.05rem;font-weight:800;color:var(--color-primary);display:flex;align-items:center;gap:.5rem}
 .ai-audit-title .tech-badge{background:#4338ca;color:#fff;font-size:.62rem;font-weight:800;padding:2px 7px;border-radius:4px;letter-spacing:.02em}

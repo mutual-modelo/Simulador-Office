@@ -340,13 +340,31 @@
   }
 
   async function apiFetchJson(path, opts) {
-    const url = getApiBase() + path;
+    const apiBase = getApiBase();
+    const url = apiBase + path;
     const headers = Object.assign(
       { 'Content-Type': 'application/json' },
       obtenerAuthHeaders(),
       (opts && opts.headers) || {}
     );
-    const resp = await fetch(url, Object.assign({}, opts || {}, { headers }));
+    const timeoutMs = (opts && Number.isFinite(Number(opts.timeoutMs))) ? Math.max(1000, Number(opts.timeoutMs)) : 60000;
+    const ctrl = (typeof AbortController !== 'undefined' && !(opts && opts.signal)) ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_e) {} }, timeoutMs) : null;
+    let resp;
+    try {
+      const fetchOpts = Object.assign({}, opts || {}, { headers });
+      delete fetchOpts.timeoutMs;
+      if (ctrl) fetchOpts.signal = ctrl.signal;
+      resp = await fetch(url, fetchOpts);
+    } catch (netErr) {
+      const isAbort = netErr && (netErr.name === 'AbortError' || /aborted|timeout/i.test(String(netErr.message || '')));
+      if (isAbort) {
+        throw new Error(`Tiempo de espera agotado (${Math.round(timeoutMs / 1000)}s) al contactar ${apiBase}. Verificá tu conexión o reintentá en unos segundos.`);
+      }
+      throw new Error(`Error de conexión o DNS al contactar ${apiBase}. Verificá tu conexión a internet o que el dominio no esté bloqueado.`);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     let data = null;
     try {
       data = await resp.json();
@@ -7174,60 +7192,75 @@
       return;
     }
 
-    if (state.editor.pdfEdits && state.editor.pdfEdits.length > 0) {
-      const okBake = await aplicarEdicionesAlPdfBaseEditor({ silent: true });
-      if (!okBake) return;
+    const btnGuardar = document.getElementById('btnGuardarPlantillaEditor');
+    if (btnGuardar && btnGuardar.disabled) return;
+    if (btnGuardar) {
+      btnGuardar.disabled = true;
+      btnGuardar.textContent = esUpdate ? '⏳ Actualizando...' : '⏳ Guardando...';
     }
 
-    const chk = (id, def) => {
-      const el = document.getElementById(id);
-      return el ? !!el.checked : def;
-    };
-
-    const enviarPdf = !esUpdate || Boolean(state.editor.pdfDirty);
-    const payload = {
-      id: state.editor.plantillaId || null,
-      nombre,
-      categoria,
-      descripcion,
-      archivo_nombre: state.editor.archivoNombre || `${nombre}.pdf`,
-      paginas: state.editor.totalPages || 1,
-      pdfBase64: enviarPdf ? (state.editor.pdfBase64 || null) : null,
-      campos: state.editor.campos,
-      validaciones: {
-        firma_olografa: chk('chkValFirmaOlografa', true),
-        declaracion_uif: chk('chkValDeclaracionUif', true),
-        tapar_resaltados: chk('chkValTaparResaltados', true),
-        requiere_sello_png: chk('chkValRequiereSelloPng', false),
-        gps_obligatorio: chk('chkValGpsObligatorio', false),
-        dni_frente_dorso: chk('chkValDniFrenteDorso', false),
-        selfie_liveness: chk('chkValSelfieLiveness', false) || chk('chkValSelfieVozConsentimiento', false),
-        selfie_voz_consentimiento: chk('chkValSelfieVozConsentimiento', false),
-        requiere_pin_otp: chk('chkValRequierePinOtp', false),
-      },
-      activa: true,
-    };
-
-    notify(esUpdate ? 'Actualizando plantilla PDF en AMMER...' : 'Guardando plantilla PDF en AMMER...', 'info');
     try {
+      if (state.editor.pdfEdits && state.editor.pdfEdits.length > 0) {
+        const okBake = await aplicarEdicionesAlPdfBaseEditor({ silent: true });
+        if (!okBake) return;
+      }
+
+      const chk = (id, def) => {
+        const el = document.getElementById(id);
+        return el ? !!el.checked : def;
+      };
+
+      const enviarPdf = !esUpdate || Boolean(state.editor.pdfDirty);
+      const payload = {
+        id: state.editor.plantillaId || null,
+        nombre,
+        categoria,
+        descripcion,
+        archivo_nombre: state.editor.archivoNombre || `${nombre}.pdf`,
+        paginas: state.editor.totalPages || 1,
+        pdfBase64: enviarPdf ? (state.editor.pdfBase64 || null) : null,
+        campos: state.editor.campos,
+        validaciones: {
+          firma_olografa: chk('chkValFirmaOlografa', true),
+          declaracion_uif: chk('chkValDeclaracionUif', true),
+          tapar_resaltados: chk('chkValTaparResaltados', true),
+          requiere_sello_png: chk('chkValRequiereSelloPng', false),
+          gps_obligatorio: chk('chkValGpsObligatorio', false),
+          dni_frente_dorso: chk('chkValDniFrenteDorso', false),
+          selfie_liveness: chk('chkValSelfieLiveness', false) || chk('chkValSelfieVozConsentimiento', false),
+          selfie_voz_consentimiento: chk('chkValSelfieVozConsentimiento', false),
+          requiere_pin_otp: chk('chkValRequierePinOtp', false),
+        },
+        activa: true,
+      };
+
+      const msgWait = esUpdate ? '⏳ Actualizando plantilla PDF en AMMER...' : '⏳ Guardando plantilla PDF en AMMER...';
+      setEstadoEditorPdf(msgWait, 'warn');
+      notify(esUpdate ? 'Actualizando plantilla PDF en AMMER...' : 'Guardando plantilla PDF en AMMER...', 'info');
+
       const url = esUpdate
         ? `/api/firmas/plantillas/${encodeURIComponent(state.editor.plantillaId)}`
         : '/api/firmas/plantillas';
       const res = await apiFetchJson(url, {
         method: esUpdate ? 'PUT' : 'POST',
         body: JSON.stringify(payload),
+        timeoutMs: 60000,
       });
       state.editor.plantillaId = res.plantilla.id;
       state.editor.pdfDirty = false;
       await cargarPlantillas();
       const selExist = document.getElementById('selEditarPlantillaExistente');
       if (selExist && state.editor.plantillaId) selExist.value = state.editor.plantillaId;
-      actualizarBannerModoEditor_();
       const msgOk = esUpdate ? 'Plantilla actualizada correctamente.' : 'Plantilla PDF guardada correctamente.';
       setEstadoEditorPdf(`✅ ${msgOk} ("${nombre}" · ${(state.editor.campos || []).length} campos)`, 'ok');
       notify(msgOk, 'success');
     } catch (err) {
-      notify('Error guardando plantilla: ' + err.message, 'error');
+      const msgErr = (err && err.message) ? err.message : String(err || 'Error desconocido');
+      setEstadoEditorPdf('❌ Error guardando plantilla: ' + msgErr, 'err');
+      notify('Error guardando plantilla: ' + msgErr, 'error');
+    } finally {
+      if (btnGuardar) btnGuardar.disabled = false;
+      actualizarBannerModoEditor_();
     }
   }
 

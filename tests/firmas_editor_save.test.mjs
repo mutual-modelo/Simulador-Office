@@ -298,3 +298,13 @@ test('Editor y Generador guardan, recargan y sincronizan chkValRequierePinEmail 
   assert.equal(elements.get('selFirmaCanalPin').value, 'wa_link_email_pin');
   assert.match(elements.get('firmaValidacionesResumen').innerHTML, /PIN WhatsApp \+ Email/);
 });
+
+test('index.html ubica el cuadro de confirmación #firmaEnlaceGeneradoBox debajo del encabezado de Generación y Envío', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const idxHeader = html.indexOf('id="lblGenerarHeroTitle"');
+  const idxResultBox = html.indexOf('id="firmaEnlaceGeneradoBox"');
+  const idxModalidad = html.indexOf('id="firmasModalidadAccordion"');
+  assert.ok(idxHeader !== -1 && idxResultBox !== -1 && idxModalidad !== -1, 'Deben existir los contenedores del generador');
+  assert.ok(idxResultBox > idxHeader, '#firmaEnlaceGeneradoBox debe aparecer debajo del encabezado #lblGenerarHeroTitle');
+  assert.ok(idxResultBox < idxModalidad, '#firmaEnlaceGeneradoBox debe aparecer arriba de #firmasModalidadAccordion y de los pasos de formulario');
+});

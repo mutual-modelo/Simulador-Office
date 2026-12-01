@@ -444,6 +444,185 @@
     await _ejecutarFetchSugerenciasPadron(q, { forceOpen: true, selectExactIfSingle: true });
   }
 
+  function _parseFechaPartes(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '—') return null;
+    const mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (mIso) {
+      const y = parseInt(mIso[1], 10);
+      const m = parseInt(mIso[2], 10);
+      const d = parseInt(mIso[3], 10);
+      if (y >= 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return { year: y, month: m, day: d, isDateOnly: !s.includes('T') && s.length <= 10 };
+      }
+    }
+    const mAr = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (mAr) {
+      const d = parseInt(mAr[1], 10);
+      const m = parseInt(mAr[2], 10);
+      const y = parseInt(mAr[3], 10);
+      if (y >= 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return { year: y, month: m, day: d, isDateOnly: s.length <= 10 };
+      }
+    }
+    return null;
+  }
+
+  function _toInputDateIsoAR(raw) {
+    const p = _parseFechaPartes(raw);
+    if (!p) return '';
+    return `${String(p.year).padStart(4, '0')}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+  }
+
+  function formatearFechaAR(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '—') return '—';
+    const p = _parseFechaPartes(s);
+    if (p && p.isDateOnly) {
+      return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${String(p.year).padStart(4, '0')}`;
+    }
+    const dtObj = new Date(s);
+    if (!Number.isNaN(dtObj.getTime())) {
+      try {
+        return new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        }).format(dtObj);
+      } catch (_e) {
+        if (p) {
+          return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${String(p.year).padStart(4, '0')}`;
+        }
+      }
+    }
+    if (p) {
+      return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${String(p.year).padStart(4, '0')}`;
+    }
+    return s;
+  }
+
+  function formatearFechaHoraAR(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '—') return '—';
+    const dtObj = new Date(s);
+    if (Number.isNaN(dtObj.getTime())) {
+      return formatearFechaAR(s);
+    }
+    try {
+      const formatted = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(dtObj);
+      return formatted.replace(', ', ' ');
+    } catch (_e) {
+      return formatearFechaAR(s);
+    }
+  }
+
+  function calcularEdadAR(raw, refDateObj) {
+    const p = _parseFechaPartes(raw);
+    if (!p) return null;
+    let refY; let refM; let refD;
+    try {
+      const refStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(refDateObj instanceof Date ? refDateObj : new Date());
+      const parts = refStr.split('-').map(Number);
+      refY = parts[0]; refM = parts[1]; refD = parts[2];
+    } catch (_e) {
+      const now = refDateObj instanceof Date ? refDateObj : new Date();
+      refY = now.getFullYear();
+      refM = now.getMonth() + 1;
+      refD = now.getDate();
+    }
+    let edad = refY - p.year;
+    if (refM < p.month || (refM === p.month && refD < p.day)) {
+      edad -= 1;
+    }
+    return (edad >= 0 && edad <= 125) ? edad : null;
+  }
+
+  function formatearFechaConEdadAR(raw, refDateObj) {
+    const fTxt = formatearFechaAR(raw);
+    if (!fTxt || fTxt === '—') return '—';
+    const edad = calcularEdadAR(raw, refDateObj);
+    if (edad === null) return fTxt;
+    return `${fTxt} (${edad} ${edad === 1 ? 'año' : 'años'})`;
+  }
+
+  function _formatPesosAR(val) {
+    if (val === null || val === undefined || val === '') return '—';
+    const n = Number(val);
+    if (!Number.isFinite(n)) return '—';
+    return '$' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function cambiarTabFichaAsociado360(tabKey) {
+    const tab = String(tabKey || 'completa').trim();
+    global._fichaTabActiva360 = tab;
+    document.querySelectorAll('#fichaAsociadoDetalleContainer [data-fv-inner-tab]').forEach((btn) => {
+      const isAct = btn.getAttribute('data-fv-inner-tab') === tab;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+    document.querySelectorAll('#fichaAsociadoDetalleContainer [data-fv-inner-panel]').forEach((panel) => {
+      const isAct = panel.getAttribute('data-fv-inner-panel') === tab;
+      panel.style.display = isAct ? 'block' : 'none';
+    });
+  }
+
+  async function irAFirmasDesdeFicha(dniOpcional = '') {
+    const cache = global._fichaAsociadoActivoCache || {};
+    const asoc = cache.asociado || {};
+    const dniClean = String(dniOpcional || global._fichaPadronDniActivo || asoc.dni || '').replace(/\D/g, '').trim();
+    cambiarVistaPrincipal('firmas-ammer');
+    if (typeof global.ensureLazyModuleReady === 'function') {
+      await global.ensureLazyModuleReady('firmas').catch(() => {});
+    }
+    if (typeof global.cambiarTabFirmas === 'function') {
+      global.cambiarTabFirmas('generar');
+    }
+    const inpBus = document.getElementById('inpBuscarExpedienteFirma');
+    if (inpBus && dniClean) {
+      inpBus.value = dniClean;
+      if (typeof global.filtrarExpedientesGenerador === 'function') {
+        global.filtrarExpedientesGenerador(dniClean, true);
+      }
+    }
+    const tel = String(asoc.celular || asoc.telefono || '').trim();
+    const email = String(asoc.email || '').trim();
+    const inpTel = document.getElementById('inpFirmaTelefonoWa');
+    if (inpTel && tel) inpTel.value = tel;
+    const inpEm = document.getElementById('inpFirmaEmailPin');
+    if (inpEm && email) inpEm.value = email;
+  }
+
+  function _obtenerGrupoFamiliarDeAsociado(asoc) {
+    if (!asoc) return [];
+    const raw = asoc.grupo_familiar_json || asoc.grupo_familiar;
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_e) { return []; }
+    }
+    return [];
+  }
+
+  function _renderInfoItem(label, valHtml, isTabular = false) {
+    return `<div class="fv-info-item"><span class="fv-info-label">${sanitizeHTML(label)}</span><span class="fv-info-val${isTabular ? ' tabular-nums' : ''}">${valHtml}</span></div>`;
+  }
+
   async function cargarFichaDetalleAsociado(dni) {
     if (!_usuarioPuedeVerPadronFichas()) return;
     const dniClean = String(dni || '').replace(/\D/g, '').trim();
@@ -451,7 +630,7 @@
     if (!detEl || dniClean.length < 7) return;
     global._fichaPadronDniActivo = dniClean;
 
-    detEl.innerHTML = '<div style="padding:1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;">⏳ Cargando ficha del asociado DNI ' + sanitizeHTML(dniClean) + '...</div>';
+    detEl.innerHTML = '<div style="padding:1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;">⏳ Cargando ficha 360° del asociado DNI ' + sanitizeHTML(dniClean) + '...</div>';
 
     try {
       const [resp, respFirmas, respTimeline] = await Promise.all([
@@ -467,11 +646,15 @@
       const rawTimeline360 = Array.isArray(dataTimeline.eventos) ? dataTimeline.eventos : [];
 
       if (!data.encontrado) {
+        global._fichaAsociadoActivoCache = { dni: dniClean, asociado: { dni: dniClean }, sols: [], documentos_legajo: [], firmasDni: [], hist: [], vigentes_por_tipo: {} };
         detEl.innerHTML =
           '<div style="padding:2rem 1.25rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;">' +
             '<div style="font-weight:800;color:#0f172a;font-size:0.95rem;">Sin registros previos para el DNI ' + sanitizeHTML(dniClean) + '</div>' +
-            '<p style="font-size:0.8rem;color:#64748b;margin:6px 0 14px 0;">Podés iniciar la auditoría documental en Auditoría IA y guardarla aquí para registrar su historial.</p>' +
-            '<button type="button" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="" class="audit20-btn audit20-btn--navy">🔎 Auditar en IA</button>' +
+            '<p style="font-size:0.8rem;color:#64748b;margin:6px 0 14px 0;">Podés auditar su documentación en Auditoría IA, cargar sus datos o crear directamente una solicitud.</p>' +
+            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+              '<button type="button" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="" class="audit20-btn audit20-btn--navy">🤖 Validar Documentos</button>' +
+              '<button type="button" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(\'' + sanitizeHTML(dniClean) + '\')" class="audit20-btn audit20-btn--emerald">➕ Solicitud Nueva</button>' +
+            '</div>' +
           '</div>';
         return;
       }
@@ -480,6 +663,7 @@
       const vig = data.vigentes_por_tipo || {};
       const hist = Array.isArray(data.historial_validaciones) ? data.historial_validaciones : [];
       const sols = Array.isArray(data.solicitudes) ? data.solicitudes : [];
+      const docsLegajo = Array.isArray(data.documentos_legajo) ? data.documentos_legajo : [];
 
       const expedientesSocioSet = new Set(
         sols.flatMap(sx => [sx.id_definitivo, sx.id_provisorio, sx.id].filter(Boolean).map(v => String(v).trim().toUpperCase()))
@@ -491,6 +675,252 @@
         return Boolean(fmExp && expedientesSocioSet.has(fmExp));
       });
 
+      global._fichaAsociadoActivoCache = {
+        dni: dniClean,
+        asociado: asoc,
+        vigentes_por_tipo: vig,
+        historial_validaciones: hist,
+        solicitudes: sols,
+        documentos_legajo: docsLegajo,
+        firmasDni,
+        rawTimeline360,
+      };
+
+      const safeDriveUrl = _safeUrl(asoc.drive_folder_url);
+      const cuilLimpio = _limpiarTextoFicha(asoc.cuil, '');
+      const orgLimpia = _limpiarTextoFicha(asoc.organismo, 'Sin especificar');
+      const domLimpio = _limpiarTextoFicha(asoc.domicilio || asoc.servicio_domicilio, 'No registrado');
+      const nombreEsc = String(asoc.apellido_nombres || '').replace(/'/g, '');
+      const reciboPeriodo = _limpiarTextoFicha(asoc.ultimo_recibo_periodo, '');
+
+      // KPIs Resumen Superior (Regla 3–5–1)
+      const pilaresCore = ['DNI', 'SERVICIO', 'RECIBO', 'CAJAJPER', 'BOLETIN_ER'];
+      const pilaresEvaluados = pilaresCore.filter((k) => Boolean(vig[k])).length;
+      const pilaresAptos = pilaresCore.filter((k) => {
+        const st = String((vig[k] && vig[k].estado_resultado) || '').toUpperCase();
+        return st.includes('APTO') || st.includes('APROB') || st.includes('VIGENT');
+      }).length;
+      const firmasFirmadas = firmasDni.filter((f) => String(f.estado || '').toUpperCase() === 'FIRMADO').length;
+
+      const summaryHtml =
+        '<div class="fv-summary-card">' +
+          '<div class="fv-summary-top">' +
+            '<div style="flex:1 1 320px;">' +
+              '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
+                '<h3 style="margin:0;font-size:1.15rem;font-weight:800;color:#0f172a;">' + sanitizeHTML(asoc.apellido_nombres || ('Asociado DNI ' + dniClean)) + '</h3>' +
+                _badgeEstadoFichaHtml(asoc.perfil_validacion_estado || 'PENDIENTE') +
+                '<span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:#e0e7ff;color:#1e3a8a;">Legajo Único 360°</span>' +
+              '</div>' +
+              '<div style="font-size:0.8rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;">' +
+                '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong></span>' +
+                (cuilLimpio ? ('<span>CUIL: <strong class="tabular-nums">' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
+                '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
+                '<span>Domicilio: <strong>' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</strong></span>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">' +
+              (safeDriveUrl ? ('<a href="' + safeDriveUrl + '" target="_blank" rel="noopener noreferrer" class="audit20-btn audit20-btn--secondary">📁 Carpeta Drive ↗</a>') : '') +
+              '<button type="button" data-ficha-action="eliminar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--secondary" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar ficha del padrón">🗑️ Eliminar</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="fv-kpi-row">' +
+            '<div class="fv-kpi-card">' +
+              '<span class="fv-kpi-label">💰 Último Disponible</span>' +
+              '<span class="fv-kpi-value tabular-nums">' + sanitizeHTML(_formatPesosAR(asoc.ultimo_disponible)) + '</span>' +
+              '<div class="fv-kpi-sub"><span class="fv-periodo-badge">📅 Período: ' + sanitizeHTML(reciboPeriodo || 'Sin recibo analizado') + '</span></div>' +
+            '</div>' +
+            '<div class="fv-kpi-card">' +
+              '<span class="fv-kpi-label">🛡️ Pilares Auditados</span>' +
+              '<span class="fv-kpi-value tabular-nums">' + pilaresAptos + ' / 5 aptos</span>' +
+              '<div class="fv-kpi-sub">' + pilaresEvaluados + ' evaluado(s) · ' + sols.length + ' ayuda(s) económica(s)</div>' +
+            '</div>' +
+            '<div class="fv-kpi-card">' +
+              '<span class="fv-kpi-label">✍️ Identidad y Firmas</span>' +
+              '<span class="fv-kpi-value tabular-nums">' + firmasDni.length + ' gestión(es)</span>' +
+              '<div class="fv-kpi-sub">' + firmasFirmadas + ' firmada(s) · ' + docsLegajo.length + ' documento(s) histórico(s)</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      const actionsBarHtml =
+        '<div class="fv-actions-bar" role="toolbar" aria-label="Acciones rápidas del asociado">' +
+          '<button type="button" id="btnFvAccionSolicitudNueva" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">➕ Solicitud Nueva</button>' +
+          '<button type="button" id="btnFvAccionValidarDocs" class="audit20-btn audit20-btn--navy" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '">🤖 Validar Documentos</button>' +
+          '<button type="button" id="btnFvAccionNuevaFirma" class="audit20-btn audit20-btn--secondary" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">✍️ Nueva Validación / Firma</button>' +
+          '<button type="button" id="btnFvAccionModificarDatos" class="audit20-btn audit20-btn--secondary" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">✏️ Modificar Datos</button>' +
+          '<button type="button" id="btnFvAccionNuevaDoc" class="audit20-btn audit20-btn--secondary" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">📤 Nueva Documentación</button>' +
+        '</div>';
+
+      const tabAct = global._fichaTabActiva360 || 'completa';
+      const innerTabsHtml =
+        '<div class="fv-inner-tabs" role="tablist" aria-label="Secciones de la ficha del asociado">' +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'completa' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'completa' ? ' is-active' : ''}" data-fv-inner-tab="completa" onclick="cambiarTabFichaAsociado360('completa')">👤 Ficha Completa</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'ayudas' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ayudas' ? ' is-active' : ''}" data-fv-inner-tab="ayudas" onclick="cambiarTabFichaAsociado360('ayudas')">💼 Ayudas Económicas (${sols.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'documentacion' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'documentacion' ? ' is-active' : ''}" data-fv-inner-tab="documentacion" onclick="cambiarTabFichaAsociado360('documentacion')">📄 Documentación y Auditoría (${docsLegajo.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'validaciones' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'validaciones' ? ' is-active' : ''}" data-fv-inner-tab="validaciones" onclick="cambiarTabFichaAsociado360('validaciones')">🛡️ Validaciones de Identidad (${firmasDni.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'timeline' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'timeline' ? ' is-active' : ''}" data-fv-inner-tab="timeline" onclick="cambiarTabFichaAsociado360('timeline')">🌐 Timeline 360°</button>` +
+        '</div>';
+
+      // PANEL 1: FICHA COMPLETA (Personales + Grupo Familiar | Laborales | Económicos + Período | Bancarios + Sidecreer)
+      const grupoFamiliar = _obtenerGrupoFamiliarDeAsociado(asoc);
+      const famHtml = grupoFamiliar.length > 0
+        ? ('<div class="fv-family-grid">' + grupoFamiliar.map((fam) => {
+            const nomF = sanitizeHTML(fam.nombre || fam.apellido_nombres || 'Familiar');
+            const parF = sanitizeHTML(fam.parentesco || 'Familiar');
+            const dniF = sanitizeHTML(String(fam.dni || '—'));
+            const nacConEdad = sanitizeHTML(formatearFechaConEdadAR(fam.fecha_nacimiento));
+            const emailF = sanitizeHTML(_limpiarTextoFicha(fam.email, '—'));
+            const telF = sanitizeHTML(_limpiarTextoFicha(fam.telefono || fam.celular, '—'));
+            return '<div class="fv-family-card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
+                '<strong style="font-size:0.8rem;color:#0f172a;">' + nomF + '</strong>' +
+                '<span style="font-size:0.68rem;font-weight:700;padding:1px 7px;border-radius:999px;background:#e0f2fe;color:#0369a1;">' + parF + '</span>' +
+              '</div>' +
+              '<div style="font-size:0.74rem;color:#334155;">DNI: <strong class="tabular-nums">' + dniF + '</strong></div>' +
+              '<div style="font-size:0.74rem;color:#334155;">F. Nacimiento: <strong class="tabular-nums">' + nacConEdad + '</strong></div>' +
+              '<div style="font-size:0.72rem;color:#64748b;">📧 ' + emailF + ' · 📞 <span class="tabular-nums">' + telF + '</span></div>' +
+            '</div>';
+          }).join('') + '</div>')
+        : '<div style="padding:0.65rem;border-radius:9px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:0.76rem;color:#64748b;">Sin integrantes cargados en Grupo Familiar.</div>';
+
+      const bloquePersonales =
+        '<div class="fv-info-block">' +
+          '<div class="fv-info-block-head">' +
+            '<h4 class="fv-info-block-title">👤 Datos Personales y Grupo Familiar</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">✏️ Editar</button>' +
+          '</div>' +
+          '<div class="fv-info-grid">' +
+            _renderInfoItem('DNI', sanitizeHTML(dniClean), true) +
+            _renderInfoItem('CUIL', sanitizeHTML(cuilLimpio || '—'), true) +
+            _renderInfoItem('Fecha de Nacimiento / Edad', sanitizeHTML(formatearFechaConEdadAR(asoc.fecha_nacimiento)), true) +
+            _renderInfoItem('Sexo / Estado Civil', sanitizeHTML([_limpiarTextoFicha(asoc.sexo, ''), _limpiarTextoFicha(asoc.estado_civil, '')].filter(Boolean).join(' · ') || '—')) +
+            _renderInfoItem('Celular / Teléfono', sanitizeHTML(_limpiarTextoFicha(asoc.celular || asoc.telefono, '—')), true) +
+            _renderInfoItem('Email', sanitizeHTML(_limpiarTextoFicha(asoc.email, '—'))) +
+            _renderInfoItem('Domicilio', sanitizeHTML(domLimpio + (asoc.localidad ? (' · ' + asoc.localidad) : ''))) +
+            _renderInfoItem('DNI Ejemplar / Emisión / Vigencia', sanitizeHTML([
+              asoc.dni_ejemplar ? ('Ej. ' + asoc.dni_ejemplar) : '',
+              asoc.dni_fecha_emision ? ('Em. ' + formatearFechaAR(asoc.dni_fecha_emision)) : '',
+              asoc.dni_vigencia_hasta ? ('Vig. ' + formatearFechaAR(asoc.dni_vigencia_hasta)) : ''
+            ].filter(Boolean).join(' · ') || '—'), true) +
+          '</div>' +
+          '<div style="margin-top:0.5rem;padding-top:0.65rem;border-top:1px dashed #e2e8f0;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">' +
+              '<span style="font-size:0.77rem;font-weight:800;color:#0f2744;">👨‍👩‍👧‍👦 Grupo Familiar (' + grupoFamiliar.length + ')</span>' +
+              '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">➕ Gestionar familiares</button>' +
+            '</div>' +
+            famHtml +
+          '</div>' +
+        '</div>';
+
+      const bloqueLaborales =
+        '<div class="fv-info-block">' +
+          '<div class="fv-info-block-head">' +
+            '<h4 class="fv-info-block-title">💼 Datos Laborales</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'laborales\')">✏️ Editar</button>' +
+          '</div>' +
+          '<div class="fv-info-grid">' +
+            _renderInfoItem('Organismo Empleador', sanitizeHTML(orgLimpia)) +
+            _renderInfoItem('Condición', sanitizeHTML(_limpiarTextoFicha(asoc.condicion, '—'))) +
+            _renderInfoItem('N° Legajo', sanitizeHTML(_limpiarTextoFicha(asoc.legajo, '—')), true) +
+            _renderInfoItem('Cargo', sanitizeHTML(_limpiarTextoFicha(asoc.cargo, '—'))) +
+            _renderInfoItem('Dependencia / Lugar', sanitizeHTML(_limpiarTextoFicha(asoc.dependencia || asoc.dependencia_laboral, '—'))) +
+            _renderInfoItem('Fecha de Ingreso', sanitizeHTML(formatearFechaAR(asoc.fecha_ingreso_laboral)), true) +
+            _renderInfoItem('Antigüedad', sanitizeHTML(_limpiarTextoFicha(asoc.antiguedad, '—'))) +
+            _renderInfoItem('Situación de Revista', sanitizeHTML(_limpiarTextoFicha(asoc.situacion_revista, '—'))) +
+          '</div>' +
+        '</div>';
+
+      const bloqueEconomicos =
+        '<div class="fv-info-block">' +
+          '<div class="fv-info-block-head">' +
+            '<h4 class="fv-info-block-title">💰 Datos Económicos y Crediticios</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'economicos\')">✏️ Editar</button>' +
+          '</div>' +
+          '<div style="padding:0.5rem 0.75rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.78rem;font-weight:700;">' +
+            '📅 Período del recibo analizado: <span>' + sanitizeHTML(reciboPeriodo || 'Sin recibo analizado aún') + '</span>' +
+          '</div>' +
+          '<div class="fv-info-grid">' +
+            _renderInfoItem('Último Disponible', sanitizeHTML(_formatPesosAR(asoc.ultimo_disponible)), true) +
+            _renderInfoItem('Cuota Segura Estimada', sanitizeHTML(_formatPesosAR(asoc.ultima_cuota_segura)), true) +
+            _renderInfoItem('Último Sueldo Líquido', sanitizeHTML(_formatPesosAR(asoc.ultimo_sueldo_liquido)), true) +
+            _renderInfoItem('Último Sueldo Bruto', sanitizeHTML(_formatPesosAR(asoc.ultimo_sueldo_bruto)), true) +
+            _renderInfoItem('CajaJper', sanitizeHTML(_etiquetaEstadoHumano(asoc.cajajper_estado))) +
+            _renderInfoItem('Boletín Oficial ER', sanitizeHTML(_etiquetaEstadoHumano(asoc.boletin_estado))) +
+          '</div>' +
+        '</div>';
+
+      const tieneSidecreer = Boolean(asoc.tarjeta_sidecreer_numero || asoc.tarjeta_sidecreer_vencimiento || asoc.tarjeta_sidecreer_cvv || asoc.tarjeta_sidecreer_titular);
+      const bloqueBancarios =
+        '<div class="fv-info-block">' +
+          '<div class="fv-info-block-head">' +
+            '<h4 class="fv-info-block-title">🏦 Datos Bancarios y Tarjeta Sidecreer</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">✏️ Editar</button>' +
+          '</div>' +
+          '<div class="fv-info-grid">' +
+            _renderInfoItem('Banco', sanitizeHTML(_limpiarTextoFicha(asoc.banco, '—'))) +
+            _renderInfoItem('Tipo de Cuenta', sanitizeHTML(_limpiarTextoFicha(asoc.tipo_cuenta, '—'))) +
+            _renderInfoItem('N° de Cuenta', sanitizeHTML(_limpiarTextoFicha(asoc.nro_cuenta, '—')), true) +
+            _renderInfoItem('CBU', sanitizeHTML(_limpiarTextoFicha(asoc.cbu, '—')), true) +
+            _renderInfoItem('Alias CBU', sanitizeHTML(_limpiarTextoFicha(asoc.alias, '—'))) +
+          '</div>' +
+          '<div class="fv-sidecreer-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">' +
+              '<span style="font-size:0.78rem;font-weight:800;color:#9a3412;">💳 Datos de Tarjeta Sidecreer</span>' +
+              '<button type="button" style="border:none;background:transparent;color:#9a3412;font-size:0.73rem;font-weight:700;cursor:pointer;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">' + (tieneSidecreer ? '✏️ Editar tarjeta' : '➕ Cargar Sidecreer') + '</button>' +
+            '</div>' +
+            '<div class="fv-info-grid">' +
+              _renderInfoItem('Nro de Tarjeta', sanitizeHTML(_limpiarTextoFicha(asoc.tarjeta_sidecreer_numero, '—')), true) +
+              _renderInfoItem('Fecha de Vencimiento', sanitizeHTML(_limpiarTextoFicha(asoc.tarjeta_sidecreer_vencimiento, '—')), true) +
+              _renderInfoItem('Código de Seguridad', sanitizeHTML(_limpiarTextoFicha(asoc.tarjeta_sidecreer_cvv, '—')), true) +
+              _renderInfoItem('Titular', sanitizeHTML(_limpiarTextoFicha(asoc.tarjeta_sidecreer_titular, '—'))) +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      const panelCompletaHtml =
+        `<div data-fv-inner-panel="completa" style="display:${tabAct === 'completa' ? 'block' : 'none'};">` +
+          '<div class="fv-blocks-grid">' + bloquePersonales + bloqueLaborales + bloqueEconomicos + bloqueBancarios + '</div>' +
+        '</div>';
+
+      // PANEL 2: AYUDAS ECONÓMICAS (Gestiones con Ver Ficha Completa idéntica a Gestiones / Red Comercial)
+      const solsHtml = sols.length > 0
+        ? sols.map(s => {
+            const solId = String(s.id || s.id_definitivo || s.id_provisorio || '').trim();
+            const safeId = solId.replace(/'/g, "\\'");
+            const expDisplay = s.id_definitivo || s.id_provisorio || String(s.id || '').slice(0, 8);
+            const expKeys = [s.id_definitivo, s.id_provisorio, s.id].filter(Boolean).map(v => String(v).trim().toUpperCase());
+            const firmaVin = firmasDni.find(fm => fm.expediente_id && expKeys.includes(String(fm.expediente_id).trim().toUpperCase()));
+            return '<tr style="border-bottom:1px solid #f1f5f9;">' +
+              '<td style="padding:0.6rem 0.75rem;font-weight:800;color:#0f172a;" class="tabular-nums">' + sanitizeHTML(expDisplay) + '</td>' +
+              '<td style="padding:0.6rem 0.75rem;color:#334155;">' + sanitizeHTML(sCapitalize(s.linea_ayuda || '—')) + '</td>' +
+              '<td style="padding:0.6rem 0.75rem;font-weight:700;color:#0f172a;" class="tabular-nums">' + sanitizeHTML(_formatPesosAR(s.monto_solicitado || 0)) + ' <span style="font-weight:500;color:#64748b;">(' + sanitizeHTML(String(s.cuotas_pactadas || 0)) + ' ctas)</span></td>' +
+              '<td style="padding:0.6rem 0.75rem;">' + _badgeEstadoFichaHtml(s.estado || 'INGRESADO', true) + '</td>' +
+              '<td style="padding:0.6rem 0.75rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(formatearFechaAR(s.created_at)) + '</td>' +
+              '<td style="padding:0.6rem 0.75rem;">' + (firmaVin ? _badgeEstadoFichaHtml(firmaVin.estado || 'PENDIENTE', true) : '<span style="font-size:11px;color:#94a3b8;">Sin firma</span>') + '</td>' +
+              '<td style="padding:0.6rem 0.75rem;text-align:right;">' +
+                (safeId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + safeId + '\');}" style="padding:5px 10px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.73rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha Completa</button>' : '—') +
+              '</td>' +
+            '</tr>';
+          }).join('')
+        : '<tr><td colspan="7" style="padding:1.25rem;color:#64748b;text-align:center;font-size:0.8rem;">No hay ayudas económicas registradas para este asociado.</td></tr>';
+
+      const panelAyudasHtml =
+        `<div data-fv-inner-panel="ayudas" style="display:${tabAct === 'ayudas' ? 'block' : 'none'};">` +
+          '<div class="fv-info-block">' +
+            '<div class="fv-info-block-head">' +
+              '<h4 class="fv-info-block-title">💼 Historial de Ayudas Económicas (' + sols.length + ')</h4>' +
+              '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">➕ Solicitud Nueva</button>' +
+            '</div>' +
+            '<div style="overflow-x:auto;">' +
+              '<table style="width:100%;border-collapse:collapse;font-size:0.79rem;text-align:left;">' +
+                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;"><tr><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Línea</th><th style="padding:0.55rem 0.75rem;">Monto / Cuotas</th><th style="padding:0.55rem 0.75rem;">Estado</th><th style="padding:0.55rem 0.75rem;">Fecha</th><th style="padding:0.55rem 0.75rem;">Validación</th><th style="padding:0.55rem 0.75rem;text-align:right;">Detalle</th></tr></thead>' +
+                '<tbody>' + solsHtml + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      // PANEL 3: DOCUMENTACIÓN & AUDITORÍA IA
       const _pilarAccent = (estRaw) => {
         const st = String(estRaw || '').toUpperCase();
         if (st.includes('APTO') || st.includes('APROB') || st.includes('VIGENTE')) return '#059669';
@@ -498,11 +928,10 @@
         if (st.includes('RECHAZ') || st.includes('VENCID') || st.includes('BAJA')) return '#dc2626';
         return '#cbd5e1';
       };
-
       const pilaresHtml = PILARES_CONFIG.map(p => {
         const ev = vig[p.key];
         const accent = _pilarAccent(ev ? ev.estado_resultado : 'NO_EVALUADO');
-        return '<div style="padding:0.75rem 0.9rem;border-radius:11px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.03);">' +
+        return '<div style="padding:0.75rem 0.9rem;border-radius:11px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
             '<span style="font-size:0.75rem;font-weight:800;color:#0f172a;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
             _badgeEstadoFichaHtml(ev ? ev.estado_resultado : 'NO_EVALUADO', true) +
@@ -511,16 +940,35 @@
         '</div>';
       }).join('');
 
+      const docsRowsHtml = docsLegajo.length > 0
+        ? docsLegajo.map((docItem) => {
+            const docUrl = _safeUrl(docItem.drive_url || docItem.url);
+            const expVinc = _limpiarTextoFicha(docItem.expediente_id, 'Sin asignar (General)');
+            const fechaDocTxt = formatearFechaAR(docItem.created_at);
+            return '<tr style="border-bottom:1px solid #f1f5f9;">' +
+              '<td style="padding:0.55rem 0.75rem;font-weight:700;color:#0f172a;">' + sanitizeHTML(docItem.tipo_documento || 'DOCUMENTO') + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;font-family:monospace;font-size:0.74rem;color:#1e40af;word-break:break-all;">' + sanitizeHTML(docItem.nombre_archivo || 'ARCHIVO.PDF') + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;color:#475569;">' + sanitizeHTML(docItem.origen || 'Carga Ficha') + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;color:#334155;" class="tabular-nums">' + sanitizeHTML(expVinc) + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(fechaDocTxt) + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(docItem.estado || 'VERIFICADO', true) + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;text-align:right;">' +
+                (docUrl ? ('<a href="' + docUrl + '" target="_blank" rel="noopener noreferrer" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;text-decoration:none;">🔗 Abrir ↗</a>') : '<span style="font-size:11px;color:#64748b;">En legajo</span>') +
+              '</td>' +
+            '</tr>';
+          }).join('')
+        : '<tr><td colspan="7" style="padding:1.15rem;color:#64748b;text-align:center;font-size:0.79rem;">Todavía no hay documentación histórica registrada. Hacé clic en «📤 Nueva Documentación» para agregar archivos.</td></tr>';
+
       const mostrarJsonTecnico = _esAdminActual();
       const timelineHtml = hist.length > 0
         ? hist.map(ev => {
             const alertas = Array.isArray(ev.alertas_json) ? ev.alertas_json : [];
-            const fechaTxt = ev.created_at ? new Date(ev.created_at).toLocaleString('es-AR') : '—';
+            const fechaTxt = formatearFechaHoraAR(ev.created_at);
             const badgeVig = ev.es_vigente
               ? '<span style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:700;background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">Vigente</span>'
               : '<span style="padding:1px 7px;border-radius:9999px;font-size:10px;font-weight:600;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">Histórico</span>';
             const jsonBlock = mostrarJsonTecnico
-              ? ('<details style="margin-top:6px;"><summary style="font-size:11px;color:#135596;font-weight:600;cursor:pointer;">Ver detalle técnico</summary><pre style="margin-top:4px;padding:0.5rem;border-radius:8px;background:#0f172a;color:#e2e8f0;font-size:10px;max-height:180px;overflow:auto;">' + sanitizeHTML(JSON.stringify(ev.datos_extraidos_json || {}, null, 2)) + '</pre></details>')
+              ? ('<details style="margin-top:6px;"><summary style="font-size:11px;color:#135596;font-weight:600;cursor:pointer;">Ver detalle técnico (Admin)</summary><pre style="margin-top:4px;padding:0.5rem;border-radius:8px;background:#0f172a;color:#e2e8f0;font-size:10px;max-height:180px;overflow:auto;">' + sanitizeHTML(JSON.stringify(ev.datos_extraidos_json || {}, null, 2)) + '</pre></details>')
               : '';
             const evExpId = String(ev.expediente_id || ev.solicitud_id || ev.id_expediente || '').trim();
             const evSafeExpId = evExpId.replace(/'/g, "\\'");
@@ -532,7 +980,7 @@
                   badgeVig +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
-                  '<span style="font-size:11px;color:#64748b;">' + sanitizeHTML(fechaTxt) + (ev.analista_nombre ? (' · ' + sanitizeHTML(ev.analista_nombre)) : '') + '</span>' +
+                  '<span class="tabular-nums" style="font-size:11px;color:#64748b;">' + sanitizeHTML(fechaTxt) + (ev.analista_nombre ? (' · ' + sanitizeHTML(ev.analista_nombre)) : '') + '</span>' +
                   (evSafeExpId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + evSafeExpId + '\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha</button>' : '') +
                 '</div>' +
               '</div>' +
@@ -541,30 +989,33 @@
               jsonBlock +
             '</div>';
           }).join('')
-        : '<div style="padding:0.9rem;border-radius:10px;background:#f8fafc;border:1px dashed #e2e8f0;color:#64748b;font-size:0.77rem;text-align:center;">Aún no hay validaciones registradas en el historial.</div>';
+        : '<div style="padding:0.9rem;border-radius:10px;background:#f8fafc;border:1px dashed #e2e8f0;color:#64748b;font-size:0.77rem;text-align:center;">Aún no hay validaciones de Auditoría IA registradas en el historial.</div>';
 
-      const solsHtml = sols.length > 0
-        ? sols.map(s => {
-            const solId = String(s.id_definitivo || s.id_provisorio || s.id || '').trim();
-            const safeId = solId.replace(/'/g, "\\'");
-            return '<tr style="border-bottom:1px solid #f1f5f9;">' +
-              '<td style="padding:0.55rem 0.75rem;font-weight:700;color:#0f172a;">' + sanitizeHTML(s.id_definitivo || s.id_provisorio || String(s.id || '').slice(0, 8)) + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;color:#334155;">' + sanitizeHTML(sCapitalize(s.linea_ayuda || '—')) + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;font-weight:700;color:#0f172a;">$' + Number(s.monto_solicitado || 0).toLocaleString('es-AR') + ' <span style="font-weight:500;color:#64748b;">(' + sanitizeHTML(String(s.cuotas_pactadas || 0)) + ' cuotas)</span></td>' +
-              '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(s.estado || 'INGRESADO', true) + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;text-align:right;">' +
-                (safeId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + safeId + '\');}" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha</button>' : '—') +
-              '</td>' +
-            '</tr>';
-          }).join('')
-        : '<tr><td colspan="5" style="padding:1rem;color:#64748b;text-align:center;font-size:0.78rem;">No hay solicitudes registradas para este asociado.</td></tr>';
+      const panelDocumentacionHtml =
+        `<div data-fv-inner-panel="documentacion" style="display:${tabAct === 'documentacion' ? 'block' : 'none'};">` +
+          '<div class="fv-info-block" style="margin-bottom:1rem;">' +
+            '<div class="fv-info-block-head">' +
+              '<h4 class="fv-info-block-title">📁 Historial Completo de Documentación Cargada (' + docsLegajo.length + ')</h4>' +
+              '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">📤 Nueva Documentación</button>' +
+            '</div>' +
+            '<div style="overflow-x:auto;max-height:360px;overflow-y:auto;">' +
+              '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
+                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;position:sticky;top:0;"><tr><th style="padding:0.55rem 0.75rem;">Tipo</th><th style="padding:0.55rem 0.75rem;">Nombre Archivo (Drive)</th><th style="padding:0.55rem 0.75rem;">Origen</th><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Fecha</th><th style="padding:0.55rem 0.75rem;">Estado</th><th style="padding:0.55rem 0.75rem;text-align:right;">Archivo</th></tr></thead>' +
+                '<tbody>' + docsRowsHtml + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+          '<div class="fv-info-block" style="margin-bottom:1rem;">' +
+            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">📌 Resumen de Validaciones por Pilar (Auditoría IA)</h4></div>' +
+            '<div class="padron-pilares-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:0.6rem;">' + pilaresHtml + '</div>' +
+          '</div>' +
+          '<details class="ui-accordion" open>' +
+            '<summary>🕒 Bitácora Histórica de Auditoría IA (' + hist.length + ')</summary>' +
+            '<div class="ui-accordion-body"><div style="max-height:340px;overflow-y:auto;padding-right:4px;">' + timelineHtml + '</div></div>' +
+          '</details>' +
+        '</div>';
 
-      const safeDriveUrl = _safeUrl(asoc.drive_folder_url);
-      const cuilLimpio = _limpiarTextoFicha(asoc.cuil, '');
-      const orgLimpia = _limpiarTextoFicha(asoc.organismo, 'Sin especificar');
-      const domLimpio = _limpiarTextoFicha(asoc.domicilio || asoc.servicio_domicilio, 'No registrado');
-      const nombreEsc = String(asoc.apellido_nombres || '').replace(/'/g, '');
-
+      // PANEL 4: VALIDACIONES DE IDENTIDAD (eKYC & Firmas AMMER + Vincular a Expediente)
       const firmasDniHtml = firmasDni.length > 0
         ? firmasDni.map(fm => {
             const fid = String(fm.id || '').trim().replace(/'/g, "\\'");
@@ -574,86 +1025,503 @@
             const scBadge = (scF && scF.confianza_pct != null)
               ? `<span style="padding:2px 7px;border-radius:999px;font-size:0.7rem;font-weight:700;background:${scF.confianza_pct >= 85 ? '#dcfce7' : (scF.confianza_pct >= 65 ? '#fef3c7' : '#fee2e2')};color:${scF.confianza_pct >= 85 ? '#166534' : (scF.confianza_pct >= 65 ? '#92400e' : '#b91c1c')};">🛡️ ${scF.confianza_pct}/100</span>`
               : '';
-            const fechaF = fm.firmado_en || fm.created_at ? new Date(fm.firmado_en || fm.created_at).toLocaleDateString('es-AR') : '—';
+            const fechaF = formatearFechaHoraAR(fm.firmado_en || fm.created_at);
+            const nomDocEsc = String(fm.plantilla_nombre || 'Validación eKYC').replace(/'/g, '');
+            const expCur = String(fm.expediente_id || '').trim();
             return '<tr style="border-bottom:1px solid #f1f5f9;">' +
-              '<td style="padding:0.55rem 0.75rem;font-weight:700;color:#0f172a;">' + sanitizeHTML(fm.plantilla_nombre || 'Documento AMMER') + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;color:#334155;">' + sanitizeHTML(fm.expediente_id || '—') + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;font-weight:700;color:#0f172a;">' + sanitizeHTML(fm.plantilla_nombre || 'Documento / Validación AMMER') + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;color:#334155;" class="tabular-nums">' + (expCur ? sanitizeHTML(expCur) : '<span style="font-size:11px;color:#94a3b8;">Sin vincular</span>') + '</td>' +
               '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(estF, true) + ' ' + scBadge + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;color:#64748b;">' + sanitizeHTML(fechaF) + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;text-align:right;">' +
-                (fid ? `<button type="button" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('firmas');}if(typeof window.abrirFichaSolicitudFirma==='function'){window.abrirFichaSolicitudFirma('${fid}');}})()" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">🔍 Abrir Review</button>` : '—') +
+              '<td style="padding:0.55rem 0.75rem;color:#64748b;" class="tabular-nums">' + sanitizeHTML(fechaF) + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;text-align:right;white-space:nowrap;">' +
+                (fid ? `<button type="button" onclick="abrirModalVincularValidacionExpediente('${fid}','${sanitizeHTML(nomDocEsc)}','${sanitizeHTML(expCur)}')" style="padding:4px 9px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:4px;">🔗 Vincular</button>` : '') +
+                (fid ? `<button type="button" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('firmas');}if(typeof window.abrirFichaSolicitudFirma==='function'){window.abrirFichaSolicitudFirma('${fid}');}})()" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha Validación</button>` : '—') +
               '</td>' +
             '</tr>';
           }).join('')
-        : '<tr><td colspan="5" style="padding:1rem;color:#64748b;text-align:center;font-size:0.78rem;">No hay gestiones de Firmas AMMER vinculadas a este DNI.</td></tr>';
+        : '<tr><td colspan="5" style="padding:1.15rem;color:#64748b;text-align:center;font-size:0.79rem;">No hay validaciones de identidad / Firmas AMMER para este DNI.</td></tr>';
 
-      detEl.innerHTML =
-        '<div style="padding:1.15rem 1.25rem;border-radius:14px;border:1px solid #bfdbfe;background:linear-gradient(135deg,#ffffff 0%,#eff6ff 100%);margin-bottom:1rem;box-shadow:0 2px 8px rgba(15,39,68,0.05);">' +
-          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:0.85rem;">' +
-            '<div style="flex:1 1 280px;">' +
-              '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
-                '<h4 style="margin:0;font-size:1.1rem;font-weight:800;color:#0f172a;">' + sanitizeHTML(asoc.apellido_nombres || ('Asociado DNI ' + dniClean)) + '</h4>' +
-                _badgeEstadoFichaHtml(asoc.perfil_validacion_estado || 'PENDIENTE') +
-                '<span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:#e0e7ff;color:#1e3a8a;">Legajo Único 360°</span>' +
-              '</div>' +
-              '<div style="font-size:0.79rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;">' +
-                '<span>DNI: <strong>' + sanitizeHTML(dniClean) + '</strong></span>' +
-                (cuilLimpio ? ('<span>CUIL: <strong>' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
-                (asoc.dni_ejemplar ? ('<span>Ejemplar: <strong>' + sanitizeHTML(asoc.dni_ejemplar) + '</strong></span>') : '') +
-                (asoc.dni_fecha_emision ? ('<span>F. Emisión: <strong>' + sanitizeHTML(asoc.dni_fecha_emision) + '</strong></span>') : '') +
-                (asoc.dni_vigencia_hasta ? ('<span>Vencimiento: <strong>' + sanitizeHTML(asoc.dni_vigencia_hasta) + '</strong></span>') : '') +
-                '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
-              '</div>' +
-              '<div style="font-size:0.77rem;color:#475569;margin-top:4px;">Domicilio: ' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</div>' +
+      const panelValidacionesHtml =
+        `<div data-fv-inner-panel="validaciones" style="display:${tabAct === 'validaciones' ? 'block' : 'none'};">` +
+          '<div class="fv-info-block">' +
+            '<div class="fv-info-block-head">' +
+              '<h4 class="fv-info-block-title">🛡️ Validaciones de Identidad y Firmas AMMER (' + firmasDni.length + ')</h4>' +
+              '<button type="button" class="audit20-btn audit20-btn--navy" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">✍️ Nueva Validación / Firma</button>' +
             '</div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">' +
-              '<button type="button" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--navy">🔎 Auditar en IA</button>' +
-              (safeDriveUrl ? ('<a href="' + safeDriveUrl + '" target="_blank" rel="noopener noreferrer" class="audit20-btn audit20-btn--secondary">📁 Carpeta Drive ↗</a>') : '') +
-              '<button type="button" data-ficha-action="eliminar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--secondary" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar ficha del padrón">🗑️ Eliminar</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:0.95rem 1rem;margin-bottom:0.95rem;">' +
-          '<h5 style="margin:0 0 0.65rem 0;font-size:0.83rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:6px;">📌 Estado Documental por Pilar</h5>' +
-          '<div class="padron-pilares-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:0.6rem;">' + pilaresHtml + '</div>' +
-        '</div>' +
-        '<details class="ui-accordion" ' + (firmasDni.length > 0 ? 'open' : '') + ' style="margin-bottom:0.95rem;">' +
-          '<summary>✍️ Firmas AMMER & Verificaciones eKYC (' + firmasDni.length + ')</summary>' +
-          '<div class="ui-accordion-body" style="padding:0;">' +
-            '<div style="overflow-x:auto;max-height:300px;overflow-y:auto;">' +
+            '<div style="overflow-x:auto;max-height:360px;overflow-y:auto;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
-                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;position:sticky;top:0;"><tr><th style="padding:0.55rem 0.75rem;">Documento</th><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Estado / Score</th><th style="padding:0.55rem 0.75rem;">Fecha</th><th style="padding:0.55rem 0.75rem;text-align:right;">Revisión</th></tr></thead>' +
+                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;position:sticky;top:0;"><tr><th style="padding:0.55rem 0.75rem;">Documento / Modalidad</th><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Estado / Score</th><th style="padding:0.55rem 0.75rem;">Fecha y Hora (AR)</th><th style="padding:0.55rem 0.75rem;text-align:right;">Acciones</th></tr></thead>' +
                 '<tbody>' + firmasDniHtml + '</tbody>' +
               '</table>' +
             '</div>' +
           '</div>' +
-        '</details>' +
-        '<details class="ui-accordion" ' + (sols.length > 0 ? 'open' : '') + ' style="margin-bottom:0.95rem;">' +
-          '<summary>📄 Solicitudes Registradas (' + sols.length + ')</summary>' +
-          '<div class="ui-accordion-body" style="padding:0;">' +
-            '<div style="overflow-x:auto;max-height:280px;overflow-y:auto;">' +
-              '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
-                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;position:sticky;top:0;"><tr><th style="padding:0.55rem 0.75rem;">Expediente</th><th style="padding:0.55rem 0.75rem;">Línea</th><th style="padding:0.55rem 0.75rem;">Monto / Cuotas</th><th style="padding:0.55rem 0.75rem;">Estado</th><th style="padding:0.55rem 0.75rem;text-align:right;">Acción</th></tr></thead>' +
-                '<tbody>' + solsHtml + '</tbody>' +
-              '</table>' +
+        '</div>';
+
+      // PANEL 5: TIMELINE 360°
+      const panelTimelineHtml =
+        `<div data-fv-inner-panel="timeline" style="display:${tabAct === 'timeline' ? 'block' : 'none'};">` +
+          '<div class="fv-info-block">' +
+            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">🌐 Timeline Unificado 360° (Hora Argentina)</h4></div>' +
+            '<div id="padronTimeline360Body">' +
+              _renderizarTimeline360PadronHtml(rawTimeline360, sols, hist, firmasDni, 'todos') +
             '</div>' +
           '</div>' +
-        '</details>' +
-        '<details class="ui-accordion" style="margin-bottom:0.95rem;">' +
-          '<summary>🕒 Historial de Validaciones (' + hist.length + ')</summary>' +
-          '<div class="ui-accordion-body">' +
-            '<div style="max-height:320px;overflow-y:auto;padding-right:4px;">' + timelineHtml + '</div>' +
-          '</div>' +
-        '</details>' +
-        '<details class="ui-accordion" open>' +
-          '<summary>🌐 Timeline Unificado 360° (Expediente · Firmas · eKYC · WhatsApp)</summary>' +
-          '<div class="ui-accordion-body" id="padronTimeline360Body">' +
-            _renderizarTimeline360PadronHtml(rawTimeline360, sols, hist, firmasDni, 'todos') +
-          '</div>' +
-        '</details>';
+        '</div>';
+
       global._padronTimeline360Cache = { rawTimeline360, sols, hist, firmasDni };
+      detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelDocumentacionHtml + panelValidacionesHtml + panelTimelineHtml;
     } catch (err) {
       detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
+    }
+  }
+
+  // =========================================================================
+  // MODALES FASE 3: EDICIÓN INTEGRAL, GRUPO FAMILIAR, SIDECREER, DOCS Y VÍNCULO
+  // =========================================================================
+  function cambiarTabModalEditarAsociado(tabKey) {
+    const t = String(tabKey || 'personales').trim();
+    document.querySelectorAll('#modalEditarAsociadoUnificado [data-edit-tab]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-edit-tab') === t);
+    });
+    document.querySelectorAll('#modalEditarAsociadoUnificado [data-edit-panel]').forEach((p) => {
+      p.style.display = p.getAttribute('data-edit-panel') === t ? 'block' : 'none';
+    });
+  }
+
+  function actualizarEdadEditAsoc() {
+    const inp = document.getElementById('editAsocFechaNac');
+    const badge = document.getElementById('editAsocEdadBadge');
+    if (!badge) return;
+    const val = inp ? String(inp.value || '').trim() : '';
+    badge.textContent = val ? formatearFechaConEdadAR(val) : '—';
+  }
+
+  function actualizarEdadFamiliarRow(inp) {
+    const row = inp && inp.closest ? inp.closest('.fv-familiar-row') : null;
+    if (!row) return;
+    const badge = row.querySelector('.fv-fam-edad-badge');
+    if (!badge) return;
+    const val = String((inp && inp.value) || '').trim();
+    badge.textContent = val ? formatearFechaConEdadAR(val) : 'Sin fecha';
+  }
+
+  function quitarFamiliarEditAsoc(btn) {
+    const row = btn && btn.closest ? btn.closest('.fv-familiar-row') : null;
+    if (row && row.parentNode) row.parentNode.removeChild(row);
+    const list = document.getElementById('editAsocGrupoFamiliarList');
+    if (list && list.querySelectorAll('.fv-familiar-row').length === 0) {
+      list.innerHTML = '<div class="fv-fam-empty" style="font-size:0.76rem;color:#64748b;padding:0.5rem 0;">Sin familiares agregados.</div>';
+    }
+  }
+
+  function agregarFamiliarEditAsoc(famObj = {}) {
+    const list = document.getElementById('editAsocGrupoFamiliarList');
+    if (!list) return;
+    const emptyEl = list.querySelector('.fv-fam-empty');
+    if (emptyEl) emptyEl.remove();
+
+    const fIso = _toInputDateIsoAR(famObj.fecha_nacimiento || famObj.nacimiento || '');
+    const edadTxt = fIso ? formatearFechaConEdadAR(fIso) : 'Sin fecha';
+    const parVal = String(famObj.parentesco || 'Pareja');
+    const wrap = document.createElement('div');
+    wrap.className = 'fv-familiar-row';
+    wrap.style.cssText = 'border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem 0.75rem;background:#f8fafc;';
+    wrap.innerHTML =
+      '<div class="form-grid-12" style="align-items:end;">' +
+        '<div class="ds-field col-12 col-sm-3">' +
+          '<label class="ds-label"><span>Parentesco</span></label>' +
+          '<select class="ds-input fam-parentesco">' +
+            `<option value="Pareja"${parVal === 'Pareja' ? ' selected' : ''}>Pareja / Cónyuge</option>` +
+            `<option value="Hijo/a"${parVal === 'Hijo/a' ? ' selected' : ''}>Hijo/a</option>` +
+            `<option value="Padre/Madre"${parVal === 'Padre/Madre' ? ' selected' : ''}>Padre / Madre</option>` +
+            `<option value="Otro"${!['Pareja', 'Hijo/a', 'Padre/Madre'].includes(parVal) ? ' selected' : ''}>Otro</option>` +
+          '</select>' +
+        '</div>' +
+        '<div class="ds-field col-12 col-sm-5">' +
+          '<label class="ds-label"><span>Apellido y Nombre *</span></label>' +
+          `<input type="text" class="ds-input fam-nombre" value="${sanitizeHTML(famObj.nombre || famObj.apellido_nombres || '')}" placeholder="Apellido y Nombre" />` +
+        '</div>' +
+        '<div class="ds-field col-12 col-sm-4">' +
+          '<label class="ds-label"><span>DNI</span></label>' +
+          `<input type="text" class="ds-input fam-dni tabular-nums" value="${sanitizeHTML(famObj.dni || '')}" placeholder="Sin puntos" />` +
+        '</div>' +
+        '<div class="ds-field col-12 col-sm-4">' +
+          '<label class="ds-label"><span>Fecha de Nacimiento</span></label>' +
+          `<input type="date" class="ds-input fam-nacimiento" value="${sanitizeHTML(fIso)}" oninput="actualizarEdadFamiliarRow(this)" onchange="actualizarEdadFamiliarRow(this)" />` +
+        '</div>' +
+        '<div class="ds-field col-12 col-sm-3">' +
+          '<label class="ds-label"><span>Edad Calculada</span></label>' +
+          `<div class="ds-calc-box ds-calc-box--slate tabular-nums fv-fam-edad-badge" style="font-size:0.75rem;">${sanitizeHTML(edadTxt)}</div>` +
+        '</div>' +
+        '<div class="ds-field col-12 col-sm-3">' +
+          '<label class="ds-label"><span>Email</span></label>' +
+          `<input type="email" class="ds-input fam-email" value="${sanitizeHTML(famObj.email || '')}" placeholder="correo@dom.com" />` +
+        '</div>' +
+        '<div class="ds-field col-12 col-sm-2">' +
+          '<label class="ds-label"><span>Teléfono</span></label>' +
+          `<div style="display:flex;gap:4px;"><input type="tel" class="ds-input fam-telefono tabular-nums" value="${sanitizeHTML(famObj.telefono || famObj.celular || '')}" placeholder="343..." /><button type="button" onclick="quitarFamiliarEditAsoc(this)" title="Quitar familiar" aria-label="Quitar familiar" style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:8px;padding:0 8px;cursor:pointer;">🗑️</button></div>` +
+        '</div>' +
+      '</div>';
+    list.appendChild(wrap);
+  }
+
+  function abrirModalEditarAsociadoUnificado(tabInicial = 'personales') {
+    const cache = global._fichaAsociadoActivoCache || {};
+    const asoc = cache.asociado || {};
+    const dniClean = String(asoc.dni || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    if (!dniClean) {
+      if (typeof showToast === 'function') showToast('Seleccioná primero un asociado.');
+      return;
+    }
+
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = (v !== null && v !== undefined) ? String(v) : '';
+    };
+
+    setVal('editAsocDniHidden', dniClean);
+    setVal('editAsocDniView', dniClean);
+    setVal('editAsocNombre', asoc.apellido_nombres || '');
+    setVal('editAsocCuil', asoc.cuil || '');
+    setVal('editAsocFechaNac', _toInputDateIsoAR(asoc.fecha_nacimiento));
+    actualizarEdadEditAsoc();
+    setVal('editAsocSexo', asoc.sexo || '');
+    setVal('editAsocEstadoCivil', asoc.estado_civil || '');
+    setVal('editAsocCelular', asoc.celular || asoc.telefono || '');
+    setVal('editAsocTelefono', asoc.telefono || '');
+    setVal('editAsocEmail', asoc.email || '');
+    setVal('editAsocDomicilio', asoc.domicilio || asoc.servicio_domicilio || '');
+    setVal('editAsocLocalidad', asoc.localidad || '');
+
+    const listFam = document.getElementById('editAsocGrupoFamiliarList');
+    if (listFam) {
+      listFam.innerHTML = '';
+      const fams = _obtenerGrupoFamiliarDeAsociado(asoc);
+      if (fams.length === 0) {
+        listFam.innerHTML = '<div class="fv-fam-empty" style="font-size:0.76rem;color:#64748b;padding:0.5rem 0;">Sin familiares agregados. Hacé clic en «➕ Agregar Familiar».</div>';
+      } else {
+        fams.forEach((f) => agregarFamiliarEditAsoc(f));
+      }
+    }
+
+    setVal('editAsocOrganismo', _limpiarTextoFicha(asoc.organismo, ''));
+    setVal('editAsocCondicion', asoc.condicion || '');
+    setVal('editAsocLegajo', asoc.legajo || '');
+    setVal('editAsocDependencia', asoc.dependencia || asoc.dependencia_laboral || '');
+    setVal('editAsocCargo', asoc.cargo || '');
+    setVal('editAsocFechaIngreso', _toInputDateIsoAR(asoc.fecha_ingreso_laboral));
+    setVal('editAsocAntiguedad', asoc.antiguedad || '');
+    setVal('editAsocRevista', asoc.situacion_revista || '');
+
+    setVal('editAsocDisponible', asoc.ultimo_disponible !== null && asoc.ultimo_disponible !== undefined ? asoc.ultimo_disponible : '');
+    setVal('editAsocCuotaSegura', asoc.ultima_cuota_segura !== null && asoc.ultima_cuota_segura !== undefined ? asoc.ultima_cuota_segura : '');
+    setVal('editAsocSueldoLiquido', asoc.ultimo_sueldo_liquido !== null && asoc.ultimo_sueldo_liquido !== undefined ? asoc.ultimo_sueldo_liquido : '');
+    setVal('editAsocSueldoBruto', asoc.ultimo_sueldo_bruto !== null && asoc.ultimo_sueldo_bruto !== undefined ? asoc.ultimo_sueldo_bruto : '');
+    setVal('editAsocReciboPeriodo', _limpiarTextoFicha(asoc.ultimo_recibo_periodo, ''));
+
+    setVal('editAsocBanco', asoc.banco || '');
+    setVal('editAsocTipoCuenta', asoc.tipo_cuenta || '');
+    setVal('editAsocNroCuenta', asoc.nro_cuenta || '');
+    setVal('editAsocCbu', asoc.cbu || '');
+    setVal('editAsocAlias', asoc.alias || '');
+    setVal('editAsocSidecreerNumero', asoc.tarjeta_sidecreer_numero || '');
+    setVal('editAsocSidecreerVencimiento', asoc.tarjeta_sidecreer_vencimiento || '');
+    setVal('editAsocSidecreerCvv', asoc.tarjeta_sidecreer_cvv || '');
+    setVal('editAsocSidecreerTitular', asoc.tarjeta_sidecreer_titular || '');
+
+    cambiarTabModalEditarAsociado(tabInicial || 'personales');
+    if (typeof abrirModal === 'function') abrirModal('modalEditarAsociadoUnificado');
+  }
+
+  async function guardarEdicionAsociadoUnificado(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const dniClean = String((document.getElementById('editAsocDniHidden') || {}).value || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    if (!dniClean) return;
+
+    const getVal = (id) => String((document.getElementById(id) || {}).value || '').trim();
+    const numOrNull = (id) => {
+      const s = getVal(id);
+      if (!s) return null;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const familiares = [];
+    document.querySelectorAll('#editAsocGrupoFamiliarList .fv-familiar-row').forEach((row) => {
+      const nom = String((row.querySelector('.fam-nombre') || {}).value || '').trim();
+      const dniF = String((row.querySelector('.fam-dni') || {}).value || '').replace(/\D/g, '').trim();
+      if (!nom && !dniF) return;
+      familiares.push({
+        parentesco: String((row.querySelector('.fam-parentesco') || {}).value || 'Familiar').trim(),
+        nombre: nom,
+        dni: dniF,
+        fecha_nacimiento: String((row.querySelector('.fam-nacimiento') || {}).value || '').trim(),
+        email: String((row.querySelector('.fam-email') || {}).value || '').trim(),
+        telefono: String((row.querySelector('.fam-telefono') || {}).value || '').trim(),
+      });
+    });
+
+    const payload = {
+      apellido_nombres: getVal('editAsocNombre'),
+      cuil: getVal('editAsocCuil'),
+      fecha_nacimiento: getVal('editAsocFechaNac'),
+      sexo: getVal('editAsocSexo'),
+      estado_civil: getVal('editAsocEstadoCivil'),
+      celular: getVal('editAsocCelular'),
+      telefono: getVal('editAsocTelefono') || getVal('editAsocCelular'),
+      email: getVal('editAsocEmail'),
+      domicilio: getVal('editAsocDomicilio'),
+      localidad: getVal('editAsocLocalidad'),
+      grupo_familiar: familiares,
+      organismo: getVal('editAsocOrganismo'),
+      condicion: getVal('editAsocCondicion'),
+      legajo: getVal('editAsocLegajo'),
+      dependencia: getVal('editAsocDependencia'),
+      dependencia_laboral: getVal('editAsocDependencia'),
+      cargo: getVal('editAsocCargo'),
+      fecha_ingreso_laboral: getVal('editAsocFechaIngreso'),
+      antiguedad: getVal('editAsocAntiguedad'),
+      situacion_revista: getVal('editAsocRevista'),
+      ultimo_disponible: numOrNull('editAsocDisponible'),
+      ultima_cuota_segura: numOrNull('editAsocCuotaSegura'),
+      ultimo_sueldo_liquido: numOrNull('editAsocSueldoLiquido'),
+      ultimo_sueldo_bruto: numOrNull('editAsocSueldoBruto'),
+      ultimo_recibo_periodo: getVal('editAsocReciboPeriodo'),
+      banco: getVal('editAsocBanco'),
+      tipo_cuenta: getVal('editAsocTipoCuenta'),
+      nro_cuenta: getVal('editAsocNroCuenta'),
+      cbu: getVal('editAsocCbu'),
+      alias: getVal('editAsocAlias'),
+      tarjeta_sidecreer_numero: getVal('editAsocSidecreerNumero'),
+      tarjeta_sidecreer_vencimiento: getVal('editAsocSidecreerVencimiento'),
+      tarjeta_sidecreer_cvv: getVal('editAsocSidecreerCvv'),
+      tarjeta_sidecreer_titular: getVal('editAsocSidecreerTitular'),
+    };
+
+    const btn = document.getElementById('btnGuardarEditarAsociado');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando...'; }
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }, 25000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || ('HTTP ' + resp.status));
+      }
+      if (typeof cerrarModal === 'function') cerrarModal('modalEditarAsociadoUnificado');
+      if (typeof showToast === 'function') showToast('✅ Datos del asociado actualizados correctamente.');
+      await cargarFichaDetalleAsociado(dniClean);
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('⚠️ No se pudieron guardar los datos: ' + (err.message || String(err)));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '💾 Guardar Cambios en Ficha'; }
+    }
+  }
+
+  function onChangeModoVinculoDocAsoc(modoVal) {
+    const wrap = document.getElementById('subirDocExpedienteWrap');
+    if (wrap) {
+      wrap.style.display = (String(modoVal || '') === 'existente') ? 'flex' : 'none';
+    }
+  }
+
+  function actualizarPreviewNombreDocAsociado() {
+    const dniClean = String((document.getElementById('subirDocAsocDniHidden') || {}).value || global._fichaPadronDniActivo || 'ASOCIADO').replace(/\D/g, '');
+    const tipoVal = String((document.getElementById('subirDocTipoSelect') || {}).value || 'DOCUMENTO').trim();
+    const fileInp = document.getElementById('subirDocArchivoInput');
+    const prevEl = document.getElementById('subirDocNombreDrivePreview');
+    if (!prevEl) return;
+    const file = fileInp && fileInp.files && fileInp.files[0];
+    if (!file) {
+      prevEl.style.display = 'none';
+      return;
+    }
+    const tipoSlug = tipoVal.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'DOCUMENTO';
+    const ext = (String(file.name || '').split('.').pop() || 'PDF').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'PDF';
+    const nombreNorm = (typeof global.normalizarNombreArchivoDrive === 'function')
+      ? global.normalizarNombreArchivoDrive(`${dniClean}_${tipoSlug}`, file.name)
+      : `${dniClean}_${tipoSlug}.${ext}`.toUpperCase();
+    prevEl.style.display = 'block';
+    prevEl.innerHTML = '📁 Nombre normalizado Drive (MAYÚSCULAS): <strong style="font-family:monospace;">' + sanitizeHTML(nombreNorm) + '</strong>';
+  }
+
+  function abrirModalSubirDocumentoAsociado(modoInicial = 'libre') {
+    const cache = global._fichaAsociadoActivoCache || {};
+    const dniClean = String((cache.asociado && cache.asociado.dni) || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    if (!dniClean) {
+      if (typeof showToast === 'function') showToast('Seleccioná primero un asociado.');
+      return;
+    }
+    const form = document.getElementById('formSubirDocumentoAsociado');
+    if (form) form.reset();
+    const dniHid = document.getElementById('subirDocAsocDniHidden');
+    if (dniHid) dniHid.value = dniClean;
+
+    const selExp = document.getElementById('subirDocExpedienteSelect');
+    if (selExp) {
+      const sols = Array.isArray(cache.solicitudes) ? cache.solicitudes : [];
+      if (sols.length > 0) {
+        selExp.innerHTML = sols.map((s) => {
+          const idRef = String(s.id_definitivo || s.id_provisorio || s.id || '').trim();
+          const label = `${idRef} · ${sCapitalize(s.linea_ayuda || '')} · ${_formatPesosAR(s.monto_solicitado)} (${s.estado || 'INGRESADO'})`;
+          return `<option value="${sanitizeHTML(idRef)}">${sanitizeHTML(label)}</option>`;
+        }).join('');
+      } else {
+        selExp.innerHTML = '<option value="">(Este asociado aún no tiene expedientes)</option>';
+      }
+    }
+
+    const selModo = document.getElementById('subirDocModoVinculo');
+    if (selModo) selModo.value = modoInicial || 'libre';
+    onChangeModoVinculoDocAsoc(modoInicial || 'libre');
+    const prevEl = document.getElementById('subirDocNombreDrivePreview');
+    if (prevEl) prevEl.style.display = 'none';
+    if (typeof abrirModal === 'function') abrirModal('modalSubirDocumentoAsociado');
+  }
+
+  function _archivoABase64Simple(file) {
+    if (typeof global.archivoABase64Puro === 'function') {
+      return global.archivoABase64Puro(file);
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || '');
+        resolve(res.includes(',') ? res.split(',')[1] : res);
+      };
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function enviarDocumentoAsociadoModal(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const dniClean = String((document.getElementById('subirDocAsocDniHidden') || {}).value || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    const tipoDoc = String((document.getElementById('subirDocTipoSelect') || {}).value || 'OTROS DOCUMENTOS').trim();
+    const modo = String((document.getElementById('subirDocModoVinculo') || {}).value || 'libre').trim();
+    const expId = (modo === 'existente') ? String((document.getElementById('subirDocExpedienteSelect') || {}).value || '').trim() : '';
+    const obs = String((document.getElementById('subirDocObservacion') || {}).value || '').trim();
+    const fileInp = document.getElementById('subirDocArchivoInput');
+    const file = fileInp && fileInp.files && fileInp.files[0];
+
+    if (!dniClean || !file) {
+      if (typeof showToast === 'function') showToast('Seleccioná un archivo válido.');
+      return;
+    }
+    if (modo === 'existente' && !expId) {
+      if (typeof showToast === 'function') showToast('Este asociado no tiene un expediente existente seleccionado.');
+      return;
+    }
+
+    const btn = document.getElementById('btnSubirDocumentoAsocSubmit');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Subiendo...'; }
+    try {
+      const b64 = await _archivoABase64Simple(file);
+      const origenTxt = modo === 'existente'
+        ? `Expediente ${expId}`
+        : (modo === 'nuevo' ? 'Carga Ficha → Nueva Solicitud' : 'Carga Ficha (Libre)');
+
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/documentos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo_documento: tipoDoc,
+          nombre_archivo: file.name,
+          archivo_base64: b64,
+          mime_type: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+          expediente_id: expId || null,
+          origen: origenTxt,
+          observacion: obs || null,
+        }),
+      }, 30000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || ('HTTP ' + resp.status));
+      }
+
+      if (typeof cerrarModal === 'function') cerrarModal('modalSubirDocumentoAsociado');
+      if (typeof showToast === 'function') showToast('📄 Documentación guardada en el legajo del asociado.');
+      const savedDoc = data.documento || { tipo_documento: tipoDoc, nombre_archivo: String(file.name || '').toUpperCase() };
+      const cacheAsoc = (global._fichaAsociadoActivoCache && global._fichaAsociadoActivoCache.asociado) || dniClean;
+      await cargarFichaDetalleAsociado(dniClean);
+
+      if (modo === 'nuevo' && typeof global.abrirModalAltaSolicitudConAsociado === 'function') {
+        global.abrirModalAltaSolicitudConAsociado(cacheAsoc, savedDoc);
+      } else {
+        cambiarTabFichaAsociado360('documentacion');
+      }
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('⚠️ Error subiendo documento: ' + (err.message || String(err)));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '📤 Guardar Documentación'; }
+    }
+  }
+
+  function abrirModalVincularValidacionExpediente(firmaId, labelDoc = '', expActual = '') {
+    const fid = String(firmaId || '').trim();
+    if (!fid) return;
+    const cache = global._fichaAsociadoActivoCache || {};
+    const dniClean = String((cache.asociado && cache.asociado.dni) || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    const sols = Array.isArray(cache.solicitudes) ? cache.solicitudes : [];
+
+    const idHid = document.getElementById('vincularFirmaIdHidden');
+    if (idHid) idHid.value = fid;
+    const dniHid = document.getElementById('vincularFirmaDniHidden');
+    if (dniHid) dniHid.value = dniClean;
+
+    const resBox = document.getElementById('vincularFirmaResumen');
+    if (resBox) {
+      resBox.innerHTML = 'Validación / Documento: <strong>' + sanitizeHTML(labelDoc || fid) + '</strong>' +
+        (expActual ? ('<br/><span style="font-size:0.74rem;color:#64748b;">Vínculo actual: ' + sanitizeHTML(expActual) + '</span>') : '');
+    }
+
+    const sel = document.getElementById('vincularFirmaExpSelect');
+    const man = document.getElementById('vincularFirmaExpManual');
+    if (sel) {
+      const opts = ['<option value="">Seleccionar expediente...</option>'].concat(sols.map((s) => {
+        const ref = String(s.id_definitivo || s.id_provisorio || s.id || '').trim();
+        return `<option value="${sanitizeHTML(ref)}"${ref === expActual ? ' selected' : ''}>${sanitizeHTML(ref)} · ${sanitizeHTML(sCapitalize(s.linea_ayuda || ''))} (${sanitizeHTML(s.estado || 'INGRESADO')})</option>`;
+      }));
+      sel.innerHTML = opts.join('');
+    }
+    if (man) man.value = expActual || (sols[0] ? String(sols[0].id_definitivo || sols[0].id_provisorio || sols[0].id || '') : '');
+    if (typeof abrirModal === 'function') abrirModal('modalVincularValidacionExpediente');
+  }
+
+  async function confirmarVincularValidacionExpediente(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const fid = String((document.getElementById('vincularFirmaIdHidden') || {}).value || '').trim();
+    const dniClean = String((document.getElementById('vincularFirmaDniHidden') || {}).value || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    const expId = String((document.getElementById('vincularFirmaExpManual') || {}).value || '').trim();
+    if (!fid || !expId) {
+      if (typeof showToast === 'function') showToast('Indicá el número de expediente a vincular.');
+      return;
+    }
+
+    const btn = document.getElementById('btnConfirmarVincularExp');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Vinculando...'; }
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/firmas/solicitudes/${encodeURIComponent(fid)}/vincular-expediente`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expediente_id: expId }),
+      }, 20000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || ('HTTP ' + resp.status));
+      }
+      if (typeof cerrarModal === 'function') cerrarModal('modalVincularValidacionExpediente');
+      if (typeof showToast === 'function') showToast(`🔗 Validación vinculada al expediente ${expId}.`);
+      if (dniClean) {
+        await cargarFichaDetalleAsociado(dniClean);
+        cambiarTabFichaAsociado360('validaciones');
+      }
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('⚠️ Error vinculando expediente: ' + (err.message || String(err)));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔗 Vincular Expediente'; }
     }
   }
 
@@ -739,13 +1607,13 @@
       return bar + '<div style="padding:0.85rem;border-radius:10px;background:#f8fafc;border:1px dashed #e2e8f0;color:#64748b;font-size:0.76rem;text-align:center;">Sin eventos registrados en esta categoría.</div>';
     }
 
-    const list = '<div style="max-height:300px;overflow-y:auto;padding-right:4px;">' +
+    const list = '<div style="max-height:340px;overflow-y:auto;padding-right:4px;">' +
       filtrados.slice(0, 50).map((ev) => {
-        const fTxt = ev.fecha ? new Date(ev.fecha).toLocaleString('es-AR') : '—';
+        const fTxt = formatearFechaHoraAR(ev.fecha);
         return `<div class="timeline-360-item" data-cat="${sanitizeHTML(ev.categoria || 'expediente')}">` +
           '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.35rem;">' +
             `<strong style="font-size:0.77rem;color:#0f172a;">${sanitizeHTML(ev.titulo || 'Evento')}</strong>` +
-            `<span style="font-size:11px;color:#64748b;">${sanitizeHTML(fTxt)}${ev.autor ? (' · ' + sanitizeHTML(ev.autor)) : ''}</span>` +
+            `<span class="tabular-nums" style="font-size:11px;color:#64748b;">${sanitizeHTML(fTxt)}${ev.autor ? (' · ' + sanitizeHTML(ev.autor)) : ''}</span>` +
           '</div>' +
           (ev.detalle ? `<div style="font-size:0.74rem;color:#334155;margin-top:3px;">${sanitizeHTML(ev.detalle)}</div>` : '') +
         '</div>';
@@ -765,6 +1633,7 @@
   global.guardarValidacionesEnFichaAsociado = guardarValidacionesEnFichaAsociado;
   global.abrirFichaHistoricaAsociado = abrirFichaHistoricaAsociado;
   global.irAAuditoria20DesdeFicha = irAAuditoria20DesdeFicha;
+  global.irAFirmasDesdeFicha = irAFirmasDesdeFicha;
   global.buscarPadronFichasAsociados = buscarPadronFichasAsociados;
   global.cargarFichaDetalleAsociado = cargarFichaDetalleAsociado;
   global.eliminarAsociadoPadron = eliminarAsociadoPadron;
@@ -775,4 +1644,23 @@
   global.cerrarSugerenciasPadron = cerrarSugerenciasPadron;
   global.limpiarBusquedaPadron = limpiarBusquedaPadron;
   global.seleccionarAsociadoDesdeSugerencia = seleccionarAsociadoDesdeSugerencia;
+  global.cambiarTabFichaAsociado360 = cambiarTabFichaAsociado360;
+  global.formatearFechaAR = formatearFechaAR;
+  global.formatearFechaHoraAR = formatearFechaHoraAR;
+  global.calcularEdadAR = calcularEdadAR;
+  global.formatearFechaConEdadAR = formatearFechaConEdadAR;
+  global.abrirModalEditarAsociadoUnificado = abrirModalEditarAsociadoUnificado;
+  global.cambiarTabModalEditarAsociado = cambiarTabModalEditarAsociado;
+  global.actualizarEdadEditAsoc = actualizarEdadEditAsoc;
+  global.actualizarEdadFamiliarRow = actualizarEdadFamiliarRow;
+  global.agregarFamiliarEditAsoc = agregarFamiliarEditAsoc;
+  global.quitarFamiliarEditAsoc = quitarFamiliarEditAsoc;
+  global.guardarEdicionAsociadoUnificado = guardarEdicionAsociadoUnificado;
+  global.abrirModalSubirDocumentoAsociado = abrirModalSubirDocumentoAsociado;
+  global.onChangeModoVinculoDocAsoc = onChangeModoVinculoDocAsoc;
+  global.actualizarPreviewNombreDocAsociado = actualizarPreviewNombreDocAsociado;
+  global.enviarDocumentoAsociadoModal = enviarDocumentoAsociadoModal;
+  global.abrirModalVincularValidacionExpediente = abrirModalVincularValidacionExpediente;
+  global.confirmarVincularValidacionExpediente = confirmarVincularValidacionExpediente;
 })(window);
+

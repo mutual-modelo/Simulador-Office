@@ -5413,6 +5413,320 @@
     </div>
   </div>
 
+  <!-- MODAL FASE 3A: EDICIÓN INTEGRAL DE ASOCIADO (PERSONALES + FAMILIA | LABORALES | ECONÓMICOS + PERÍODO | BANCARIOS + SIDECREER) -->
+  <div id="modalEditarAsociadoUnificado" class="modal-backdrop modal-backdrop-elevated" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
+    <div class="modal-window modal-form-wide" style="max-width:860px;">
+      <div class="modal-header-bar">
+        <div class="modal-header-title">
+          <span id="lblModalEditarAsocTitle">✏️ Modificar Datos del Asociado</span>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="cerrarModal('modalEditarAsociadoUnificado')" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="formEditarAsociadoUnificado" class="modal-form-shell" onsubmit="guardarEdicionAsociadoUnificado(event)">
+        <div class="modal-body-scroll">
+          <input type="hidden" id="editAsocDniHidden" value="" />
+          <div class="fv-modal-tabs" role="tablist" aria-label="Bloques de datos del asociado">
+            <button type="button" class="fv-modal-tab-btn is-active" data-edit-tab="personales" onclick="cambiarTabModalEditarAsociado('personales')">👤 Personales y Familia</button>
+            <button type="button" class="fv-modal-tab-btn" data-edit-tab="laborales" onclick="cambiarTabModalEditarAsociado('laborales')">💼 Laborales</button>
+            <button type="button" class="fv-modal-tab-btn" data-edit-tab="economicos" onclick="cambiarTabModalEditarAsociado('economicos')">💰 Económicos y Recibo</button>
+            <button type="button" class="fv-modal-tab-btn" data-edit-tab="bancarios" onclick="cambiarTabModalEditarAsociado('bancarios')">🏦 Bancarios y Sidecreer</button>
+          </div>
+
+          <div data-edit-panel="personales">
+            <div class="form-grid-12">
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocDniView"><span>DNI</span></label>
+                <input type="text" id="editAsocDniView" class="ds-input tabular-nums" readonly />
+              </div>
+              <div class="ds-field col-12 col-sm-8">
+                <label class="ds-label" for="editAsocNombre"><span>Apellido y Nombres *</span></label>
+                <input type="text" id="editAsocNombre" class="ds-input" required />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocCuil"><span>CUIL</span></label>
+                <input type="text" id="editAsocCuil" class="ds-input tabular-nums" placeholder="20-32111222-9" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocFechaNac"><span>Fecha de Nacimiento</span></label>
+                <input type="date" id="editAsocFechaNac" class="ds-input" oninput="actualizarEdadEditAsoc()" onchange="actualizarEdadEditAsoc()" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label"><span>Fecha AR y Edad Calculada</span></label>
+                <div id="editAsocEdadBadge" class="ds-calc-box ds-calc-box--slate tabular-nums">—</div>
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocSexo"><span>Sexo</span></label>
+                <select id="editAsocSexo" class="ds-input">
+                  <option value="">Seleccionar...</option>
+                  <option value="Masculino">Masculino</option>
+                  <option value="Femenino">Femenino</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocEstadoCivil"><span>Estado Civil</span></label>
+                <select id="editAsocEstadoCivil" class="ds-input">
+                  <option value="">Seleccionar...</option>
+                  <option value="Soltero/a">Soltero/a</option>
+                  <option value="Casado/a">Casado/a</option>
+                  <option value="Divorciado/a">Divorciado/a</option>
+                  <option value="Viudo/a">Viudo/a</option>
+                  <option value="Unión Convivencial">Unión Convivencial</option>
+                </select>
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocCelular"><span>Celular</span></label>
+                <input type="tel" id="editAsocCelular" class="ds-input tabular-nums" placeholder="3434123456" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocTelefono"><span>Teléfono Alternativo</span></label>
+                <input type="tel" id="editAsocTelefono" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12 col-sm-8">
+                <label class="ds-label" for="editAsocEmail"><span>Email</span></label>
+                <input type="email" id="editAsocEmail" class="ds-input" placeholder="socio@correo.com" />
+              </div>
+              <div class="ds-field col-12 col-sm-8">
+                <label class="ds-label" for="editAsocDomicilio"><span>Domicilio</span></label>
+                <input type="text" id="editAsocDomicilio" class="ds-input" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocLocalidad"><span>Localidad</span></label>
+                <input type="text" id="editAsocLocalidad" class="ds-input" />
+              </div>
+            </div>
+
+            <div style="margin-top:1rem;padding-top:0.85rem;border-top:1px dashed #cbd5e1;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.6rem;">
+                <div>
+                  <strong style="font-size:0.86rem;color:#0f2744;">👨‍👩‍👧‍👦 Grupo Familiar (Pareja, Hijos)</strong>
+                  <div style="font-size:0.73rem;color:#64748b;">Completá Apellido y Nombre, DNI, F. Nacimiento (calcula la edad automáticamente), Email y Teléfono.</div>
+                </div>
+                <button type="button" class="audit20-btn audit20-btn--emerald" onclick="agregarFamiliarEditAsoc()">➕ Agregar Familiar</button>
+              </div>
+              <div id="editAsocGrupoFamiliarList" style="display:flex;flex-direction:column;gap:0.65rem;"></div>
+            </div>
+          </div>
+
+          <div data-edit-panel="laborales" style="display:none;">
+            <div class="form-grid-12">
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocOrganismo"><span>Organismo</span></label>
+                <input type="text" id="editAsocOrganismo" class="ds-input" placeholder="Provincial / Municipal / Caja" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocCondicion"><span>Condición</span></label>
+                <select id="editAsocCondicion" class="ds-input">
+                  <option value="">Seleccionar...</option>
+                  <option value="Activo">Activo</option>
+                  <option value="Jubilado">Jubilado</option>
+                  <option value="Pensionado">Pensionado</option>
+                </select>
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocLegajo"><span>N° Legajo</span></label>
+                <input type="text" id="editAsocLegajo" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12 col-sm-8">
+                <label class="ds-label" for="editAsocDependencia"><span>Dependencia / Lugar de Trabajo</span></label>
+                <input type="text" id="editAsocDependencia" class="ds-input" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocCargo"><span>Cargo</span></label>
+                <input type="text" id="editAsocCargo" class="ds-input" placeholder="Titular / Suplente" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocFechaIngreso"><span>Fecha de Ingreso Laboral</span></label>
+                <input type="date" id="editAsocFechaIngreso" class="ds-input" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocAntiguedad"><span>Antigüedad</span></label>
+                <input type="text" id="editAsocAntiguedad" class="ds-input" placeholder="Ej: 8 años 4 meses" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocRevista"><span>Situación de Revista</span></label>
+                <input type="text" id="editAsocRevista" class="ds-input" />
+              </div>
+            </div>
+          </div>
+
+          <div data-edit-panel="economicos" style="display:none;">
+            <div class="form-grid-12">
+              <div class="ds-field col-12 col-sm-6">
+                <label class="ds-label" for="editAsocDisponible"><span>Último Disponible ($)</span></label>
+                <input type="number" step="0.01" id="editAsocDisponible" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12 col-sm-6">
+                <label class="ds-label" for="editAsocCuotaSegura"><span>Cuota Segura ($)</span></label>
+                <input type="number" step="0.01" id="editAsocCuotaSegura" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12 col-sm-6">
+                <label class="ds-label" for="editAsocSueldoLiquido"><span>Último Sueldo Líquido ($)</span></label>
+                <input type="number" step="0.01" id="editAsocSueldoLiquido" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12 col-sm-6">
+                <label class="ds-label" for="editAsocSueldoBruto"><span>Último Sueldo Bruto ($)</span></label>
+                <input type="number" step="0.01" id="editAsocSueldoBruto" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12">
+                <label class="ds-label" for="editAsocReciboPeriodo"><span>📅 Período del Recibo Analizado</span></label>
+                <input type="text" id="editAsocReciboPeriodo" class="ds-input" placeholder="Ej: Noviembre 2026 (11/2026)" />
+                <span class="ds-helper">Leyenda visible en Datos Económicos para identificar de qué liquidación surgieron estos valores.</span>
+              </div>
+            </div>
+          </div>
+
+          <div data-edit-panel="bancarios" style="display:none;">
+            <div class="form-grid-12">
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocBanco"><span>Banco</span></label>
+                <input type="text" id="editAsocBanco" class="ds-input" placeholder="Banco de Entre Ríos" />
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocTipoCuenta"><span>Tipo de Cuenta</span></label>
+                <select id="editAsocTipoCuenta" class="ds-input">
+                  <option value="">Seleccionar...</option>
+                  <option value="Caja de Ahorro">Caja de Ahorro</option>
+                  <option value="Cuenta Corriente">Cuenta Corriente</option>
+                  <option value="Cuenta Sueldo">Cuenta Sueldo</option>
+                </select>
+              </div>
+              <div class="ds-field col-12 col-sm-4">
+                <label class="ds-label" for="editAsocNroCuenta"><span>N° de Cuenta</span></label>
+                <input type="text" id="editAsocNroCuenta" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12 col-sm-7">
+                <label class="ds-label" for="editAsocCbu"><span>CBU (22 dígitos)</span></label>
+                <input type="text" id="editAsocCbu" maxlength="22" class="ds-input tabular-nums" />
+              </div>
+              <div class="ds-field col-12 col-sm-5">
+                <label class="ds-label" for="editAsocAlias"><span>Alias</span></label>
+                <input type="text" id="editAsocAlias" class="ds-input" />
+              </div>
+            </div>
+
+            <div class="fv-sidecreer-card" style="margin-top:0.9rem;">
+              <div style="font-size:0.84rem;font-weight:800;color:#9a3412;margin-bottom:0.65rem;">💳 Datos de Tarjeta Sidecreer</div>
+              <div class="form-grid-12">
+                <div class="ds-field col-12 col-sm-5">
+                  <label class="ds-label" for="editAsocSidecreerNumero"><span>Nro de Tarjeta</span></label>
+                  <input type="text" id="editAsocSidecreerNumero" maxlength="24" class="ds-input tabular-nums" placeholder="Ej: 4507 0000 0000 0000" />
+                </div>
+                <div class="ds-field col-12 col-sm-3">
+                  <label class="ds-label" for="editAsocSidecreerVencimiento"><span>Fecha de Vencimiento</span></label>
+                  <input type="text" id="editAsocSidecreerVencimiento" maxlength="7" class="ds-input tabular-nums" placeholder="MM/AA" />
+                </div>
+                <div class="ds-field col-12 col-sm-4">
+                  <label class="ds-label" for="editAsocSidecreerCvv"><span>Código de Seguridad</span></label>
+                  <input type="text" id="editAsocSidecreerCvv" maxlength="6" class="ds-input tabular-nums" placeholder="Ej: 123" />
+                </div>
+                <div class="ds-field col-12">
+                  <label class="ds-label" for="editAsocSidecreerTitular"><span>Titular</span></label>
+                  <input type="text" id="editAsocSidecreerTitular" class="ds-input" placeholder="Nombre impreso en la tarjeta" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer-bar">
+          <button type="button" class="btn-restore" onclick="cerrarModal('modalEditarAsociadoUnificado')">Cancelar</button>
+          <button type="submit" id="btnGuardarEditarAsociado" class="audit20-btn audit20-btn--navy audit20-btn--lg">💾 Guardar Cambios en Ficha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL FASE 3B: SUBIR NUEVA DOCUMENTACIÓN DEL ASOCIADO (LIBRE / EXPEDIENTE EXISTENTE / NUEVA SOLICITUD) -->
+  <div id="modalSubirDocumentoAsociado" class="modal-backdrop modal-backdrop-elevated" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
+    <div class="modal-window" style="max-width:580px;">
+      <div class="modal-header-bar">
+        <div class="modal-header-title"><span>📤 Nueva Documentación del Asociado</span></div>
+        <button type="button" class="btn-close-modal" onclick="cerrarModal('modalSubirDocumentoAsociado')" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="formSubirDocumentoAsociado" class="modal-form-shell" onsubmit="enviarDocumentoAsociadoModal(event)">
+        <div class="modal-body-scroll">
+          <input type="hidden" id="subirDocAsocDniHidden" value="" />
+          <div class="form-grid-12">
+            <div class="ds-field col-12">
+              <label class="ds-label" for="subirDocTipoSelect"><span>Tipo de Documentación *</span></label>
+              <select id="subirDocTipoSelect" class="ds-input" required onchange="actualizarPreviewNombreDocAsociado()">
+                <option value="DNI (FRENTE / DORSO)">🪪 DNI (Frente / Dorso)</option>
+                <option value="RECIBO DE HABERES / SUELDO">🧾 Recibo de Haberes / Sueldo</option>
+                <option value="CONSTANCIA DE SERVICIO / IMPUESTO">🏠 Constancia de Domicilio / Servicio</option>
+                <option value="CONSTANCIA DE CBU BANCARIO">🏦 Constancia de CBU Bancario</option>
+                <option value="TARJETA SIDECREER">💳 Tarjeta Sidecreer</option>
+                <option value="CERTIFICADO SAGE (CGE)">🏛️ Certificado SAGE / Trabajo</option>
+                <option value="SOLICITUD DE AYUDA ECONOMICA">📄 Solicitud de Ayuda Económica</option>
+                <option value="AUTORIZACION DE DESCUENTO">✍️ Autorización de Descuento</option>
+                <option value="OTROS DOCUMENTOS">📎 Otros Documentos</option>
+              </select>
+            </div>
+
+            <div class="ds-field col-12">
+              <label class="ds-label" for="subirDocModoVinculo"><span>Destino / Vinculación</span></label>
+              <select id="subirDocModoVinculo" class="ds-input" onchange="onChangeModoVinculoDocAsoc(this.value)">
+                <option value="libre">📂 Sin asignar a expediente (Legajo general del asociado)</option>
+                <option value="existente">🔗 Vincular a expediente de ayuda económica existente</option>
+                <option value="nuevo">➕ Subir y abrir Nueva Solicitud de ayuda económica vinculada</option>
+              </select>
+            </div>
+
+            <div id="subirDocExpedienteWrap" class="ds-field col-12" style="display:none;">
+              <label class="ds-label" for="subirDocExpedienteSelect"><span>Expediente Existente *</span></label>
+              <select id="subirDocExpedienteSelect" class="ds-input"></select>
+            </div>
+
+            <div class="ds-field col-12">
+              <label class="ds-label" for="subirDocArchivoInput"><span>Archivo (PDF o Imagen) *</span></label>
+              <input type="file" id="subirDocArchivoInput" class="ds-input" accept=".pdf,image/*" required onchange="actualizarPreviewNombreDocAsociado()" />
+              <div id="subirDocNombreDrivePreview" style="margin-top:6px;font-size:0.73rem;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.65rem;display:none;"></div>
+            </div>
+
+            <div class="ds-field col-12">
+              <label class="ds-label" for="subirDocObservacion"><span>Observación (Opcional)</span></label>
+              <input type="text" id="subirDocObservacion" class="ds-input" placeholder="Ej: Recibo actualizado Noviembre 2026" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer-bar">
+          <button type="button" class="btn-restore" onclick="cerrarModal('modalSubirDocumentoAsociado')">Cancelar</button>
+          <button type="submit" id="btnSubirDocumentoAsocSubmit" class="audit20-btn audit20-btn--emerald audit20-btn--lg">📤 Guardar Documentación</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL FASE 3C: VINCULAR VALIDACIÓN DE IDENTIDAD / FIRMA AMMER A EXPEDIENTE EN CURSO -->
+  <div id="modalVincularValidacionExpediente" class="modal-backdrop modal-backdrop-elevated" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
+    <div class="modal-window" style="max-width:520px;">
+      <div class="modal-header-bar">
+        <div class="modal-header-title"><span>🔗 Vincular Validación a Expediente</span></div>
+        <button type="button" class="btn-close-modal" onclick="cerrarModal('modalVincularValidacionExpediente')" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="formVincularValidacionExpediente" class="modal-form-shell" onsubmit="confirmarVincularValidacionExpediente(event)">
+        <div class="modal-body-scroll">
+          <input type="hidden" id="vincularFirmaIdHidden" value="" />
+          <input type="hidden" id="vincularFirmaDniHidden" value="" />
+          <div id="vincularFirmaResumen" style="margin-bottom:0.85rem;padding:0.7rem 0.85rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.8rem;color:#0f172a;"></div>
+          <div class="form-grid-12">
+            <div class="ds-field col-12">
+              <label class="ds-label" for="vincularFirmaExpSelect"><span>Seleccionar Expediente en Curso</span></label>
+              <select id="vincularFirmaExpSelect" class="ds-input" onchange="if(this.value){document.getElementById('vincularFirmaExpManual').value=this.value;}"></select>
+            </div>
+            <div class="ds-field col-12">
+              <label class="ds-label" for="vincularFirmaExpManual"><span>N° de Expediente (Definitivo o Provisorio) *</span></label>
+              <input type="text" id="vincularFirmaExpManual" class="ds-input tabular-nums" required placeholder="Ej: EXP-1042 o PROV-12345" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer-bar">
+          <button type="button" class="btn-restore" onclick="cerrarModal('modalVincularValidacionExpediente')">Cancelar</button>
+          <button type="submit" id="btnConfirmarVincularExp" class="audit20-btn audit20-btn--navy audit20-btn--lg">🔗 Vincular Expediente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL 4B: CONFIRMAR ELIMINACIÓN DE DOCUMENTO DEL LEGAJO -->
   <div id="modalConfirmarEliminarDoc" class="modal-backdrop modal-backdrop-elevated" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
     <div class="modal-window" style="max-width:440px;">
@@ -7813,7 +8127,7 @@
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=11', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=10', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=11', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=59', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
@@ -11344,8 +11658,8 @@
     }
 
   </script>
-  <script src="js/crmComercializador.js?v=6"></script>
-  <script src="js/fichaExpediente.js?v=14"></script>
+  <script src="js/crmComercializador.js?v=7"></script>
+  <script src="js/fichaExpediente.js?v=15"></script>
   <script src="js/crmTableros.js?v=3"></script>
   <script src="js/auditoriaRecibos.js?v=3"></script>
   <script>
@@ -11929,6 +12243,7 @@
     window.confirmarReasignacionCaso = confirmarReasignacionCaso;
     window.obtenerAnalistasMutual = obtenerAnalistasMutual;
     window.cargarSolicitudesDesdeNube = cargarSolicitudesDesdeNube;
+    window.convertirFilaSupabaseASolicitudCRM = convertirFilaSupabaseASolicitudCRM;
     window.sincronizarGestionesDesdeNube = sincronizarGestionesDesdeNube;
     window.obtenerIdSolicitudActiva = obtenerIdSolicitudActiva;
     window.abrirModalAsignarNroDefinitivo = abrirModalAsignarNroDefinitivo;

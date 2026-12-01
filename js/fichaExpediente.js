@@ -50,7 +50,42 @@
       return null;
     }
 
-    function verFichaCompleta(id) {
+    function _normalizarFechaInputIsoSimple(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      return '';
+    }
+
+    async function _cargarYMostrarFichaDesdeNube(targetId) {
+      try {
+        if (typeof showToast === 'function') showToast('⏳ Cargando ficha completa del expediente...');
+        const resp = await fetchConTimeout(`${RENDER_API_URL}/api/solicitudes/${encodeURIComponent(targetId)}`, { method: 'GET' }, 20000);
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data || !data.solicitud) {
+          throw new Error((data && data.detail) || `HTTP ${resp.status}`);
+        }
+        const raw = data.solicitud;
+        const mapper = (typeof window.convertirFilaSupabaseASolicitudCRM === 'function')
+          ? window.convertirFilaSupabaseASolicitudCRM
+          : (r) => r;
+        const mapeada = mapper(raw);
+        if (!mapeada) throw new Error('No se pudo normalizar el expediente');
+        const all = getStoredSolicitudes();
+        const existeIdx = all.findIndex(x => String(x.id || '') === String(mapeada.id || ''));
+        if (existeIdx >= 0) all[existeIdx] = mapeada;
+        else all.unshift(mapeada);
+        if (typeof saveStoredSolicitudes === 'function') saveStoredSolicitudes(all);
+        return verFichaCompleta(mapeada.id || targetId, true);
+      } catch (err) {
+        console.warn('verFichaCompleta fallback:', err);
+        if (typeof showToast === 'function') showToast('⚠️ No se encontró el expediente: ' + (err.message || targetId));
+      }
+    }
+
+    function verFichaCompleta(id, _esReintentoCloud = false) {
       const all = getStoredSolicitudes();
       const targetId = String(id || '').trim();
       const s = all.find(x =>
@@ -59,9 +94,16 @@
         String(x.ID_Solicitud || '') === targetId ||
         String(x.id_provisorio || '') === targetId ||
         String(x.idProvisorio || '') === targetId ||
+        String(x.id_definitivo || '') === targetId ||
+        String(x.ID_Definitivo_Expediente || '') === targetId ||
+        String(x.Nro_Definitivo || '') === targetId ||
         String(x.supabase_id || '') === targetId
       );
       if (!s) {
+        if (!_esReintentoCloud && targetId && typeof fetchConTimeout === 'function' && typeof RENDER_API_URL === 'string') {
+          _cargarYMostrarFichaDesdeNube(targetId);
+          return;
+        }
         console.warn('verFichaCompleta: No se encontró la solicitud con ID:', targetId);
         return;
       }

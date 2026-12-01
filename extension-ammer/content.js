@@ -15,26 +15,43 @@ window.addEventListener("message", (event) => {
   if (!msg) return;
 
   if (msg.tipo === "AMMER_SINCRONIZAR_EXPEDIENTE") {
-    chrome.runtime.sendMessage(
-      {
-        accion: "PROCESAR_COPIA_DOCUMENTO",
-        payload: msg.payload || {},
-      },
-      (resp) => {
-        window.postMessage(
-          {
-            tipo: "AMMER_SINCRONIZAR_RESPUESTA",
-            requestId: msg.requestId || null,
-            respuesta: resp || { ok: false, error: "Sin respuesta de la extensión" },
-          },
-          event.origin
-        );
-      }
-    );
+    try {
+      if (!chrome.runtime || !chrome.runtime.id) throw new Error("Extension context invalidated");
+      chrome.runtime.sendMessage(
+        {
+          accion: "PROCESAR_COPIA_DOCUMENTO",
+          payload: msg.payload || {},
+        },
+        (resp) => {
+          const err = chrome.runtime && chrome.runtime.lastError ? chrome.runtime.lastError.message : null;
+          window.postMessage(
+            {
+              tipo: "AMMER_SINCRONIZAR_RESPUESTA",
+              requestId: msg.requestId || null,
+              respuesta: resp || { ok: false, error: err || "Sin respuesta de la extensión" },
+            },
+            event.origin
+          );
+        }
+      );
+    } catch (e) {
+      window.postMessage(
+        {
+          tipo: "AMMER_SINCRONIZAR_RESPUESTA",
+          requestId: msg.requestId || null,
+          respuesta: { ok: false, invalidated: true, error: (e && e.message) || "Extension context invalidated" },
+        },
+        event.origin
+      );
+    }
   } else if (msg.tipo === "AMMER_CONTEXTO_EXPEDIENTE") {
-    chrome.runtime.sendMessage({
-      accion: "GUARDAR_EXPEDIENTE_ACTIVO",
-      payload: msg.payload || {},
-    }, () => { void chrome.runtime.lastError; });
+    try {
+      if (chrome.runtime && chrome.runtime.id) {
+        chrome.runtime.sendMessage({
+          accion: "GUARDAR_EXPEDIENTE_ACTIVO",
+          payload: msg.payload || {},
+        }, () => { void chrome.runtime.lastError; });
+      }
+    } catch (_e) {}
   }
 });

@@ -114,3 +114,72 @@ test('extension-ammer/renaper_helper normaliza fechas con guiones o un dígito y
   assert.equal(last.fecha_emision_renaper, '09/02/2019');
   assert.equal(last.valido, false);
 });
+
+test('extension-ammer/bridge_simulador maneja Extension context invalidated sin lanzar error y responde fallback', () => {
+  const code = fs.readFileSync(path.join(ROOT, 'extension-ammer/bridge_simulador.js'), 'utf8');
+  const posted = [];
+  const listeners = {};
+  const dataset = {};
+  const clearedIntervals = [];
+  let runtimeValid = true;
+
+  const sandbox = {
+    document: {
+      documentElement: { dataset },
+      readyState: 'complete',
+      addEventListener() {},
+    },
+    window: {
+      location: { origin: 'https://mutual-modelo.github.io' },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      postMessage(data, origin) { posted.push({ data, origin }); },
+      dispatchEvent() {},
+    },
+    CustomEvent: function (name, init) { return { name, ...init }; },
+    sessionStorage: { getItem() { return null; } },
+    localStorage: { getItem() { return null; } },
+    setInterval() { return 42; },
+    clearInterval(id) { clearedIntervals.push(id); },
+    chrome: {
+      runtime: {
+        get id() { return runtimeValid ? 'ext-id-1' : undefined; },
+        lastError: null,
+        sendMessage() {
+          throw new Error('Extension context invalidated.');
+        },
+        onMessage: { addListener() {} },
+      },
+    },
+  };
+  sandbox.window.window = sandbox.window;
+
+  vm.runInNewContext(code, sandbox);
+  assert.ok(dataset.ammerSplitExt, 'Debe marcar ammerSplitExt inicialmente');
+
+  // Simular que la extensión fue recargada / invalidada después de cargar la pestaña
+  runtimeValid = false;
+  assert.doesNotThrow(() => {
+    listeners.message({
+      source: sandbox.window,
+      data: { type: 'AMMER_OPEN_RENAPER_SPLIT', payload: { dni: '36555189' }, requestId: 'req_1' },
+    });
+    listeners.message({
+      source: sandbox.window,
+      data: { type: 'AMMER_CLOSE_RENAPER_SPLIT', tabId: 99 },
+    });
+  });
+
+  assert.equal(dataset.ammerSplitExt, undefined, 'Debe limpiar dataset.ammerSplitExt al invalidarse');
+  assert.ok(clearedIntervals.includes(42), 'Debe detener el intervalo de sincronización al invalidarse');
+  const openedReply = posted.find((p) => p.data && p.data.type === 'AMMER_RENAPER_OPENED' && p.data.requestId === 'req_1');
+  assert.ok(openedReply, 'Debe responder AMMER_RENAPER_OPENED para activar el fallback');
+  assert.equal(openedReply.data.ok, false);
+  assert.equal(openedReply.data.invalidated, true);
+});
+
+test('js/firmasAmmer.js activa fallback popup si la extensión está invalidada o no responde AMMER_RENAPER_OPENED', () => {
+  const firmasJs = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
+  assert.match(firmasJs, /openAckTimer|pendingRequestId/, 'firmasAmmer debe controlar timeout de confirmación de apertura RENAPER');
+  assert.match(firmasJs, /delete\s+document\.documentElement\.dataset\.ammerSplitExt/, 'firmasAmmer debe limpiar ammerSplitExt si la extensión falló o expiró');
+});
+

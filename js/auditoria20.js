@@ -532,12 +532,52 @@
     );
 
     if (tieneExt) {
+      const reqId = 'datuar_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      let resuelto = false;
+      const openDatuarFallback = () => {
+        const w = Math.min(720, Math.round((screen.availWidth || 1280) * 0.52));
+        const h = Math.max(640, Math.round((screen.availHeight || 860) * 0.9));
+        const left = Math.max(0, (screen.availWidth || 1280) - w);
+        global.open('https://datuar.com/', 'ammerDatuarWin', `width=${w},height=${h},left=${left},top=30,resizable=yes,scrollbars=yes`);
+      };
+      const timer = setTimeout(() => {
+        if (resuelto) return;
+        resuelto = true;
+        global.removeEventListener('message', onAck);
+        try {
+          if (document.documentElement && document.documentElement.dataset) {
+            delete document.documentElement.dataset.ammerSplitExt;
+          }
+        } catch (_e) {}
+        openDatuarFallback();
+        if (typeof showToast === 'function') {
+          showToast('🔎 Extensión recargada: Datuar abierto en ventana auxiliar (tocá F5 para reactivar Split View).');
+        }
+      }, 650);
+      function onAck(ev) {
+        if (ev.source !== global || !ev.data || ev.data.type !== 'AMMER_RENAPER_OPENED') return;
+        if (ev.data.requestId !== reqId) return;
+        resuelto = true;
+        clearTimeout(timer);
+        global.removeEventListener('message', onAck);
+        if (!ev.data.ok) {
+          if (ev.data.invalidated) {
+            try {
+              if (document.documentElement && document.documentElement.dataset) {
+                delete document.documentElement.dataset.ammerSplitExt;
+              }
+            } catch (_e) {}
+          }
+          openDatuarFallback();
+        }
+      }
+      global.addEventListener('message', onAck);
       global.postMessage(
         {
           type: 'AMMER_OPEN_DATUAR_SPLIT',
           url: 'https://datuar.com/',
           payload: { query: consulta, dni: soloDigitos, nombre, origen: 'auditoria20' },
-          requestId: String(Date.now())
+          requestId: reqId
         },
         global.location.origin
       );

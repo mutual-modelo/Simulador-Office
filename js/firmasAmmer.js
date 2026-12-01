@@ -3378,6 +3378,7 @@
       </div>
     `;
 
+    const esAdminFirmas = esRolAdminFirmas();
     const evHtml = evs.length === 0
       ? '<div style="padding:1.5rem;text-align:center;color:#64748b;font-size:0.84rem;">No hay eventos registrados aún para esta solicitud.</div>'
       : evs.map((ev) => `
@@ -3386,12 +3387,11 @@
             <strong style="color:#0f2744;font-size:0.83rem;">${escHtml(ev.evento || '-')}</strong>
             <span class="font-mono" style="font-size:0.72rem;color:#475569;">${escHtml(formatearFechaHoraAr(ev.created_at))}</span>
           </div>
-          <div style="font-size:0.72rem;color:#64748b;margin-top:3px;">IP: <span class="font-mono">${escHtml(ev.ip_origen || '-')}</span> · Navegador: ${escHtml((ev.user_agent || '-').slice(0, 90))}</div>
-          ${ev.detalle_json ? `<details style="margin-top:0.35rem;"><summary style="cursor:pointer;font-size:0.72rem;color:#135596;font-weight:700;">Ver detalle técnico</summary><pre class="font-mono" style="margin:0.4rem 0 0;padding:0.55rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;font-size:0.69rem;overflow-x:auto;color:#334155;">${escHtml(JSON.stringify(ev.detalle_json, null, 2))}</pre></details>` : ''}
+          ${esAdminFirmas ? `<div style="font-size:0.72rem;color:#64748b;margin-top:3px;">IP: <span class="font-mono">${escHtml(ev.ip_origen || '-')}</span> · Navegador: ${escHtml((ev.user_agent || '-').slice(0, 90))}</div>` : ''}
+          ${(esAdminFirmas && ev.detalle_json) ? `<details style="margin-top:0.35rem;"><summary style="cursor:pointer;font-size:0.72rem;color:#135596;font-weight:700;">Ver detalle técnico</summary><pre class="font-mono" style="margin:0.4rem 0 0;padding:0.55rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;font-size:0.69rem;overflow-x:auto;color:#334155;">${escHtml(JSON.stringify(ev.detalle_json, null, 2))}</pre></details>` : ''}
         </div>
       `).join('');
 
-    const esAdminFirmas = esRolAdminFirmas();
     const verifyTechBtn = esAdminFirmas
       ? `<a href="${verifyUrl}&modo=tecnico" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm firmas-btn-indigo">🛡️ Validación Técnica (Admin)</a>`
       : '';
@@ -7925,6 +7925,7 @@
       notify('Cargando bitácora forense...', 'info');
       const data = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/eventos`, { method: 'GET' });
       const evs = Array.isArray(data.eventos) ? data.eventos : [];
+      const esAdminBit = esRolAdminFirmas();
       const rowsHtml = evs.length === 0
         ? '<div style="padding:1rem;text-align:center;color:#64748b;">No hay eventos registrados todavía para esta solicitud.</div>'
         : evs.map((ev) => `
@@ -7933,8 +7934,8 @@
               <strong style="color:#0f2744;font-size:0.82rem;">${escHtml(ev.evento || '-')}</strong>
               <span class="font-mono" style="font-size:0.72rem;color:#475569;">${escHtml(formatearFechaHoraAr(ev.created_at))}</span>
             </div>
-            <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">IP: <span class="font-mono">${escHtml(ev.ip_origen || '-')}</span> · UA: ${escHtml((ev.user_agent || '-').slice(0, 75))}</div>
-            ${ev.detalle_json ? `<pre class="font-mono" style="margin:0.35rem 0 0;padding:0.45rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;font-size:0.68rem;overflow-x:auto;color:#334155;">${escHtml(JSON.stringify(ev.detalle_json, null, 2))}</pre>` : ''}
+            ${esAdminBit ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">IP: <span class="font-mono">${escHtml(ev.ip_origen || '-')}</span> · UA: ${escHtml((ev.user_agent || '-').slice(0, 75))}</div>` : ''}
+            ${(esAdminBit && ev.detalle_json) ? `<pre class="font-mono" style="margin:0.35rem 0 0;padding:0.45rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;font-size:0.68rem;overflow-x:auto;color:#334155;">${escHtml(JSON.stringify(ev.detalle_json, null, 2))}</pre>` : ''}
           </div>
         `).join('');
       ensureModalFase4Firmas(`🕵️ Bitácora Forense (${escHtml(solId.slice(0, 8))})`, rowsHtml);

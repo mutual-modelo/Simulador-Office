@@ -349,7 +349,12 @@
 
   function _renderBloqueForenseAudit20(forense) {
     if (!forense) return '';
+    const esAdmin = (typeof global.esAdminAuditoria === 'function') ? global.esAdminAuditoria() : false;
     const alertas = Array.isArray(forense.alertas) ? forense.alertas : [];
+    if (!esAdmin) {
+      if (alertas.length === 0) return '';
+      return '<div style="margin-top:0.65rem;padding:0.55rem 0.75rem;border-radius:9px;background:#f8fafc;border:1px solid #cbd5e1;color:#334155;font-size:0.74rem;">ℹ️ Revisión de archivo: ' + alertas.length + ' observación(es) de formato (informativo).</div>';
+    }
     const badgeCount = alertas.length > 0 ? (' · ' + alertas.length + ' obs.') : ' · Sin observaciones';
     return '<details class="ui-accordion" style="margin-top:0.75rem;">' +
       '<summary>🔍 Revisión técnica de archivo (Metadatos forenses' + badgeCount + ')</summary>' +

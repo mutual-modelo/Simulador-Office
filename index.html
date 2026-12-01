@@ -107,27 +107,7 @@
           </span>
           <span class="sidebar-nav-label sidebar-text">Simulador</span>
         </button>
-        <button type="button" id="btnNavAuditoriaIA" class="sidebar-nav-item" data-view="vistaAuditoriaIA" data-tooltip="Auditoría IA" onclick="cambiarVistaPrincipal('auditoria-ia')">
-          <span class="sidebar-nav-icon" style="color:#818cf8;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-              <path d="M13 10V3L21 11H13z" opacity="0.3"></path>
-            </svg>
-          </span>
-          <span class="sidebar-nav-label sidebar-text">Auditoría IA</span>
-        </button>
-        <button type="button" id="btnNavFirmasAmmer" class="sidebar-nav-item" data-view="vistaFirmasAMMER" data-tooltip="Firmas AMMER" onclick="cambiarVistaPrincipal('firmas-ammer')" style="display:none;">
-          <span class="sidebar-nav-icon" style="color:#34d399;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
-              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
-              <path d="M2 2l7.586 7.586"></path>
-              <circle cx="11" cy="11" r="2"></circle>
-            </svg>
-          </span>
-          <span class="sidebar-nav-label sidebar-text">Firmas AMMER</span>
-        </button>
-        <button type="button" id="btnNavFichaAsociado" class="sidebar-nav-item" data-view="view-ficha-asociado" data-tooltip="Padrón y Fichas" onclick="cambiarVistaPrincipal('ficha-asociado')" style="display:none;">
+        <button type="button" id="btnNavFichaAsociado" class="sidebar-nav-item" data-view="view-ficha-asociado" data-tooltip="Fichas y Validaciones" onclick="cambiarVistaPrincipal('ficha-asociado')" style="display:none;">
           <span class="sidebar-nav-icon" style="color:#38bdf8;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
@@ -136,7 +116,7 @@
               <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
             </svg>
           </span>
-          <span class="sidebar-nav-label sidebar-text">Padrón y Fichas</span>
+          <span class="sidebar-nav-label sidebar-text">Fichas y Validaciones</span>
         </button>
         <button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Pay" onclick="cambiarVistaPrincipal('mutual-pay')" style="display:none;">
           <span class="sidebar-nav-icon" style="color:#60a5fa;">
@@ -248,6 +228,19 @@
       <!-- ÁREA DE TRABAJO CON SCROLL INDEPENDIENTE -->
       <main class="main-workspace-content" id="mainWorkspaceContent">
         <div class="workspace-inner-container">
+          <!-- BARRA SUPERIOR UNIFICADA: FICHAS Y VALIDACIONES -->
+          <div id="fichasValidacionesTopBar" class="fv-topbar-shell" style="display:none;">
+            <div class="fv-topbar-title">
+              <span aria-hidden="true">🗂️</span>
+              <span>Fichas y Validaciones</span>
+              <span id="fvRoleBadge" style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;"></span>
+            </div>
+            <div class="fv-tabs-bar" role="tablist" aria-label="Subvistas de Fichas y Validaciones">
+              <button type="button" id="btnFvSubTab_asociados" role="tab" aria-selected="true" class="fv-tab-btn active" onclick="cambiarSubVistaFichasValidaciones('asociados')">👥 Asociados (Principal)</button>
+              <button type="button" id="btnFvSubTab_auditoria" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaFichasValidaciones('auditoria')">🤖 Auditoría IA</button>
+              <button type="button" id="btnFvSubTab_firmas" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaFichasValidaciones('firmas')">✍️ Bandeja y Plantillas de Firmas</button>
+            </div>
+          </div>
           <!-- PESTAÑA 1: SIMULADOR ORIGINAL EXACTO RESTABLECIDO -->
           <section id="view-simulador" class="app-view">
       <div class="dashboard-grid">
@@ -1539,54 +1532,47 @@
         </div>
       </section>
 
-      <!-- VISTA PRINCIPAL: PADRÓN Y FICHAS HISTÓRICAS DE ASOCIADOS -->
+      <!-- VISTA PRINCIPAL: FICHAS Y VALIDACIONES — ASOCIADOS -->
       <section id="view-ficha-asociado" class="app-view">
         <div style="max-width:100%;margin:0 auto;padding:0.25rem 0 1.5rem 0;">
-          <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Padrón y Fichas</strong></div>
+          <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Fichas y Validaciones</strong></div>
           <div class="audit20-card" style="padding:1.25rem 1.35rem;">
-            <div class="audit20-card-head" style="gap:0.85rem;border-bottom:1px solid #e2e8f0;padding-bottom:1rem;margin-bottom:1rem;">
-              <div style="flex:1 1 280px;">
-                <h2 style="margin:0;font-size:1.15rem;font-weight:800;color:#0f172a;">🗂️ Padrón y Fichas Históricas de Asociados</h2>
-                <p style="margin:4px 0 0 0;font-size:0.8rem;color:#64748b;">Consulta integral de documentación, validaciones vigentes y solicitudes por asociado.</p>
+            <div class="audit20-card-head" style="gap:0.85rem;border-bottom:1px solid #e2e8f0;padding-bottom:1rem;margin-bottom:1rem;flex-wrap:wrap;">
+              <div style="flex:1 1 260px;">
+                <h2 style="margin:0;font-size:1.15rem;font-weight:800;color:#0f172a;">👥 Consulta de Asociados — Ficha 360°</h2>
+                <p style="margin:4px 0 0 0;font-size:0.8rem;color:#64748b;">Escribí DNI, apellido o nombre y seleccioná la sugerencia para abrir la ficha unificada, validaciones e historial.</p>
               </div>
-              <div class="audit20-actions" style="flex:1 1 auto;justify-content:flex-end;">
-                <input id="inputBuscarFichaPadron" type="text" placeholder="Buscar por DNI o Apellido/Nombre..." onkeydown="if(event.key==='Enter'){event.preventDefault();buscarPadronFichasAsociados();}" class="audit20-input" style="flex:1 1 230px;min-width:210px;max-width:300px;" />
-                <select id="selectFiltroEstadoFichaPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:auto;min-width:160px;" aria-label="Filtrar estado en padrón">
+              <div class="audit20-actions" style="flex:2 1 480px;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:0.55rem;">
+                <div class="fv-search-wrap" id="padronAutocompleteWrap" style="flex:1 1 280px;max-width:440px;">
+                  <input id="inputBuscarFichaPadron" type="text" autocomplete="off" placeholder="🔍 Buscar asociado por DNI o Apellido/Nombre..." oninput="buscarSugerenciasPadron(this.value)" onfocus="abrirSugerenciasPadron()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarPadronFichasAsociados();}else if(event.key==='Escape'){cerrarSugerenciasPadron();}" class="audit20-input" style="width:100%;padding-right:2.1rem;" aria-label="Buscar asociado por DNI o Apellido/Nombre" aria-autocomplete="list" aria-controls="padronSugerenciasDropdown" />
+                  <button type="button" id="btnLimpiarBusquedaPadron" class="fv-search-clear" style="display:none;" onclick="limpiarBusquedaPadron()" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">✕</button>
+                  <div id="padronSugerenciasDropdown" class="fv-suggestions-dropdown" style="display:none;" role="listbox" aria-label="Sugerencias de asociados"></div>
+                </div>
+                <select id="selectFiltroEstadoFichaPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:auto;min-width:155px;" aria-label="Filtrar estado en padrón">
                   <option value="TODOS">Todos los perfiles</option>
                   <option value="APTO">Apto</option>
                   <option value="OBSERVADO">Observado</option>
                   <option value="RECHAZADO">Rechazado</option>
                   <option value="PENDIENTE">Pendiente</option>
                 </select>
-                <button type="button" onclick="buscarPadronFichasAsociados()" class="audit20-btn audit20-btn--navy audit20-btn--lg">🔍 Filtrar</button>
+                <button type="button" id="btnNuevoAsociadoPadron" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
                 <button type="button" id="btnLimpiarPadronPruebasAdmin" onclick="limpiarDatosPruebaSistema('all')" class="audit20-btn audit20-btn--secondary audit20-btn--lg" style="display:none;color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar registros de prueba del padrón y gestiones">🧹 Limpiar Pruebas</button>
               </div>
             </div>
 
-            <div class="padron-split-grid">
-              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:0.75rem;">
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:0 0.25rem 0.6rem 0.25rem;border-bottom:1px solid #e2e8f0;margin-bottom:0.65rem;">
-                  <span style="font-size:0.74rem;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.03em;">Listado de Asociados</span>
-                  <span id="padronResultadosCountBadge" style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:9999px;background:#e0e7ff;color:#3730a3;">0 asociados</span>
+            <div id="fichaAsociadoDetalleContainer" style="width:100%;">
+              <div class="padron-empty-detail">
+                <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🔍</div>
+                <div style="font-weight:800;font-size:0.96rem;color:#0f172a;">Buscá un asociado para comenzar</div>
+                <div style="max-width:520px;font-size:0.82rem;color:#64748b;line-height:1.5;">Ingresá el DNI o nombre en el buscador superior. A medida que escribís aparecerán sugerencias rápidas debajo para acceder en 1 clic a datos personales, grupo familiar, recibos, documentación, ayudas económicas y validaciones de identidad.</div>
+                <div class="audit20-empty-chips">
+                  <span>1 · Buscá y elegí la sugerencia</span>
+                  <span>2 · Editá ficha, familia o Sidecreer</span>
+                  <span>3 · Validá o vinculá expedientes</span>
                 </div>
-                <div id="padronFichasListaContainer" style="max-height:680px;overflow-y:auto;padding-right:3px;">
-                  <div style="padding:1rem;text-align:center;color:#64748b;font-size:0.78rem;">Cargando padrón...</div>
-                </div>
-              </div>
-              <div id="fichaAsociadoDetalleContainer">
-                <div class="padron-empty-detail">
-                  <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🗂️</div>
-                  <div style="font-weight:800;font-size:0.96rem;color:#0f172a;">Ningún asociado seleccionado</div>
-                  <div style="max-width:460px;font-size:0.82rem;color:#64748b;line-height:1.5;">Seleccioná un asociado del listado izquierdo o ingresá su DNI arriba para inspeccionar legajo, validaciones vigentes, KYC y solicitudes históricas.</div>
-                  <div class="audit20-empty-chips">
-                    <span>1 · Elegí del padrón</span>
-                    <span>2 · Revisá KYC, DNI y Recibos</span>
-                    <span>3 · Gestioná solicitudes</span>
-                  </div>
-                  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
-                    <button type="button" class="audit20-btn audit20-btn--navy" onclick="document.getElementById('inputBuscarFichaPadron').focus()">🔍 Buscar por DNI</button>
-                    <button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
-                  </div>
+                <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
+                  <button type="button" class="audit20-btn audit20-btn--navy" onclick="document.getElementById('inputBuscarFichaPadron').focus()">🔍 Escribir DNI o Nombre</button>
+                  <button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
                 </div>
               </div>
             </div>
@@ -3456,7 +3442,7 @@
       <nav id="mobileBottomTabBar" class="ui-mobile-tabbar" aria-label="Navegación rápida móvil">
         <button type="button" class="ui-mobile-tab-btn" onclick="cambiarPestana('view-simulador')"><span>🧮</span><span>Simulador</span></button>
         <button type="button" class="ui-mobile-tab-btn" onclick="var s=(typeof getSession==='function')?getSession():null;cambiarPestana((s&&['Admin','Analista','Asesor Mutual'].includes(s.rol))?'view-mutual-propias':'view-comercializador')"><span>📋</span><span>Gestiones</span></button>
-        <button type="button" id="mobileTabAuditoria" class="ui-mobile-tab-btn" onclick="cambiarVistaPrincipal('auditoria-ia')"><span>🤖</span><span>Auditoría</span></button>
+        <button type="button" id="mobileTabAuditoria" class="ui-mobile-tab-btn" onclick="cambiarVistaPrincipal('ficha-asociado')"><span>🗂️</span><span>Fichas</span></button>
         <button type="button" class="ui-mobile-tab-btn" onclick="if(typeof toggleMobileSidebar==='function')toggleMobileSidebar()"><span>☰</span><span>Menú</span></button>
       </nav>
     </div>
@@ -7579,6 +7565,7 @@
         'firmas': 'vistaFirmasAMMER',
         'ficha-asociado': 'view-ficha-asociado',
         'padron-fichas': 'view-ficha-asociado',
+        'fichas-validaciones': 'view-ficha-asociado',
         'view-ficha-asociado': 'view-ficha-asociado',
         'simulador': 'view-simulador',
         'view-simulador': 'view-simulador',
@@ -7603,11 +7590,30 @@
       cambiarPestana(targetViewId);
     }
 
+    function cambiarSubVistaFichasValidaciones(subTab) {
+      const t = String(subTab || 'asociados').trim().toLowerCase();
+      if (t === 'auditoria') {
+        cambiarPestana('vistaAuditoriaIA');
+      } else if (t === 'firmas') {
+        cambiarPestana('vistaFirmasAMMER');
+      } else {
+        cambiarPestana('view-ficha-asociado');
+      }
+    }
+    window.cambiarSubVistaFichasValidaciones = cambiarSubVistaFichasValidaciones;
+
     function cambiarPestana(viewId, options = {}) {
       const sess = getSession();
       if (!sess && viewId !== 'view-login') {
         viewId = 'view-login';
       }
+
+      if (sess && (viewId === 'view-ficha-asociado' || viewId === 'vistaAuditoriaIA' || viewId === 'vistaFirmasAMMER') && !tieneAccesoPadronFichas(sess)) {
+        showToast('⛔ Acceso restringido: Fichas y Validaciones solo está habilitado para rol Analista o Admin.');
+        viewId = 'view-simulador';
+      }
+
+      const esVistaUnificada = (viewId === 'view-ficha-asociado' || viewId === 'vistaAuditoriaIA' || viewId === 'vistaFirmasAMMER');
 
       if (viewId !== 'view-whatsapp-bot') {
         if (typeof window.detenerPollingWhatsappBotAdmin === 'function') {
@@ -7636,8 +7642,33 @@
       if (target) target.classList.add('active');
 
       document.querySelectorAll('.sidebar-nav-item[data-view]').forEach(b => {
-        b.classList.toggle('active', b.dataset.view === viewId);
+        const matchDirecto = b.dataset.view === viewId;
+        const matchUnificado = esVistaUnificada && b.dataset.view === 'view-ficha-asociado';
+        b.classList.toggle('active', matchDirecto || matchUnificado);
       });
+
+      const fvTopBar = document.getElementById('fichasValidacionesTopBar');
+      if (fvTopBar) {
+        fvTopBar.style.display = (sess && esVistaUnificada) ? 'flex' : 'none';
+        if (sess && esVistaUnificada) {
+          const roleBadge = document.getElementById('fvRoleBadge');
+          if (roleBadge) {
+            const esAdminFv = esAdminFirmasAmmer(sess);
+            roleBadge.textContent = esAdminFv ? 'Admin · Control Total' : 'Analista';
+            roleBadge.style.background = esAdminFv ? '#ede9fe' : '#e0f2fe';
+            roleBadge.style.color = esAdminFv ? '#5b21b6' : '#0369a1';
+          }
+          const activeSub = (viewId === 'vistaAuditoriaIA') ? 'auditoria' : (viewId === 'vistaFirmasAMMER' ? 'firmas' : 'asociados');
+          ['asociados', 'auditoria', 'firmas'].forEach((kTab) => {
+            const btnTab = document.getElementById('btnFvSubTab_' + kTab);
+            if (btnTab) {
+              const isSel = kTab === activeSub;
+              btnTab.classList.toggle('active', isSel);
+              btnTab.setAttribute('aria-selected', isSel ? 'true' : 'false');
+            }
+          });
+        }
+      }
 
       // Cerrar drawer móvil y dropdown de notificaciones al navegar
       toggleMobileSidebar(false);
@@ -7657,14 +7688,14 @@
           titleEl.textContent = 'Simulador Oficial';
           subEl.textContent = 'Calculador de Ayudas Económicas · Asociación Mutual Modelo de Entre Ríos';
         } else if (viewId === 'vistaAuditoriaIA') {
-          titleEl.textContent = 'Auditoría IA';
-          subEl.textContent = 'Control documental y crediticio de asociados';
+          titleEl.textContent = 'Fichas y Validaciones';
+          subEl.textContent = 'Auditoría IA · Control documental, cruzado y crediticio de asociados';
         } else if (viewId === 'vistaFirmasAMMER') {
-          titleEl.textContent = 'Firmas AMMER';
-          subEl.textContent = 'Plantillas PDF, firma electrónica con evidencia SHA-256 y legajo ZIP';
+          titleEl.textContent = 'Fichas y Validaciones';
+          subEl.textContent = 'Firmas AMMER · Plantillas PDF, eKYC, firma electrónica SHA-256 y legajo ZIP';
         } else if (viewId === 'view-ficha-asociado') {
-          titleEl.textContent = 'Padrón y Fichas de Asociados';
-          subEl.textContent = 'Consulta integral de documentación y solicitudes';
+          titleEl.textContent = 'Fichas y Validaciones';
+          subEl.textContent = 'Ficha 360° de Asociados · Datos, familia, Sidecreer, documentación y validaciones';
         } else if (viewId === 'view-whatsapp-bot') {
           titleEl.textContent = 'Whatsapp Bot';
           subEl.textContent = 'Gestión multi-línea QR, sesiones conectadas y enrutamiento de acciones (Admin)';
@@ -7752,15 +7783,17 @@
       }
       if (viewId === 'view-ficha-asociado') {
         if (!tieneAccesoPadronFichas(sess)) {
-          showToast('⛔ Acceso restringido: Padrón y Fichas solo está habilitado para rol Analista o Admin.');
+          showToast('⛔ Acceso restringido: Fichas y Validaciones solo está habilitado para rol Analista o Admin.');
           cambiarPestana('view-simulador');
           return;
         }
         cargarModuloOnDemand('fichas').then(() => {
-          if (typeof window.buscarPadronFichasAsociados === 'function') {
+          if (typeof window.initVistaFichasAsociados === 'function') {
+            window.initVistaFichasAsociados();
+          } else if (typeof window.buscarPadronFichasAsociados === 'function') {
             window.buscarPadronFichasAsociados();
           }
-        }).catch((err) => showToast('⚠️ No se pudo cargar Padrón y Fichas: ' + (err && err.message || 'Error de red')));
+        }).catch((err) => showToast('⚠️ No se pudo cargar Fichas y Validaciones: ' + (err && err.message || 'Error de red')));
       }
       if (viewId === 'view-historial-teleprom') {
         const rolTlp = String((sess && sess.rol) || '').trim().toLowerCase();
@@ -7779,9 +7812,9 @@
 
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
-      auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=9', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=58', check: () => typeof window.initFirmasAmmerView === 'function' },
+      auditoria20: { src: 'js/auditoria20.js?v=11', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=10', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=59', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
@@ -8069,13 +8102,10 @@
       const isCollapsed = sidebar ? sidebar.classList.contains('w-20') : false;
       const textCls = 'sidebar-text' + (isCollapsed ? ' hidden' : '');
       const puedeVerPadronFichas = tieneAccesoPadronFichas(session);
-      const puedeVerFirmasAmmer = tieneAccesoFirmasAmmer(session);
 
       const navBody = document.getElementById('sidebarNavBody');
       if (navBody) {
         const iconSimulador = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>';
-        const iconAuditoriaIA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path><path d="M13 10V3L21 11H13z" opacity="0.3"></path></svg>';
-        const iconFirmasAmmer = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle></svg>';
         const iconPadronFichas = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
         const iconGestiones = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>';
         const iconRedComercial = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>';
@@ -8085,17 +8115,9 @@
         const iconMutualPay = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>';
         const esAdminMenu = Boolean(session && String(session.rol || '').toLowerCase().includes('admin'));
 
-        const itemAuditoriaIA = '<button type="button" id="btnNavAuditoriaIA" class="sidebar-nav-item" data-view="vistaAuditoriaIA" data-tooltip="Auditoría IA" onclick="cambiarVistaPrincipal(\'auditoria-ia\')">' +
-          '<span class="sidebar-nav-icon" style="color:#818cf8;">' + iconAuditoriaIA + '</span>' +
-          '<span class="sidebar-nav-label ' + textCls + '">Auditoría IA</span></button>';
-
-        const itemFirmasAmmer = '<button type="button" id="btnNavFirmasAmmer" class="sidebar-nav-item" data-view="vistaFirmasAMMER" data-tooltip="Firmas AMMER" onclick="cambiarVistaPrincipal(\'firmas-ammer\')">' +
-          '<span class="sidebar-nav-icon" style="color:#34d399;">' + iconFirmasAmmer + '</span>' +
-          '<span class="sidebar-nav-label ' + textCls + '">Firmas AMMER</span></button>';
-
-        const itemPadronFichas = '<button type="button" id="btnNavFichaAsociado" class="sidebar-nav-item" data-view="view-ficha-asociado" data-tooltip="Padrón y Fichas" onclick="cambiarVistaPrincipal(\'ficha-asociado\')">' +
+        const itemFichasValidaciones = '<button type="button" id="btnNavFichaAsociado" class="sidebar-nav-item" data-view="view-ficha-asociado" data-tooltip="Fichas y Validaciones" onclick="cambiarVistaPrincipal(\'ficha-asociado\')">' +
           '<span class="sidebar-nav-icon" style="color:#38bdf8;">' + iconPadronFichas + '</span>' +
-          '<span class="sidebar-nav-label ' + textCls + '">Padrón y Fichas</span></button>';
+          '<span class="sidebar-nav-label ' + textCls + '">Fichas y Validaciones</span></button>';
 
         let html = '<div class="sidebar-nav-section-title ' + textCls + '">Módulos Operativos</div>';
 
@@ -8103,12 +8125,8 @@
           html += '<button type="button" class="sidebar-nav-item active" data-view="view-simulador" data-tooltip="Simulador" onclick="cambiarPestana(\'view-simulador\')">' +
             '<span class="sidebar-nav-icon">' + iconSimulador + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">Simulador</span></button>';
-          html += itemAuditoriaIA;
-          if (puedeVerFirmasAmmer) {
-            html += itemFirmasAmmer;
-          }
           if (puedeVerPadronFichas) {
-            html += itemPadronFichas;
+            html += itemFichasValidaciones;
           }
           html += '<button type="button" class="sidebar-nav-item" data-view="view-mutual-propias" data-tooltip="Mis Gestiones" onclick="cambiarPestana(\'view-mutual-propias\')">' +
             '<span class="sidebar-nav-icon">' + iconGestiones + '</span>' +
@@ -8137,13 +8155,9 @@
           }
         } else {
           const tabName = session.es_titular_organizacion ? 'Gestiones Org.' : 'Mis Gestiones';
-          const esComercializador = String(session.rol || '').trim().toLowerCase() === 'comercializador';
           html += '<button type="button" class="sidebar-nav-item active" data-view="view-simulador" data-tooltip="Simulador" onclick="cambiarPestana(\'view-simulador\')">' +
             '<span class="sidebar-nav-icon">' + iconSimulador + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">Simulador</span></button>';
-          if (!esComercializador) {
-            html += itemAuditoriaIA;
-          }
           html += '<button type="button" class="sidebar-nav-item" data-view="view-comercializador" data-tooltip="' + tabName + '" onclick="cambiarPestana(\'view-comercializador\')">' +
             '<span class="sidebar-nav-icon">' + iconGestiones + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">' + tabName + '</span></button>';
@@ -8169,7 +8183,11 @@
         }
       } catch (_) {}
 
-      // Visibilidad exclusiva de + Nuevo Asociado y Padrón/Fichas para Analista y Admin
+      // Visibilidad exclusiva de + Nuevo Asociado y Fichas y Validaciones para Analista y Admin
+      const mobileTabAud = document.getElementById('mobileTabAuditoria');
+      if (mobileTabAud) {
+        mobileTabAud.style.display = puedeVerPadronFichas ? 'flex' : 'none';
+      }
       const btnNuevoAsoc = document.getElementById('btnNuevoAsociadoPropias');
       if (btnNuevoAsoc) {
         btnNuevoAsoc.style.display = puedeVerPadronFichas ? 'inline-flex' : 'none';
@@ -12168,20 +12186,18 @@
 
       function obtenerComandosBase() {
         const sess = (typeof getSession === 'function') ? getSession() : null;
-        const esComercializador = Boolean(sess && String(sess.rol || '').trim().toLowerCase() === 'comercializador');
+        const puedeVerFichas = (typeof tieneAccesoPadronFichas === 'function') && tieneAccesoPadronFichas(sess);
         const base = [
           { label: '🧮 Ir a Simulador', meta: 'Vista', run: () => cambiarPestana('view-simulador') },
           { label: '📋 Ir a Mis Gestiones', meta: 'CRM', run: () => cambiarPestana('view-mis-solicitudes') },
           { label: '🌐 Ir a Toda la Red', meta: 'CRM', run: () => cambiarPestana('view-red') },
           { label: '🏛️ Ir a Mutual', meta: 'CRM', run: () => cambiarPestana('view-mutual') },
-          ...(!esComercializador ? [{ label: '🤖 Ir a Auditoría IA', meta: 'Auditoría', run: () => cambiarPestana('vistaAuditoriaIA') }] : []),
           { label: '🔄 Sincronizar gestiones ahora', meta: 'Acción', run: () => { if (typeof cargarSolicitudesDesdeNube === 'function') cargarSolicitudesDesdeNube(false); } }
         ];
-        if (typeof tieneAccesoFirmasAmmer === 'function' && tieneAccesoFirmasAmmer(sess)) {
-          base.push({ label: '✍️ Ir a Firmas AMMER', meta: 'Analista/Admin', run: () => cambiarPestana('vistaFirmasAMMER') });
-        }
-        if (typeof tieneAccesoPadronFichas === 'function' && tieneAccesoPadronFichas(sess)) {
-          base.push({ label: '🗂️ Ir a Padrón y Fichas', meta: 'Analista/Admin', run: () => cambiarPestana('view-ficha-asociado') });
+        if (puedeVerFichas) {
+          base.push({ label: '🗂️ Ir a Fichas y Validaciones', meta: 'Analista/Admin', run: () => cambiarVistaPrincipal('ficha-asociado') });
+          base.push({ label: '🤖 Fichas y Validaciones → Auditoría IA', meta: 'Analista/Admin', run: () => cambiarVistaPrincipal('auditoria-ia') });
+          base.push({ label: '✍️ Fichas y Validaciones → Firmas AMMER', meta: 'Analista/Admin', run: () => cambiarVistaPrincipal('firmas-ammer') });
         }
         return base;
       }

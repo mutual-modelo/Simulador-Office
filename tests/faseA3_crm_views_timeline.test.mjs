@@ -38,3 +38,10 @@ test('Fase A3: fichaExpediente.js y fichasAsociados.js integran Timeline Unifica
   assert.ok(asocJs.includes('/api/crm/timeline-360'));
   assert.ok(asocJs.includes('global.filtrarTimelinePadron360 = filtrarTimelinePadron360'));
 });
+
+test('CRM Tableros: OFERTA / ANALISTA muestra el estado de propuesta en una fila inferior separada', () => {
+  const tabJs = fs.readFileSync(path.join(ROOT, 'js/crmTableros.js'), 'utf8');
+  const matches = tabJs.match(/<div style="font-size:0\.65rem;color:#0369a1;margin-top:1px;line-height:1\.2;">' \+ sanitizeHTML\(prop\.estadoPropuesta \|\| 'Oferta'\)/g) || [];
+  assert.equal(matches.length, 2, 'Ambas tablas de Mutual (Propias y Red Comercial) deben ubicar estadoPropuesta en fila debajo');
+  assert.doesNotMatch(tabJs, /<span style="font-size:0\.65rem;color:#0369a1;">· ' \+ sanitizeHTML\(prop\.estadoPropuesta/);
+});

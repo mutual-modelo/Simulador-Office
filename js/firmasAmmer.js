@@ -93,6 +93,8 @@
     firmantesGenerar: [
       { clave: 'firmante_1', etiqueta: 'Titular / Asociado', nombre: '', dni: '', telefono: '' },
     ],
+    canalEntregaAnalista: 'link', // 'link' | 'whatsapp' | 'email'
+    _lastAutoExpId: '',
     ultimoPdfPreviewB64: '',
     editor: {
       plantillaId: null,
@@ -111,7 +113,11 @@
       campos: [],
       history: [],
       selectedFieldId: null,
-      addModeTipo: null, // 'texto' | 'borrador' | 'firma' | 'sello' | null
+      pdfEdits: [], // [{ id, kind: 'texto'|'imagen'|'rect'|'linea', pagina, x_pct, y_pct, w_pct, h_pct, ... }]
+      selectedEditId: null,
+      pdfUndoStack: [], // [{ pdfBase64, campos, pdfEdits, currentPage }]
+      pdfTextBlocksCache: {},
+      addModeTipo: null, // 'texto' | 'borrador' | 'firma' | 'sello' | 'pan' | 'pdf_texto' | 'pdf_texto_nuevo' | 'pdf_forma' | null
       sourcePdfParts: [], // [{ id, name, base64, pages, pageStart, pageEnd }]
     },
     canvasFirmaPrueba: {
@@ -150,11 +156,30 @@
     }
   }
 
+  function _obtenerRolActualFirmas() {
+    try {
+      const sess = (typeof global.getSession === 'function') ? global.getSession() : null;
+      return String((sess && (sess.rol || sess.role)) || '').trim().toLowerCase();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function esRolAdminFirmas() {
+    const rol = _obtenerRolActualFirmas();
+    return rol === 'admin' || rol === 'administrador';
+  }
+
+  function esRolSoloAnalistaFirmas() {
+    const rol = _obtenerRolActualFirmas();
+    return rol === 'analista';
+  }
+
   function esAdminOAnalista() {
     if (typeof tieneAccesoFirmasAmmer === 'function') {
       return !!tieneAccesoFirmasAmmer();
     }
-    return false;
+    return esRolAdminFirmas() || esRolSoloAnalistaFirmas();
   }
 
   function asegurarPdfJs() {
@@ -640,28 +665,155 @@
     return cur != null ? String(cur) : (campo.valor_manual || '');
   }
 
-  // ==================== CAMBIO DE SUBTABS ====================
+  // ==================== MODO SIMPLIFICADO POR ROL & CAMBIO DE SUBTABS ====================
+  function setCanalEntregaAnalistaFirma(canal) {
+    const raw = String(canal || '').toLowerCase();
+    const selVal = (raw === 'whatsapp' || raw === 'email') ? raw : 'manual';
+    state.canalEntregaAnalista = selVal;
+    const sel = document.getElementById('selFirmaCanalPin');
+    if (sel && sel.value !== selVal) {
+      sel.value = selVal;
+    }
+    if (typeof global.onToggleCanalPinGenerador === 'function') {
+      global.onToggleCanalPinGenerador();
+    }
+  }
+
+  function aplicarModoGeneradorPorRol_() {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    const setVis = (id, show, disp = '') => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? disp : 'none';
+    };
+
+    const lblTabGen = document.getElementById('lblTabFirmaGenerar');
+    if (lblTabGen) {
+      lblTabGen.textContent = soloAnalista ? 'Generar y Firmar' : 'Generar y Enviar a Firma';
+    }
+    const lblHeroTit = document.getElementById('lblGenerarHeroTitle');
+    if (lblHeroTit) {
+      lblHeroTit.textContent = soloAnalista ? 'Generar Firma Electrónica AMMER' : 'Generación y Envío de Solicitud de Firma';
+    }
+    const lblHeroSub = document.getElementById('lblGenerarHeroSub');
+    if (lblHeroSub) {
+      lblHeroSub.textContent = soloAnalista
+        ? 'Elegí el documento, vinculalo a un expediente y elegí cómo enviar la firma.'
+        : 'Completá los datos faltantes, verificá las validaciones requeridas y generá el enlace seguro.';
+    }
+
+    setVis('firmasModalidadAccordion', !soloAnalista);
+    setVis('firmaModalidadSeguridadBox', !soloAnalista);
+    setVis('selFirmaPlantilla', !soloAnalista);
+    setVis('firmaPlantillaRadioList', soloAnalista, 'flex');
+    setVis('btnEditarPlantillaDesdeGenerar', !soloAnalista, 'inline-flex');
+    setVis('btnLegajoZipFirmas', !soloAnalista, 'inline-flex');
+    if (soloAnalista) setVis('wrapChkFirmaMostrarVerValidacion', false);
+    setVis('firmaStepCardWhatsapp', true);
+    setVis('badgeEstadoBotWaFirmas', !soloAnalista, 'inline-flex');
+    if (soloAnalista) setVis('wrapFirmaEmailPin', false);
+    setVis('firmaPaqueteAccordion', !soloAnalista);
+    setVis('firmaValidacionesResumen', !soloAnalista, 'flex');
+    if (soloAnalista) setVis('firmaSelloInstitucionalWrap', false);
+    setVis('accFirmasPruebaPresencial', !soloAnalista);
+    setVis('btnGenerarPreviewPdfFirma', true, 'inline-flex');
+    setVis('btnGenerarDescargarPdfFirma', !soloAnalista, 'inline-flex');
+    setVis('firmaFirmantesHeaderAdmin', !soloAnalista, 'flex');
+    setVis('firmaCamposSectionHead', !soloAnalista, 'flex');
+    if (soloAnalista) setVis('firmaCamposModoBar', false);
+
+    const lblCamposTit = document.getElementById('lblAccFirmasCamposTitulo');
+    if (lblCamposTit) {
+      lblCamposTit.textContent = soloAnalista
+        ? '📝 Completar campos faltantes del documento'
+        : '3. Datos del documento y campos faltantes';
+    }
+
+    if (soloAnalista) {
+      const chkPdf = document.getElementById('chkGenReqPdf');
+      if (chkPdf) chkPdf.checked = true;
+      if (typeof global.onToggleCanalPinGenerador === 'function') {
+        global.onToggleCanalPinGenerador();
+      }
+    } else {
+      const lblBtn = document.getElementById('lblBtnGenerarFirmaPrincipal');
+      if (lblBtn) lblBtn.textContent = 'Generar Enlace(s) de Firma (24 h)';
+    }
+
+    const accFirm = document.getElementById('accFirmasFirmantes');
+    const accCamp = document.getElementById('firmasCamposDocAccordion');
+    const firmBox = document.getElementById('firmaFirmantesBox');
+    if (accFirm) {
+      accFirm.classList.toggle('firmas-accordion--admin-flat', !soloAnalista);
+      accFirm.classList.toggle('firmas-accordion--analista-box', soloAnalista);
+      if (soloAnalista) {
+        if (!state._accordionsInitializedAnalista) accFirm.open = false;
+      } else {
+        accFirm.open = true;
+      }
+    }
+    if (firmBox) {
+      firmBox.style.marginTop = soloAnalista ? '0.65rem' : '0';
+      if (soloAnalista) {
+        firmBox.style.background = 'transparent';
+        firmBox.style.border = 'none';
+        firmBox.style.padding = '0';
+      } else {
+        firmBox.style.background = '';
+        firmBox.style.border = '';
+        firmBox.style.padding = '';
+      }
+    }
+    if (accCamp) {
+      accCamp.classList.toggle('firmas-accordion--analista-box', soloAnalista);
+      if (soloAnalista && !state._accordionsInitializedAnalista) {
+        accCamp.open = false;
+      }
+    }
+    if (soloAnalista) {
+      state._accordionsInitializedAnalista = true;
+    }
+  }
+
+  function aplicarModoBandejaPorRol_() {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    const thEv = document.getElementById('thBandejaFirmaEvidencia');
+    if (thEv) {
+      thEv.style.display = soloAnalista ? 'none' : '';
+    }
+  }
+
   function cambiarTabFirmas(tabKey) {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    const esAdmin = esRolAdminFirmas();
+    let targetTab = tabKey || 'generar';
+    if (soloAnalista && (targetTab === 'eliminados' || targetTab === 'editor')) {
+      targetTab = 'generar';
+    }
+    aplicarModoGeneradorPorRol_();
+    aplicarModoBandejaPorRol_();
+
     const tabs = ['generar', 'bandeja', 'eliminados', 'editor', 'regenerar'];
     tabs.forEach((k) => {
       const btn = document.getElementById('btnTabFirma_' + k);
       const pnl = document.getElementById('panelFirmas_' + k);
       if (btn) {
-        if ((k === 'editor' || k === 'regenerar') && !esAdminOAnalista()) {
+        if ((k === 'editor' || k === 'eliminados') && !esAdmin) {
+          btn.style.display = 'none';
+        } else if (k === 'regenerar' && !esAdminOAnalista()) {
           btn.style.display = 'none';
         } else {
           btn.style.display = 'inline-flex';
         }
-        btn.classList.toggle('active', k === tabKey);
+        btn.classList.toggle('active', k === targetTab);
         btn.style.background = '';
         btn.style.color = '';
         btn.style.borderColor = '';
         btn.style.boxShadow = '';
       }
-      if (pnl) pnl.style.display = k === tabKey ? 'block' : 'none';
+      if (pnl) pnl.style.display = k === targetTab ? 'block' : 'none';
     });
-    if (tabKey === 'bandeja' || tabKey === 'eliminados') cargarBandejaFirmas();
-    if (tabKey === 'regenerar' && typeof cargarPantallaRegenerarModelo === 'function') cargarPantallaRegenerarModelo();
+    if (targetTab === 'bandeja' || (targetTab === 'eliminados' && esAdmin)) cargarBandejaFirmas();
+    if (targetTab === 'regenerar' && typeof cargarPantallaRegenerarModelo === 'function') cargarPantallaRegenerarModelo();
   }
 
   // ==================== SELLO PNG OFICIAL ====================
@@ -769,10 +921,39 @@
 
     if (selGen) {
       const prev = selGen.value;
-      selGen.innerHTML = '<option value="">-- Seleccionar plantilla PDF AMMER --</option>' +
-        state.plantillas.map((p) => `<option value="${escHtml(p.id)}">${escHtml(p.nombre)} (${escHtml(p.categoria || 'GENERAL')} · ${(p.campos_json || []).length} campos)</option>`).join('');
+      const soloAnalista = esRolSoloAnalistaFirmas();
+      selGen.innerHTML = '<option value="">-- Seleccionar documento --</option>' +
+        state.plantillas.map((p) => {
+          const label = soloAnalista
+            ? escHtml(p.nombre)
+            : `${escHtml(p.nombre)} (${escHtml(p.categoria || 'GENERAL')} · ${(p.campos_json || []).length} campos)`;
+          return `<option value="${escHtml(p.id)}">${label}</option>`;
+        }).join('');
       if (prev && state.plantillas.some((p) => p.id === prev)) selGen.value = prev;
       else if (state.plantillas.length > 0 && !selGen.value) selGen.value = state.plantillas[0].id;
+      const radioList = document.getElementById('firmaPlantillaRadioList');
+      if (radioList) {
+        if (state.plantillas.length === 0) {
+          radioList.innerHTML = '<div style="font-size:0.78rem;color:#64748b;padding:0.4rem;">No hay documentos disponibles.</div>';
+        } else {
+          radioList.innerHTML = state.plantillas.map((p) => {
+            const checked = selGen.value === p.id;
+            return `<label class="firmas-radio-option${checked ? ' is-selected' : ''}">
+              <input type="radio" name="radFirmaPlantilla" value="${escHtml(p.id)}" ${checked ? 'checked' : ''} />
+              <span>${escHtml(p.nombre)}</span>
+            </label>`;
+          }).join('');
+          radioList.querySelectorAll('input[name="radFirmaPlantilla"]').forEach((rad) => {
+            rad.addEventListener('change', () => {
+              selGen.value = rad.value;
+              radioList.querySelectorAll('.firmas-radio-option').forEach((lbl) => {
+                lbl.classList.toggle('is-selected', lbl.contains(rad));
+              });
+              onPlantillaGenerarChange();
+            });
+          });
+        }
+      }
       renderSelectorPaquetePlantillas();
       onPlantillaGenerarChange();
     } else {
@@ -1228,7 +1409,7 @@
     setC('chkGenReqPinEmail', Boolean(valsTpl.requiere_pin_email));
     sincronizarAsignacionCamposDesdePlantillas_(activas, true);
     state.firmantesGenerar = derivarFirmantesDePlantillas(activas);
-    renderCamposCompletarFormulario();
+    aplicarCambioExpedienteGenerador_();
   }
 
   function getExpedienteSeleccionadoEnGenerador() {
@@ -1268,19 +1449,38 @@
     renderFirmantesGenerar();
   }
 
+  function actualizarResumenAcordeonFirmantes_() {
+    const lbl = document.getElementById('lblAccFirmasFirmantesResumen');
+    if (!lbl) return;
+    const f1 = state.firmantesGenerar[0] || {};
+    const partes = [];
+    if (f1.nombre) partes.push(f1.nombre);
+    if (f1.dni) partes.push(`DNI ${f1.dni}`);
+    if (f1.telefono) partes.push(`WA ${f1.telefono}`);
+    if (partes.length > 0) {
+      lbl.textContent = partes.join(' · ');
+      lbl.className = 'firmas-analista-summary-pill firmas-analista-summary-pill--ok';
+    } else {
+      lbl.textContent = 'Sin datos aún (vincular expediente o completar)';
+      lbl.className = 'firmas-analista-summary-pill firmas-analista-summary-pill--warn';
+    }
+  }
+
   function actualizarDatoFirmanteGenerador(idx, prop, val) {
     if (state.firmantesGenerar[idx]) {
       state.firmantesGenerar[idx][prop] = val;
       if (idx === 0 && (prop === 'nombre' || prop === 'dni')) {
         actualizarPreviewFraseVozGenerador();
       }
+      actualizarResumenAcordeonFirmantes_();
     }
   }
 
   function renderFirmantesGenerar(ctxOpt) {
     const cont = document.getElementById('firmaMultifirmantesContainer');
     if (!cont) return;
-    const ctx = ctxOpt || construirContextoDesdeExpediente(getExpedienteSeleccionadoEnGenerador());
+    const expSel = getExpedienteSeleccionadoEnGenerador();
+    const ctx = ctxOpt || construirContextoDesdeExpediente(expSel);
     const mpCtx = global._mpContextoParaFirmas;
     if (mpCtx && state.firmantesGenerar[0]) {
       if (mpCtx.fullName && (mpCtx._forceApply || !state.firmantesGenerar[0].nombre)) {
@@ -1298,6 +1498,28 @@
       if (!state.firmantesGenerar[0].nombre && ctx.solicitante.nombre) state.firmantesGenerar[0].nombre = ctx.solicitante.nombre;
       if (!state.firmantesGenerar[0].dni && ctx.solicitante.dni) state.firmantesGenerar[0].dni = ctx.solicitante.dni;
       if (!state.firmantesGenerar[0].telefono && ctx.solicitante.telefono) state.firmantesGenerar[0].telefono = ctx.solicitante.telefono;
+    }
+
+    actualizarResumenAcordeonFirmantes_();
+
+    if (esRolSoloAnalistaFirmas()) {
+      cont.innerHTML = state.firmantesGenerar.map((f, idx) => `
+        <div class="firmas-multifirmante-row firmas-multifirmante-row--simple">
+          <div>
+            <label class="firmas-label" style="margin-bottom:4px;">Apellido y Nombre${state.firmantesGenerar.length > 1 ? ` (Firmante #${idx + 1})` : ''}</label>
+            <input type="text" class="firmas-input firmas-input--sm" value="${escHtml(f.nombre)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'nombre', this.value)" placeholder="Apellido y Nombre"/>
+          </div>
+          <div>
+            <label class="firmas-label" style="margin-bottom:4px;">DNI</label>
+            <input type="text" class="firmas-input firmas-input--sm font-mono tabular-nums" value="${escHtml(f.dni)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'dni', this.value)" placeholder="Sin puntos"/>
+          </div>
+          <div>
+            <label class="firmas-label" style="margin-bottom:4px;">WhatsApp</label>
+            <input type="text" class="firmas-input firmas-input--sm font-mono tabular-nums" value="${escHtml(f.telefono)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'telefono', this.value)" placeholder="3434..."/>
+          </div>
+        </div>
+      `).join('');
+      return;
     }
 
     cont.innerHTML = state.firmantesGenerar.map((f, idx) => `
@@ -1505,7 +1727,8 @@
       cardTpl.style.opacity = vals.requiere_pdf ? '1' : '0.45';
       cardTpl.style.pointerEvents = vals.requiere_pdf ? '' : 'none';
     }
-    if (accPaq) accPaq.style.display = vals.requiere_pdf ? '' : 'none';
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    if (accPaq) accPaq.style.display = (!soloAnalista && vals.requiere_pdf) ? '' : 'none';
     if (wrapTitSinPdf) wrapTitSinPdf.style.display = vals.requiere_pdf ? 'none' : 'block';
     if (wrapVoz) wrapVoz.style.display = vals.selfie_voz_consentimiento ? 'block' : 'none';
 
@@ -1527,8 +1750,15 @@
       });
     });
 
+    const lblAccCampos = document.getElementById('lblAccFirmasCamposResumen');
+    const actualizarBadgeCamposAcc = (txt, cls) => {
+      if (!lblAccCampos) return;
+      lblAccCampos.textContent = txt;
+      lblAccCampos.className = 'firmas-analista-summary-pill ' + (cls || '');
+    };
+
     const usaSello = Boolean(vals.requiere_sello_png) || todosCampos.some(({ campo }) => String(campo.tipo || '').toLowerCase() === 'sello');
-    if (selloWrap) selloWrap.style.display = (vals.requiere_pdf && usaSello) ? 'block' : 'none';
+    if (selloWrap) selloWrap.style.display = (!soloAnalista && vals.requiere_pdf && usaSello) ? 'block' : 'none';
     renderPreviewSelloPng();
 
     if (badgeVal) {
@@ -1558,12 +1788,14 @@
 
     if (!vals.requiere_pdf) {
       if (modoBar) modoBar.style.display = 'none';
+      actualizarBadgeCamposAcc('Sin documento PDF', '');
       cont.innerHTML = '<div style="padding:1.15rem;text-align:center;color:#0f2744;font-size:0.84rem;background:#f0fdf4;border-radius:12px;border:1.5px solid #86efac;">✅ <strong>Validación modular sin PDF previo:</strong> no necesitás elegir plantilla. Al emitir el enlace, se generará una Constancia Probatoria A4 AMMER con las validaciones marcadas arriba.</div>';
       return;
     }
 
     if (tpls.length === 0) {
       if (modoBar) modoBar.style.display = 'none';
+      actualizarBadgeCamposAcc('Elegí un documento arriba', '');
       cont.innerHTML = '<div style="padding:1.4rem;text-align:center;color:#64748b;font-size:0.84rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;">Seleccioná una plantilla arriba (o desmarcá <strong>📄 Con documento PDF</strong> para solicitar solo identidad).</div>';
       return;
     }
@@ -1581,6 +1813,7 @@
     const camposEditables = todosCampos.filter(({ campo }) => !esCampoNoEditableGenerador_(campo));
     if (camposEditables.length === 0) {
       if (modoBar) modoBar.style.display = 'none';
+      actualizarBadgeCamposAcc('Sin campos faltantes', 'firmas-analista-summary-pill--ok');
       const autoFechaNote = camposFechaAuto.length > 0
         ? ` Además, los campos de fecha automática (${camposFechaAuto.map((f) => escHtml(f.etiqueta || f.origen_campo) + ': ' + escHtml(resolverPreviewLocal(f, ctx))).join(' · ')}) se completan automáticamente al generar/firmar.`
         : '';
@@ -1619,17 +1852,31 @@
          </div>`
       : '';
 
+    const itemsPreparados = itemsUnificados.map(({ campo: c, docs, sharedOrigen }) => {
+      const asigKey = obtenerClaveAsignacionCampo_(c);
+      let val = resolverPreviewLocal(c, ctx);
+      if (Object.prototype.hasOwnProperty.call(prevValsMap, asigKey)) {
+        val = prevValsMap[asigKey];
+      }
+      return { c, docs, sharedOrigen, asigKey, val, vacio: !String(val || '').trim() };
+    });
+
+    const cantFaltantes = itemsPreparados.filter((x) => x.vacio).length;
+    if (cantFaltantes > 0) {
+      actualizarBadgeCamposAcc(`${cantFaltantes} faltante(s) de ${itemsPreparados.length}`, 'firmas-analista-summary-pill--warn');
+    } else {
+      actualizarBadgeCamposAcc(`Todos completos (${itemsPreparados.length})`, 'firmas-analista-summary-pill--ok');
+    }
+
+    const itemsOrdenados = soloAnalista
+      ? [...itemsPreparados].sort((a, b) => Number(b.vacio) - Number(a.vacio))
+      : itemsPreparados;
+
     cont.innerHTML = '<div class="firmas-campos-grid">' +
-      itemsUnificados.map(({ campo: c, docs, sharedOrigen }) => {
-        const asigKey = obtenerClaveAsignacionCampo_(c);
+      itemsOrdenados.map(({ c, docs, sharedOrigen, asigKey, val, vacio }) => {
         const modoCampo = state.asignacionCamposGenerar[asigKey] === 'asociado' ? 'asociado' : 'analista';
         if (modoCampo === 'asociado') cantAsociado += 1;
         else cantAnalista += 1;
-
-        let val = resolverPreviewLocal(c, ctx);
-        if (Object.prototype.hasOwnProperty.call(prevValsMap, asigKey)) {
-          val = prevValsMap[asigKey];
-        }
 
         const attr = sharedOrigen
           ? `data-firma-origen-valor="${escHtml(sharedOrigen)}"`
@@ -1640,7 +1887,9 @@
         const esAsoc = modoCampo === 'asociado';
         const cardStyle = esAsoc
           ? 'border:1.5px solid #0284c7;background:#f0f9ff;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;'
-          : 'border:1px solid #cbd5e1;background:#ffffff;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;';
+          : (vacio && soloAnalista
+            ? 'border:1.5px solid #fcd34d;background:#fffbeb;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;'
+            : 'border:1px solid #cbd5e1;background:#ffffff;border-radius:12px;padding:0.75rem 0.85rem;display:flex;flex-direction:column;gap:0.45rem;');
         const ph = esAsoc ? 'Opcional: valor sugerido para el asociado' : 'Ingresá el valor o dejá vacío...';
         return `
           <div class="firmas-field-card" style="${cardStyle}">
@@ -1777,7 +2026,12 @@
       state.ultimoPdfPreviewB64 = res.pdfBase64;
       await renderizarPreviewPdfEnPanel(res.pdfBase64);
       const wrap = document.getElementById('firmaPreviewPdfWrap');
-      if (wrap) wrap.style.display = 'block';
+      if (wrap) {
+        wrap.style.display = 'block';
+        try {
+          wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (_) {}
+      }
       notify('Vista previa generada correctamente.', 'success');
     } catch (err) {
       notify('Error al previsualizar PDF: ' + err.message, 'error');
@@ -1847,6 +2101,7 @@
   };
 
   window.onToggleCanalPinGenerador = function () {
+    const soloAnalista = esRolSoloAnalistaFirmas();
     const sel = document.getElementById('selFirmaCanalPin');
     const inpWa = document.getElementById('inpFirmaTelefonoWa');
     const inpEm = document.getElementById('inpFirmaEmailPin');
@@ -1858,15 +2113,21 @@
     if (inpWa) inpWa.style.display = isEmail ? 'none' : '';
     if (inpEm) inpEm.style.display = isEmail ? '' : 'none';
     if (lbl) lbl.setAttribute('for', isEmail ? 'inpFirmaEmailPin' : 'inpFirmaTelefonoWa');
-    if (wrap) wrap.style.display = isEmail ? 'flex' : 'none';
+    if (wrap) wrap.style.display = (isEmail && !soloAnalista) ? 'flex' : 'none';
     if (hint) {
       if (val === 'whatsapp') {
         hint.textContent = 'Envía automáticamente el link y el PIN 2FA al WhatsApp indicado arriba al generar.';
       } else if (val === 'email') {
         hint.textContent = 'Envía automáticamente el link y el PIN 2FA al Email indicado arriba al generar.';
       } else {
-        hint.textContent = 'Genera el link para copiar junto al código QR para escanear o compartir.';
+        hint.textContent = 'Genera el link para copiar o compartir manualmente.';
       }
+    }
+    const lblBtn = document.getElementById('lblBtnGenerarFirmaPrincipal');
+    if (lblBtn && soloAnalista) {
+      if (val === 'whatsapp') lblBtn.textContent = 'Generar Firma y Enviar por WhatsApp';
+      else if (val === 'email') lblBtn.textContent = 'Generar Firma y Enviar por Email';
+      else lblBtn.textContent = 'Generar Firma (Link Manual)';
     }
   };
 
@@ -1989,7 +2250,12 @@
         }
       });
 
+      const soloAnalista = esRolSoloAnalistaFirmas();
+      const wrapHashGen = document.getElementById('wrapFirmaHashOriginalGen');
+      if (wrapHashGen) wrapHashGen.style.display = soloAnalista ? 'none' : '';
+
       if (listCont) {
+        const emailExpDef = (ctx.solicitante && ctx.solicitante.email) || '';
         listCont.innerHTML = enlaces.map((item, idx) => {
           const sId = item.solicitud_id || (idx === 0 ? res.solicitud_id : '');
           const itemCanalPin = String(item.canal_pin || canalPin || 'whatsapp').toLowerCase();
@@ -2011,8 +2277,9 @@
               ? '<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:0.68rem;font-weight:700;">⏳ Se habilita al firmar turno previo</span>'
               : '');
           const botSendBtn = sId
-            ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.enviarDirectoBotWaGenerado('${escHtml(sId)}', ${idx})" title="Enviar el enlace y PIN automáticamente desde el Bot WhatsApp institucional">🤖 Enviar por Bot WA ahora</button>`
+            ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.enviarDirectoBotWaGenerado('${escHtml(sId)}', ${idx})" title="Enviar el enlace y PIN automáticamente desde el Bot WhatsApp institucional">🤖 Enviar por Bot WA</button>`
             : '';
+          const emailVal = idx === 0 ? emailExpDef : (item.email || '');
           return `
             <div style="background:#ffffff;border:1px solid #a7f3d0;border-radius:12px;padding:0.95rem 1.05rem;box-shadow:0 2px 8px rgba(5,150,105,0.06);display:flex;gap:0.95rem;flex-wrap:wrap;align-items:stretch;">
               <div style="flex:1 1 320px;min-width:0;">
@@ -2028,12 +2295,17 @@
                   <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-share-link" data-share-url="${escHtml(item.url_firma)}" data-share-msg="txtMsgWaFirmante_${idx}" data-share-nombre="${escHtml(item.nombre || 'Firmante')}">📤 Compartir</button>
                 </div>
                 <textarea id="txtMsgWaFirmante_${idx}" class="firmas-textarea" rows="3" style="border-color:#6ee7b7;font-size:0.78rem;margin-bottom:0.55rem;">${escHtml(msg)}</textarea>
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarInputPorId('txtMsgWaFirmante_${idx}', 'Mensaje WhatsApp')" style="border-color:#059669;color:#047857;">📋 Copiar Mensaje</button>
-                  ${botSendBtn}
-                  <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald js-firmas-wa-open" data-wa-tel="${escHtml(item.telefono || telWa)}" data-wa-input="txtMsgWaFirmante_${idx}">💬 Abrir Chat WhatsApp</button>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+                  <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarInputPorId('txtMsgWaFirmante_${idx}', 'Mensaje')" style="border-color:#059669;color:#047857;">📋 Copiar Mensaje</button>
+                  ${!soloAnalista ? botSendBtn : ''}
+                  <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald js-firmas-wa-open" data-wa-tel="${escHtml(item.telefono || telWa)}" data-wa-input="txtMsgWaFirmante_${idx}" data-sol-id="${escHtml(sId)}" data-idx="${idx}">💬 Enviar por WhatsApp</button>
+                  <div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                    <input type="email" id="txtEmailFirmante_${idx}" class="firmas-input firmas-input--sm" value="${escHtml(emailVal)}" placeholder="email@asociado.com" style="width:185px;height:33px;font-size:0.76rem;"/>
+                    <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-email-open" data-email-input="txtEmailFirmante_${idx}" data-msg-input="txtMsgWaFirmante_${idx}" data-doc-nombre="${escHtml(nombreDocLabel)}">✉️ Enviar por Email</button>
+                  </div>
                 </div>
               </div>
+              ${!soloAnalista ? `
               <div class="firmas-qr-card">
                 <div id="qrFirmaGenBox_${idx}" class="firmas-qr-svg" title="Generando QR...">
                   <span style="font-size:0.68rem;color:#64748b;">QR...</span>
@@ -2043,19 +2315,36 @@
                   <button type="button" class="firmas-btn firmas-btn--xs js-firmas-qr-zoom" style="width:100%;" data-qr-url="${escHtml(item.url_firma)}" data-qr-nombre="${escHtml(item.nombre || 'Firmante')}">🔍 Ampliar QR</button>
                   <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue js-firmas-share-link" style="width:100%;" data-share-url="${escHtml(item.url_firma)}" data-share-msg="txtMsgWaFirmante_${idx}" data-share-nombre="${escHtml(item.nombre || 'Firmante')}">📤 Compartir</button>
                 </div>
-              </div>
+              </div>` : ''}
             </div>
           `;
         }).join('');
-        enlaces.forEach((item, idx) => {
-          if (item.url_firma) {
-            renderQrEnElemento(`qrFirmaGenBox_${idx}`, item.url_firma, `${item.nombre || 'Firmante'} — Firma AMMER`);
-          }
-        });
+        if (!soloAnalista) {
+          enlaces.forEach((item, idx) => {
+            if (item.url_firma) {
+              renderQrEnElemento(`qrFirmaGenBox_${idx}`, item.url_firma, `${item.nombre || 'Firmante'} — Firma AMMER`);
+            }
+          });
+        }
         if (listCont) {
           listCont.querySelectorAll('.js-firmas-wa-open').forEach((btn) => {
             btn.addEventListener('click', () => {
-              abrirWhatsAppFirmante(btn.getAttribute('data-wa-tel') || '', btn.getAttribute('data-wa-input') || '');
+              const sIdBtn = btn.getAttribute('data-sol-id') || '';
+              const idxBtn = Number(btn.getAttribute('data-idx') || 0);
+              if (soloAnalista && sIdBtn) {
+                notificarWhatsappSolicitud(sIdBtn, 'envio', { url_firma: (document.getElementById('txtEnlaceFirmante_' + idxBtn) || {}).value || '' });
+              } else {
+                abrirWhatsAppFirmante(btn.getAttribute('data-wa-tel') || '', btn.getAttribute('data-wa-input') || '');
+              }
+            });
+          });
+          listCont.querySelectorAll('.js-firmas-email-open').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              abrirEmailFirmante(
+                btn.getAttribute('data-email-input') || '',
+                btn.getAttribute('data-msg-input') || '',
+                btn.getAttribute('data-doc-nombre') || 'Documento AMMER'
+              );
             });
           });
           listCont.querySelectorAll('.js-firmas-qr-zoom').forEach((btn) => {
@@ -2087,6 +2376,17 @@
         try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
       }
       notify(`Se generaron ${enlaces.length} enlace(s) de firma correctamente.`, 'success');
+      if (soloAnalista && enlaces.length > 0) {
+        const canal = state.canalEntregaAnalista || 'link';
+        const firstId = enlaces[0].solicitud_id || res.solicitud_id || '';
+        if (canal === 'link' && enlaces[0].url_firma) {
+          copiarTextoSeguro(enlaces[0].url_firma, 'Link manual de firma');
+        } else if (canal === 'whatsapp' && firstId) {
+          notificarWhatsappSolicitud(firstId, 'envio', { url_firma: enlaces[0].url_firma, pin_otp: enlaces[0].pin_otp });
+        } else if (canal === 'email') {
+          abrirEmailFirmante('txtEmailFirmante_0', 'txtMsgWaFirmante_0', nombreDocLabel);
+        }
+      }
       if (exp && typeof cargarIndiceFirmasPorExpediente === 'function') {
         cargarIndiceFirmasPorExpediente(true);
       }
@@ -2116,6 +2416,15 @@
     }
     const base = tel ? `https://wa.me/${tel}?text=` : 'https://wa.me/?text=';
     window.open(base + encodeURIComponent(msg), '_blank', 'noopener');
+  }
+
+  function abrirEmailFirmante(emailInputId, textareaId, docNombre) {
+    const emailEl = document.getElementById(emailInputId);
+    const email = emailEl ? String(emailEl.value || '').trim() : '';
+    const msg = (document.getElementById(textareaId) || {}).value || '';
+    const subject = `AMMER — Enlace seguro para firmar: ${docNombre || 'Documento'}`;
+    const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`;
+    window.open(mailtoUrl, '_blank', 'noopener');
   }
 
   // ==================== BANDEJA DE FIRMAS, MÉTRICAS & BOT WA ====================
@@ -2408,13 +2717,16 @@
 
     const chipBadge = (txt, bg, col, bd) => `<span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:9999px;font-size:0.67rem;font-weight:700;background:${bg};color:${col};border:1px solid ${bd || 'transparent'};white-space:nowrap;">${txt}</span>`;
 
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    aplicarModoBandejaPorRol_();
+
     if (tbody) {
       const filtradas = obtenerSolicitudesFiltradasBandeja_();
       const pageItems = (typeof window.paginarYRenderizarBarra_ === 'function')
         ? window.paginarYRenderizarBarra_('firmasBandeja', filtradas, 'paginacionBandejaFirmas', () => renderBandejaFirmas())
         : filtradas;
       if (filtradas.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="padding:2rem;text-align:center;color:#64748b;font-size:0.84rem;">No hay solicitudes que coincidan con el filtro seleccionado.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${soloAnalista ? 5 : 6}" style="padding:2rem;text-align:center;color:#64748b;font-size:0.84rem;">No hay solicitudes que coincidan con el filtro seleccionado.</td></tr>`;
       } else {
         tbody.innerHTML = pageItems.map((r) => {
           const est = String(r.estado || 'PENDIENTE').toUpperCase();
@@ -2513,6 +2825,14 @@
             ? `<button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarORenovarEnlaceFila('${escHtml(r.id)}')" title="Copiar enlace activo de firma (o generar uno nuevo si no está en caché)">🔗 Enlace</button>`
             : '';
 
+          const tdEvidenciaHtml = soloAnalista
+            ? ''
+            : `<td data-label="Evidencia y Ubicación" style="padding:0.85rem 0.78rem;font-size:0.72rem;">
+                <div class="font-mono" style="color:#334155;" title="${escHtml(shaFull)}">SHA256: ${escHtml(shaShort)}…</div>
+                <div style="margin-top:3px;color:#475569;">IP: <span class="font-mono">${escHtml(r.ip_origen || '-')}</span> · ${gpsHtml}</div>
+                ${badgesHtml ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${badgesHtml}</div>` : ''}
+              </td>`;
+
           return `
             <tr>
               <td data-label="Asociado / Exp." style="padding:0.85rem 0.78rem;font-size:0.83rem;">
@@ -2529,11 +2849,7 @@
                 <div>Creada: <strong class="font-mono">${escHtml(fechaCreadaTxt)}</strong></div>
                 ${fechaFirmadaTxt ? `<div style="color:#166534;font-weight:700;">Firmada: <span class="font-mono">${escHtml(fechaFirmadaTxt)}</span></div>` : ''}
               </td>
-              <td data-label="Evidencia y Ubicación" style="padding:0.85rem 0.78rem;font-size:0.72rem;">
-                <div class="font-mono" style="color:#334155;" title="${escHtml(shaFull)}">SHA256: ${escHtml(shaShort)}…</div>
-                <div style="margin-top:3px;color:#475569;">IP: <span class="font-mono">${escHtml(r.ip_origen || '-')}</span> · ${gpsHtml}</div>
-                ${badgesHtml ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${badgesHtml}</div>` : ''}
-              </td>
+              ${tdEvidenciaHtml}
               <td class="firmas-td-actions" style="padding:0.85rem 0.78rem;">
                 <div class="firmas-td-actions-inner">
                   ${quickRecordarBtn}
@@ -2810,8 +3126,9 @@
   }
 
   function cambiarTabFichaSolicitudModal(tabKey) {
-    fichaModalState.tab = tabKey || 'pdf';
-    ['pdf', 'review', 'ekyc', 'evidencia', 'eventos'].forEach((k) => {
+    const soloAnalista = esRolSoloAnalistaFirmas();
+    fichaModalState.tab = tabKey || (soloAnalista ? 'review' : 'pdf');
+    ['pdf', 'review', 'ekyc', 'evidencia', 'eventos', 'tecnico'].forEach((k) => {
       const btn = document.getElementById('btnFichaModalTab_' + k);
       const pnl = document.getElementById('pnlFichaModalTab_' + k);
       const act = k === fichaModalState.tab;
@@ -2820,7 +3137,7 @@
       }
       if (pnl) pnl.style.display = act ? 'block' : 'none';
     });
-    if (fichaModalState.tab === 'pdf') {
+    if (fichaModalState.tab === 'pdf' || fichaModalState.tab === 'review') {
       const wrap = document.getElementById('fichaModalPdfPagesWrap');
       if (wrap && !wrap.querySelector('canvas')) {
         renderizarPdfEnFichaModal();
@@ -2889,8 +3206,9 @@
 
   async function abrirFichaSolicitudFirma(solId) {
     const ov = ensureModalFichaSolicitudShell();
+    const soloAnalista = esRolSoloAnalistaFirmas();
     fichaModalState.solId = solId;
-    fichaModalState.tab = 'pdf';
+    fichaModalState.tab = soloAnalista ? 'review' : 'pdf';
     fichaModalState.pdfB64 = '';
     fichaModalState.pdfZoom = 1.0;
 
@@ -3075,7 +3393,7 @@
         </div>
       `).join('');
 
-    const esAdminFirmas = (typeof window.tieneAccesoFirmasAmmer === 'function') ? window.tieneAccesoFirmasAmmer() : false;
+    const esAdminFirmas = esRolAdminFirmas();
     const verifyTechBtn = esAdminFirmas
       ? `<a href="${verifyUrl}&modo=tecnico" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm firmas-btn-indigo">🛡️ Validación Técnica (Admin)</a>`
       : '';
@@ -3092,6 +3410,440 @@
           ${brInfo.telefono_validacion ? `<span style="font-size:0.73rem;font-weight:700;background:#ffffff;border:1px solid #fecaca;padding:2px 9px;border-radius:9999px;">📲 Validado WA ${escHtml(brInfo.telefono_validacion)}</span>` : ''}
         </div>`
       : '';
+
+    const cfObj = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
+    const cfPct = cfObj && cfObj.firma_match_pct;
+    const cfMotor = cfObj.motor_usado === 'hibrido_gemini_y_local' ? 'IA + Local' : (cfObj.motor_usado === 'gemini_vision' ? 'Gemini IA' : 'Motor Local');
+    const cfTxt = cfPct != null ? `${cfPct}% coincidencia · ${cfMotor}` : (cfObj && cfObj.observaciones ? 'Revisión visual' : 'No ejecutado');
+    const cfBg = cfPct == null ? '#f8fafc' : (cfPct >= 62 ? '#f0fdf4' : (cfPct >= 48 ? '#fffbeb' : '#fef2f2'));
+    const cfCol = cfPct == null ? '#475569' : (cfPct >= 62 ? '#166534' : (cfPct >= 48 ? '#92400e' : '#b91c1c'));
+
+    const vvObj = (ek && ek.voz_validacion) || null;
+    const reqVoz = Boolean((r.validaciones_requeridas_json || {}).selfie_voz_consentimiento || vvObj);
+    let vozKpiHtml = '';
+    if (reqVoz) {
+      if (!vvObj) {
+        vozKpiHtml = kpiItem('Voz + Frase Dinámica', 'Solicitada (pendiente)', '#fffbeb', '#92400e');
+      } else {
+        const pctV = vvObj.coincidencia_frase_pct;
+        const okV = vvObj.audio_presente !== false && !vvObj.posible_coaccion_o_spoofing && vvObj.lipsync_coherente !== false && vvObj.codigo_dicho_ok !== false && (pctV == null || pctV >= 60);
+        const txtV = vvObj.audio_presente === false
+          ? 'Sin audio (revisión)'
+          : (pctV != null ? `${pctV}% frase · ${vvObj.codigo_dicho_ok === false ? 'Cód. obs.' : 'Cód. OK'}` : 'Resguardada');
+        vozKpiHtml = kpiItem('Voz + Frase Dinámica', txtV, okV ? '#f0fdf4' : '#fef2f2', okV ? '#166534' : '#b91c1c');
+      }
+    }
+
+    const ekycKpisGridHtml = `
+      <div class="firmas-ficha-kpis">
+        ${kpiItem('Dictamen eKYC', (ek && ek.estado_ekyc) || 'Sin captura eKYC', (ek && ek.estado_ekyc === 'APROBADO') ? '#f0fdf4' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#fef2f2' : '#fffbeb'), (ek && ek.estado_ekyc === 'APROBADO') ? '#166534' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#b91c1c' : '#92400e'))}
+        ${kpiItem('Cotejo Facial (Selfie vs DNI)', ek && ek.face_match_pct != null ? `${ek.face_match_pct}% coincidencia${ek.motor_biometria === 'biometria_local_offline' ? ' · Motor Local' : (ek.motor_biometria === 'gemini_vision' ? ' · Gemini IA' : '')}` : 'No ejecutado', '#eff6ff', '#135596')}
+        ${kpiItem('Cotejo Firma (DNI vs Trazo)', cfTxt, cfBg, cfCol)}
+        ${kpiItem('Prueba de Vida (Liveness)', ek && ek.liveness_ok === true ? 'Aprobada' : (ek && ek.liveness_ok === false ? 'Observada' : 'No ejecutada'))}
+        ${vozKpiHtml}
+        ${kpiItem('Código DNI (PDF417 / QR)', codKpiTxt)}
+        ${kpiItem('Validación RENAPER (Asesor)', ejManKpi, ejManBg, ejManCol)}
+        ${kpiItem('Boletín Oficial Entre Ríos', bo.consultado ? (bo.tiene_alerta_critica ? `⚠️ ${bo.total_resultados || 0} alerta(s)` : `Limpio (${bo.total_resultados || 0} menc.)`) : 'No consultado', bo.tiene_alerta_critica ? '#fef2f2' : '#f0fdf4', bo.tiene_alerta_critica ? '#b91c1c' : '#166534')}
+        ${kpiItem('CajaJPER Entre Ríos', cj.consultado ? `${cj.cantidad_expedientes || 0} expediente(s)` : 'No consultado')}
+      </div>
+    `;
+
+    const scoreRiesgoHtml = (() => {
+      const sc = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
+      if (!sc || sc.confianza_pct == null) return '';
+      const conf = Number(sc.confianza_pct);
+      const nivel = String(sc.nivel_riesgo || 'BAJO').toUpperCase();
+      const scBg = nivel === 'BAJO' ? '#f0fdf4' : (nivel === 'MEDIO' ? '#fffbeb' : '#fef2f2');
+      const scBorder = nivel === 'BAJO' ? '#86efac' : (nivel === 'MEDIO' ? '#fde68a' : '#fecaca');
+      const scCol = nivel === 'BAJO' ? '#166534' : (nivel === 'MEDIO' ? '#92400e' : '#b91c1c');
+      const dup = (ek && ek.duplicado_facial_1n) || sc.duplicado_facial_1n || {};
+      const red = sc.riesgo_red || (ek && ek.riesgo_red) || {};
+      const facs = Array.isArray(sc.factores) ? sc.factores : [];
+      return `
+        <div style="margin-bottom:0.85rem;background:${scBg};border:1.5px solid ${scBorder};border-radius:12px;padding:0.8rem 1rem;color:${scCol};">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
+            <div style="font-size:0.84rem;font-weight:800;">🛡️ Score de Confianza AMMER (Estilo MetaMap/Didit): ${conf}/100 · Riesgo ${escHtml(nivel)}</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;font-size:0.71rem;font-weight:700;">
+              ${dup.duplicado_detectado ? `<span style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:2px 8px;border-radius:999px;">🚨 Rostro duplicado 1:N</span>` : (dup.ejecutado ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">✅ 1:N sin duplicados (${dup.total_comparados || 0})</span>` : '')}
+              ${(red.posible_vpn_proxy || red.ua_automatizado) ? `<span style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:2px 8px;border-radius:999px;">🌐 Alerta IP/VPN</span>` : (red.ip ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">🌐 Red OK (${escHtml(red.ip)})</span>` : '')}
+            </div>
+          </div>
+          ${facs.length ? `
+            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;font-size:0.73rem;">
+              ${facs.map((f) => {
+                const fCol = f.estado === 'CRITICO' ? '#b91c1c' : (f.estado === 'ALERTA' ? '#b45309' : '#166534');
+                const fIco = f.estado === 'CRITICO' ? '⛔' : (f.estado === 'ALERTA' ? '⚠️' : '✅');
+                return `<span style="background:rgba(255,255,255,0.85);border:1px solid #e2e8f0;color:${fCol};padding:2px 8px;border-radius:8px;font-weight:600;">${fIco} ${escHtml(f.detalle || f.clave)}</span>`;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    })();
+
+    const valsR = r.validaciones_requeridas_json || {};
+    const modularBannerHtml = (valsR.requiere_pdf === false || valsR.firma_olografa === false)
+      ? `<div style="margin-bottom:0.85rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:0.6rem 0.9rem;font-size:0.77rem;color:#1e3a8a;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+          <strong>🎛️ Trámite modular:</strong>
+          ${valsR.requiere_pdf === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">📄 Constancia generada sin PDF previo</span>' : ''}
+          ${valsR.firma_olografa === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">🪪 Validación sin firma ológrafa requerida</span>' : ''}
+          ${valsR.declaracion_uif === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">Sin DDJJ UIF</span>' : ''}
+        </div>`
+      : '';
+
+    let vozBoxHtml = '';
+    if (vvObj) {
+      const pctV = vvObj.coincidencia_frase_pct;
+      const lsTxt = vvObj.lipsync_coherente === true ? '✅ Coherente' : (vvObj.lipsync_coherente === false ? '⛔ Desincronizado' : '—');
+      const codTxtV = vvObj.codigo_dicho_ok === true ? '✅ Verificado' : (vvObj.codigo_dicho_ok === false ? '⛔ No coincide' : '—');
+      const spoTxt = vvObj.posible_coaccion_o_spoofing ? '⛔ Alerta coacción / playback' : '✅ Sin señales';
+      vozBoxHtml = `
+        <div class="firmas-section-box" style="margin-bottom:0.85rem;background:#f0fdf4;border-color:#86efac;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
+            <strong style="font-size:0.83rem;color:#065f46;">🎙️ Validación Extra por Voz + Sincronización Labial (Lip-Sync)</strong>
+            ${pctV != null ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:#ffffff;border:1px solid #86efac;color:${pctV >= 65 ? '#166534' : '#b91c1c'};">Coincidencia: ${pctV}%</span>` : ''}
+          </div>
+          <div style="font-size:0.77rem;color:#1e293b;display:flex;flex-direction:column;gap:0.35rem;">
+            ${vvObj.frase_esperada ? `<div><strong>Frase esperada:</strong> <em>"${escHtml(vvObj.frase_esperada)}"</em></div>` : ''}
+            <div><strong>Transcripción detectada:</strong> ${vvObj.transcripcion ? `"${escHtml(vvObj.transcripcion)}"` : '<span style="color:#64748b;">(No transcripta / sin audio)</span>'}</div>
+            <div style="display:flex;gap:0.8rem;flex-wrap:wrap;font-size:0.75rem;margin-top:2px;">
+              <span><strong>Código DNI:</strong> ${codTxtV}</span>
+              <span><strong>Lip-Sync:</strong> ${lsTxt}</span>
+              <span><strong>Integridad audio:</strong> ${spoTxt}</span>
+            </div>
+            ${vvObj.observaciones ? `<div style="font-size:0.74rem;color:#475569;"><strong>Obs.:</strong> ${escHtml(vvObj.observaciones)}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    const hayObsBio = Boolean((ek && ek.observaciones_biometria) || cfObj.observaciones || (ek && Array.isArray(ek.alertas) && ek.alertas.length));
+    const obsBiometriaHtml = hayObsBio
+      ? `<div class="firmas-section-box" style="margin-bottom:0.85rem;font-size:0.78rem;color:#334155;">
+          ${(ek && ek.observaciones_biometria) ? `<div><strong>Detalle biométrico facial:</strong> ${escHtml(ek.observaciones_biometria)}</div>` : ''}
+          ${cfObj.observaciones ? `<div style="margin-top:4px;"><strong>Análisis biométrico de firma:</strong> ${escHtml(cfObj.observaciones)}</div>` : ''}
+          ${(ek && Array.isArray(ek.alertas) && ek.alertas.length) ? `<div style="margin-top:4px;color:#b45309;"><strong>Alertas eKYC:</strong> ${ek.alertas.map(a => escHtml(a)).join(' · ')}</div>` : ''}
+        </div>`
+      : '';
+
+    const renaperBoxHtml = ejManual
+      ? `<div style="background:${ejManBg};border:1px solid ${ejManual.valido ? '#86efac' : '#fecaca'};border-radius:12px;padding:0.75rem 0.95rem;margin-bottom:0.85rem;font-size:0.79rem;color:${ejManCol};display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong>${ejManual.valido ? '✅ Ejemplar validado manualmente contra RENAPER' : '⛔ Ejemplar marcado NO VÁLIDO contra RENAPER'}</strong><br/>
+            <span>DNI: Ejemplar <strong>${escHtml(ejManual.ejemplar_dni || dniEx.ejemplar || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_dni || dniEx.fecha_emision || '-')}</strong></span>
+            ${(ejManual.ejemplar_renaper || ejManual.fecha_emision_renaper) ? ` · <span>RENAPER: Ejemplar <strong>${escHtml(ejManual.ejemplar_renaper || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_renaper || '-')}</strong></span>` : ''}
+            ${ejManual.observaciones ? `<div style="margin-top:2px;">Obs.: <em>${escHtml(ejManual.observaciones)}</em></div>` : ''}
+          </div>
+          <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">✏️ Editar comparación</button>
+        </div>`
+      : '';
+
+    const dniExtraidoBoxHtml = (dniEx.dni || dniEx.nombre || dniEx.fecha_nacimiento || dniEx.ejemplar || dniEx.fecha_emision)
+      ? `<div class="firmas-section-box" style="margin-bottom:0.85rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
+            <strong style="font-size:0.83rem;color:#0f2744;">🪪 Datos completos extraídos del DNI</strong>
+            ${dniEx.formato_dni ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:#e0f2fe;color:#0369a1;">${escHtml(dniEx.formato_dni)}</span>` : ''}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.6rem;font-size:0.78rem;color:#334155;">
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Apellido y Nombre</span><div style="font-weight:800;color:#0f172a;">${escHtml(dniEx.nombre || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">DNI / CUIL</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.dni || '-')}${dniEx.cuil ? ` · ${escHtml(dniEx.cuil)}` : ''}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Ejemplar / Sexo</span><div style="font-weight:800;color:#0f172a;">Ejemplar ${escHtml(dniEx.ejemplar || '-')} · ${escHtml(dniEx.sexo || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Emisión</span><div class="font-mono" style="font-weight:800;color:#135596;">${escHtml(dniEx.fecha_emision || 'No detectada')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Vencimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_vencimiento || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Nacimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_nacimiento || '-')}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Trámite N° / Of. Ident.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.nro_tramite || '-')}${dniEx.oficina_identificadora ? ` · Of. ${escHtml(dniEx.oficina_identificadora)}` : ''}${dniEx.nro_serie ? ` · Serie ${escHtml(dniEx.nro_serie)}` : ''}</div></div>
+            <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Lugar de Nacimiento / Nac.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.lugar_nacimiento || '-')}${dniEx.nacionalidad ? ` (${escHtml(dniEx.nacionalidad)})` : ''}</div></div>
+            <div style="grid-column:1/-1;"><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Domicilio en DNI</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.domicilio || 'No detectado')}${dniEx.progenitores ? ` · Hijo/a de: ${escHtml(dniEx.progenitores)}` : ''}</div></div>
+          </div>
+        </div>`
+      : '';
+
+    const fotosGridHtml = `
+      <div style="font-size:0.83rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">Capturas Documentales, 3 Momentos Biométricos y Cotejo de Firma (clic para ampliar)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0.75rem;">
+        ${fotoCard('🪪 DNI Frente', imgs.dni_frente_b64, 'image/jpeg', 'Sin foto DNI frente')}
+        ${fotoCard('🪪 DNI Dorso', imgs.dni_dorso_b64, 'image/jpeg', 'Sin foto DNI dorso')}
+        ${fotoCard('🤳 Selfie 1 · Mirada Frontal', imgs.selfie_b64, 'image/jpeg', 'Sin captura de selfie')}
+        ${(imgs.selfie_2_b64 || imgs.selfie_desafio_b64) ? fotoCard('🤳 Selfie 2 · Sonrisa', imgs.selfie_2_b64 || imgs.selfie_desafio_b64, 'image/jpeg', '') : ''}
+        ${imgs.selfie_3_b64 ? fotoCard('🤳 Selfie 3 · Giro de Cabeza', imgs.selfie_3_b64, 'image/jpeg', '') : ''}
+        ${cfObj.recorte_firma_dni_b64 ? fotoCard('✒️ Firma Aislada del DNI', cfObj.recorte_firma_dni_b64, 'image/png', '') : ''}
+        ${fotoCard('✍️ Firma Ológrafa Capturada', imgs.firma_png_b64, 'image/png', 'Aún sin firma manuscrita')}
+      </div>
+    `;
+
+    const videoLivenessHtml = (() => {
+      const vidB64 = imgs.selfie_video_b64 || '';
+      const vidMime = imgs.selfie_video_mime || 'video/webm';
+      const vidMeta = (ek && ek.video_prueba_vida) || {};
+      const ext = vidMime.includes('mp4') ? 'mp4' : 'webm';
+      const kbTxt = vidMeta.tamano_bytes ? `${Math.round(vidMeta.tamano_bytes / 1024)} KB` : '';
+      const driveFileId = extraerDriveFileId_(vidMeta);
+      const migradoDrive = vidMeta.estado_migracion_drive === 'MIGRADO_A_DRIVE' && Boolean(vidMeta.drive_url || vidMeta.drive_preview_url || driveFileId);
+      const destTxt = vidMeta.destino_drive === 'expediente' ? 'Carpeta del Expediente' : 'FICHAS DE IDENTIDAD (Drive)';
+
+      if (!vidB64 && !migradoDrive) {
+        return `
+          <div style="margin-top:0.9rem;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem 1rem;">
+            <div style="font-size:0.82rem;font-weight:800;color:#334155;margin-bottom:0.2rem;">🎥 Prueba de Vida (Video en vivo)</div>
+            <div style="font-size:0.76rem;color:#64748b;">Sin video grabado adjunto (captura previa o dispositivo sin MediaRecorder).</div>
+          </div>
+        `;
+      }
+
+      const badgeEstado = migradoDrive
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.69rem;font-weight:800;">☁️ Migrado a Drive (${escHtml(destTxt)}) · Copia Supabase liberada</span>`
+        : `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.69rem;font-weight:800;">🗄️ En Supabase (pendiente migrar a Drive)</span>`;
+
+      const vidSrcRaw = vidB64 ? (vidB64.startsWith('data:') ? vidB64 : `data:${vidMime};base64,${vidB64}`) : '';
+      const vidSrc = vidSrcRaw ? (dataUriVideoABlobUrl_(vidSrcRaw, vidMime) || vidSrcRaw) : '';
+      const dlName = `prueba_vida_${(r.dni_solicitante || 'firmante').replace(/\W+/g, '')}.${ext}`;
+      const vidDomId = `mpVidLiv_${String(r.id || '0').replace(/[^A-Za-z0-9_-]/g, '')}`;
+      const puedeReproducirNativo = Boolean(vidSrc || driveFileId);
+      return `
+        <div style="margin-top:0.9rem;background:#f8fafc;border:1px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};border-radius:13px;padding:0.95rem 1.1rem;" data-vid-dom-id="${escHtml(vidDomId)}" data-vid-drive-id="${escHtml(vidSrc ? '' : driveFileId)}" data-vid-dl-name="${escHtml(dlName)}" data-vid-mime="${escHtml(vidMime)}" data-vid-drive-url="${escHtml(vidMeta.drive_url || '')}">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.85rem;color:#0f2744;">🎥 Prueba de Vida (Video completo de validación facial)</strong>
+                ${badgeEstado}
+              </div>
+              <div style="font-size:0.72rem;color:#475569;margin-top:3px;">
+                ${escHtml(vidMime.toUpperCase())}${kbTxt ? ` · ${escHtml(kbTxt)}` : ''}${vidMeta.sha256 ? ` · SHA-256: <span class="font-mono">${escHtml(String(vidMeta.sha256).slice(0, 18))}…</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+              ${vidMeta.drive_url ? `<a href="${escHtml(vidMeta.drive_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">▶️ Ver video en Drive</a>` : ''}
+              ${vidMeta.carpeta_url ? `<a href="${escHtml(vidMeta.carpeta_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#15803d;background:#ecfdf5;color:#065f46;">📁 Carpeta Drive</a>` : ''}
+              ${vidSrc
+                ? `<a id="dlVid_${vidDomId}" href="${escHtml(vidSrc)}" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy">⬇️ Descargar video</a>`
+                : (driveFileId ? `<a id="dlVid_${vidDomId}" href="#" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy" style="display:none;">⬇️ Descargar video</a>` : '')}
+              ${!migradoDrive ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">📤 Migrar a Drive ahora</button>` : ''}
+            </div>
+          </div>
+          ${puedeReproducirNativo
+            ? `<div id="wrap_${vidDomId}" style="position:relative;width:100%;max-width:480px;border-radius:12px;overflow:hidden;border:1.5px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};background:#020617;box-shadow:0 4px 12px rgba(15,23,42,0.12);">
+                <div id="vidLoad_${vidDomId}" style="position:absolute;inset:0 0 42px 0;display:${!vidSrc ? 'flex' : 'none'};align-items:center;justify-content:center;background:rgba(2,6,23,0.88);color:#e2e8f0;font-size:0.8rem;font-weight:700;z-index:2;">⏳ Cargando video seguro desde Drive...</div>
+                <video id="${vidDomId}" playsinline preload="metadata" ${vidSrc ? `src="${escHtml(vidSrc)}"` : ''} style="width:100%;height:260px;object-fit:contain;display:block;background:#020617;cursor:pointer;" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" onloadedmetadata="window.syncLivenessVideoMeta('${vidDomId}')" ontimeupdate="window.syncLivenessVideoTime('${vidDomId}')" onended="window.onLivenessVideoEnded('${vidDomId}')" onerror="window.mostrarErrorVideoLiveness_ && window.mostrarErrorVideoLiveness_('${vidDomId}', 'codec no soportado por el navegador', '${escHtml(vidMeta.drive_url || '')}')"></video>
+                <div style="background:#0f172a;border-top:1px solid #1e293b;padding:7px 10px;display:flex;align-items:center;gap:8px;color:#f8fafc;">
+                  <button type="button" id="btnPlay_${vidDomId}" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" title="Reproducir / Pausar" style="border:none;background:#2563eb;color:#ffffff;width:30px;height:28px;border-radius:7px;font-size:0.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">▶</button>
+                  <input type="range" id="rng_${vidDomId}" min="0" max="1000" value="0" oninput="window.seekLivenessVideo('${vidDomId}', this.value)" style="flex:1;min-width:80px;accent-color:#38bdf8;cursor:pointer;height:5px;"/>
+                  <span id="lblTime_${vidDomId}" style="font-size:0.71rem;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap;">00:00 / 00:00</span>
+                  <button type="button" id="btnSpd_${vidDomId}" onclick="window.toggleLivenessVideoSpeed('${vidDomId}')" title="Cambiar velocidad (1x / 0.5x)" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">1x</button>
+                  <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">🔊</button>
+                  <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">⛶</button>
+                </div>
+              </div>`
+            : `<div style="padding:0.9rem;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.78rem;">Video resguardado de forma privada en Google Drive. Usá el botón <strong>Ver video en Drive</strong> superior para abrirlo con tu sesión autorizada.</div>`}
+        </div>
+      `;
+    })();
+
+    const pdfPreviewToolbarHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
+        <div style="font-size:0.8rem;font-weight:700;color:#334155;">
+          📑 <strong style="color:#0f2744;">${pdfRes && pdfRes.tipo === 'firmado' ? 'PDF Firmado con Evidencia' : 'PDF Original de la Solicitud'}</strong>
+        </div>
+        <div style="display:inline-flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:3px 6px;">
+          <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(-0.2)">−</button>
+          <span id="lblFichaModalPdfZoom" style="font-size:0.75rem;font-weight:800;min-width:44px;text-align:center;">100%</span>
+          <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(0.2)">+</button>
+        </div>
+      </div>
+      <div id="fichaModalPdfPagesWrap" style="background:#94a3b8;border:1px solid #cbd5e1;border-radius:12px;padding:0.9rem;overflow:auto;max-height:${soloAnalista ? '68vh' : '60vh'};"></div>
+    `;
+
+    const evidenciaTecnicaGridHtml = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0.65rem;">
+        ${kpiItem('Fecha Creación (AR)', formatearFechaHoraAr(r.created_at))}
+        ${kpiItem('Primera Lectura (AR)', r.leido_en ? formatearFechaHoraAr(r.leido_en) : '-')}
+        ${kpiItem('Fecha Firma (AR)', r.firmado_en ? formatearFechaHoraAr(r.firmado_en) : 'Pendiente')}
+        ${kpiItem('IP Pública del Firmante', r.ip_origen || '-')}
+        ${kpiItem('PIN / OTP (2FA)', r.pin_otp_verificado ? (r.domicilio_electronico_validado ? `Verificado · Domicilio electrónico (${r.email_pin_enmascarado || 'Email'})` : 'Verificado correctamente') : (r.pin_otp_requerido ? `Pendiente (${r.canal_pin === 'email' ? 'Email' : (r.canal_pin === 'ambos' ? 'WA + Email' : 'WhatsApp')})` : 'No requerido'))}
+        ${kpiItem('Puntos de Trazo Firma', r.puntos_trazo != null ? `${r.puntos_trazo} puntos` : '-')}
+        ${kpiItem('Impacto en Padrón / Ficha', (r.impacto_expediente && r.impacto_expediente.ok) ? `Impactado (${r.impacto_expediente.tipo_validacion || 'OK'})` : 'Pendiente / Sin expediente')}
+        ${kpiItem('Sello Temporal TSA RFC 3161', tsa.ok ? `${tsa.authority || 'TSA'} (${tsa.timestamp_utc || 'OK'})` : 'No emitido')}
+        ${kpiItem('Certificado Criptográfico PAdES (.p12)', pades.ok ? `${pades.subject_cn || 'AMMER'} (Emisor: ${pades.issuer_cn || '-'})` : 'No aplicado')}
+      </div>
+      <div class="firmas-section-box" style="margin-top:0.85rem;font-size:0.78rem;color:#334155;display:flex;flex-direction:column;gap:0.45rem;">
+        <div><strong>Geolocalización GPS:</strong> ${gpsLink}</div>
+        <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Original:</strong> ${escHtml(r.hash_sha256_original || '-')}</div>
+        <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Final Firmado:</strong> ${escHtml(r.hash_sha256_firmado || '-')}</div>
+        <div style="word-break:break-word;"><strong>Dispositivo / User-Agent:</strong> ${escHtml(r.user_agent || '-')}</div>
+      </div>
+    `;
+
+    const reviewModeHtml = (() => {
+      const revMan = r.revision_manual || null;
+      const cfRev = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
+      const scRev = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
+      const evImgs = [
+        { k: 'dni_f', lbl: '🪪 DNI Frente', b64: imgs.dni_frente_b64, mime: 'image/jpeg' },
+        { k: 'dni_d', lbl: '🪪 DNI Dorso', b64: imgs.dni_dorso_b64, mime: 'image/jpeg' },
+        { k: 'selfie', lbl: '🤳 Selfie', b64: imgs.selfie_b64, mime: 'image/jpeg' },
+        { k: 'firma_dni', lbl: '✒️ Firma DNI', b64: cfRev.recorte_firma_dni_b64, mime: 'image/png' },
+        { k: 'firma_trazo', lbl: '✍️ Trazo Firma', b64: imgs.firma_png_b64, mime: 'image/png' },
+      ].filter((it) => Boolean(it.b64));
+      const firstImg = evImgs[0] || null;
+      const toSrc = (it) => !it ? '' : (String(it.b64).startsWith('data:') ? it.b64 : `data:${it.mime};base64,${it.b64}`);
+      return `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0.9rem;align-items:start;">
+          <!-- IZQUIERDA: EVIDENCIA VISUAL CON ZOOM -->
+          <div class="firmas-section-box" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.6rem;">
+              <strong id="reviewSplitImgTitle" style="font-size:0.82rem;color:#0f2744;">${firstImg ? escHtml(firstImg.lbl) : 'Sin imágenes adjuntas'}</strong>
+              <div style="display:flex;gap:0.25rem;flex-wrap:wrap;">
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(-0.25, 0, false)">🔍-</button>
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0.25, 0, false)">🔍+</button>
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 90, false)">↻ 90°</button>
+                <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 0, true)">Reset</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.6rem;">
+              ${evImgs.map((it) => `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.seleccionarEvidenciaReviewMode('${escHtml(toSrc(it))}', '${escHtml(it.lbl)}')">${escHtml(it.lbl)}</button>`).join('')}
+            </div>
+            <div style="height:310px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0.5rem;">
+              ${firstImg
+                ? `<img id="reviewSplitImg" src="${escHtml(toSrc(firstImg))}" alt="Evidencia" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.18s ease;transform-origin:center center;"/>`
+                : '<span style="color:#94a3b8;font-size:0.78rem;">No hay capturas de DNI/Selfie/Firma en esta solicitud.</span>'}
+            </div>
+          </div>
+
+          <!-- DERECHA: DATOS OCR + SCORE + DECISIÓN HÍBRIDA CON NOTA OBLIGATORIA -->
+          <div style="display:flex;flex-direction:column;gap:0.75rem;">
+            <div class="firmas-section-box" style="margin-bottom:0;font-size:0.77rem;">
+              <div style="font-weight:800;color:#0f2744;margin-bottom:0.45rem;">📋 Datos Declarados vs. Extraídos (OCR / PDF417)</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem 0.65rem;">
+                <div><strong>Titular:</strong> ${escHtml(r.nombre_solicitante || '-')}</div>
+                <div><strong>DNI Esperado:</strong> ${escHtml(r.dni_solicitante || '-')}</div>
+                <div><strong>Nombre DNI:</strong> ${escHtml(dniEx.nombre || '-')}</div>
+                <div><strong>DNI Leído:</strong> ${escHtml(dniEx.dni || '-')}</div>
+                <div><strong>Ejemplar / Trámite:</strong> ${escHtml((dniEx.ejemplar || '-') + ' / ' + (dniEx.nro_tramite || '-'))}</div>
+                <div><strong>Vencimiento DNI:</strong> ${escHtml(dniEx.fecha_vencimiento || '-')}</div>
+              </div>
+              ${scRev && scRev.confianza_pct != null ? `<div style="margin-top:0.5rem;font-weight:800;color:${scRev.confianza_pct >= 85 ? '#166534' : (scRev.confianza_pct >= 65 ? '#92400e' : '#b91c1c')};">🛡️ Score Confianza AMMER: ${scRev.confianza_pct}/100 (Riesgo ${escHtml(scRev.nivel_riesgo || '')})</div>` : ''}
+            </div>
+
+            ${revMan ? `
+              <div style="padding:0.65rem 0.85rem;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;font-size:0.76rem;color:#166534;">
+                <strong>Última revisión manual (${escHtml(revMan.decision || '-')})</strong> · Por <strong>${escHtml(revMan.analista_nombre || '-')}</strong> (${escHtml(revMan.revisado_en ? formatearFechaHoraAr(revMan.revisado_en) : '-')})<br/>
+                <em>Nota: "${escHtml(revMan.nota || '')}"</em>
+              </div>
+            ` : ''}
+
+            <div class="firmas-section-box" style="margin-bottom:0;background:#fffbeb;border-color:#fde68a;">
+              <label for="txtReviewNotaObligatoria" style="display:block;font-size:0.78rem;font-weight:800;color:#92400e;margin-bottom:0.35rem;">✍️ Nota de Auditoría Obligatoria (Audit Trail) *</label>
+              <textarea id="txtReviewNotaObligatoria" rows="3" placeholder="Explicá el motivo de aprobación, pedido de reenvío o rechazo (mínimo 5 caracteres)..." style="width:100%;box-sizing:border-box;padding:0.5rem 0.65rem;border:1px solid #fcd34d;border-radius:8px;font-size:0.77rem;font-family:inherit;resize:vertical;background:#ffffff;"></textarea>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.6rem;">
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">🔄 Solicitar Reenvío</button>
+                <button type="button" class="firmas-btn firmas-btn--sm" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c;" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">⛔ Rechazar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    })();
+
+    const tabsHtml = soloAnalista
+      ? `<div class="firmas-ficha-tabs">
+          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('review')">🪪 Identidad, Fotos, Review y PDF</button>
+          <button type="button" id="btnFichaModalTab_tecnico" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('tecnico')">🔐 Detalle Técnico e Informático (${evs.length})</button>
+        </div>`
+      : `<div class="firmas-ficha-tabs">
+          <button type="button" id="btnFichaModalTab_pdf" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('pdf')">📑 Previsualización PDF</button>
+          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('review')">🔍 Review Mode (Dividido)</button>
+          <button type="button" id="btnFichaModalTab_ekyc" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('ekyc')">🪪 Identidad, Fotos y Cruces</button>
+          <button type="button" id="btnFichaModalTab_evidencia" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('evidencia')">🔐 Evidencia Técnica y Legal</button>
+          <button type="button" id="btnFichaModalTab_eventos" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('eventos')">📜 Historial (${evs.length})</button>
+        </div>`;
+
+    const bodyHtml = soloAnalista
+      ? `
+        <div id="pnlFichaModalTab_review" style="display:block;">
+          <div class="firmas-ficha-review-split">
+            <div style="min-width:0;">
+              <div class="firmas-ficha-sector-card">
+                <div class="firmas-ficha-sector-title">
+                  <span>🪪 Identidad, Cruces y Score</span>
+                  <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">🪪 Validar Ejemplar (RENAPER)</button>
+                </div>
+                ${ekycKpisGridHtml}
+                ${scoreRiesgoHtml}
+                ${modularBannerHtml}
+                ${renaperBoxHtml}
+                ${vozBoxHtml}
+                ${obsBiometriaHtml}
+              </div>
+              ${dniExtraidoBoxHtml ? `<div class="firmas-ficha-sector-card">${dniExtraidoBoxHtml}</div>` : ''}
+              <div class="firmas-ficha-sector-card">
+                <div class="firmas-ficha-sector-title">
+                  <span>🔍 Review Mode (Inspector y Decisión de Auditoría)</span>
+                </div>
+                ${reviewModeHtml}
+              </div>
+              <div class="firmas-ficha-sector-card">
+                ${fotosGridHtml}
+                ${videoLivenessHtml}
+              </div>
+            </div>
+            <div class="firmas-ficha-review-pdf-pane">
+              ${pdfPreviewToolbarHtml}
+            </div>
+          </div>
+        </div>
+        <div id="pnlFichaModalTab_tecnico" style="display:none;">
+          <div class="firmas-ficha-sector-card">
+            <div class="firmas-ficha-sector-title">
+              <span>🔐 Evidencia Técnica, Criptográfica y Red</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${tsrBtn}
+                <a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs">🔍 Validación Pública</a>
+              </div>
+            </div>
+            ${evidenciaTecnicaGridHtml}
+          </div>
+          <div class="firmas-ficha-sector-card">
+            <div class="firmas-ficha-sector-title">
+              <span>📜 Historial y Bitácora Forense (${evs.length})</span>
+            </div>
+            ${evHtml}
+          </div>
+        </div>
+      `
+      : `
+        <!-- TAB 1: PDF PREVIEW -->
+        <div id="pnlFichaModalTab_pdf" style="display:block;">
+          ${pdfPreviewToolbarHtml}
+        </div>
+
+        <!-- TAB 2: REVIEW MODE DIVIDIDO -->
+        <div id="pnlFichaModalTab_review" style="display:none;">
+          ${reviewModeHtml}
+        </div>
+
+        <!-- TAB 3: IDENTIDAD, FOTOS & CRUCES -->
+        <div id="pnlFichaModalTab_ekyc" style="display:none;">
+          ${ekycKpisGridHtml}
+          ${scoreRiesgoHtml}
+          ${modularBannerHtml}
+          ${vozBoxHtml}
+          ${obsBiometriaHtml}
+          ${renaperBoxHtml}
+          ${dniExtraidoBoxHtml}
+          ${fotosGridHtml}
+          ${videoLivenessHtml}
+        </div>
+
+        <!-- TAB 4: EVIDENCIA TÉCNICA Y LEGAL -->
+        <div id="pnlFichaModalTab_evidencia" style="display:none;">
+          ${evidenciaTecnicaGridHtml}
+        </div>
+
+        <!-- TAB 5: HISTORIAL -->
+        <div id="pnlFichaModalTab_eventos" style="display:none;">
+          ${evHtml}
+        </div>
+      `;
 
     ov.innerHTML = `
       <div class="firmas-ficha-dialog">
@@ -3115,11 +3867,11 @@
         <!-- BARRA DE ACCIONES -->
         <div class="firmas-ficha-actions">
           <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.descargarPdfSolicitudFirma('${escHtml(r.id)}', '${tipoDescarga}')">📥 ${labelDescarga}</button>
-          ${tsrBtn}
+          ${!soloAnalista ? tsrBtn : ''}
           ${driveBtn}
           ${driveCarpetaBtn}
           <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">🪪 Validar Ejemplar (RENAPER)</button>
-          <a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm">🔍 Validación Pública</a>
+          ${!soloAnalista ? `<a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm">🔍 Validación Pública</a>` : ''}
           ${verifyTechBtn}
           ${recordarWaBtn}
           ${regenerarPdfBtn}
@@ -3129,364 +3881,11 @@
         </div>
 
         <!-- PESTAÑAS INTERNAS DE LA FICHA -->
-        <div class="firmas-ficha-tabs">
-          <button type="button" id="btnFichaModalTab_pdf" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('pdf')">📑 Previsualización PDF</button>
-          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('review')">🔍 Review Mode (Dividido)</button>
-          <button type="button" id="btnFichaModalTab_ekyc" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('ekyc')">🪪 Identidad, Fotos y Cruces</button>
-          <button type="button" id="btnFichaModalTab_evidencia" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('evidencia')">🔐 Evidencia Técnica y Legal</button>
-          <button type="button" id="btnFichaModalTab_eventos" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('eventos')">📜 Historial (${evs.length})</button>
-        </div>
+        ${tabsHtml}
 
         <!-- CUERPO SCROLLEABLE -->
         <div class="firmas-ficha-body">
-          <!-- TAB 1: PDF PREVIEW -->
-          <div id="pnlFichaModalTab_pdf" style="display:block;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
-              <div style="font-size:0.8rem;font-weight:700;color:#334155;">
-                Visualizando: <strong style="color:#0f2744;">${pdfRes && pdfRes.tipo === 'firmado' ? 'PDF Firmado con Evidencia y Audit Trail' : 'PDF Original de la Solicitud'}</strong>
-              </div>
-              <div style="display:inline-flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:3px 6px;">
-                <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(-0.2)">−</button>
-                <span id="lblFichaModalPdfZoom" style="font-size:0.75rem;font-weight:800;min-width:44px;text-align:center;">100%</span>
-                <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(0.2)">+</button>
-              </div>
-            </div>
-            <div id="fichaModalPdfPagesWrap" style="background:#94a3b8;border:1px solid #cbd5e1;border-radius:12px;padding:0.9rem;overflow:auto;max-height:60vh;"></div>
-          </div>
-
-          <!-- TAB 2: IDENTIDAD, FOTOS & CRUCES -->
-          <div id="pnlFichaModalTab_ekyc" style="display:none;">
-            <div class="firmas-ficha-kpis">
-              ${kpiItem('Dictamen eKYC', (ek && ek.estado_ekyc) || 'Sin captura eKYC', (ek && ek.estado_ekyc === 'APROBADO') ? '#f0fdf4' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#fef2f2' : '#fffbeb'), (ek && ek.estado_ekyc === 'APROBADO') ? '#166534' : ((ek && ek.estado_ekyc === 'REVISION_REQUERIDA') ? '#b91c1c' : '#92400e'))}
-              ${kpiItem('Cotejo Facial (Selfie vs DNI)', ek && ek.face_match_pct != null ? `${ek.face_match_pct}% coincidencia${ek.motor_biometria === 'biometria_local_offline' ? ' · Motor Local' : (ek.motor_biometria === 'gemini_vision' ? ' · Gemini IA' : '')}` : 'No ejecutado', '#eff6ff', '#135596')}
-              ${(() => {
-                const cf = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-                const cfPct = cf && cf.firma_match_pct;
-                const cfMotor = cf.motor_usado === 'hibrido_gemini_y_local' ? 'IA + Local' : (cf.motor_usado === 'gemini_vision' ? 'Gemini IA' : 'Motor Local');
-                const cfTxt = cfPct != null ? `${cfPct}% coincidencia · ${cfMotor}` : (cf && cf.observaciones ? 'Revisión visual' : 'No ejecutado');
-                const cfBg = cfPct == null ? '#f8fafc' : (cfPct >= 62 ? '#f0fdf4' : (cfPct >= 48 ? '#fffbeb' : '#fef2f2'));
-                const cfCol = cfPct == null ? '#475569' : (cfPct >= 62 ? '#166534' : (cfPct >= 48 ? '#92400e' : '#b91c1c'));
-                return kpiItem('Cotejo Firma (DNI vs Trazo)', cfTxt, cfBg, cfCol);
-              })()}
-              ${kpiItem('Prueba de Vida (Liveness)', ek && ek.liveness_ok === true ? 'Aprobada' : (ek && ek.liveness_ok === false ? 'Observada' : 'No ejecutada'))}
-              ${(() => {
-                const vv = (ek && ek.voz_validacion) || null;
-                const reqVoz = Boolean((r.validaciones_requeridas_json || {}).selfie_voz_consentimiento || vv);
-                if (!reqVoz) return '';
-                if (!vv) return kpiItem('Voz + Frase Dinámica', 'Solicitada (pendiente)', '#fffbeb', '#92400e');
-                const pctV = vv.coincidencia_frase_pct;
-                const okV = vv.audio_presente !== false && !vv.posible_coaccion_o_spoofing && vv.lipsync_coherente !== false && vv.codigo_dicho_ok !== false && (pctV == null || pctV >= 60);
-                const txtV = vv.audio_presente === false
-                  ? 'Sin audio (revisión)'
-                  : (pctV != null ? `${pctV}% frase · ${vv.codigo_dicho_ok === false ? 'Cód. obs.' : 'Cód. OK'}` : 'Resguardada');
-                return kpiItem('Voz + Frase Dinámica', txtV, okV ? '#f0fdf4' : '#fef2f2', okV ? '#166534' : '#b91c1c');
-              })()}
-              ${kpiItem('Código DNI (PDF417 / QR)', codKpiTxt)}
-              ${kpiItem('Validación RENAPER (Asesor)', ejManKpi, ejManBg, ejManCol)}
-              ${kpiItem('Boletín Oficial Entre Ríos', bo.consultado ? (bo.tiene_alerta_critica ? `⚠️ ${bo.total_resultados || 0} alerta(s)` : `Limpio (${bo.total_resultados || 0} menc.)`) : 'No consultado', bo.tiene_alerta_critica ? '#fef2f2' : '#f0fdf4', bo.tiene_alerta_critica ? '#b91c1c' : '#166534')}
-              ${kpiItem('CajaJPER Entre Ríos', cj.consultado ? `${cj.cantidad_expedientes || 0} expediente(s)` : 'No consultado')}
-            </div>
-
-            ${(() => {
-              const sc = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
-              if (!sc || sc.confianza_pct == null) return '';
-              const conf = Number(sc.confianza_pct);
-              const nivel = String(sc.nivel_riesgo || 'BAJO').toUpperCase();
-              const scBg = nivel === 'BAJO' ? '#f0fdf4' : (nivel === 'MEDIO' ? '#fffbeb' : '#fef2f2');
-              const scBorder = nivel === 'BAJO' ? '#86efac' : (nivel === 'MEDIO' ? '#fde68a' : '#fecaca');
-              const scCol = nivel === 'BAJO' ? '#166534' : (nivel === 'MEDIO' ? '#92400e' : '#b91c1c');
-              const dup = (ek && ek.duplicado_facial_1n) || sc.duplicado_facial_1n || {};
-              const red = sc.riesgo_red || (ek && ek.riesgo_red) || {};
-              const facs = Array.isArray(sc.factores) ? sc.factores : [];
-              return `
-                <div style="margin-bottom:0.9rem;background:${scBg};border:1.5px solid ${scBorder};border-radius:12px;padding:0.8rem 1rem;color:${scCol};">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
-                    <div style="font-size:0.84rem;font-weight:800;">🛡️ Score de Confianza AMMER (Estilo MetaMap/Didit): ${conf}/100 · Riesgo ${escHtml(nivel)}</div>
-                    <div style="display:flex;gap:0.4rem;flex-wrap:wrap;font-size:0.71rem;font-weight:700;">
-                      ${dup.duplicado_detectado ? `<span style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:2px 8px;border-radius:999px;">🚨 Rostro duplicado 1:N</span>` : (dup.ejecutado ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">✅ 1:N sin duplicados (${dup.total_comparados || 0})</span>` : '')}
-                      ${(red.posible_vpn_proxy || red.ua_automatizado) ? `<span style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:2px 8px;border-radius:999px;">🌐 Alerta IP/VPN</span>` : (red.ip ? `<span style="background:#ffffff;border:1px solid ${scBorder};padding:2px 8px;border-radius:999px;">🌐 Red OK (${escHtml(red.ip)})</span>` : '')}
-                    </div>
-                  </div>
-                  ${facs.length ? `
-                    <div style="display:flex;flex-wrap:wrap;gap:0.35rem;font-size:0.73rem;">
-                      ${facs.map((f) => {
-                        const fCol = f.estado === 'CRITICO' ? '#b91c1c' : (f.estado === 'ALERTA' ? '#b45309' : '#166534');
-                        const fIco = f.estado === 'CRITICO' ? '⛔' : (f.estado === 'ALERTA' ? '⚠️' : '✅');
-                        return `<span style="background:rgba(255,255,255,0.85);border:1px solid #e2e8f0;color:${fCol};padding:2px 8px;border-radius:8px;font-weight:600;">${fIco} ${escHtml(f.detalle || f.clave)}</span>`;
-                      }).join('')}
-                    </div>
-                  ` : ''}
-                </div>
-              `;
-            })()}
-
-            ${(() => {
-              const valsR = r.validaciones_requeridas_json || {};
-              if (valsR.requiere_pdf !== false && valsR.firma_olografa !== false) return '';
-              return `
-                <div style="margin-bottom:0.85rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:0.6rem 0.9rem;font-size:0.77rem;color:#1e3a8a;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-                  <strong>🎛️ Trámite modular:</strong>
-                  ${valsR.requiere_pdf === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">📄 Constancia generada sin PDF previo</span>' : ''}
-                  ${valsR.firma_olografa === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">🪪 Validación sin firma ológrafa requerida</span>' : ''}
-                  ${valsR.declaracion_uif === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">Sin DDJJ UIF</span>' : ''}
-                </div>
-              `;
-            })()}
-
-            ${(() => {
-              const vv = (ek && ek.voz_validacion) || null;
-              if (!vv) return '';
-              const pctV = vv.coincidencia_frase_pct;
-              const lsTxt = vv.lipsync_coherente === true ? '✅ Coherente' : (vv.lipsync_coherente === false ? '⛔ Desincronizado' : '—');
-              const codTxtV = vv.codigo_dicho_ok === true ? '✅ Verificado' : (vv.codigo_dicho_ok === false ? '⛔ No coincide' : '—');
-              const spoTxt = vv.posible_coaccion_o_spoofing ? '⛔ Alerta coacción / playback' : '✅ Sin señales';
-              return `
-                <div class="firmas-section-box" style="margin-bottom:1rem;background:#f0fdf4;border-color:#86efac;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
-                    <strong style="font-size:0.83rem;color:#065f46;">🎙️ Validación Extra por Voz + Sincronización Labial (Lip-Sync)</strong>
-                    ${pctV != null ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:#ffffff;border:1px solid #86efac;color:${pctV >= 65 ? '#166534' : '#b91c1c'};">Coincidencia: ${pctV}%</span>` : ''}
-                  </div>
-                  <div style="font-size:0.77rem;color:#1e293b;display:flex;flex-direction:column;gap:0.35rem;">
-                    ${vv.frase_esperada ? `<div><strong>Frase esperada:</strong> <em>"${escHtml(vv.frase_esperada)}"</em></div>` : ''}
-                    <div><strong>Transcripción detectada:</strong> ${vv.transcripcion ? `"${escHtml(vv.transcripcion)}"` : '<span style="color:#64748b;">(No transcripta / sin audio)</span>'}</div>
-                    <div style="display:flex;gap:0.8rem;flex-wrap:wrap;font-size:0.75rem;margin-top:2px;">
-                      <span><strong>Código DNI:</strong> ${codTxtV}</span>
-                      <span><strong>Lip-Sync:</strong> ${lsTxt}</span>
-                      <span><strong>Integridad audio:</strong> ${spoTxt}</span>
-                    </div>
-                    ${vv.observaciones ? `<div style="font-size:0.74rem;color:#475569;"><strong>Obs.:</strong> ${escHtml(vv.observaciones)}</div>` : ''}
-                  </div>
-                </div>
-              `;
-            })()}
-
-            ${(() => {
-              const cf = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-              const hayObs = Boolean((ek && ek.observaciones_biometria) || cf.observaciones || (ek && Array.isArray(ek.alertas) && ek.alertas.length));
-              if (!hayObs) return '';
-              return `
-                <div class="firmas-section-box" style="margin-bottom:1rem;font-size:0.78rem;color:#334155;">
-                  ${(ek && ek.observaciones_biometria) ? `<div><strong>Detalle biométrico facial:</strong> ${escHtml(ek.observaciones_biometria)}</div>` : ''}
-                  ${cf.observaciones ? `<div style="margin-top:4px;"><strong>Análisis biométrico de firma:</strong> ${escHtml(cf.observaciones)}</div>` : ''}
-                  ${(ek && Array.isArray(ek.alertas) && ek.alertas.length) ? `<div style="margin-top:4px;color:#b45309;"><strong>Alertas eKYC:</strong> ${ek.alertas.map(a => escHtml(a)).join(' · ')}</div>` : ''}
-                </div>
-              `;
-            })()}
-
-            ${ejManual ? `
-              <div style="background:${ejManBg};border:1px solid ${ejManual.valido ? '#86efac' : '#fecaca'};border-radius:12px;padding:0.75rem 0.95rem;margin-bottom:1rem;font-size:0.79rem;color:${ejManCol};display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-                <div>
-                  <strong>${ejManual.valido ? '✅ Ejemplar validado manualmente contra RENAPER' : '⛔ Ejemplar marcado NO VÁLIDO contra RENAPER'}</strong><br/>
-                  <span>DNI: Ejemplar <strong>${escHtml(ejManual.ejemplar_dni || dniEx.ejemplar || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_dni || dniEx.fecha_emision || '-')}</strong></span>
-                  ${(ejManual.ejemplar_renaper || ejManual.fecha_emision_renaper) ? ` · <span>RENAPER: Ejemplar <strong>${escHtml(ejManual.ejemplar_renaper || '-')}</strong> · Emisión <strong>${escHtml(ejManual.fecha_emision_renaper || '-')}</strong></span>` : ''}
-                  ${ejManual.observaciones ? `<div style="margin-top:2px;">Obs.: <em>${escHtml(ejManual.observaciones)}</em></div>` : ''}
-                </div>
-                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">✏️ Editar comparación</button>
-              </div>
-            ` : ''}
-
-            ${(dniEx.dni || dniEx.nombre || dniEx.fecha_nacimiento || dniEx.ejemplar || dniEx.fecha_emision) ? `
-              <div class="firmas-section-box" style="margin-bottom:1rem;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
-                  <strong style="font-size:0.83rem;color:#0f2744;">🪪 Datos completos extraídos del DNI</strong>
-                  ${dniEx.formato_dni ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:#e0f2fe;color:#0369a1;">${escHtml(dniEx.formato_dni)}</span>` : ''}
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.6rem;font-size:0.78rem;color:#334155;">
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Apellido y Nombre</span><div style="font-weight:800;color:#0f172a;">${escHtml(dniEx.nombre || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">DNI / CUIL</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.dni || '-')}${dniEx.cuil ? ` · ${escHtml(dniEx.cuil)}` : ''}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Ejemplar / Sexo</span><div style="font-weight:800;color:#0f172a;">Ejemplar ${escHtml(dniEx.ejemplar || '-')} · ${escHtml(dniEx.sexo || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Emisión</span><div class="font-mono" style="font-weight:800;color:#135596;">${escHtml(dniEx.fecha_emision || 'No detectada')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Vencimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_vencimiento || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Fecha de Nacimiento</span><div class="font-mono" style="font-weight:800;color:#0f172a;">${escHtml(dniEx.fecha_nacimiento || '-')}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Trámite N° / Of. Ident.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.nro_tramite || '-')}${dniEx.oficina_identificadora ? ` · Of. ${escHtml(dniEx.oficina_identificadora)}` : ''}${dniEx.nro_serie ? ` · Serie ${escHtml(dniEx.nro_serie)}` : ''}</div></div>
-                  <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Lugar de Nacimiento / Nac.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.lugar_nacimiento || '-')}${dniEx.nacionalidad ? ` (${escHtml(dniEx.nacionalidad)})` : ''}</div></div>
-                  <div style="grid-column:1/-1;"><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Domicilio en DNI</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.domicilio || 'No detectado')}${dniEx.progenitores ? ` · Hijo/a de: ${escHtml(dniEx.progenitores)}` : ''}</div></div>
-                </div>
-              </div>
-            ` : ''}
-
-            <div style="font-size:0.83rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">Capturas Documentales, 3 Momentos Biométricos y Cotejo de Firma (clic para ampliar)</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0.8rem;">
-              ${fotoCard('🪪 DNI Frente', imgs.dni_frente_b64, 'image/jpeg', 'Sin foto DNI frente')}
-              ${fotoCard('🪪 DNI Dorso', imgs.dni_dorso_b64, 'image/jpeg', 'Sin foto DNI dorso')}
-              ${fotoCard('🤳 Selfie 1 · Mirada Frontal', imgs.selfie_b64, 'image/jpeg', 'Sin captura de selfie')}
-              ${(imgs.selfie_2_b64 || imgs.selfie_desafio_b64) ? fotoCard('🤳 Selfie 2 · Sonrisa', imgs.selfie_2_b64 || imgs.selfie_desafio_b64, 'image/jpeg', '') : ''}
-              ${imgs.selfie_3_b64 ? fotoCard('🤳 Selfie 3 · Giro de Cabeza', imgs.selfie_3_b64, 'image/jpeg', '') : ''}
-              ${(() => {
-                const cf = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-                return cf.recorte_firma_dni_b64 ? fotoCard('✒️ Firma Aislada del DNI', cf.recorte_firma_dni_b64, 'image/png', '') : '';
-              })()}
-              ${fotoCard('✍️ Firma Ológrafa Capturada', imgs.firma_png_b64, 'image/png', 'Aún sin firma manuscrita')}
-            </div>
-
-            ${(() => {
-              const vidB64 = imgs.selfie_video_b64 || '';
-              const vidMime = imgs.selfie_video_mime || 'video/webm';
-              const vidMeta = (ek && ek.video_prueba_vida) || {};
-              const ext = vidMime.includes('mp4') ? 'mp4' : 'webm';
-              const kbTxt = vidMeta.tamano_bytes ? `${Math.round(vidMeta.tamano_bytes / 1024)} KB` : '';
-              const driveFileId = extraerDriveFileId_(vidMeta);
-              const migradoDrive = vidMeta.estado_migracion_drive === 'MIGRADO_A_DRIVE' && Boolean(vidMeta.drive_url || vidMeta.drive_preview_url || driveFileId);
-              const destTxt = vidMeta.destino_drive === 'expediente' ? 'Carpeta del Expediente' : 'FICHAS DE IDENTIDAD (Drive)';
-
-              if (!vidB64 && !migradoDrive) {
-                return `
-                  <div style="margin-top:1rem;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem 1rem;">
-                    <div style="font-size:0.82rem;font-weight:800;color:#334155;margin-bottom:0.2rem;">🎥 Prueba de Vida (Video en vivo)</div>
-                    <div style="font-size:0.76rem;color:#64748b;">Sin video grabado adjunto (captura previa o dispositivo sin MediaRecorder).</div>
-                  </div>
-                `;
-              }
-
-              const badgeEstado = migradoDrive
-                ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.69rem;font-weight:800;">☁️ Migrado a Drive (${escHtml(destTxt)}) · Copia Supabase liberada</span>`
-                : `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.69rem;font-weight:800;">🗄️ En Supabase (pendiente migrar a Drive)</span>`;
-
-              const vidSrcRaw = vidB64 ? (vidB64.startsWith('data:') ? vidB64 : `data:${vidMime};base64,${vidB64}`) : '';
-              const vidSrc = vidSrcRaw ? (dataUriVideoABlobUrl_(vidSrcRaw, vidMime) || vidSrcRaw) : '';
-              const dlName = `prueba_vida_${(r.dni_solicitante || 'firmante').replace(/\W+/g, '')}.${ext}`;
-              const vidDomId = `mpVidLiv_${String(r.id || '0').replace(/[^A-Za-z0-9_-]/g, '')}`;
-              const puedeReproducirNativo = Boolean(vidSrc || driveFileId);
-              return `
-                <div style="margin-top:1rem;background:#f8fafc;border:1px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};border-radius:13px;padding:0.95rem 1.1rem;" data-vid-dom-id="${escHtml(vidDomId)}" data-vid-drive-id="${escHtml(vidSrc ? '' : driveFileId)}" data-vid-dl-name="${escHtml(dlName)}" data-vid-mime="${escHtml(vidMime)}" data-vid-drive-url="${escHtml(vidMeta.drive_url || '')}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
-                    <div>
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <strong style="font-size:0.85rem;color:#0f2744;">🎥 Prueba de Vida (Video completo de validación facial)</strong>
-                        ${badgeEstado}
-                      </div>
-                      <div style="font-size:0.72rem;color:#475569;margin-top:3px;">
-                        ${escHtml(vidMime.toUpperCase())}${kbTxt ? ` · ${escHtml(kbTxt)}` : ''}${vidMeta.sha256 ? ` · SHA-256: <span class="font-mono">${escHtml(String(vidMeta.sha256).slice(0, 18))}…</span>` : ''}
-                      </div>
-                    </div>
-                    <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-                      ${vidMeta.drive_url ? `<a href="${escHtml(vidMeta.drive_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">▶️ Ver video en Drive</a>` : ''}
-                      ${vidMeta.carpeta_url ? `<a href="${escHtml(vidMeta.carpeta_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#15803d;background:#ecfdf5;color:#065f46;">📁 Carpeta Drive</a>` : ''}
-                      ${vidSrc
-                        ? `<a id="dlVid_${vidDomId}" href="${escHtml(vidSrc)}" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy">⬇️ Descargar video</a>`
-                        : (driveFileId ? `<a id="dlVid_${vidDomId}" href="#" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy" style="display:none;">⬇️ Descargar video</a>` : '')}
-                      ${!migradoDrive ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">📤 Migrar a Drive ahora</button>` : ''}
-                    </div>
-                  </div>
-                  ${puedeReproducirNativo
-                    ? `<div id="wrap_${vidDomId}" style="position:relative;width:100%;max-width:480px;border-radius:12px;overflow:hidden;border:1.5px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};background:#020617;box-shadow:0 4px 12px rgba(15,23,42,0.12);">
-                        <div id="vidLoad_${vidDomId}" style="position:absolute;inset:0 0 42px 0;display:${!vidSrc ? 'flex' : 'none'};align-items:center;justify-content:center;background:rgba(2,6,23,0.88);color:#e2e8f0;font-size:0.8rem;font-weight:700;z-index:2;">⏳ Cargando video seguro desde Drive...</div>
-                        <video id="${vidDomId}" playsinline preload="metadata" ${vidSrc ? `src="${escHtml(vidSrc)}"` : ''} style="width:100%;height:260px;object-fit:contain;display:block;background:#020617;cursor:pointer;" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" onloadedmetadata="window.syncLivenessVideoMeta('${vidDomId}')" ontimeupdate="window.syncLivenessVideoTime('${vidDomId}')" onended="window.onLivenessVideoEnded('${vidDomId}')" onerror="window.mostrarErrorVideoLiveness_ && window.mostrarErrorVideoLiveness_('${vidDomId}', 'codec no soportado por el navegador', '${escHtml(vidMeta.drive_url || '')}')"></video>
-                        <div style="background:#0f172a;border-top:1px solid #1e293b;padding:7px 10px;display:flex;align-items:center;gap:8px;color:#f8fafc;">
-                          <button type="button" id="btnPlay_${vidDomId}" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" title="Reproducir / Pausar" style="border:none;background:#2563eb;color:#ffffff;width:30px;height:28px;border-radius:7px;font-size:0.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">▶</button>
-                          <input type="range" id="rng_${vidDomId}" min="0" max="1000" value="0" oninput="window.seekLivenessVideo('${vidDomId}', this.value)" style="flex:1;min-width:80px;accent-color:#38bdf8;cursor:pointer;height:5px;"/>
-                          <span id="lblTime_${vidDomId}" style="font-size:0.71rem;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap;">00:00 / 00:00</span>
-                          <button type="button" id="btnSpd_${vidDomId}" onclick="window.toggleLivenessVideoSpeed('${vidDomId}')" title="Cambiar velocidad (1x / 0.5x)" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">1x</button>
-                          <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">🔊</button>
-                          <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">⛶</button>
-                        </div>
-                      </div>`
-                    : `<div style="padding:0.9rem;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.78rem;">Video resguardado de forma privada en Google Drive. Usá el botón <strong>Ver video en Drive</strong> superior para abrirlo con tu sesión autorizada.</div>`}
-                </div>
-              `;
-            })()}
-          </div>
-
-          <!-- TAB 3: EVIDENCIA TÉCNICA Y LEGAL -->
-          <div id="pnlFichaModalTab_evidencia" style="display:none;">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:0.65rem;">
-              ${kpiItem('Fecha Creación (AR)', formatearFechaHoraAr(r.created_at))}
-              ${kpiItem('Primera Lectura (AR)', r.leido_en ? formatearFechaHoraAr(r.leido_en) : '-')}
-              ${kpiItem('Fecha Firma (AR)', r.firmado_en ? formatearFechaHoraAr(r.firmado_en) : 'Pendiente')}
-              ${kpiItem('IP Pública del Firmante', r.ip_origen || '-')}
-              ${kpiItem('PIN / OTP (2FA)', r.pin_otp_verificado ? (r.domicilio_electronico_validado ? `Verificado · Domicilio electrónico (${r.email_pin_enmascarado || 'Email'})` : 'Verificado correctamente') : (r.pin_otp_requerido ? `Pendiente (${r.canal_pin === 'email' ? 'Email' : (r.canal_pin === 'ambos' ? 'WA + Email' : 'WhatsApp')})` : 'No requerido'))}
-              ${kpiItem('Puntos de Trazo Firma', r.puntos_trazo != null ? `${r.puntos_trazo} puntos` : '-')}
-              ${kpiItem('Impacto en Padrón / Ficha', (r.impacto_expediente && r.impacto_expediente.ok) ? `Impactado (${r.impacto_expediente.tipo_validacion || 'OK'})` : 'Pendiente / Sin expediente')}
-              ${kpiItem('Sello Temporal TSA RFC 3161', tsa.ok ? `${tsa.authority || 'TSA'} (${tsa.timestamp_utc || 'OK'})` : 'No emitido')}
-              ${kpiItem('Certificado Criptográfico PAdES (.p12)', pades.ok ? `${pades.subject_cn || 'AMMER'} (Emisor: ${pades.issuer_cn || '-'})` : 'No aplicado')}
-            </div>
-            <div class="firmas-section-box" style="margin-top:0.9rem;font-size:0.78rem;color:#334155;display:flex;flex-direction:column;gap:0.45rem;">
-              <div><strong>Geolocalización GPS:</strong> ${gpsLink}</div>
-              <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Original:</strong> ${escHtml(r.hash_sha256_original || '-')}</div>
-              <div class="font-mono" style="word-break:break-all;"><strong>SHA-256 Final Firmado:</strong> ${escHtml(r.hash_sha256_firmado || '-')}</div>
-              <div style="word-break:break-word;"><strong>Dispositivo / User-Agent:</strong> ${escHtml(r.user_agent || '-')}</div>
-            </div>
-          </div>
-
-          <!-- TAB 4: HISTORIAL -->
-          <div id="pnlFichaModalTab_eventos" style="display:none;">
-            ${evHtml}
-          </div>
-
-          <!-- TAB 5: REVIEW MODE DIVIDIDO (EVIDENCIA + DATOS/DECISIÓN CON NOTA OBLIGATORIA) -->
-          <div id="pnlFichaModalTab_review" style="display:none;">
-            ${(() => {
-              const revMan = r.revision_manual || null;
-              const cfRev = (ek && ek.cotejo_firma) || r.cotejo_firma || {};
-              const scRev = r.score_riesgo_consolidado || (ek && ek.score_riesgo_consolidado) || null;
-              const evImgs = [
-                { k: 'dni_f', lbl: '🪪 DNI Frente', b64: imgs.dni_frente_b64, mime: 'image/jpeg' },
-                { k: 'dni_d', lbl: '🪪 DNI Dorso', b64: imgs.dni_dorso_b64, mime: 'image/jpeg' },
-                { k: 'selfie', lbl: '🤳 Selfie', b64: imgs.selfie_b64, mime: 'image/jpeg' },
-                { k: 'firma_dni', lbl: '✒️ Firma DNI', b64: cfRev.recorte_firma_dni_b64, mime: 'image/png' },
-                { k: 'firma_trazo', lbl: '✍️ Trazo Firma', b64: imgs.firma_png_b64, mime: 'image/png' },
-              ].filter((it) => Boolean(it.b64));
-              const firstImg = evImgs[0] || null;
-              const toSrc = (it) => !it ? '' : (String(it.b64).startsWith('data:') ? it.b64 : `data:${it.mime};base64,${it.b64}`);
-              return `
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:1rem;align-items:start;">
-                  <!-- IZQUIERDA: EVIDENCIA VISUAL CON ZOOM -->
-                  <div class="firmas-section-box" style="margin-bottom:0;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.6rem;">
-                      <strong id="reviewSplitImgTitle" style="font-size:0.82rem;color:#0f2744;">${firstImg ? escHtml(firstImg.lbl) : 'Sin imágenes adjuntas'}</strong>
-                      <div style="display:flex;gap:0.25rem;flex-wrap:wrap;">
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(-0.25, 0, false)">🔍-</button>
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0.25, 0, false)">🔍+</button>
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 90, false)">↻ 90°</button>
-                        <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.ajustarEvidenciaReviewMode(0, 0, true)">Reset</button>
-                      </div>
-                    </div>
-                    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.6rem;">
-                      ${evImgs.map((it) => `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.seleccionarEvidenciaReviewMode('${escHtml(toSrc(it))}', '${escHtml(it.lbl)}')">${escHtml(it.lbl)}</button>`).join('')}
-                    </div>
-                    <div style="height:340px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0.5rem;">
-                      ${firstImg
-                        ? `<img id="reviewSplitImg" src="${escHtml(toSrc(firstImg))}" alt="Evidencia" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.18s ease;transform-origin:center center;"/>`
-                        : '<span style="color:#94a3b8;font-size:0.78rem;">No hay capturas de DNI/Selfie/Firma en esta solicitud.</span>'}
-                    </div>
-                  </div>
-
-                  <!-- DERECHA: DATOS OCR + SCORE + DECISIÓN HÍBRIDA CON NOTA OBLIGATORIA -->
-                  <div style="display:flex;flex-direction:column;gap:0.75rem;">
-                    <div class="firmas-section-box" style="margin-bottom:0;font-size:0.77rem;">
-                      <div style="font-weight:800;color:#0f2744;margin-bottom:0.45rem;">📋 Datos Declarados vs. Extraídos (OCR / PDF417)</div>
-                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem 0.65rem;">
-                        <div><strong>Titular:</strong> ${escHtml(r.nombre_solicitante || '-')}</div>
-                        <div><strong>DNI Esperado:</strong> ${escHtml(r.dni_solicitante || '-')}</div>
-                        <div><strong>Nombre DNI:</strong> ${escHtml(dniEx.nombre || '-')}</div>
-                        <div><strong>DNI Leído:</strong> ${escHtml(dniEx.dni || '-')}</div>
-                        <div><strong>Ejemplar / Trámite:</strong> ${escHtml((dniEx.ejemplar || '-') + ' / ' + (dniEx.nro_tramite || '-'))}</div>
-                        <div><strong>Vencimiento DNI:</strong> ${escHtml(dniEx.fecha_vencimiento || '-')}</div>
-                      </div>
-                      ${scRev && scRev.confianza_pct != null ? `<div style="margin-top:0.5rem;font-weight:800;color:${scRev.confianza_pct >= 85 ? '#166534' : (scRev.confianza_pct >= 65 ? '#92400e' : '#b91c1c')};">🛡️ Score Confianza AMMER: ${scRev.confianza_pct}/100 (Riesgo ${escHtml(scRev.nivel_riesgo || '')})</div>` : ''}
-                    </div>
-
-                    ${revMan ? `
-                      <div style="padding:0.65rem 0.85rem;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;font-size:0.76rem;color:#166534;">
-                        <strong>Última revisión manual (${escHtml(revMan.decision || '-')})</strong> · Por <strong>${escHtml(revMan.analista_nombre || '-')}</strong> (${escHtml(revMan.revisado_en ? formatearFechaHoraAr(revMan.revisado_en) : '-')})<br/>
-                        <em>Nota: "${escHtml(revMan.nota || '')}"</em>
-                      </div>
-                    ` : ''}
-
-                    <div class="firmas-section-box" style="margin-bottom:0;background:#fffbeb;border-color:#fde68a;">
-                      <label for="txtReviewNotaObligatoria" style="display:block;font-size:0.78rem;font-weight:800;color:#92400e;margin-bottom:0.35rem;">✍️ Nota de Auditoría Obligatoria (Audit Trail) *</label>
-                      <textarea id="txtReviewNotaObligatoria" rows="3" placeholder="Explicá el motivo de aprobación, pedido de reenvío o rechazo (mínimo 5 caracteres)..." style="width:100%;box-sizing:border-box;padding:0.5rem 0.65rem;border:1px solid #fcd34d;border-radius:8px;font-size:0.77rem;font-family:inherit;resize:vertical;background:#ffffff;"></textarea>
-                      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.6rem;">
-                        <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
-                        <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">🔄 Solicitar Reenvío</button>
-                        <button type="button" class="firmas-btn firmas-btn--sm" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c;" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">⛔ Rechazar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `;
-            })()}
-          </div>
+          ${bodyHtml}
         </div>
       </div>
     `;
@@ -3851,6 +4250,10 @@
       state.editor.pdfDoc = null;
       state.editor.pdfDirty = true;
       state.editor.archivoNombre = finalNombre;
+      state.editor.pdfEdits = [];
+      state.editor.selectedEditId = null;
+      state.editor.pdfUndoStack = [];
+      state.editor.pdfTextBlocksCache = {};
 
       if (!appendFromPage) {
         if (!keepId) state.editor.plantillaId = null;
@@ -4167,6 +4570,10 @@
       state.editor.campos = Array.isArray(tpl.campos_json) ? JSON.parse(JSON.stringify(tpl.campos_json)) : [];
       state.editor.history = [];
       state.editor.selectedFieldId = state.editor.campos[0] ? state.editor.campos[0].id : null;
+      state.editor.pdfEdits = [];
+      state.editor.selectedEditId = null;
+      state.editor.pdfUndoStack = [];
+      state.editor.pdfTextBlocksCache = {};
       actualizarBotonDeshacerEditor_();
 
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
@@ -4271,6 +4678,7 @@
       if (state.editor._renderTask === renderTask) state.editor._renderTask = null;
     }
     renderCajasOverlayEditor();
+    sincronizarControlesPaginaEditor_();
   }
 
   function setZoomEditorPdf(newZoom, anchorRatio) {
@@ -4338,10 +4746,23 @@
     return btoa(bin);
   }
 
+  function pushPdfUndoEditor_() {
+    if (!state.editor.pdfBase64) return;
+    if (!Array.isArray(state.editor.pdfUndoStack)) state.editor.pdfUndoStack = [];
+    state.editor.pdfUndoStack.push({
+      pdfBase64: state.editor.pdfBase64,
+      campos: JSON.parse(JSON.stringify(state.editor.campos || [])),
+      pdfEdits: JSON.parse(JSON.stringify(state.editor.pdfEdits || [])),
+      currentPage: state.editor.currentPage || 1,
+    });
+    if (state.editor.pdfUndoStack.length > 8) state.editor.pdfUndoStack.shift();
+  }
+
   async function agregarHojaBlancoEditorPdf() {
     if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
     if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
     try {
+      pushPdfUndoEditor_();
       const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
       const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
       const insertIdx = Math.min(pdfDoc.getPageCount(), Math.max(0, state.editor.currentPage));
@@ -4349,10 +4770,14 @@
       (state.editor.campos || []).forEach((c) => {
         if (Number(c.pagina || 1) > state.editor.currentPage) c.pagina = Number(c.pagina) + 1;
       });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        if (Number(e.pagina || 1) > state.editor.currentPage) e.pagina = Number(e.pagina) + 1;
+      });
       const outBytes = await pdfDoc.save();
       const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
       state.editor.pdfBase64 = newB64;
       state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
       await cargarPdfEnCanvasEditor(newB64, insertIdx + 1);
       renderInspectorCamposEditor();
       notify('Hoja A4 en blanco añadida correctamente.', 'success');
@@ -4368,6 +4793,7 @@
     if (!state.editor.pdfBase64) return notify('Primero cargá un PDF base en el editor.', 'warning');
     if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
     try {
+      pushPdfUndoEditor_();
       const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
       const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
       const srcBuf = await file.arrayBuffer();
@@ -4378,10 +4804,14 @@
       (state.editor.campos || []).forEach((c) => {
         if (Number(c.pagina || 1) > state.editor.currentPage) c.pagina = Number(c.pagina) + copied.length;
       });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        if (Number(e.pagina || 1) > state.editor.currentPage) e.pagina = Number(e.pagina) + copied.length;
+      });
       const outBytes = await pdfDoc.save();
       const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
       state.editor.pdfBase64 = newB64;
       state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
       await cargarPdfEnCanvasEditor(newB64, insertIdx + 1);
       renderInspectorCamposEditor();
       notify(`Se insertaron ${copied.length} hoja(s) desde "${file.name}".`, 'success');
@@ -4393,9 +4823,10 @@
   async function eliminarHojaActualEditorPdf() {
     if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
     if (state.editor.totalPages <= 1) return notify('El PDF debe conservar al menos 1 página.', 'warning');
-    if (!confirm(`¿Eliminar la página ${state.editor.currentPage} de ${state.editor.totalPages}? Los campos mapeados en esta página también se quitarán.`)) return;
+    if (!confirm(`¿Eliminar la página ${state.editor.currentPage} de ${state.editor.totalPages}? Los campos y ediciones en esta página también se quitarán.`)) return;
     if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
     try {
+      pushPdfUndoEditor_();
       const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
       const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
       const delPage = state.editor.currentPage;
@@ -4403,13 +4834,20 @@
       state.editor.campos = (state.editor.campos || [])
         .filter((c) => Number(c.pagina || 1) !== delPage)
         .map((c) => (Number(c.pagina || 1) > delPage ? Object.assign({}, c, { pagina: Number(c.pagina) - 1 }) : c));
+      state.editor.pdfEdits = (state.editor.pdfEdits || [])
+        .filter((e) => Number(e.pagina || 1) !== delPage)
+        .map((e) => (Number(e.pagina || 1) > delPage ? Object.assign({}, e, { pagina: Number(e.pagina) - 1 }) : e));
       if (state.editor.selectedFieldId && !state.editor.campos.some((c) => c.id === state.editor.selectedFieldId)) {
         state.editor.selectedFieldId = null;
+      }
+      if (state.editor.selectedEditId && !state.editor.pdfEdits.some((e) => e.id === state.editor.selectedEditId)) {
+        state.editor.selectedEditId = null;
       }
       const outBytes = await pdfDoc.save();
       const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
       state.editor.pdfBase64 = newB64;
       state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
       const nextPage = Math.min(delPage, pdfDoc.getPageCount());
       await cargarPdfEnCanvasEditor(newB64, nextPage);
       renderInspectorCamposEditor();
@@ -4419,12 +4857,900 @@
     }
   }
 
+  function sincronizarControlesPaginaEditor_() {
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const cur = Math.max(1, Math.min(tot, Number(state.editor.currentPage || 1)));
+    const hasPdf = Boolean(state.editor && state.editor.pdfBase64);
+    const sel = document.getElementById('selEditorCambiarNumHoja');
+    if (sel) {
+      let opts = '';
+      for (let i = 1; i <= tot; i += 1) {
+        opts += `<option value="${i}" ${i === cur ? 'selected' : ''}>Hoja → Pág. ${i}</option>`;
+      }
+      sel.innerHTML = opts;
+      sel.disabled = !hasPdf || tot <= 1;
+    }
+    const btnIzq = document.getElementById('btnMoverHojaIzqEditor');
+    if (btnIzq) btnIzq.disabled = !hasPdf || tot <= 1 || cur <= 1;
+    const btnDer = document.getElementById('btnMoverHojaDerEditor');
+    if (btnDer) btnDer.disabled = !hasPdf || tot <= 1 || cur >= tot;
+    const btnOrd = document.getElementById('btnOrdenarPaginasEditor');
+    if (btnOrd) btnOrd.disabled = !hasPdf || tot <= 1;
+    const btnRot = document.getElementById('btnRotarHojaEditor');
+    if (btnRot) btnRot.disabled = !hasPdf;
+    const btnDup = document.getElementById('btnDuplicarHojaEditor');
+    if (btnDup) btnDup.disabled = !hasPdf;
+
+    const pendingCount = (state.editor.pdfEdits || []).length;
+    const btnAp = document.getElementById('btnAplicarEdicionesPdf');
+    if (btnAp) {
+      btnAp.disabled = !hasPdf || pendingCount === 0;
+      btnAp.textContent = pendingCount > 0 ? `🧱 Aplicar (${pendingCount}) al PDF` : '🧱 Aplicar al PDF';
+    }
+    const btnUndoPdf = document.getElementById('btnDeshacerPdfEditor');
+    if (btnUndoPdf) {
+      const nUndo = (state.editor.pdfUndoStack || []).length;
+      btnUndoPdf.disabled = nUndo === 0;
+      btnUndoPdf.title = nUndo > 0
+        ? `Revertir la última modificación aplicada al PDF (${nUndo} disponible${nUndo === 1 ? '' : 's'})`
+        : 'Revertir la última modificación aplicada al PDF base';
+    }
+  }
+
+  async function aplicarNuevoOrdenPaginasEditorPdf_(newOrderOldPages, focusOldPage) {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const orden = Array.isArray(newOrderOldPages) ? newOrderOldPages.map((x) => Number(x)) : [];
+    if (orden.length !== tot || new Set(orden).size !== tot || orden.some((p) => p < 1 || p > tot || !Number.isInteger(p))) {
+      return notify('El nuevo orden de páginas no es válido.', 'error');
+    }
+    if (orden.every((p, idx) => p === idx + 1)) {
+      return false;
+    }
+    try {
+      pushPdfUndoEditor_();
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const srcDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const outDoc = await PDFLib.PDFDocument.create();
+      const copied = await outDoc.copyPages(srcDoc, orden.map((p) => p - 1));
+      copied.forEach((p) => outDoc.addPage(p));
+      const outBytes = await outDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+
+      const oldToNew = {};
+      orden.forEach((oldPag, idx) => {
+        oldToNew[oldPag] = idx + 1;
+      });
+      (state.editor.campos || []).forEach((c) => {
+        const oldP = Number(c.pagina || 1);
+        if (oldToNew[oldP]) c.pagina = oldToNew[oldP];
+      });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        const oldP = Number(e.pagina || 1);
+        if (oldToNew[oldP]) e.pagina = oldToNew[oldP];
+      });
+
+      state.editor.pdfBase64 = newB64;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDoc = null;
+      state.editor.pdfDirty = true;
+      state.editor.sourcePdfParts = [];
+      state.editor.pdfTextBlocksCache = {};
+      renderMultiPdfQueueEditor_();
+
+      const nextFocus = oldToNew[Number(focusOldPage || state.editor.currentPage || 1)] || 1;
+      await cargarPdfEnCanvasEditor(newB64, nextFocus);
+      renderInspectorCamposEditor();
+      return true;
+    } catch (e) {
+      notify('No se pudo reordenar las páginas: ' + (e.message || e), 'error');
+      return false;
+    }
+  }
+
+  async function moverHojaActualAPaginaEditorPdf(targetPageRaw) {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    if (tot <= 1) return notify('El PDF tiene una sola página.', 'info');
+    const cur = Math.max(1, Math.min(tot, Number(state.editor.currentPage || 1)));
+    const target = Math.max(1, Math.min(tot, Number(targetPageRaw) || cur));
+    if (target === cur) {
+      sincronizarControlesPaginaEditor_();
+      return;
+    }
+    const order = Array.from({ length: tot }, (_, i) => i + 1);
+    const [moved] = order.splice(cur - 1, 1);
+    order.splice(target - 1, 0, moved);
+    const ok = await aplicarNuevoOrdenPaginasEditorPdf_(order, cur);
+    if (ok) {
+      notify(`Hoja movida de la página ${cur} a la página ${target} (campos actualizados).`, 'success');
+    } else {
+      sincronizarControlesPaginaEditor_();
+    }
+  }
+
+  async function moverHojaActualDeltaEditorPdf(delta) {
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const cur = Math.max(1, Math.min(tot, Number(state.editor.currentPage || 1)));
+    const target = Math.max(1, Math.min(tot, cur + Number(delta || 0)));
+    if (target === cur) return;
+    await moverHojaActualAPaginaEditorPdf(target);
+  }
+
+  async function abrirModalOrdenarPaginasEditorPdf() {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    if (tot <= 1) return notify('El documento tiene solo 1 página; agregá más hojas o PDFs para reordenar.', 'info');
+
+    let ov = document.getElementById('modalOrdenarPaginasEditorOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'modalOrdenarPaginasEditorOverlay';
+      ov.className = 'firmas-ficha-overlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:1060;background:rgba(15,23,42,0.68);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:1rem;';
+      ov.addEventListener('click', (ev) => {
+        if (ev.target === ov) ov.style.display = 'none';
+      });
+      document.body.appendChild(ov);
+    }
+
+    if (!state.editor.pdfDoc || state.editor._loadedB64 !== state.editor.pdfBase64) {
+      state.editor.pdfDoc = await cargarDocumentoPdfJs(base64ToUint8Array(state.editor.pdfBase64));
+      state.editor._loadedB64 = state.editor.pdfBase64;
+    }
+
+    let workingOrder = Array.from({ length: tot }, (_, i) => i + 1);
+    const thumbCache = {};
+    const fieldsPerOldPage = {};
+    (state.editor.campos || []).forEach((c) => {
+      const p = Number(c.pagina || 1);
+      fieldsPerOldPage[p] = (fieldsPerOldPage[p] || 0) + 1;
+    });
+
+    const renderThumbs = async () => {
+      for (const oldP of workingOrder) {
+        if (!thumbCache[oldP] && state.editor.pdfDoc) {
+          try {
+            const page = await state.editor.pdfDoc.getPage(oldP);
+            const vp = page.getViewport({ scale: 0.42 });
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(60, Math.round(vp.width));
+            cv.height = Math.max(80, Math.round(vp.height));
+            await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+            thumbCache[oldP] = cv.toDataURL('image/png');
+          } catch (_e) {
+            thumbCache[oldP] = '';
+          }
+        }
+        const imgEl = ov.querySelector(`[data-thumb-old-page="${oldP}"]`);
+        if (imgEl && thumbCache[oldP]) {
+          imgEl.src = thumbCache[oldP];
+        }
+      }
+    };
+
+    const renderModal = () => {
+      const changed = !workingOrder.every((p, idx) => p === idx + 1);
+      const cardsHtml = workingOrder.map((oldP, idx) => {
+        const newP = idx + 1;
+        const isCurrent = oldP === state.editor.currentPage;
+        const cnt = fieldsPerOldPage[oldP] || 0;
+        const pageOpts = Array.from({ length: tot }, (_, k) => {
+          const pDest = k + 1;
+          return `<option value="${pDest}" ${pDest === newP ? 'selected' : ''}>Pág. ${pDest}</option>`;
+        }).join('');
+        return `
+          <div class="firmas-page-order-card${isCurrent ? ' is-current' : ''}" draggable="true" data-card-idx="${idx}" data-old-page="${oldP}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+              <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">Pág. ${newP}${oldP !== newP ? ` <span style="color:#0369a1;font-weight:700;">(antes ${oldP})</span>` : ''}</span>
+              ${cnt > 0 ? `<span style="font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:9999px;background:#fef3c7;color:#92400e;">${cnt} campo${cnt === 1 ? '' : 's'}</span>` : '<span style="font-size:0.66rem;color:#64748b;">Sin campos</span>'}
+            </div>
+            <div class="firmas-page-order-thumb">
+              <img data-thumb-old-page="${oldP}" src="${thumbCache[oldP] || ''}" alt="Vista previa hoja ${oldP}" />
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;justify-content:space-between;">
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="prev" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Mover hoja a página anterior">⬅️</button>
+              <select class="firmas-select firmas-select--sm" data-act="jump" data-idx="${idx}" aria-label="Cambiar número de página de la hoja ${oldP}" style="height:28px;padding:0 6px;font-size:0.73rem;font-weight:700;flex:1;min-width:0;">${pageOpts}</select>
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="next" data-idx="${idx}" ${idx === tot - 1 ? 'disabled' : ''} title="Mover hoja a página siguiente">➡️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      ov.innerHTML = `
+        <div class="firmas-ficha-dialog" style="max-width:980px;">
+          <div class="firmas-ficha-header">
+            <div>
+              <div style="font-size:1.02rem;font-weight:800;">📑 Ordenar Páginas y Cambiar Número de Hoja</div>
+              <div style="font-size:0.77rem;color:rgba(226,232,240,0.92);margin-top:3px;">Arrastrá las hojas, usá las flechas ⬅️ ➡️ o elegí el nuevo número de página. Los campos mapeados acompañan automáticamente a su hoja.</div>
+            </div>
+            <button type="button" id="btnCerrarModalOrdenPaginas" aria-label="Cerrar organizador de páginas" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:9px;width:34px;height:34px;font-weight:800;cursor:pointer;">✕</button>
+          </div>
+          <div class="firmas-ficha-body">
+            <div class="firmas-page-order-grid">${cardsHtml}</div>
+          </div>
+          <div class="firmas-ficha-actions" style="justify-content:space-between;border-top:1px solid #e2e8f0;border-bottom:none;">
+            <button type="button" id="btnResetOrdenPaginas" class="firmas-btn firmas-btn--sm" ${!changed ? 'disabled' : ''}>↺ Restablecer orden original</button>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <button type="button" id="btnCancelarOrdenPaginas" class="firmas-btn firmas-btn--sm">Cancelar</button>
+              <button type="button" id="btnAplicarOrdenPaginas" class="firmas-btn firmas-btn--sm firmas-btn-emerald" ${!changed ? 'disabled' : ''}>✅ Aplicar Nuevo Orden</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const closeBtn = ov.querySelector('#btnCerrarModalOrdenPaginas');
+      const cancelBtn = ov.querySelector('#btnCancelarOrdenPaginas');
+      const resetBtn = ov.querySelector('#btnResetOrdenPaginas');
+      const applyBtn = ov.querySelector('#btnAplicarOrdenPaginas');
+      if (closeBtn) closeBtn.onclick = () => { ov.style.display = 'none'; };
+      if (cancelBtn) cancelBtn.onclick = () => { ov.style.display = 'none'; };
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          workingOrder = Array.from({ length: tot }, (_, i) => i + 1);
+          renderModal();
+        };
+      }
+      if (applyBtn) {
+        applyBtn.onclick = async () => {
+          applyBtn.disabled = true;
+          applyBtn.textContent = '⏳ Reordenando PDF...';
+          const ok = await aplicarNuevoOrdenPaginasEditorPdf_(workingOrder, state.editor.currentPage);
+          ov.style.display = 'none';
+          if (ok) notify(`Orden de ${tot} páginas actualizado correctamente.`, 'success');
+        };
+      }
+
+      ov.querySelectorAll('button[data-act]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const idx = Number(b.getAttribute('data-idx'));
+          const act = b.getAttribute('data-act');
+          const dest = act === 'prev' ? idx - 1 : idx + 1;
+          if (dest < 0 || dest >= tot) return;
+          const [item] = workingOrder.splice(idx, 1);
+          workingOrder.splice(dest, 0, item);
+          renderModal();
+        });
+      });
+
+      ov.querySelectorAll('select[data-act="jump"]').forEach((selEl) => {
+        selEl.addEventListener('change', () => {
+          const idx = Number(selEl.getAttribute('data-idx'));
+          const destIdx = Math.max(0, Math.min(tot - 1, (Number(selEl.value) || 1) - 1));
+          if (destIdx === idx) return;
+          const [item] = workingOrder.splice(idx, 1);
+          workingOrder.splice(destIdx, 0, item);
+          renderModal();
+        });
+      });
+
+      let dragFromIdx = null;
+      ov.querySelectorAll('.firmas-page-order-card').forEach((card) => {
+        card.addEventListener('dragstart', (ev) => {
+          dragFromIdx = Number(card.getAttribute('data-card-idx'));
+          card.classList.add('is-dragging');
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = 'move';
+            ev.dataTransfer.setData('text/plain', String(dragFromIdx));
+          }
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('is-dragging');
+          ov.querySelectorAll('.firmas-page-order-card').forEach((c2) => c2.classList.remove('is-drop-target'));
+        });
+        card.addEventListener('dragover', (ev) => {
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+          card.classList.add('is-drop-target');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('is-drop-target');
+        });
+        card.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          card.classList.remove('is-drop-target');
+          const toIdx = Number(card.getAttribute('data-card-idx'));
+          if (dragFromIdx === null || Number.isNaN(dragFromIdx) || dragFromIdx === toIdx) return;
+          const [item] = workingOrder.splice(dragFromIdx, 1);
+          workingOrder.splice(toIdx, 0, item);
+          dragFromIdx = null;
+          renderModal();
+        });
+      });
+
+      renderThumbs();
+    };
+
+    ov.style.display = 'flex';
+    renderModal();
+  }
+
+  async function moverCampoAPaginaEditor(targetPageRaw) {
+    const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
+    if (!c) return;
+    const tot = Math.max(1, Number(state.editor.totalPages || 1));
+    const dest = Math.max(1, Math.min(tot, Number(targetPageRaw) || 1));
+    if (Number(c.pagina || 1) === dest) return;
+    pushUndoEditor_();
+    c.pagina = dest;
+    if (state.editor.pdfBase64 && dest !== state.editor.currentPage) {
+      await cargarPdfEnCanvasEditor(state.editor.pdfBase64, dest);
+    } else {
+      renderCajasOverlayEditor();
+    }
+    renderInspectorCamposEditor();
+    notify(`Campo movido a la página ${dest}.`, 'info');
+  }
+
+  async function deshacerEdicionPdfBaseEditor() {
+    const stack = state.editor.pdfUndoStack || [];
+    if (stack.length === 0) {
+      notify('No hay cambios previos al PDF para deshacer.', 'info');
+      return;
+    }
+    const snap = stack.pop();
+    if (!snap || !snap.pdfBase64) return;
+    state.editor.pdfBase64 = snap.pdfBase64;
+    state.editor.campos = Array.isArray(snap.campos) ? snap.campos : [];
+    state.editor.pdfEdits = Array.isArray(snap.pdfEdits) ? snap.pdfEdits : [];
+    state.editor.selectedEditId = null;
+    state.editor.pdfDoc = null;
+    state.editor._loadedB64 = '';
+    state.editor.pdfDirty = true;
+    state.editor.sourcePdfParts = [];
+    state.editor.pdfTextBlocksCache = {};
+    renderMultiPdfQueueEditor_();
+    await cargarPdfEnCanvasEditor(snap.pdfBase64, snap.currentPage || 1);
+    renderInspectorCamposEditor();
+    notify('Se revirtió la última modificación del PDF.', 'info');
+  }
+
+  async function rotarHojaActualEditorPdf(deg) {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
+    try {
+      pushPdfUndoEditor_();
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const cur = Math.max(1, Math.min(pdfDoc.getPageCount(), Number(state.editor.currentPage || 1)));
+      const page = pdfDoc.getPage(cur - 1);
+      const curAng = (page.getRotation && page.getRotation().angle) ? Number(page.getRotation().angle) : 0;
+      const nextAng = ((curAng + Number(deg || 90)) % 360 + 360) % 360;
+      page.setRotation(PDFLib.degrees(nextAng));
+      const outBytes = await pdfDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+      state.editor.pdfBase64 = newB64;
+      state.editor.pdfDoc = null;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDirty = true;
+      state.editor.pdfTextBlocksCache = {};
+      await cargarPdfEnCanvasEditor(newB64, cur);
+      notify(`Página ${cur} rotada a ${nextAng}°.`, 'success');
+    } catch (e) {
+      notify('No se pudo rotar la hoja: ' + (e.message || e), 'error');
+    }
+  }
+
+  async function duplicarHojaActualEditorPdf() {
+    if (!state.editor.pdfBase64) return notify('Primero cargá un PDF en el editor.', 'warning');
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return notify('Librería PDFLib no disponible.', 'error');
+    try {
+      pushPdfUndoEditor_();
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const cur = Math.max(1, Math.min(pdfDoc.getPageCount(), Number(state.editor.currentPage || 1)));
+      const [copied] = await pdfDoc.copyPages(pdfDoc, [cur - 1]);
+      pdfDoc.insertPage(cur, copied);
+      (state.editor.campos || []).forEach((c) => {
+        if (Number(c.pagina || 1) > cur) c.pagina = Number(c.pagina) + 1;
+      });
+      (state.editor.pdfEdits || []).forEach((e) => {
+        if (Number(e.pagina || 1) > cur) e.pagina = Number(e.pagina) + 1;
+      });
+      const outBytes = await pdfDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+      state.editor.pdfBase64 = newB64;
+      state.editor.pdfDoc = null;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDirty = true;
+      state.editor.sourcePdfParts = [];
+      state.editor.pdfTextBlocksCache = {};
+      renderMultiPdfQueueEditor_();
+      await cargarPdfEnCanvasEditor(newB64, cur + 1);
+      renderInspectorCamposEditor();
+      notify(`Página ${cur} duplicada como página ${cur + 1}.`, 'success');
+    } catch (e) {
+      notify('No se pudo duplicar la hoja: ' + (e.message || e), 'error');
+    }
+  }
+
+  async function extraerBloquesTextoPaginaPdf_(pageNum) {
+    if (!state.editor.pdfDoc || !global.pdfjsLib) return [];
+    const cacheKey = `${String(state.editor._loadedB64 || '').slice(0, 64)}_${String(state.editor._loadedB64 || '').length}_${pageNum}`;
+    if (state.editor.pdfTextBlocksCache && state.editor.pdfTextBlocksCache[cacheKey]) {
+      return state.editor.pdfTextBlocksCache[cacheKey];
+    }
+    try {
+      const page = await state.editor.pdfDoc.getPage(pageNum);
+      const vp = page.getViewport({ scale: 1.0 });
+      const tc = await page.getTextContent();
+      const rawItems = [];
+      (tc.items || []).forEach((it) => {
+        const str = String(it.str || '');
+        if (!str.trim() || !Array.isArray(it.transform)) return;
+        const tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
+        const fontH = Math.max(6, Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 11);
+        const x = tx[4];
+        const yBase = tx[5];
+        const w = Math.max(fontH * 0.5, Number(it.width || 0) || (str.length * fontH * 0.52));
+        rawItems.push({ str, x, yBase, w, fontH });
+      });
+      rawItems.sort((a, b) => (Math.abs(a.yBase - b.yBase) > 4 ? a.yBase - b.yBase : a.x - b.x));
+
+      const blocks = [];
+      rawItems.forEach((it) => {
+        const last = blocks[blocks.length - 1];
+        if (
+          last &&
+          Math.abs(it.yBase - last.yBase) <= Math.max(last.fontH, it.fontH) * 0.48 &&
+          it.x - (last.x + last.w) <= Math.max(last.fontH, it.fontH) * 1.45 &&
+          it.x >= last.x - 4
+        ) {
+          const gap = it.x - (last.x + last.w);
+          const sep = (gap > last.fontH * 0.18 && !last.str.endsWith(' ') && !it.str.startsWith(' ')) ? ' ' : '';
+          last.str += sep + it.str;
+          last.w = Math.max(last.w, (it.x + it.w) - last.x);
+          last.fontH = Math.max(last.fontH, it.fontH);
+        } else {
+          blocks.push({ ...it });
+        }
+      });
+
+      const out = blocks.map((b, idx) => {
+        const yTop = Math.max(0, b.yBase - b.fontH * 0.88);
+        const hBox = b.fontH * 1.18;
+        return {
+          idx,
+          texto: b.str.trim(),
+          font_size: Math.max(6, Math.min(36, Number(b.fontH.toFixed(1)))),
+          x_pct: Math.max(0, Math.min(0.98, Number(((b.x - 2) / vp.width).toFixed(4)))),
+          y_pct: Math.max(0, Math.min(0.98, Number((yTop / vp.height).toFixed(4)))),
+          w_pct: Math.max(0.03, Math.min(0.98, Number(((b.w + 4) / vp.width).toFixed(4)))),
+          h_pct: Math.max(0.016, Math.min(0.5, Number((hBox / vp.height).toFixed(4)))),
+        };
+      });
+      state.editor.pdfTextBlocksCache = state.editor.pdfTextBlocksCache || {};
+      state.editor.pdfTextBlocksCache[cacheKey] = out;
+      return out;
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function normalizarImagenParaPdf_(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
+        img.onload = () => {
+          const maxDim = 1800;
+          let w = img.naturalWidth || img.width || 300;
+          let h = img.naturalHeight || img.height || 150;
+          if (w > maxDim || h > maxDim) {
+            const sc = Math.min(maxDim / w, maxDim / h);
+            w = Math.max(1, Math.round(w * sc));
+            h = Math.max(1, Math.round(h * sc));
+          }
+          const cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const isJpeg = /jpe?g/i.test(file.type || file.name || '');
+          const dataUrl = isJpeg ? cv.toDataURL('image/jpeg', 0.92) : cv.toDataURL('image/png');
+          resolve({ dataUrl, width: w, height: h });
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function onImagenInsertarPdfEditor(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (inputEl) inputEl.value = '';
+    if (!file) return;
+    if (!state.editor.pdfBase64) {
+      notify('Primero cargá o seleccioná un PDF en el editor.', 'warning');
+      return;
+    }
+    try {
+      const norm = await normalizarImagenParaPdf_(file);
+      const canvasEl = document.getElementById('canvasEditorPlantillaPdf');
+      const pageAspect = (canvasEl && canvasEl.width && canvasEl.height) ? (canvasEl.width / canvasEl.height) : (595.28 / 841.89);
+      const imgAspect = norm.width / Math.max(1, norm.height);
+      const wPct = 0.28;
+      const hPct = Math.max(0.05, Math.min(0.45, Number(((wPct / imgAspect) * pageAspect).toFixed(4))));
+      agregarEdicionPdfEnCoords_(0.36, 0.25, 'imagen', {
+        w_pct: wPct,
+        h_pct: hPct,
+        imageDataUrl: norm.dataUrl,
+        imageNombre: file.name || 'imagen.png',
+        opacity: 1,
+      });
+      notify(`Imagen "${file.name}" colocada en la página ${state.editor.currentPage}. Ajustá tamaño/posición y tocá "🧱 Aplicar al PDF".`, 'success');
+    } catch (e) {
+      notify('No se pudo insertar la imagen: ' + (e.message || e), 'error');
+    }
+  }
+
+  function agregarEdicionPdfEnCoords_(xPct, yPct, kind, extras) {
+    if (!Array.isArray(state.editor.pdfEdits)) state.editor.pdfEdits = [];
+    const ex = extras || {};
+    const id = 'ed_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1000);
+    let item;
+    if (kind === 'imagen') {
+      item = {
+        id,
+        kind: 'imagen',
+        pagina: state.editor.currentPage || 1,
+        x_pct: Math.max(0.01, Math.min(0.85, Number((xPct || 0.2).toFixed(4)))),
+        y_pct: Math.max(0.01, Math.min(0.85, Number((yPct || 0.2).toFixed(4)))),
+        w_pct: Number(ex.w_pct || 0.25),
+        h_pct: Number(ex.h_pct || 0.14),
+        imageDataUrl: ex.imageDataUrl || '',
+        imageNombre: ex.imageNombre || 'Imagen',
+        opacity: ex.opacity != null ? Number(ex.opacity) : 1,
+      };
+    } else if (kind === 'rect' || kind === 'linea') {
+      item = {
+        id,
+        kind,
+        pagina: state.editor.currentPage || 1,
+        x_pct: Math.max(0.01, Math.min(0.85, Number((xPct || 0.1).toFixed(4)))),
+        y_pct: Math.max(0.01, Math.min(0.94, Number((yPct || 0.2).toFixed(4)))),
+        w_pct: Number(ex.w_pct || (kind === 'linea' ? 0.32 : 0.24)),
+        h_pct: Number(ex.h_pct || (kind === 'linea' ? 0.016 : 0.04)),
+        fill_color: ex.fill_color || '#ffffff',
+        stroke_color: ex.stroke_color || (kind === 'linea' ? '#0f172a' : '#cbd5e1'),
+        stroke_width: ex.stroke_width != null ? Number(ex.stroke_width) : (kind === 'linea' ? 1.5 : 0),
+        filled: ex.filled !== undefined ? Boolean(ex.filled) : (kind === 'rect'),
+        opacity: ex.opacity != null ? Number(ex.opacity) : 1,
+      };
+    } else {
+      item = {
+        id,
+        kind: 'texto',
+        pagina: state.editor.currentPage || 1,
+        x_pct: Math.max(0.005, Math.min(0.9, Number((xPct || 0.1).toFixed(4)))),
+        y_pct: Math.max(0.005, Math.min(0.95, Number((yPct || 0.1).toFixed(4)))),
+        w_pct: Number(ex.w_pct || 0.28),
+        h_pct: Number(ex.h_pct || 0.032),
+        texto: ex.texto != null ? String(ex.texto) : 'Nuevo texto',
+        texto_original: ex.texto_original || '',
+        font_family: ex.font_family || 'Helvetica',
+        bold: Boolean(ex.bold),
+        italic: Boolean(ex.italic),
+        font_size: Number(ex.font_size || 10.5),
+        color: ex.color || '#0f172a',
+        bg_color: ex.bg_color || '#ffffff',
+        cubrir_fondo: ex.cubrir_fondo !== undefined ? Boolean(ex.cubrir_fondo) : true,
+        align: ex.align || 'left',
+      };
+    }
+
+    if (state.editor.grillaSnap) {
+      item.x_pct = Math.max(0, Math.min(1 - item.w_pct, snapCoord_(item.x_pct)));
+      item.y_pct = Math.max(0, Math.min(1 - item.h_pct, snapCoord_(item.y_pct)));
+    }
+    state.editor.pdfEdits.push(item);
+    state.editor.selectedEditId = id;
+    state.editor.selectedFieldId = null;
+    state.editor.addModeTipo = null;
+    const overlay = document.getElementById('overlayCamposPlantilla');
+    if (overlay) overlay.style.cursor = 'grab';
+    actualizarBotonesModoEditor();
+    sincronizarControlesPaginaEditor_();
+    renderCajasOverlayEditor();
+    renderInspectorCamposEditor();
+
+    if (item.kind === 'texto') {
+      setTimeout(() => {
+        const inp = document.getElementById('editPdfEditTexto');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 30);
+    }
+  }
+
+  function seleccionarEdicionPdfEditor(eid) {
+    const ed = (state.editor.pdfEdits || []).find((x) => x.id === eid);
+    if (!ed) return;
+    state.editor.selectedEditId = eid;
+    state.editor.selectedFieldId = null;
+    if (Number(ed.pagina || 1) !== state.editor.currentPage && state.editor.pdfBase64) {
+      cargarPdfEnCanvasEditor(state.editor.pdfBase64, Number(ed.pagina || 1));
+    } else {
+      renderCajasOverlayEditor();
+    }
+    renderInspectorCamposEditor();
+  }
+
+  function actualizarPropEdicionPdfEditor(prop, val) {
+    const ed = (state.editor.pdfEdits || []).find((x) => x.id === state.editor.selectedEditId);
+    if (!ed) return;
+    ed[prop] = val;
+    renderCajasOverlayEditor();
+    if (prop === 'kind' || prop === 'bold' || prop === 'italic' || prop === 'cubrir_fondo' || prop === 'filled' || prop === 'align') {
+      renderInspectorCamposEditor();
+    } else if (prop === 'texto') {
+      const pill = document.querySelector(`#editorListaCamposResumen [data-edit-pill-id="${CSS.escape(ed.id)}"]`);
+      if (pill) {
+        const preview = String(ed.texto || '').trim().slice(0, 22) || 'Texto';
+        pill.textContent = `📝 P${ed.pagina || 1}: ${preview}`;
+      }
+    }
+  }
+
+  function duplicarEdicionPdfEditor(eid) {
+    const src = (state.editor.pdfEdits || []).find((x) => x.id === (eid || state.editor.selectedEditId));
+    if (!src) return;
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = 'ed_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1000);
+    copy.x_pct = Math.min(0.95 - (copy.w_pct || 0.1), Number(copy.x_pct || 0) + 0.02);
+    copy.y_pct = Math.min(0.95 - (copy.h_pct || 0.03), Number(copy.y_pct || 0) + 0.02);
+    state.editor.pdfEdits.push(copy);
+    state.editor.selectedEditId = copy.id;
+    sincronizarControlesPaginaEditor_();
+    renderCajasOverlayEditor();
+    renderInspectorCamposEditor();
+  }
+
+  function eliminarEdicionPdfEditor(eid) {
+    const targetId = eid || state.editor.selectedEditId;
+    if (!targetId) return;
+    state.editor.pdfEdits = (state.editor.pdfEdits || []).filter((x) => x.id !== targetId);
+    if (state.editor.selectedEditId === targetId) state.editor.selectedEditId = null;
+    sincronizarControlesPaginaEditor_();
+    renderCajasOverlayEditor();
+    renderInspectorCamposEditor();
+  }
+
+  function hexToPdfRgb_(hex) {
+    const clean = String(hex || '#000000').replace('#', '').trim();
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return PDFLib.rgb(0, 0, 0);
+    return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  }
+
+  function sanitizeWinAnsi_(txt) {
+    return String(txt || '')
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/[—–]/g, '-')
+      .replace(/•/g, '*')
+      .replace(/…/g, '...')
+      .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, ' ');
+  }
+
+  async function aplicarEdicionesAlPdfBaseEditor(opts) {
+    const o = opts || {};
+    const edits = Array.isArray(state.editor.pdfEdits) ? state.editor.pdfEdits : [];
+    if (edits.length === 0) {
+      if (!o.silent) notify('No hay ediciones pendientes para aplicar al PDF.', 'info');
+      return true;
+    }
+    if (!state.editor.pdfBase64) {
+      notify('Cargá primero un PDF en el editor.', 'warning');
+      return false;
+    }
+    if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) {
+      notify('Librería PDFLib no disponible.', 'error');
+      return false;
+    }
+
+    try {
+      pushPdfUndoEditor_();
+      const rawB64 = state.editor.pdfBase64.includes(',') ? state.editor.pdfBase64.split(',')[1] : state.editor.pdfBase64;
+      const pdfDoc = await PDFLib.PDFDocument.load(Uint8Array.from(atob(rawB64), (c) => c.charCodeAt(0)));
+      const SF = PDFLib.StandardFonts;
+      const fontsCache = {};
+      const getFont = async (family, bold, italic) => {
+        const key = `${family || 'Helvetica'}_${bold ? 'B' : ''}${italic ? 'I' : ''}`;
+        if (fontsCache[key]) return fontsCache[key];
+        let sfEnum = SF.Helvetica;
+        if (family === 'TimesRoman') {
+          sfEnum = bold && italic ? SF.TimesRomanBoldItalic : (bold ? SF.TimesRomanBold : (italic ? SF.TimesRomanItalic : SF.TimesRoman));
+        } else if (family === 'Courier') {
+          sfEnum = bold && italic ? SF.CourierBoldOblique : (bold ? SF.CourierBold : (italic ? SF.CourierOblique : SF.Courier));
+        } else {
+          sfEnum = bold && italic ? SF.HelveticaBoldOblique : (bold ? SF.HelveticaBold : (italic ? SF.HelveticaOblique : SF.Helvetica));
+        }
+        fontsCache[key] = await pdfDoc.embedFont(sfEnum);
+        return fontsCache[key];
+      };
+      const imgsCache = {};
+
+      for (const ed of edits) {
+        const pIdx = Math.max(0, Math.min(pdfDoc.getPageCount() - 1, Number(ed.pagina || 1) - 1));
+        const page = pdfDoc.getPage(pIdx);
+        const mb = page.getMediaBox();
+        const bx = Number(mb.x || 0);
+        const by = Number(mb.y || 0);
+        const pw = Number(mb.width || page.getWidth());
+        const ph = Number(mb.height || page.getHeight());
+        const rot = (page.getRotation && page.getRotation().angle) ? (((Number(page.getRotation().angle) % 360) + 360) % 360) : 0;
+
+        // Map top-left viewport percentages to PDF page coordinates (respecting rotation)
+        const xp = Number(ed.x_pct || 0);
+        const yp = Number(ed.y_pct || 0);
+        const wp = Number(ed.w_pct || 0.1);
+        const hp = Number(ed.h_pct || 0.03);
+        let rx, ry, rw, rh;
+        if (rot === 90) {
+          rx = bx + yp * pw;
+          ry = by + xp * ph;
+          rw = hp * pw;
+          rh = wp * ph;
+        } else if (rot === 180) {
+          rx = bx + (1 - xp - wp) * pw;
+          ry = by + yp * ph;
+          rw = wp * pw;
+          rh = hp * ph;
+        } else if (rot === 270) {
+          rx = bx + (1 - yp - hp) * pw;
+          ry = by + (1 - xp - wp) * ph;
+          rw = hp * pw;
+          rh = wp * ph;
+        } else {
+          rx = bx + xp * pw;
+          ry = by + (1 - yp - hp) * ph;
+          rw = wp * pw;
+          rh = hp * ph;
+        }
+
+        if (ed.kind === 'rect') {
+          const optsRect = {
+            x: rx,
+            y: ry,
+            width: Math.max(1, rw),
+            height: Math.max(1, rh),
+            opacity: ed.opacity != null ? Number(ed.opacity) : 1,
+          };
+          if (ed.filled) optsRect.color = hexToPdfRgb_(ed.fill_color || '#ffffff');
+          if (Number(ed.stroke_width || 0) > 0) {
+            optsRect.borderColor = hexToPdfRgb_(ed.stroke_color || '#0f172a');
+            optsRect.borderWidth = Number(ed.stroke_width || 1);
+          }
+          page.drawRectangle(optsRect);
+        } else if (ed.kind === 'linea') {
+          const cy = ry + rh / 2;
+          page.drawLine({
+            start: { x: rx, y: cy },
+            end: { x: rx + rw, y: cy },
+            thickness: Math.max(0.5, Number(ed.stroke_width || 1.5)),
+            color: hexToPdfRgb_(ed.stroke_color || '#0f172a'),
+            opacity: ed.opacity != null ? Number(ed.opacity) : 1,
+          });
+        } else if (ed.kind === 'imagen' && ed.imageDataUrl) {
+          if (!imgsCache[ed.imageDataUrl]) {
+            const imgB64 = ed.imageDataUrl.includes(',') ? ed.imageDataUrl.split(',')[1] : ed.imageDataUrl;
+            const imgBytes = Uint8Array.from(atob(imgB64), (c) => c.charCodeAt(0));
+            const isJpg = /^data:image\/jpe?g/i.test(ed.imageDataUrl);
+            imgsCache[ed.imageDataUrl] = isJpg ? await pdfDoc.embedJpg(imgBytes) : await pdfDoc.embedPng(imgBytes);
+          }
+          page.drawImage(imgsCache[ed.imageDataUrl], {
+            x: rx,
+            y: ry,
+            width: Math.max(4, rw),
+            height: Math.max(4, rh),
+            opacity: ed.opacity != null ? Number(ed.opacity) : 1,
+          });
+        } else if (ed.kind === 'texto') {
+          if (ed.cubrir_fondo !== false) {
+            page.drawRectangle({
+              x: rx,
+              y: ry,
+              width: Math.max(2, rw),
+              height: Math.max(2, rh),
+              color: hexToPdfRgb_(ed.bg_color || '#ffffff'),
+            });
+          }
+          const rawText = sanitizeWinAnsi_(ed.texto || '');
+          if (rawText.trim()) {
+            const font = await getFont(ed.font_family || 'Helvetica', !!ed.bold, !!ed.italic);
+            const fSize = Math.max(5, Math.min(48, Number(ed.font_size || 10.5)));
+            const lineH = fSize * 1.18;
+            const textColor = hexToPdfRgb_(ed.color || '#0f172a');
+            const paras = rawText.split('\n');
+            const lines = [];
+            paras.forEach((p) => {
+              const words = p.split(/\s+/).filter((w) => w.length > 0);
+              if (words.length === 0) {
+                lines.push('');
+                return;
+              }
+              let curLine = '';
+              words.forEach((w) => {
+                const candidate = curLine ? `${curLine} ${w}` : w;
+                if (font.widthOfTextAtSize(candidate, fSize) <= Math.max(20, rw - 2) || !curLine) {
+                  curLine = candidate;
+                } else {
+                  lines.push(curLine);
+                  curLine = w;
+                }
+              });
+              if (curLine) lines.push(curLine);
+            });
+            const topY = ry + rh;
+            lines.forEach((ln, idxL) => {
+              const yDraw = topY - (idxL * lineH) - (fSize * 0.92);
+              if (yDraw < ry - fSize) return;
+              const tw = font.widthOfTextAtSize(ln, fSize);
+              let xDraw = rx + 1;
+              if (ed.align === 'center') xDraw = rx + Math.max(0, (rw - tw) / 2);
+              else if (ed.align === 'right') xDraw = rx + Math.max(0, rw - tw - 1);
+              page.drawText(ln, {
+                x: xDraw,
+                y: yDraw,
+                size: fSize,
+                font,
+                color: textColor,
+                rotate: rot ? PDFLib.degrees(rot) : undefined,
+              });
+            });
+          }
+        }
+      }
+
+      const outBytes = await pdfDoc.save();
+      const newB64 = 'data:application/pdf;base64,' + bytesToBase64Pdf_(outBytes);
+      state.editor.pdfBase64 = newB64;
+      state.editor.pdfEdits = [];
+      state.editor.selectedEditId = null;
+      state.editor._loadedB64 = '';
+      state.editor.pdfDoc = null;
+      state.editor.pdfDirty = true;
+      state.editor.sourcePdfParts = [];
+      state.editor.pdfTextBlocksCache = {};
+      renderMultiPdfQueueEditor_();
+      await cargarPdfEnCanvasEditor(newB64, state.editor.currentPage || 1);
+      renderInspectorCamposEditor();
+      if (!o.silent) {
+        notify(`Se aplicaron ${edits.length} modificación(es) directamente al PDF. Podés seguir editando o guardar la plantilla.`, 'success');
+      }
+      return true;
+    } catch (e) {
+      notify('Error aplicando ediciones al PDF: ' + (e.message || e), 'error');
+      return false;
+    }
+  }
+
   window.agregarHojaBlancoEditorPdf = agregarHojaBlancoEditorPdf;
   window.insertarHojasDesdePdfEditor = insertarHojasDesdePdfEditor;
   window.eliminarHojaActualEditorPdf = eliminarHojaActualEditorPdf;
+  window.moverHojaActualAPaginaEditorPdf = moverHojaActualAPaginaEditorPdf;
+  window.moverHojaActualDeltaEditorPdf = moverHojaActualDeltaEditorPdf;
+  window.abrirModalOrdenarPaginasEditorPdf = abrirModalOrdenarPaginasEditorPdf;
+  window.moverCampoAPaginaEditor = moverCampoAPaginaEditor;
+  window.rotarHojaActualEditorPdf = rotarHojaActualEditorPdf;
+  window.duplicarHojaActualEditorPdf = duplicarHojaActualEditorPdf;
+  window.onImagenInsertarPdfEditor = onImagenInsertarPdfEditor;
+  window.seleccionarEdicionPdfEditor = seleccionarEdicionPdfEditor;
+  window.actualizarPropEdicionPdfEditor = actualizarPropEdicionPdfEditor;
+  window.duplicarEdicionPdfEditor = duplicarEdicionPdfEditor;
+  window.eliminarEdicionPdfEditor = eliminarEdicionPdfEditor;
+  window.aplicarEdicionesAlPdfBaseEditor = aplicarEdicionesAlPdfBaseEditor;
+  window.deshacerEdicionPdfBaseEditor = deshacerEdicionPdfBaseEditor;
 
   function actualizarBotonesModoEditor() {
-    ['texto', 'borrador', 'firma', 'sello', 'pan'].forEach((k) => {
+    ['texto', 'borrador', 'firma', 'sello', 'pan', 'pdf_texto', 'pdf_texto_nuevo', 'pdf_forma'].forEach((k) => {
       const btn = document.getElementById('btnModoCampo_' + k);
       if (!btn) return;
       const activo = state.editor.addModeTipo === k;
@@ -4435,7 +5761,7 @@
     });
   }
 
-  function activarModoClickAgregarCampo(tipo) {
+  async function activarModoClickAgregarCampo(tipo) {
     if (!state.editor.pdfBase64) {
       notify('Primero subí o seleccioná un PDF plantilla arriba para visualizarlo.', 'warning');
       return;
@@ -4448,11 +5774,19 @@
         : (state.editor.addModeTipo ? 'crosshair' : 'grab');
     }
     actualizarBotonesModoEditor();
+    if (state.editor.addModeTipo === 'pdf_texto') {
+      await renderCajasOverlayEditor();
+      notify('Hacé clic sobre cualquier texto detectado en el PDF para editarlo (o en una zona libre para escribir texto nuevo).', 'info');
+      return;
+    }
+    renderCajasOverlayEditor();
     if (state.editor.addModeTipo === 'firma') notify('Hacé clic en el PDF donde querés ubicar la caja de Firma Manuscrita.', 'info');
     else if (state.editor.addModeTipo === 'sello') notify('Hacé clic en el PDF donde querés estampar el Sello Oficial PNG.', 'info');
     else if (state.editor.addModeTipo === 'borrador') notify('Hacé clic sobre el texto precompleto del PDF que querés borrar / dejar vacío.', 'info');
     else if (state.editor.addModeTipo === 'pan') notify('Modo desplazar activo: arrastrá sobre el PDF para moverlo en cualquier dirección.', 'info');
-    else if (state.editor.addModeTipo === 'texto') notify('Hacé clic en el PDF donde querés colocar el nuevo campo.', 'info');
+    else if (state.editor.addModeTipo === 'texto') notify('Hacé clic en el PDF donde querés colocar el nuevo campo dinámico.', 'info');
+    else if (state.editor.addModeTipo === 'pdf_texto_nuevo') notify('Hacé clic en cualquier parte del PDF para insertar texto fijo nuevo.', 'info');
+    else if (state.editor.addModeTipo === 'pdf_forma') notify('Hacé clic en el PDF para agregar un rectángulo, corrector blanco o línea.', 'info');
   }
 
   function agregarCampoEnCoords(xPct, yPct, tipo) {
@@ -4600,6 +5934,12 @@
       const lbl = node.querySelector('.campo-tag-lbl');
       if (lbl) lbl.style.background = st.tagBg;
     });
+    overlay.querySelectorAll('[data-edit-id]').forEach((node) => {
+      const eid = node.getAttribute('data-edit-id');
+      const sel = eid === state.editor.selectedEditId;
+      node.style.outline = sel ? '2px solid #4f46e5' : '1px dashed rgba(99,102,241,0.55)';
+      node.style.zIndex = sel ? '28' : '16';
+    });
     const lista = document.getElementById('editorListaCamposResumen');
     if (lista) {
       lista.querySelectorAll('[data-pill-id]').forEach((btn) => {
@@ -4607,6 +5947,12 @@
         btn.style.borderColor = act ? '#1d4ed8' : '#cbd5e1';
         btn.style.background = act ? '#dbeafe' : '#ffffff';
         btn.style.color = act ? '#1e3a8a' : '#334155';
+      });
+      lista.querySelectorAll('[data-edit-pill-id]').forEach((btn) => {
+        const act = btn.getAttribute('data-edit-pill-id') === state.editor.selectedEditId;
+        btn.style.borderColor = act ? '#4338ca' : '#c7d2fe';
+        btn.style.background = act ? '#e0e7ff' : '#eef2ff';
+        btn.style.color = act ? '#312e81' : '#3730a3';
       });
     }
   }
@@ -4616,15 +5962,192 @@
     if (badge && c) {
       badge.textContent = `X: ${(Number(c.x_pct || 0) * 100).toFixed(1)}% · Y: ${(Number(c.y_pct || 0) * 100).toFixed(1)}% · Ancho: ${(Number(c.w_pct || 0) * 100).toFixed(1)}% · Alto: ${(Number(c.h_pct || 0) * 100).toFixed(1)}%`;
     }
+    const edBadge = document.getElementById('lblEditorEditCoords');
+    if (edBadge && c) {
+      edBadge.textContent = `X: ${(Number(c.x_pct || 0) * 100).toFixed(1)}% · Y: ${(Number(c.y_pct || 0) * 100).toFixed(1)}% · Ancho: ${(Number(c.w_pct || 0) * 100).toFixed(1)}% · Alto: ${(Number(c.h_pct || 0) * 100).toFixed(1)}%`;
+    }
   }
 
-  function renderCajasOverlayEditor() {
+  async function renderCajasOverlayEditor() {
     const overlay = document.getElementById('overlayCamposPlantilla');
     if (!overlay) return;
     overlay.innerHTML = '';
     overlay.classList.toggle('firmas-editor-grid-bg', !!state.editor.grillaSnap);
 
     const frag = document.createDocumentFragment();
+
+    if (state.editor.addModeTipo === 'pdf_texto' && state.editor.pdfDoc) {
+      const textBlocks = await extraerBloquesTextoPaginaPdf_(state.editor.currentPage || 1);
+      if (state.editor.addModeTipo === 'pdf_texto') {
+        textBlocks.forEach((blk) => {
+          const tBox = document.createElement('div');
+          tBox.setAttribute('data-pdf-text-idx', String(blk.idx));
+          tBox.style.position = 'absolute';
+          tBox.style.left = `${blk.x_pct * 100}%`;
+          tBox.style.top = `${blk.y_pct * 100}%`;
+          tBox.style.width = `${blk.w_pct * 100}%`;
+          tBox.style.height = `${blk.h_pct * 100}%`;
+          tBox.style.border = '1px dashed rgba(79,70,229,0.72)';
+          tBox.style.background = 'rgba(99,102,241,0.10)';
+          tBox.style.borderRadius = '2px';
+          tBox.style.cursor = 'pointer';
+          tBox.style.boxSizing = 'border-box';
+          tBox.style.zIndex = '5';
+          tBox.title = `Clic para editar texto: "${blk.texto}"`;
+          tBox.addEventListener('pointerdown', (ev) => {
+            ev.stopPropagation();
+            agregarEdicionPdfEnCoords_(blk.x_pct, blk.y_pct, 'texto', {
+              w_pct: Math.max(0.06, blk.w_pct),
+              h_pct: Math.max(0.02, blk.h_pct),
+              texto: blk.texto,
+              texto_original: blk.texto,
+              font_size: blk.font_size,
+              cubrir_fondo: true,
+              bg_color: '#ffffff',
+            });
+          });
+          frag.appendChild(tBox);
+        });
+      }
+    }
+
+    const zoomScale = 1.25 * Number(state.editor.zoom || 1.0);
+    const editsPag = (state.editor.pdfEdits || []).filter((e) => Number(e.pagina || 1) === state.editor.currentPage);
+    editsPag.forEach((ed) => {
+      const el = document.createElement('div');
+      el.setAttribute('data-edit-id', ed.id);
+      const selected = ed.id === state.editor.selectedEditId;
+      el.style.position = 'absolute';
+      el.style.left = `${(ed.x_pct || 0) * 100}%`;
+      el.style.top = `${(ed.y_pct || 0) * 100}%`;
+      el.style.width = `${(ed.w_pct || 0.2) * 100}%`;
+      el.style.height = `${(ed.h_pct || 0.03) * 100}%`;
+      el.style.outline = selected ? '2px solid #4f46e5' : '1px dashed rgba(99,102,241,0.55)';
+      el.style.borderRadius = '2px';
+      el.style.cursor = 'grab';
+      el.style.boxSizing = 'border-box';
+      el.style.userSelect = 'none';
+      el.style.touchAction = 'none';
+      el.style.zIndex = selected ? '28' : '16';
+
+      if (ed.kind === 'imagen' && ed.imageDataUrl) {
+        el.style.opacity = String(ed.opacity != null ? ed.opacity : 1);
+        const img = document.createElement('img');
+        img.src = ed.imageDataUrl;
+        img.alt = ed.imageNombre || 'Imagen PDF';
+        img.draggable = false;
+        img.style.cssText = 'width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;';
+        el.appendChild(img);
+      } else if (ed.kind === 'rect') {
+        el.style.opacity = String(ed.opacity != null ? ed.opacity : 1);
+        el.style.background = ed.filled ? (ed.fill_color || '#ffffff') : 'transparent';
+        if (Number(ed.stroke_width || 0) > 0) {
+          el.style.border = `${Math.max(1, Number(ed.stroke_width || 1) * zoomScale * 0.8)}px solid ${ed.stroke_color || '#0f172a'}`;
+        }
+      } else if (ed.kind === 'linea') {
+        el.style.opacity = String(ed.opacity != null ? ed.opacity : 1);
+        el.style.display = 'flex';
+        el.style.alignItems = 'center';
+        const lineDiv = document.createElement('div');
+        lineDiv.style.width = '100%';
+        lineDiv.style.height = `${Math.max(1, Number(ed.stroke_width || 1.5) * zoomScale * 0.85)}px`;
+        lineDiv.style.background = ed.stroke_color || '#0f172a';
+        lineDiv.style.pointerEvents = 'none';
+        el.appendChild(lineDiv);
+      } else {
+        el.style.background = ed.cubrir_fondo !== false ? (ed.bg_color || '#ffffff') : 'transparent';
+        el.style.color = ed.color || '#0f172a';
+        el.style.fontFamily = ed.font_family === 'TimesRoman'
+          ? 'Georgia, "Times New Roman", serif'
+          : (ed.font_family === 'Courier' ? '"Courier New", monospace' : 'Arial, Helvetica, sans-serif');
+        el.style.fontWeight = ed.bold ? '700' : '400';
+        el.style.fontStyle = ed.italic ? 'italic' : 'normal';
+        el.style.fontSize = `${Math.max(6, Number(ed.font_size || 10.5) * zoomScale)}px`;
+        el.style.lineHeight = '1.18';
+        el.style.textAlign = ed.align || 'left';
+        el.style.whiteSpace = 'pre-wrap';
+        el.style.wordBreak = 'break-word';
+        el.style.overflow = 'hidden';
+        el.style.padding = '0 1px';
+        el.textContent = ed.texto || '';
+      }
+
+      const edHandle = document.createElement('div');
+      edHandle.setAttribute('data-resize-handle', '1');
+      edHandle.style.cssText = 'position:absolute;right:-5px;bottom:-5px;width:12px;height:12px;background:#4f46e5;border:1.5px solid #ffffff;border-radius:3px;cursor:nwse-resize;touch-action:none;';
+      el.appendChild(edHandle);
+
+      el.addEventListener('pointerdown', (ev) => {
+        if (ev.button && ev.button !== 0) return;
+        ev.stopPropagation();
+
+        const cambioSel = state.editor.selectedEditId !== ed.id || state.editor.selectedFieldId !== null;
+        state.editor.selectedEditId = ed.id;
+        state.editor.selectedFieldId = null;
+        actualizarEstiloSeleccionOverlay();
+        if (cambioSel) renderInspectorCamposEditor();
+
+        const rect = overlay.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const isResize = ev.target === edHandle || (ev.target && ev.target.getAttribute('data-resize-handle') === '1');
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const origXPct = ed.x_pct;
+        const origYPct = ed.y_pct;
+        const origWPct = ed.w_pct;
+        const origHPct = ed.h_pct;
+
+        el.style.cursor = isResize ? 'nwse-resize' : 'grabbing';
+        try { el.setPointerCapture(ev.pointerId); } catch (_e) {}
+
+        let rafId = null;
+        let lastMove = null;
+
+        function aplicarEditFrame() {
+          rafId = null;
+          if (!lastMove) return;
+          const dx = (lastMove.clientX - startX) / rect.width;
+          const dy = (lastMove.clientY - startY) / rect.height;
+          if (isResize) {
+            ed.w_pct = Math.max(0.02, Math.min(1 - ed.x_pct, snapCoord_(origWPct + dx)));
+            ed.h_pct = Math.max(0.012, Math.min(1 - ed.y_pct, snapCoord_(origHPct + dy)));
+            el.style.width = `${ed.w_pct * 100}%`;
+            el.style.height = `${ed.h_pct * 100}%`;
+          } else {
+            ed.x_pct = Math.max(0, Math.min(1 - ed.w_pct, snapCoord_(origXPct + dx)));
+            ed.y_pct = Math.max(0, Math.min(1 - ed.h_pct, snapCoord_(origYPct + dy)));
+            el.style.left = `${ed.x_pct * 100}%`;
+            el.style.top = `${ed.y_pct * 100}%`;
+          }
+          actualizarCoordsBadgeInspector(ed);
+        }
+
+        function onMove(mv) {
+          lastMove = { clientX: mv.clientX, clientY: mv.clientY };
+          if (rafId === null) rafId = window.requestAnimationFrame(aplicarEditFrame);
+        }
+
+        function onUp(upEv) {
+          if (rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            aplicarEditFrame();
+          }
+          el.style.cursor = 'grab';
+          try { if (upEv && el.hasPointerCapture(upEv.pointerId)) el.releasePointerCapture(upEv.pointerId); } catch (_e) {}
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
+          actualizarCoordsBadgeInspector(ed);
+        }
+
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
+      });
+
+      frag.appendChild(el);
+    });
+
     const camposPag = state.editor.campos.filter((c) => Number(c.pagina || 1) === state.editor.currentPage);
     camposPag.forEach((c) => {
       const el = document.createElement('div');
@@ -4682,8 +6205,9 @@
         ev.stopPropagation();
 
         // Actualizar selección SIN destruir el DOM (mantiene el elemento vivo durante el drag a 60fps)
-        const cambioSel = state.editor.selectedFieldId !== c.id;
+        const cambioSel = state.editor.selectedFieldId !== c.id || state.editor.selectedEditId !== null;
         state.editor.selectedFieldId = c.id;
+        state.editor.selectedEditId = null;
         actualizarEstiloSeleccionOverlay();
         if (cambioSel) renderInspectorCamposEditor();
 
@@ -4793,7 +6317,13 @@
         if (!rect.width || !rect.height) return;
         const xPct = (ev.clientX - rect.left) / rect.width;
         const yPct = (ev.clientY - rect.top) / rect.height;
-        agregarCampoEnCoords(xPct, yPct, modo);
+        if (modo === 'pdf_texto' || modo === 'pdf_texto_nuevo') {
+          agregarEdicionPdfEnCoords_(xPct, yPct, 'texto', { cubrir_fondo: modo === 'pdf_texto', texto: 'Nuevo texto' });
+        } else if (modo === 'pdf_forma') {
+          agregarEdicionPdfEnCoords_(xPct, yPct, 'rect', { filled: true, fill_color: '#ffffff', stroke_color: '#0f172a', stroke_width: 1 });
+        } else {
+          agregarCampoEnCoords(xPct, yPct, modo);
+        }
         return;
       }
       if (!scrollWrap) return;
@@ -4857,7 +6387,32 @@
           state.editor.addModeTipo = null;
           overlay.style.cursor = 'grab';
           actualizarBotonesModoEditor();
+          renderCajasOverlayEditor();
           return;
+        }
+        const edSel = (state.editor.pdfEdits || []).find((x) => x.id === state.editor.selectedEditId);
+        if (edSel && Number(edSel.pagina || 1) === state.editor.currentPage) {
+          if (ev.key === 'Delete' || ev.key === 'Backspace') {
+            ev.preventDefault();
+            eliminarEdicionPdfEditor(edSel.id);
+            return;
+          }
+          const isArrowEd = ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
+          if (isArrowEd) {
+            ev.preventDefault();
+            const step = ev.shiftKey ? 0.01 : 0.0025;
+            if (ev.key === 'ArrowLeft') edSel.x_pct = Math.max(0, Number((edSel.x_pct - step).toFixed(4)));
+            else if (ev.key === 'ArrowRight') edSel.x_pct = Math.min(1 - edSel.w_pct, Number((edSel.x_pct + step).toFixed(4)));
+            else if (ev.key === 'ArrowUp') edSel.y_pct = Math.max(0, Number((edSel.y_pct - step).toFixed(4)));
+            else if (ev.key === 'ArrowDown') edSel.y_pct = Math.min(1 - edSel.h_pct, Number((edSel.y_pct + step).toFixed(4)));
+            const edBox = overlay.querySelector(`[data-edit-id="${CSS.escape(edSel.id)}"]`);
+            if (edBox) {
+              edBox.style.left = `${edSel.x_pct * 100}%`;
+              edBox.style.top = `${edSel.y_pct * 100}%`;
+            }
+            actualizarCoordsBadgeInspector(edSel);
+            return;
+          }
         }
         const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
         if (!c || Number(c.pagina || 1) !== state.editor.currentPage) return;
@@ -4895,34 +6450,167 @@
   function renderInspectorCamposEditor() {
     const cont = document.getElementById('editorInspectorCampoContainer');
     const lista = document.getElementById('editorListaCamposResumen');
+    const edSel = (state.editor.pdfEdits || []).find((x) => x.id === state.editor.selectedEditId) || null;
     const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId) || null;
 
     if (lista) {
       const qCampo = String((document.getElementById('inpBuscarCampoEditor') || {}).value || '').trim().toLowerCase();
-      if (state.editor.campos.length === 0) {
-        lista.innerHTML = '<span style="font-size:0.76rem;color:#64748b;">Sin campos marcados aún.</span>';
+      const editsAll = Array.isArray(state.editor.pdfEdits) ? state.editor.pdfEdits : [];
+      const editsFilt = qCampo
+        ? editsAll.filter((e) => `p${e.pagina || 1} pag ${e.pagina || 1} ${e.texto || ''} ${e.imageNombre || ''} ${e.kind || ''}`.toLowerCase().includes(qCampo))
+        : editsAll;
+      const editPillsHtml = editsFilt.map((e) => {
+        const act = e.id === state.editor.selectedEditId;
+        const ico = e.kind === 'imagen' ? '🖼️ ' : (e.kind === 'rect' ? '▭ ' : (e.kind === 'linea' ? '➖ ' : '📝 '));
+        const lblTxt = e.kind === 'imagen'
+          ? (e.imageNombre || 'Imagen').slice(0, 18)
+          : (e.kind === 'rect' ? 'Rectángulo' : (e.kind === 'linea' ? 'Línea' : (String(e.texto || '').trim().slice(0, 18) || 'Texto')));
+        return `<button type="button" data-edit-pill-id="${escHtml(e.id)}" class="firmas-btn firmas-btn--xs" style="border-color:${act ? '#4338ca' : '#c7d2fe'};background:${act ? '#e0e7ff' : '#eef2ff'};color:${act ? '#312e81' : '#3730a3'};" onclick="window.seleccionarEdicionPdfEditor('${escHtml(e.id)}')">${ico}P${e.pagina || 1}: ${escHtml(lblTxt)}</button>`;
+      }).join(' ');
+
+      const filtrados = qCampo
+        ? state.editor.campos.filter((item) => {
+            const hay = `p${item.pagina || 1} pag ${item.pagina || 1} ${item.etiqueta || ''} ${item.id || ''} ${item.origen_campo || ''}`.toLowerCase();
+            return hay.includes(qCampo);
+          })
+        : state.editor.campos;
+      const fieldPillsHtml = filtrados.map((item) => {
+        const act = item.id === state.editor.selectedFieldId;
+        const ico = (item.tipo === 'borrador' || item.origen_campo === 'campo_vacio')
+          ? '🧹 '
+          : (item.tipo === 'firma' ? '✍️ ' : (item.tipo === 'sello' ? '🏛️ ' : ''));
+        return `<button type="button" data-pill-id="${escHtml(item.id)}" class="firmas-btn firmas-btn--xs ${act ? 'firmas-btn-primary' : ''}" onclick="window.seleccionarCampoEditor('${escHtml(item.id)}')">${ico}P${item.pagina || 1}: ${escHtml(item.etiqueta || item.id)}</button>`;
+      }).join(' ');
+
+      if (state.editor.campos.length === 0 && editsAll.length === 0) {
+        lista.innerHTML = '<span style="font-size:0.76rem;color:#64748b;">Sin campos ni ediciones aún.</span>';
+      } else if (!editPillsHtml && !fieldPillsHtml) {
+        lista.innerHTML = `<span style="font-size:0.76rem;color:#64748b;">Sin coincidencias para "${escHtml(qCampo)}".</span>`;
       } else {
-        const filtrados = qCampo
-          ? state.editor.campos.filter((item) => {
-              const hay = `p${item.pagina || 1} pag ${item.pagina || 1} ${item.etiqueta || ''} ${item.id || ''} ${item.origen_campo || ''}`.toLowerCase();
-              return hay.includes(qCampo);
-            })
-          : state.editor.campos;
-        lista.innerHTML = filtrados.length === 0
-          ? `<span style="font-size:0.76rem;color:#64748b;">Sin coincidencias para "${escHtml(qCampo)}".</span>`
-          : filtrados.map((item) => {
-            const act = item.id === state.editor.selectedFieldId;
-            const ico = (item.tipo === 'borrador' || item.origen_campo === 'campo_vacio')
-              ? '🧹 '
-              : (item.tipo === 'firma' ? '✍️ ' : (item.tipo === 'sello' ? '🏛️ ' : ''));
-            return `<button type="button" data-pill-id="${escHtml(item.id)}" class="firmas-btn firmas-btn--xs ${act ? 'firmas-btn-primary' : ''}" onclick="window.seleccionarCampoEditor('${escHtml(item.id)}')">${ico}P${item.pagina || 1}: ${escHtml(item.etiqueta || item.id)}</button>`;
-          }).join(' ');
+        lista.innerHTML = [editPillsHtml, fieldPillsHtml].filter(Boolean).join(' ');
       }
     }
 
     if (!cont) return;
+    if (edSel) {
+      const kindLbl = edSel.kind === 'imagen'
+        ? '🖼️ Imagen en PDF'
+        : (edSel.kind === 'rect' ? '▭ Rectángulo / Corrector' : (edSel.kind === 'linea' ? '➖ Línea en PDF' : '📝 Edición de Texto en PDF'));
+      let bodyEditHtml = '';
+      if (edSel.kind === 'texto') {
+        bodyEditHtml = `
+          ${edSel.texto_original ? `<div style="font-size:0.72rem;color:#475569;background:#f8fafc;padding:0.4rem 0.6rem;border-radius:8px;border:1px solid #e2e8f0;">Original: <em>"${escHtml(edSel.texto_original)}"</em></div>` : ''}
+          <div>
+            <label for="editPdfEditTexto" class="firmas-label" style="margin-bottom:4px;">Texto a escribir en el PDF</label>
+            <textarea id="editPdfEditTexto" class="firmas-textarea" rows="3" oninput="window.actualizarPropEdicionPdfEditor('texto', this.value)" style="font-size:0.82rem;">${escHtml(edSel.texto || '')}</textarea>
+          </div>
+          <div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.5rem;">
+            <div>
+              <label for="editPdfEditFont" class="firmas-label" style="margin-bottom:4px;">Tipografía</label>
+              <select id="editPdfEditFont" class="firmas-select firmas-select--sm" onchange="window.actualizarPropEdicionPdfEditor('font_family', this.value)">
+                <option value="Helvetica" ${edSel.font_family === 'Helvetica' ? 'selected' : ''}>Helvetica / Arial</option>
+                <option value="TimesRoman" ${edSel.font_family === 'TimesRoman' ? 'selected' : ''}>Times New Roman</option>
+                <option value="Courier" ${edSel.font_family === 'Courier' ? 'selected' : ''}>Courier Monospace</option>
+              </select>
+            </div>
+            <div>
+              <label for="editPdfEditSize" class="firmas-label" style="margin-bottom:4px;">Tamaño (pt)</label>
+              <input type="number" id="editPdfEditSize" class="firmas-input firmas-input--sm" min="5" max="48" step="0.5" value="${Number(edSel.font_size || 10.5)}" oninput="window.actualizarPropEdicionPdfEditor('font_size', parseFloat(this.value) || 10.5)"/>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.bold ? 'firmas-btn-navy' : ''}" onclick="window.actualizarPropEdicionPdfEditor('bold', ${!edSel.bold})" title="Negrita"><strong>B</strong></button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.italic ? 'firmas-btn-navy' : ''}" onclick="window.actualizarPropEdicionPdfEditor('italic', ${!edSel.italic})" title="Cursiva"><em>I</em></button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${(!edSel.align || edSel.align === 'left') ? 'firmas-btn-soft-blue' : ''}" onclick="window.actualizarPropEdicionPdfEditor('align', 'left')" title="Alinear a la izquierda">◧ Izq</button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.align === 'center' ? 'firmas-btn-soft-blue' : ''}" onclick="window.actualizarPropEdicionPdfEditor('align', 'center')" title="Centrar texto">◫ Centro</button>
+            <button type="button" class="firmas-btn firmas-btn--xs ${edSel.align === 'right' ? 'firmas-btn-soft-blue' : ''}" onclick="window.actualizarPropEdicionPdfEditor('align', 'right')" title="Alinear a la derecha">◨ Der</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;align-items:center;">
+            <div>
+              <label for="editPdfEditColor" class="firmas-label" style="margin-bottom:4px;">Color texto</label>
+              <input type="color" id="editPdfEditColor" value="${escHtml(edSel.color || '#0f172a')}" oninput="window.actualizarPropEdicionPdfEditor('color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+            </div>
+            <div>
+              <label class="firmas-check-pill firmas-check-pill--compact" style="margin-top:16px;justify-content:center;">
+                <input type="checkbox" ${edSel.cubrir_fondo !== false ? 'checked' : ''} onchange="window.actualizarPropEdicionPdfEditor('cubrir_fondo', this.checked)"/>
+                <span>⬜ Tapar fondo</span>
+              </label>
+            </div>
+          </div>
+          ${edSel.cubrir_fondo !== false ? `
+            <div>
+              <label for="editPdfEditBgColor" class="firmas-label" style="margin-bottom:4px;">Color de fondo / corrector</label>
+              <input type="color" id="editPdfEditBgColor" value="${escHtml(edSel.bg_color || '#ffffff')}" oninput="window.actualizarPropEdicionPdfEditor('bg_color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+            </div>
+          ` : ''}
+        `;
+      } else if (edSel.kind === 'imagen') {
+        bodyEditHtml = `
+          <div style="font-size:0.76rem;color:#334155;background:#f0fdfa;border:1px solid #99f6e4;border-radius:9px;padding:0.55rem 0.7rem;">
+            Archivo: <strong>${escHtml(edSel.imageNombre || 'Imagen')}</strong>. Arrastrá para mover o usá la esquina inferior derecha para cambiar su tamaño.
+          </div>
+          <div>
+            <label for="editPdfEditOpacity" class="firmas-label" style="margin-bottom:4px;">Opacidad (${Math.round((edSel.opacity != null ? edSel.opacity : 1) * 100)}%)</label>
+            <input type="range" id="editPdfEditOpacity" min="0.1" max="1" step="0.05" value="${Number(edSel.opacity != null ? edSel.opacity : 1)}" oninput="window.actualizarPropEdicionPdfEditor('opacity', parseFloat(this.value))" style="width:100%;accent-color:#0d9488;"/>
+          </div>
+        `;
+      } else {
+        bodyEditHtml = `
+          <div>
+            <label for="editPdfEditShapeKind" class="firmas-label" style="margin-bottom:4px;">Tipo de forma</label>
+            <select id="editPdfEditShapeKind" class="firmas-select firmas-select--sm" onchange="window.actualizarPropEdicionPdfEditor('kind', this.value)">
+              <option value="rect" ${edSel.kind === 'rect' ? 'selected' : ''}>▭ Rectángulo / Corrector</option>
+              <option value="linea" ${edSel.kind === 'linea' ? 'selected' : ''}>➖ Línea horizontal</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;">
+            ${edSel.kind === 'rect' ? `
+              <div>
+                <label class="firmas-check-pill firmas-check-pill--compact" style="margin-bottom:4px;justify-content:center;">
+                  <input type="checkbox" ${edSel.filled !== false ? 'checked' : ''} onchange="window.actualizarPropEdicionPdfEditor('filled', this.checked)"/>
+                  <span>Relleno sólido</span>
+                </label>
+                <input type="color" aria-label="Color de relleno" value="${escHtml(edSel.fill_color || '#ffffff')}" oninput="window.actualizarPropEdicionPdfEditor('fill_color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+              </div>
+            ` : ''}
+            <div>
+              <label for="editPdfEditStrokeColor" class="firmas-label" style="margin-bottom:4px;">Color borde / línea</label>
+              <input type="color" id="editPdfEditStrokeColor" value="${escHtml(edSel.stroke_color || '#0f172a')}" oninput="window.actualizarPropEdicionPdfEditor('stroke_color', this.value)" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;background:#fff;cursor:pointer;"/>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;">
+            <div>
+              <label for="editPdfEditStrokeW" class="firmas-label" style="margin-bottom:4px;">Grosor (pt)</label>
+              <input type="number" id="editPdfEditStrokeW" class="firmas-input firmas-input--sm" min="0" max="12" step="0.5" value="${Number(edSel.stroke_width != null ? edSel.stroke_width : 1)}" oninput="window.actualizarPropEdicionPdfEditor('stroke_width', parseFloat(this.value) || 0)"/>
+            </div>
+            <div>
+              <label for="editPdfEditShapeOp" class="firmas-label" style="margin-bottom:4px;">Opacidad (${Math.round((edSel.opacity != null ? edSel.opacity : 1) * 100)}%)</label>
+              <input type="range" id="editPdfEditShapeOp" min="0.1" max="1" step="0.05" value="${Number(edSel.opacity != null ? edSel.opacity : 1)}" oninput="window.actualizarPropEdicionPdfEditor('opacity', parseFloat(this.value))" style="width:100%;accent-color:#4f46e5;"/>
+            </div>
+          </div>
+        `;
+      }
+
+      cont.innerHTML = `
+        <div class="firmas-section-box" style="padding:0.95rem;display:flex;flex-direction:column;gap:0.65rem;border-color:#a5b4fc;background:#f8faff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+            <strong style="font-size:0.83rem;color:#312e81;">${kindLbl} (Pág. ${edSel.pagina || 1})</strong>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.duplicarEdicionPdfEditor('${escHtml(edSel.id)}')">📋 Duplicar</button>
+              <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-danger" onclick="window.eliminarEdicionPdfEditor('${escHtml(edSel.id)}')">🗑️ Quitar</button>
+            </div>
+          </div>
+          <div id="lblEditorEditCoords" class="font-mono" style="font-size:0.7rem;color:#475569;background:#ffffff;padding:4px 8px;border-radius:7px;border:1px solid #e2e8f0;">
+            X: ${(Number(edSel.x_pct || 0) * 100).toFixed(1)}% · Y: ${(Number(edSel.y_pct || 0) * 100).toFixed(1)}% · Ancho: ${(Number(edSel.w_pct || 0) * 100).toFixed(1)}% · Alto: ${(Number(edSel.h_pct || 0) * 100).toFixed(1)}%
+          </div>
+          ${bodyEditHtml}
+          <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.aplicarEdicionesAlPdfBaseEditor()" style="margin-top:0.2rem;">🧱 Aplicar todas las ediciones al PDF (${(state.editor.pdfEdits || []).length})</button>
+        </div>
+      `;
+      return;
+    }
     if (!c) {
-      cont.innerHTML = '<div style="padding:1.1rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;font-size:0.81rem;color:#64748b;line-height:1.5;">Hacé clic sobre un cuadro en el PDF (o agregá un campo nuevo) para configurar qué dato o firmante se estampa ahí. Podés usar las flechas del teclado para ajustar posición con precisión o <strong>Ctrl + rueda</strong> para hacer zoom.</div>';
+      cont.innerHTML = '<div style="padding:1.1rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;font-size:0.81rem;color:#64748b;line-height:1.5;">Hacé clic sobre un cuadro en el PDF (o usá <strong>📝 Editar Texto</strong>, <strong>🖼️ Imagen</strong> o <strong>▭ Forma</strong> arriba) para editar completamente el documento. Podés usar las flechas del teclado para ajustar posición con precisión o <strong>Ctrl + rueda</strong> para hacer zoom.</div>';
       return;
     }
 
@@ -4986,6 +6674,17 @@
           <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.alinearCampoEditor('alto_std')" title="Ajustar alto estándar según tipo de campo">📐 Alto est.</button>
         </div>
         ${textoPrevBox}
+        ${Number(state.editor.totalPages || 1) > 1 ? `
+          <div>
+            <label for="editCampoPagina" class="firmas-label" style="margin-bottom:4px;">Página donde se estampa</label>
+            <select id="editCampoPagina" class="firmas-select firmas-select--sm" onchange="window.moverCampoAPaginaEditor && window.moverCampoAPaginaEditor(this.value)">
+              ${Array.from({ length: Number(state.editor.totalPages || 1) }, (_, idxP) => {
+                const pNum = idxP + 1;
+                return `<option value="${pNum}" ${Number(c.pagina || 1) === pNum ? 'selected' : ''}>Página ${pNum}</option>`;
+              }).join('')}
+            </select>
+          </div>
+        ` : ''}
         <div>
           <label for="editCampoEtiqueta" class="firmas-label" style="margin-bottom:4px;">Etiqueta visible</label>
           <input type="text" id="editCampoEtiqueta" class="firmas-input firmas-input--sm" value="${escHtml(c.etiqueta || '')}" oninput="window.actualizarPropCampoEditor('etiqueta', this.value)"/>
@@ -5072,6 +6771,7 @@
     const c = state.editor.campos.find((x) => x.id === cid);
     if (!c) return;
     state.editor.selectedFieldId = cid;
+    state.editor.selectedEditId = null;
     if (Number(c.pagina || 1) !== state.editor.currentPage && state.editor.pdfBase64) {
       cargarPdfEnCanvasEditor(state.editor.pdfBase64, Number(c.pagina || 1));
     } else {
@@ -5182,7 +6882,12 @@
   }
 
   function limpiarEditorPlantillaPdf(sinConfirmacion) {
-    const tieneCambios = Boolean(state.editor.pdfBase64 || state.editor.plantillaId || (state.editor.campos && state.editor.campos.length > 0));
+    const tieneCambios = Boolean(
+      state.editor.pdfBase64 ||
+      state.editor.plantillaId ||
+      (state.editor.campos && state.editor.campos.length > 0) ||
+      (state.editor.pdfEdits && state.editor.pdfEdits.length > 0)
+    );
     if (tieneCambios && !sinConfirmacion) {
       if (!global.confirm('¿Querés cancelar la edición actual y limpiar el PDF, los campos y los datos del Editor Visual?')) {
         return;
@@ -5207,6 +6912,10 @@
     state.editor.campos = [];
     state.editor.history = [];
     state.editor.selectedFieldId = null;
+    state.editor.pdfEdits = [];
+    state.editor.selectedEditId = null;
+    state.editor.pdfUndoStack = [];
+    state.editor.pdfTextBlocksCache = {};
     state.editor.addModeTipo = null;
     state.editor.sourcePdfParts = [];
 
@@ -5237,6 +6946,7 @@
 
     const lblPag = document.getElementById('lblEditorPaginaActual');
     if (lblPag) lblPag.textContent = 'Página 1 de 1';
+    sincronizarControlesPaginaEditor_();
     const estBox = document.getElementById('lblEditorEstadoPdf');
     if (estBox) {
       estBox.style.display = 'none';
@@ -5282,6 +6992,11 @@
     if (!esUpdate && !state.editor.pdfBase64) {
       notify('Subí un archivo PDF antes de guardar.', 'warning');
       return;
+    }
+
+    if (state.editor.pdfEdits && state.editor.pdfEdits.length > 0) {
+      const okBake = await aplicarEdicionesAlPdfBaseEditor({ silent: true });
+      if (!okBake) return;
     }
 
     const chk = (id, def) => {
@@ -5384,6 +7099,10 @@
     if (!state.editor.pdfBase64) {
       notify('Cargá o abrí una plantilla PDF primero.', 'warning');
       return;
+    }
+    if (state.editor.pdfEdits && state.editor.pdfEdits.length > 0) {
+      const okBake = await aplicarEdicionesAlPdfBaseEditor({ silent: true });
+      if (!okBake) return;
     }
     notify('Generando PDF de prueba con datos ficticios...', 'info');
     try {
@@ -5678,9 +7397,10 @@
 
   // ==================== INICIALIZACIÓN VISTA FIRMAS AMMER ====================
   async function initFirmasAmmerView() {
+    const esAdmin = esRolAdminFirmas();
     const btnEditorTab = document.getElementById('btnTabFirma_editor');
     if (btnEditorTab) {
-      btnEditorTab.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
+      btnEditorTab.style.display = esAdmin ? 'inline-flex' : 'none';
     }
     const btnRegenTab = document.getElementById('btnTabFirma_regenerar');
     if (btnRegenTab) {
@@ -5691,6 +7411,12 @@
       btnRepararPdfs.style.display = esAdminOAnalista() ? 'inline-flex' : 'none';
       btnRepararPdfs.onclick = () => repararTodosPdfsFirmasCorruptos();
     }
+    const btnElimTab = document.getElementById('btnTabFirma_eliminados');
+    if (btnElimTab) {
+      btnElimTab.style.display = esAdmin ? 'inline-flex' : 'none';
+    }
+    aplicarModoGeneradorPorRol_();
+    aplicarModoBandejaPorRol_();
     cargarSelloGuardado();
     setupOverlayClickListener();
     setupCanvasFirmaPrueba();
@@ -5700,6 +7426,9 @@
     if (!state.initialized) {
       state.initialized = true;
       cambiarTabFirmas('generar');
+    } else {
+      aplicarModoGeneradorPorRol_();
+      aplicarModoBandejaPorRol_();
     }
   }
 
@@ -7321,4 +9050,6 @@
   global.cargarPreviewRegeneracionPdf = cargarPreviewRegeneracionPdf;
   global.confirmarRegeneracionControladaPdf = confirmarRegeneracionControladaPdf;
   global.abrirPantallaRegenerarModelo = abrirPantallaRegenerarModelo;
+  global.setCanalEntregaAnalistaFirma = setCanalEntregaAnalistaFirma;
+  global.abrirEmailFirmante = abrirEmailFirmante;
 })(window);

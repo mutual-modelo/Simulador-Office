@@ -1618,7 +1618,7 @@
           <div class="firmas-tabs-bar" role="tablist" aria-label="Secciones de Firmas AMMER">
             <button type="button" id="btnTabFirma_generar" class="firmas-tab-btn active" onclick="cambiarTabFirmas('generar')">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-              <span>Generar y Enviar a Firma</span>
+              <span id="lblTabFirmaGenerar">Generar y Enviar a Firma</span>
             </button>
             <button type="button" id="btnTabFirma_bandeja" class="firmas-tab-btn" onclick="cambiarTabFirmas('bandeja')">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
@@ -1646,25 +1646,25 @@
               <div class="firmas-cta-bar firmas-cta-bar--top">
                 <div style="flex:1 1 260px;min-width:0;">
                   <div class="firmas-section-title" style="font-size:0.95rem;">
-                    <span>✨ Generar y Enviar Gestión a Firma / eKYC</span>
+                    <span id="lblGenerarHeroTitle">✨ Generar y Enviar Gestión a Firma / eKYC</span>
                   </div>
-                  <div class="firmas-section-sub">Seguí los 3 pasos: elegí plantilla PDF (o solo validación), vinculá expediente y enviá por WhatsApp o enlace.</div>
+                  <div id="lblGenerarHeroSub" class="firmas-section-sub">Seguí los 3 pasos: elegí plantilla PDF (o solo validación), vinculá expediente y enviá por WhatsApp o enlace.</div>
                 </div>
                 <div class="firmas-top-actions">
                   <button type="button" class="firmas-btn firmas-btn--ghost" onclick="window.limpiarPantallaGeneradorFirmas && window.limpiarPantallaGeneradorFirmas()" title="Vaciar todos los campos, expediente y enlaces generados para iniciar una nueva gestión">
                     <span>🧹 Limpiar</span>
                   </button>
-                  <button type="button" class="firmas-btn" onclick="previsualizarPdfGenerado(false)" title="Abrir vista previa del PDF estampado">
+                  <button type="button" id="btnGenerarPreviewPdfFirma" class="firmas-btn" onclick="previsualizarPdfGenerado(false)" title="Abrir vista previa del PDF estampado">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                    <span>Vista Previa</span>
+                    <span>Previsualizar PDF</span>
                   </button>
-                  <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()" title="Descargar el PDF generado">
+                  <button type="button" id="btnGenerarDescargarPdfFirma" class="firmas-btn firmas-btn-soft-blue" onclick="descargarUltimoPreviewPdfFirma()" title="Descargar el PDF generado">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                     <span>Descargar PDF</span>
                   </button>
-                  <button type="button" class="firmas-btn firmas-btn-emerald" onclick="generarEnlaceFirmaMovil()">
+                  <button type="button" id="btnGenerarFirmaPrincipal" class="firmas-btn firmas-btn-emerald" onclick="generarEnlaceFirmaMovil()">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-                    <span>Generar Enlace (24h)</span>
+                    <span id="lblBtnGenerarFirmaPrincipal">Generar Enlace (24h)</span>
                   </button>
                 </div>
               </div>
@@ -1672,7 +1672,7 @@
               <details id="firmasModalidadAccordion" class="ui-accordion" style="margin-bottom:0.75rem;">
                 <summary>🎛️ Modalidad del Trámite y Validaciones de Seguridad (Perfiles PDF, Voz, DNI, eKYC)</summary>
                 <div class="ui-accordion-body">
-              <div class="firmas-section-box" style="margin-bottom:0.25rem;background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%);border-color:#bfdbfe;">
+              <div id="firmaModalidadSeguridadBox" class="firmas-section-box" style="margin-bottom:0.25rem;background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%);border-color:#bfdbfe;">
                 <div class="firmas-section-head" style="margin-bottom:0.55rem;">
                   <div>
                     <div class="firmas-section-title">
@@ -1745,7 +1745,7 @@
                   <div class="firmas-step-header">
                     <label for="selFirmaPlantilla" class="firmas-step-label">
                       <span class="firmas-step-num">1</span>
-                      <span>Seleccionar Plantilla PDF</span>
+                      <span>Elegir Documento a Firmar</span>
                     </label>
                   </div>
                   <div class="firmas-exp-row">
@@ -1754,9 +1754,10 @@
                       <span>✏️ Editar</span>
                     </button>
                   </div>
+                  <div id="firmaPlantillaRadioList" class="firmas-radio-list" style="display:none;" role="radiogroup" aria-label="Elegir documento a firmar"></div>
                 </div>
 
-                <div class="firmas-step-card">
+                <div class="firmas-step-card" id="firmaStepCardExpediente">
                   <div class="firmas-step-header">
                     <label for="selFirmaExpediente" class="firmas-step-label">
                       <span class="firmas-step-num">2</span>
@@ -1773,7 +1774,7 @@
                   </div>
                   <div class="firmas-exp-row">
                     <select id="selFirmaExpediente" class="firmas-select" onchange="onExpedienteGenerarSeleccionado()"></select>
-                    <button type="button" class="firmas-btn firmas-btn-soft-blue" onclick="exportarExpedienteCompletoZip()" title="Descargar el legajo completo y todas sus firmas en un archivo .ZIP">
+                    <button type="button" id="btnLegajoZipFirmas" class="firmas-btn firmas-btn-soft-blue" onclick="exportarExpedienteCompletoZip()" title="Descargar el legajo completo y todas sus firmas en un archivo .ZIP">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                       <span>Legajo .ZIP</span>
                     </button>
@@ -1784,7 +1785,7 @@
                   </label>
                 </div>
 
-                <div class="firmas-step-card">
+                <div class="firmas-step-card" id="firmaStepCardWhatsapp">
                   <div class="firmas-step-header">
                     <label for="inpFirmaTelefonoWa" id="lblFirmaStep3Contacto" class="firmas-step-label">
                       <span class="firmas-step-num">3</span>
@@ -1848,36 +1849,47 @@
                 </div>
               </div>
 
-              <!-- FIRMANTES REQUERIDOS (1 O MÁS PERSONAS) -->
-              <div class="firmas-section-box">
-                <div class="firmas-section-head">
-                  <div>
-                    <div class="firmas-section-title">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#135596" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                      <span>Firmantes Requeridos</span>
+              <!-- FIRMANTES REQUERIDOS (ACORDEÓN CERRADO EN ROL ANALISTA) -->
+              <details id="accFirmasFirmantes" class="firmas-accordion firmas-accordion--admin-flat" open>
+                <summary id="sumAccFirmasFirmantes">
+                  <span style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                    <span>👤 Firmante (Apellido y Nombre, DNI y WhatsApp)</span>
+                    <span id="lblAccFirmasFirmantesResumen" class="firmas-analista-summary-pill">Autocompletado del expediente</span>
+                  </span>
+                </summary>
+                <div id="firmaFirmantesBox" class="firmas-section-box" style="margin-top:0.65rem;">
+                  <div id="firmaFirmantesHeaderAdmin" class="firmas-section-head">
+                    <div>
+                      <div class="firmas-section-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#135596" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        <span>Firmantes Requeridos</span>
+                      </div>
+                      <div class="firmas-section-sub">Si participan 2 o más personas, cada una recibe su propio enlace y el trámite se completa cuando firman todas.</div>
                     </div>
-                    <div class="firmas-section-sub">Si participan 2 o más personas, cada una recibe su propio enlace y el trámite se completa cuando firman todas.</div>
+                    <div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap;">
+                      <label class="firmas-check-pill firmas-check-pill--compact">
+                        <input type="checkbox" id="chkOrdenSecuencialFirma"/>
+                        <span>🔢 Firmar por turno (orden #1 → #2)</span>
+                      </label>
+                      <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="agregarFirmanteGenerador()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>Agregar Firmante</span>
+                      </button>
+                    </div>
                   </div>
-                  <div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap;">
-                    <label class="firmas-check-pill firmas-check-pill--compact">
-                      <input type="checkbox" id="chkOrdenSecuencialFirma"/>
-                      <span>🔢 Firmar por turno (orden #1 → #2)</span>
-                    </label>
-                    <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="agregarFirmanteGenerador()">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                      <span>Agregar Firmante</span>
-                    </button>
-                  </div>
+                  <div id="firmaMultifirmantesContainer" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
                 </div>
-                <div id="firmaMultifirmantesContainer" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
-              </div>
+              </details>
 
               <!-- DATOS DINÁMICOS DEL DOCUMENTO (CERRADO POR DEFECTO AL ENTRAR) -->
               <details id="firmasCamposDocAccordion" class="firmas-accordion">
-                <summary>
-                  <span>📝 Datos a completar en el documento (Analista / Asociado · se autocompletan al vincular expediente)</span>
+                <summary id="sumAccFirmasCampos">
+                  <span style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                    <span id="lblAccFirmasCamposTitulo">📝 Datos a completar en el documento (Analista / Asociado · se autocompletan al vincular expediente)</span>
+                    <span id="lblAccFirmasCamposResumen" class="firmas-analista-summary-pill"></span>
+                  </span>
                 </summary>
-                <div class="firmas-section-head" style="margin-top:0.65rem;margin-bottom:0.55rem;flex-wrap:wrap;gap:0.45rem;">
+                <div id="firmaCamposSectionHead" class="firmas-section-head" style="margin-top:0.65rem;margin-bottom:0.55rem;flex-wrap:wrap;gap:0.45rem;">
                   <span style="font-size:0.73rem;color:#64748b;font-weight:600;">Elegí por cada campo si lo completa previamente el analista o el asociado en Solicitante</span>
                   <div id="firmaCamposModoBar" style="display:none;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                     <span id="lblResumenModoCamposFirma" style="font-size:0.71rem;font-weight:800;padding:3px 9px;border-radius:9999px;background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;"></span>
@@ -1886,11 +1898,11 @@
                     <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="aplicarModoCamposGenerador('todos_asociado')" title="Todos los campos editables pasan a Solicitante del asociado">🧑 Todos al Asociado</button>
                   </div>
                 </div>
-                <div id="firmaCamposGenerarContainer"></div>
+                <div id="firmaCamposGenerarContainer" style="margin-top:0.55rem;"></div>
               </details>
 
               <!-- FIRMA DE PRUEBA PRESENCIAL -->
-              <details class="firmas-accordion">
+              <details id="accFirmasPruebaPresencial" class="firmas-accordion">
                 <summary>
                   <span>✍️ Opcional: Dibujar firma de prueba presencial (para vista previa completa)</span>
                 </summary>
@@ -1902,12 +1914,11 @@
                   </div>
                 </div>
               </details>
-
               <!-- RESULTADO ENLACE GENERADO -->
               <div id="firmaEnlaceGeneradoBox" style="display:none;background:linear-gradient(135deg,#ecfdf5 0%,#f0fdf4 100%);border:1px solid #6ee7b7;border-radius:14px;padding:1.1rem;">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.4rem;">
                   <div style="font-size:0.92rem;font-weight:800;color:#065f46;">✅ ¡Solicitud(es) de firma generada(s) con 24 horas de vigencia!</div>
-                  <div style="font-size:0.72rem;color:#047857;background:#ffffff;border:1px solid #a7f3d0;border-radius:8px;padding:3px 9px;word-break:break-all;">
+                  <div id="wrapFirmaHashOriginalGen" style="font-size:0.72rem;color:#047857;background:#ffffff;border:1px solid #a7f3d0;border-radius:8px;padding:3px 9px;word-break:break-all;">
                     SHA-256 original: <span id="lblFirmaHashOriginal" class="font-mono">-</span>
                   </div>
                 </div>
@@ -1961,7 +1972,7 @@
                       <th>Documento</th>
                       <th style="text-align:center;">Estado</th>
                       <th style="white-space:nowrap;">Fechas (AR)</th>
-                      <th>Evidencia Digital y Ubicación</th>
+                      <th id="thBandejaFirmaEvidencia">Evidencia Digital y Ubicación</th>
                       <th style="text-align:right;white-space:nowrap;">Acciones y Descargas</th>
                     </tr>
                   </thead>
@@ -2093,13 +2104,23 @@
                 <div class="firmas-editor-canvas-shell">
                   <div class="firmas-editor-toolbar">
                     <div class="firmas-editor-tool-group">
-                      <button type="button" id="btnModoCampo_texto" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('texto')" title="Agregar un nuevo campo de texto o dato del expediente" style="border:1px solid #f59e0b;background:#fffbeb;color:#b45309;">➕ Campo de Texto</button>
-                      <button type="button" id="btnModoCampo_borrador" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('borrador')" title="Tapar/borrar texto precompleto del PDF para dejar ese espacio vacío" style="border:1px solid #0284c7;background:#f0f9ff;color:#0369a1;">🧹 Borrar Texto (Vacío)</button>
-                      <button type="button" id="btnModoCampo_firma" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('firma')" title="Colocar recuadro donde se estampará la firma del solicitante" style="border:1px solid #059669;background:#ecfdf5;color:#065f46;">✍️ Caja de Firma</button>
+                      <button type="button" id="btnModoCampo_texto" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('texto')" title="Agregar un nuevo campo dinámico del expediente" style="border:1px solid #f59e0b;background:#fffbeb;color:#b45309;">➕ Campo Dinámico</button>
+                      <button type="button" id="btnModoCampo_borrador" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('borrador')" title="Tapar/borrar texto precompleto del PDF para dejar ese espacio vacío al firmar" style="border:1px solid #0284c7;background:#f0f9ff;color:#0369a1;">🧹 Borrar Texto</button>
+                      <button type="button" id="btnModoCampo_firma" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('firma')" title="Colocar recuadro donde se estampará la firma del solicitante" style="border:1px solid #059669;background:#ecfdf5;color:#065f46;">✍️ Caja Firma</button>
                       <button type="button" id="btnModoCampo_sello" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('sello')" title="Colocar recuadro para estampar el sello oficial PNG" style="border:1px solid #7c3aed;background:#f5f3ff;color:#5b21b6;">🏛️ Sello PNG</button>
                       <button type="button" id="btnModoCampo_pan" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('pan')" title="Desplazar el documento haciendo clic y arrastrando (también podés arrastrar cualquier parte vacía del PDF)" style="border:1px solid #64748b;background:#f8fafc;color:#1e293b;">🖐️ Mover PDF</button>
-                      <button type="button" id="btnAnalizarPdfIaEditor" class="firmas-editor-tool-btn" onclick="reanalizarPdfConIaEditor()" title="Detectar campos y zonas de firma automáticamente con IA" style="border:1px solid #1d4ed8;background:#eff6ff;color:#1d4ed8;font-weight:800;">✨ Detectar Campos (IA)</button>
+                      <button type="button" id="btnAnalizarPdfIaEditor" class="firmas-editor-tool-btn" onclick="reanalizarPdfConIaEditor()" title="Detectar campos y zonas de firma automáticamente con IA" style="border:1px solid #1d4ed8;background:#eff6ff;color:#1d4ed8;font-weight:800;">✨ Detectar (IA)</button>
                       <button type="button" id="btnEditorDeshacer" class="firmas-editor-tool-btn" onclick="deshacerCambioEditor()" title="Deshacer último cambio o movimiento (Ctrl+Z)" style="border:1px solid #cbd5e1;background:#ffffff;color:#334155;" disabled>↩️ Deshacer</button>
+                    </div>
+                    <div class="firmas-editor-tool-group" style="padding:2px 6px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;">
+                      <span style="font-size:0.68rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-right:2px;">Editar PDF:</span>
+                      <button type="button" id="btnModoCampo_pdf_texto" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('pdf_texto')" title="Detectar y hacer clic sobre cualquier texto del PDF para editarlo o reemplazarlo" style="border:1px solid #6366f1;background:#eef2ff;color:#3730a3;">📝 Editar Texto</button>
+                      <button type="button" id="btnModoCampo_pdf_texto_nuevo" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('pdf_texto_nuevo')" title="Insertar texto fijo nuevo directamente en el PDF" style="border:1px solid #8b5cf6;background:#f5f3ff;color:#5b21b6;">🔤 Texto Fijo</button>
+                      <button type="button" id="btnInsertarImagenPdfEditor" class="firmas-editor-tool-btn" onclick="document.getElementById('inpInsertarImagenPdfEditor')?.click()" title="Insertar imagen (PNG, JPG, WebP, logo o firma fija) en el PDF" style="border:1px solid #0d9488;background:#f0fdfa;color:#115e59;">🖼️ Imagen</button>
+                      <input type="file" id="inpInsertarImagenPdfEditor" accept="image/*" style="display:none;" onchange="window.onImagenInsertarPdfEditor && window.onImagenInsertarPdfEditor(this)"/>
+                      <button type="button" id="btnModoCampo_pdf_forma" class="firmas-editor-tool-btn" onclick="activarModoClickAgregarCampo('pdf_forma')" title="Agregar rectángulo, corrector blanco o línea fija al PDF" style="border:1px solid #475569;background:#ffffff;color:#0f172a;">▭ Forma</button>
+                      <button type="button" id="btnAplicarEdicionesPdf" class="firmas-editor-tool-btn" onclick="window.aplicarEdicionesAlPdfBaseEditor && window.aplicarEdicionesAlPdfBaseEditor()" title="Aplicar permanentemente al PDF todos los textos, imágenes y formas pendientes" style="border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:800;" disabled>🧱 Aplicar al PDF</button>
+                      <button type="button" id="btnDeshacerPdfEditor" class="firmas-editor-tool-btn" onclick="window.deshacerEdicionPdfBaseEditor && window.deshacerEdicionPdfBaseEditor()" title="Revertir la última modificación aplicada al PDF base" style="border:1px solid #cbd5e1;background:#ffffff;color:#334155;" disabled>⟲ Deshacer PDF</button>
                     </div>
                     <div class="firmas-editor-tool-group">
                       <label class="firmas-check-pill firmas-check-pill--compact" title="Muestra una grilla guía y alinea suavemente los cuadros al 0,5% al mover o redimensionar">
@@ -2125,11 +2146,20 @@
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="zoomEditorPdf(0.2)" title="Acercar zoom (+)">+</button>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;" onclick="ajustarZoomEditorPdf()" title="Ajustar el documento al ancho visible">↔️ Ajustar</button>
                       </div>
-                      <div style="display:inline-flex;align-items:center;gap:0.3rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:2px 5px;">
+                      <div style="display:inline-flex;align-items:center;gap:0.3rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:2px 5px;flex-wrap:wrap;">
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="cambiarPaginaEditor(-1)" title="Página anterior">◀</button>
                         <span id="lblEditorPaginaActual" style="font-size:0.73rem;font-weight:800;color:#0f172a;padding:0 3px;">Página 1 de 1</span>
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="cambiarPaginaEditor(1)" title="Página siguiente">▶</button>
                         <span style="width:1px;height:16px;background:#cbd5e1;margin:0 2px;"></span>
+                        <button type="button" id="btnMoverHojaIzqEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(-1)" title="Mover esta hoja una página hacia atrás" disabled>⬅️</button>
+                        <select id="selEditorCambiarNumHoja" class="firmas-select firmas-select--sm" style="height:25px;padding:0 6px;font-size:0.72rem;font-weight:700;width:auto;min-width:108px;" onchange="window.moverHojaActualAPaginaEditorPdf && window.moverHojaActualAPaginaEditorPdf(this.value)" aria-label="Cambiar de número de página la hoja actual" title="Cambiar de número de página la hoja actual" disabled>
+                          <option value="1">Hoja → Pág. 1</option>
+                        </select>
+                        <button type="button" id="btnMoverHojaDerEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(1)" title="Mover esta hoja una página hacia adelante" disabled>➡️</button>
+                        <button type="button" id="btnOrdenarPaginasEditor" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="window.abrirModalOrdenarPaginasEditorPdf && window.abrirModalOrdenarPaginasEditorPdf()" title="Ver todas las páginas y modificar su orden" disabled>📑 Ordenar</button>
+                        <span style="width:1px;height:16px;background:#cbd5e1;margin:0 2px;"></span>
+                        <button type="button" id="btnRotarHojaEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 7px;" onclick="window.rotarHojaActualEditorPdf && window.rotarHojaActualEditorPdf(90)" title="Rotar la hoja actual 90° en sentido horario" disabled>↻ 90°</button>
+                        <button type="button" id="btnDuplicarHojaEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 7px;" onclick="window.duplicarHojaActualEditorPdf && window.duplicarHojaActualEditorPdf()" title="Duplicar la página actual después de esta hoja" disabled>📄📄</button>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="window.agregarHojaBlancoEditorPdf && window.agregarHojaBlancoEditorPdf()" title="Añadir una hoja A4 en blanco después de la página actual">➕ Hoja</button>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="document.getElementById('inpInsertarPdfEditor')?.click()" title="Insertar hojas desde otro archivo PDF después de la página actual">📄➕ PDF</button>
                         <input type="file" id="inpInsertarPdfEditor" accept="application/pdf" style="display:none;" onchange="window.insertarHojasDesdePdfEditor && window.insertarHojasDesdePdfEditor(this)"/>
@@ -6384,6 +6414,8 @@
         try { localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY); } catch (_) {}
         return;
       }
+      window._ultimoRefreshTokenTs = Date.now();
+      window._proximoReintentoRefreshTs = 0;
       try { sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, clean); } catch (_) {}
       if (typeof esSoloSesionNavegador === 'function' && esSoloSesionNavegador()) {
         try { localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY); } catch (_) {}
@@ -7006,11 +7038,15 @@
       const tok = (typeof getApiAuthToken === 'function') ? getApiAuthToken() : null;
       if (!tok) return false;
       const ahora = Date.now();
+      if (!forzar && window._proximoReintentoRefreshTs && ahora < window._proximoReintentoRefreshTs) {
+        return false;
+      }
       if (!forzar && window._ultimoRefreshTokenTs && (ahora - window._ultimoRefreshTokenTs) < SESSION_SLIDING_REFRESH_MS) {
         return false;
       }
       if (window._renovandoTokenEnCurso) return false;
       window._renovandoTokenEnCurso = true;
+      window._ultimoRefreshTokenTs = ahora;
       try {
         const resp = await fetchConTimeout(`${RENDER_API_URL}/api/auth/refresh`, { method: 'POST' }, 10000);
         if (resp && resp.ok) {
@@ -7019,10 +7055,14 @@
             setApiAuthToken(data.token);
             window._ultimoRefreshTokenTs = Date.now();
             window._ultimoChequeoAuthMeTs = Date.now();
+            window._proximoReintentoRefreshTs = 0;
             return true;
           }
         }
+        const esperaMs = (resp && resp.status === 429) ? 5 * 60 * 1000 : 2 * 60 * 1000;
+        window._proximoReintentoRefreshTs = Date.now() + esperaMs;
       } catch (_) {
+        window._proximoReintentoRefreshTs = Date.now() + 2 * 60 * 1000;
       } finally {
         window._renovandoTokenEnCurso = false;
       }
@@ -7741,8 +7781,8 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=10', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=9', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=52', check: () => typeof window.initFirmasAmmerView === 'function' },
-      historialTeleprom: { src: 'js/historialTeleprom.js?v=4', check: () => typeof window.initHistorialTelepromView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=56', check: () => typeof window.initFirmasAmmerView === 'function' },
+      historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
@@ -7949,6 +7989,13 @@
       return rol === 'analista' || rol === 'admin' || rol === 'administrador';
     }
     window.tieneAccesoFirmasAmmer = tieneAccesoFirmasAmmer;
+
+    function esAdminFirmasAmmer(sessObj) {
+      const s = sessObj || getSession();
+      const rol = String((s && (s.rol || s.role)) || '').trim().toLowerCase();
+      return rol === 'admin' || rol === 'administrador';
+    }
+    window.esAdminFirmasAmmer = esAdminFirmasAmmer;
 
     function tieneAccesoMutualPay(sessObj) {
       const s = sessObj || getSession();

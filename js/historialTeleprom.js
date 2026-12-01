@@ -93,14 +93,14 @@
     state.loading = true;
     const listEl = document.getElementById('tlpChatList');
     if (listEl) {
-      listEl.innerHTML = '<div class="tlp-empty-list">⏳ Cargando historial completo de Teleprom (6.489 conversaciones)...</div>';
+      listEl.innerHTML = '<div class="tlp-empty-list">⏳ Cargando historial completo de Teleprom...</div>';
     }
     try {
       let data = null;
       let lastErr = null;
       for (const base of TELEPROM_BASES) {
         try {
-          const resp = await fetch(base + '/index.json?v=2', { cache: 'no-cache' });
+          const resp = await fetch(base + '/index.json?v=3', { cache: 'no-cache' });
           if (resp.ok) {
             data = await resp.json();
             state.baseUrl = base;
@@ -264,7 +264,8 @@
   async function cargarChunk(chIdx) {
     const key = String(chIdx).padStart(2, '0');
     if (state.chunksCache[key]) return state.chunksCache[key];
-    const resp = await fetch(state.baseUrl + '/chunks/' + key + '.json', { cache: 'force-cache' });
+    const ver = (state.meta && state.meta.version) ? ('?v=' + encodeURIComponent(state.meta.version)) : '?v=3';
+    const resp = await fetch(state.baseUrl + '/chunks/' + key + '.json' + ver, { cache: 'force-cache' });
     if (!resp.ok) throw new Error('Chunk HTTP ' + resp.status);
     const data = await resp.json();
     state.chunksCache[key] = data;

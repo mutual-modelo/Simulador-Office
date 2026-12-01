@@ -213,20 +213,189 @@
     return rol === 'admin' || rol === 'administrador';
   }
 
+  let _padronSearchTimer = null;
+  let _padronSearchAbortSeq = 0;
+  let _padronOutsideClickBound = false;
+
+  function _bindOutsideClickSugerenciasPadron() {
+    if (_padronOutsideClickBound || typeof document === 'undefined') return;
+    _padronOutsideClickBound = true;
+    document.addEventListener('click', function (ev) {
+      const wrap = document.getElementById('padronAutocompleteWrap');
+      const dd = document.getElementById('padronSugerenciasDropdown');
+      if (!dd || dd.style.display === 'none') return;
+      if (wrap && !wrap.contains(ev.target)) {
+        cerrarSugerenciasPadron();
+      }
+    });
+  }
+
+  function _syncBotonLimpiarBusquedaPadron() {
+    const inp = document.getElementById('inputBuscarFichaPadron');
+    const btnClr = document.getElementById('btnLimpiarBusquedaPadron');
+    if (btnClr) {
+      const hasText = Boolean(inp && String(inp.value || '').trim().length > 0);
+      btnClr.style.display = hasText ? 'flex' : 'none';
+    }
+  }
+
+  function initVistaFichasAsociados() {
+    if (!_usuarioPuedeVerPadronFichas()) return;
+    _bindOutsideClickSugerenciasPadron();
+    _syncBotonLimpiarBusquedaPadron();
+    const btnLimpiarPadron = document.getElementById('btnLimpiarPadronPruebasAdmin');
+    if (btnLimpiarPadron) {
+      btnLimpiarPadron.style.display = _esAdminActual() ? 'inline-flex' : 'none';
+    }
+  }
+
+  function cerrarSugerenciasPadron() {
+    const dd = document.getElementById('padronSugerenciasDropdown');
+    if (dd) dd.style.display = 'none';
+  }
+
+  function limpiarBusquedaPadron() {
+    const inp = document.getElementById('inputBuscarFichaPadron');
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+    _syncBotonLimpiarBusquedaPadron();
+    buscarSugerenciasPadron('');
+  }
+
+  function seleccionarAsociadoDesdeSugerencia(dni, nombreLabel) {
+    const dniClean = String(dni || '').replace(/\D/g, '').trim();
+    if (!dniClean) return;
+    const inp = document.getElementById('inputBuscarFichaPadron');
+    if (inp) {
+      inp.value = nombreLabel ? `${nombreLabel} (${dniClean})` : dniClean;
+    }
+    _syncBotonLimpiarBusquedaPadron();
+    cerrarSugerenciasPadron();
+    cargarFichaDetalleAsociado(dniClean);
+  }
+
+  function abrirSugerenciasPadron() {
+    if (!_usuarioPuedeVerPadronFichas()) return;
+    _bindOutsideClickSugerenciasPadron();
+    const inp = document.getElementById('inputBuscarFichaPadron');
+    const q = inp ? String(inp.value || '').trim() : '';
+    _syncBotonLimpiarBusquedaPadron();
+    _ejecutarFetchSugerenciasPadron(q, { forceOpen: true });
+  }
+
+  function buscarSugerenciasPadron(valorRaw) {
+    if (!_usuarioPuedeVerPadronFichas()) return;
+    _bindOutsideClickSugerenciasPadron();
+    _syncBotonLimpiarBusquedaPadron();
+    const q = String(valorRaw !== undefined ? valorRaw : ((document.getElementById('inputBuscarFichaPadron') || {}).value || '')).trim();
+    if (_padronSearchTimer) clearTimeout(_padronSearchTimer);
+    _padronSearchTimer = setTimeout(() => {
+      _ejecutarFetchSugerenciasPadron(q, { forceOpen: true });
+    }, 180);
+  }
+
+  async function _ejecutarFetchSugerenciasPadron(qRaw, opts = {}) {
+    const dd = document.getElementById('padronSugerenciasDropdown');
+    if (!dd) return;
+    const est = String((document.getElementById('selectFiltroEstadoFichaPadron') || {}).value || 'TODOS').trim();
+    const q = String(qRaw || '').trim();
+    const seq = ++_padronSearchAbortSeq;
+
+    if (opts.forceOpen) {
+      dd.style.display = 'block';
+      dd.innerHTML = '<div style="padding:0.75rem 0.9rem;color:#64748b;font-size:0.78rem;">⏳ Buscando coincidencias...</div>';
+    }
+
+    try {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (est && est !== 'TODOS') params.set('estado_perfil', est);
+      params.set('limit', '12');
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/buscar?${params.toString()}`, { method: 'GET' }, 20000);
+      if (seq !== _padronSearchAbortSeq) return;
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || ('HTTP ' + resp.status));
+      }
+
+      const rows = Array.isArray(data.asociados) ? data.asociados : [];
+      const cleanDig = q.replace(/\D/g, '');
+
+      if (opts.selectExactIfSingle && rows.length === 1 && cleanDig.length >= 7 && String(rows[0].dni || '') === cleanDig) {
+        seleccionarAsociadoDesdeSugerencia(rows[0].dni, rows[0].apellido_nombres || '');
+        return;
+      }
+
+      if (rows.length === 0) {
+        dd.style.display = 'block';
+        dd.innerHTML =
+          '<div style="padding:0.9rem;text-align:center;">' +
+            '<div style="font-weight:700;color:#334155;font-size:0.8rem;">Sin sugerencias' + (q ? (' para "' + sanitizeHTML(q) + '"') : '') + '</div>' +
+            '<div style="font-size:0.73rem;color:#64748b;margin-top:3px;">Probá con otro DNI, apellido o creá un nuevo asociado.</div>' +
+            (cleanDig.length >= 7
+              ? ('<button type="button" onclick="seleccionarAsociadoDesdeSugerencia(\'' + sanitizeHTML(cleanDig) + '\', \'\')" style="margin-top:0.55rem;padding:0.38rem 0.78rem;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#135596;font-size:0.75rem;font-weight:700;cursor:pointer;">Consultar DNI ' + sanitizeHTML(cleanDig) + ' →</button>')
+              : '') +
+          '</div>';
+        return;
+      }
+
+      const headerInfo = '<div style="padding:0.42rem 0.85rem;font-size:0.69rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">' +
+        '<span>Sugerencias (' + rows.length + ')</span>' +
+        '<span style="font-weight:600;color:#94a3b8;">Esc para cerrar</span>' +
+      '</div>';
+
+      const itemsHtml = rows.map((a) => {
+        const dniVal = String(a.dni || '');
+        const nombreVal = String(a.apellido_nombres || ('Asociado DNI ' + (dniVal || '—')));
+        const orgLabel = _limpiarTextoFicha(a.organismo, 'Organismo sin especificar');
+        const disp = a.ultimo_disponible !== null && a.ultimo_disponible !== undefined
+          ? ('$' + Number(a.ultimo_disponible).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+          : '';
+        const activo = global._fichaPadronDniActivo === dniVal;
+        const dniEsc = sanitizeHTML(dniVal).replace(/'/g, '&#39;');
+        const nomEscAttr = sanitizeHTML(nombreVal).replace(/'/g, '&#39;');
+
+        return '<button type="button" role="option" aria-selected="' + (activo ? 'true' : 'false') + '" class="fv-suggestion-item" onclick="seleccionarAsociadoDesdeSugerencia(\'' + dniEsc + '\', \'' + nomEscAttr + '\')" style="' + (activo ? 'background:#eff6ff;' : '') + '">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div style="font-weight:800;font-size:0.84rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + sanitizeHTML(nombreVal) + '</div>' +
+            '<div style="font-size:0.73rem;color:#475569;margin-top:2px;">DNI <strong class="tabular-nums" style="color:#0f172a;">' + sanitizeHTML(dniVal || '—') + '</strong> · ' + sanitizeHTML(orgLabel) + '</div>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;">' +
+            _badgeEstadoFichaHtml(a.perfil_validacion_estado || 'PENDIENTE', true) +
+            (disp ? ('<span class="tabular-nums" style="font-size:0.71rem;font-weight:700;color:#047857;">Disp. ' + sanitizeHTML(disp) + '</span>') : '') +
+          '</div>' +
+        '</button>';
+      }).join('');
+
+      dd.style.display = 'block';
+      dd.innerHTML = headerInfo + '<div style="max-height:340px;overflow-y:auto;">' + itemsHtml + '</div>';
+    } catch (err) {
+      if (seq !== _padronSearchAbortSeq) return;
+      dd.style.display = 'block';
+      dd.innerHTML = '<div style="padding:0.85rem;color:#9f1239;background:#fff1f2;font-size:0.78rem;">⚠️ Error buscando asociados: ' + sanitizeHTML(err.message || String(err)) + '</div>';
+    }
+  }
+
   function abrirFichaHistoricaAsociado(dniOpcional = '') {
     if (!_usuarioPuedeVerPadronFichas()) {
-      if (typeof showToast === 'function') showToast('⛔ Acceso restringido: Padrón y Fichas es exclusivo para Analista o Admin.');
+      if (typeof showToast === 'function') showToast('⛔ Acceso restringido: Fichas y Validaciones es exclusivo para Analista o Admin.');
       return;
     }
     const clean = String(dniOpcional || _obtenerDniActivoAuditoria20() || '').replace(/\D/g, '').trim();
     cambiarVistaPrincipal('ficha-asociado');
+    initVistaFichasAsociados();
     const inp = document.getElementById('inputBuscarFichaPadron');
     if (clean && inp) {
       inp.value = clean;
+      _syncBotonLimpiarBusquedaPadron();
     }
-    buscarPadronFichasAsociados();
+    cerrarSugerenciasPadron();
     if (clean.length >= 7) {
       cargarFichaDetalleAsociado(clean);
+    } else {
+      abrirSugerenciasPadron();
     }
   }
 
@@ -258,11 +427,11 @@
         global._fichaPadronDniActivo = '';
         const detEl = document.getElementById('fichaAsociadoDetalleContainer');
         if (detEl) {
-          detEl.innerHTML = '<div style="padding:2.5rem 1.25rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;color:#64748b;font-size:0.84rem;">Seleccioná un asociado del listado para visualizar su ficha histórica y solicitudes.</div>';
+          detEl.innerHTML = '<div style="padding:2.5rem 1.25rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;color:#64748b;font-size:0.84rem;">Buscá y seleccioná otro asociado arriba para visualizar su ficha histórica y solicitudes.</div>';
         }
       }
       showToast('🗑️ Ficha del asociado DNI ' + dniClean + ' eliminada.');
-      buscarPadronFichasAsociados();
+      cerrarSugerenciasPadron();
     } catch (err) {
       showToast('⚠️ No se pudo eliminar la ficha: ' + (err.message || String(err)));
     }
@@ -270,78 +439,9 @@
 
   async function buscarPadronFichasAsociados() {
     if (!_usuarioPuedeVerPadronFichas()) return;
-    const btnLimpiarPadron = document.getElementById('btnLimpiarPadronPruebasAdmin');
-    if (btnLimpiarPadron) {
-      btnLimpiarPadron.style.display = _esAdminActual() ? 'inline-flex' : 'none';
-    }
-
-    const listEl = document.getElementById('padronFichasListaContainer');
-    const countEl = document.getElementById('padronResultadosCountBadge');
+    initVistaFichasAsociados();
     const q = String((document.getElementById('inputBuscarFichaPadron') || {}).value || '').trim();
-    const est = String((document.getElementById('selectFiltroEstadoFichaPadron') || {}).value || 'TODOS').trim();
-    if (!listEl) return;
-
-    listEl.innerHTML = '<div style="padding:1.25rem;text-align:center;color:#64748b;font-size:0.8rem;">⏳ Cargando padrón de asociados...</div>';
-    try {
-      const params = new URLSearchParams();
-      if (q) params.set('q', q);
-      if (est && est !== 'TODOS') params.set('estado_perfil', est);
-      params.set('limit', '60');
-      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/buscar?${params.toString()}`, { method: 'GET' }, 25000);
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || data.ok === false) {
-        throw new Error(data.detail || ('HTTP ' + resp.status));
-      }
-
-      const rows = Array.isArray(data.asociados) ? data.asociados : [];
-      if (countEl) {
-        countEl.textContent = rows.length + ' asociado' + (rows.length === 1 ? '' : 's');
-      }
-
-      if (rows.length === 0) {
-        const cleanDig = q.replace(/\D/g, '');
-        listEl.innerHTML =
-          '<div style="padding:1.75rem 1rem;border-radius:12px;background:#f8fafc;border:1px dashed #cbd5e1;text-align:center;">' +
-            '<div style="font-size:1.4rem;margin-bottom:0.35rem;">🗂️</div>' +
-            '<div style="font-weight:700;color:#334155;font-size:0.84rem;">No hay asociados registrados' + (q ? ' para esa búsqueda' : '') + '</div>' +
-            '<div style="font-size:0.75rem;color:#64748b;margin-top:4px;">Cuando registres o audites documentación de un asociado aparecerá listado aquí.</div>' +
-            (cleanDig.length >= 7
-              ? ('<button type="button" data-ficha-action="detalle" data-dni="' + sanitizeHTML(cleanDig) + '" style="margin-top:0.75rem;padding:0.42rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#135596;font-size:0.76rem;font-weight:700;cursor:pointer;">Consultar DNI ' + sanitizeHTML(cleanDig) + ' →</button>')
-              : '') +
-          '</div>';
-        return;
-      }
-
-      listEl.innerHTML = rows.map(a => {
-        const dniVal = String(a.dni || '');
-        const activo = global._fichaPadronDniActivo === dniVal;
-        const bord = activo
-          ? 'border:2px solid #135596;background:#eff6ff;box-shadow:0 3px 10px rgba(19,85,150,0.10);'
-          : 'border:1px solid #e2e8f0;background:#ffffff;';
-        const disp = a.ultimo_disponible !== null && a.ultimo_disponible !== undefined
-          ? ('$' + Number(a.ultimo_disponible).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
-          : '—';
-        const orgLabel = _limpiarTextoFicha(a.organismo, 'Organismo sin especificar');
-
-        return '<button type="button" data-ficha-action="detalle" data-dni="' + sanitizeHTML(dniVal) + '" class="padron-card-item" style="width:100%;text-align:left;padding:0.85rem 0.95rem;border-radius:12px;' + bord + 'cursor:pointer;margin-bottom:0.55rem;transition:all .15s ease;display:block;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">' +
-            '<div style="font-weight:800;font-size:0.86rem;color:#0f172a;line-height:1.25;">' + sanitizeHTML(a.apellido_nombres || ('Asociado DNI ' + (dniVal || '—'))) + '</div>' +
-            _badgeEstadoFichaHtml(a.perfil_validacion_estado || 'PENDIENTE', true) +
-          '</div>' +
-          '<div style="font-size:0.75rem;color:#475569;margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">' +
-            '<span>DNI <strong style="color:#0f172a;">' + sanitizeHTML(dniVal || '—') + '</strong> · ' + sanitizeHTML(orgLabel) + '</span>' +
-            (disp !== '—' ? ('<span style="font-weight:700;color:#047857;">Disp. ' + sanitizeHTML(disp) + '</span>') : '') +
-          '</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:6px;">' +
-            '<span style="font-size:10px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;">DNI: <strong>' + sanitizeHTML(_etiquetaEstadoHumano(a.dni_estado)) + '</strong></span>' +
-            '<span style="font-size:10px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;">Dom.: <strong>' + sanitizeHTML(_etiquetaEstadoHumano(a.servicio_estado)) + '</strong></span>' +
-            '<span style="font-size:10px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;">Bol.: <strong>' + sanitizeHTML(_etiquetaEstadoHumano(a.boletin_estado)) + '</strong></span>' +
-          '</div>' +
-        '</button>';
-      }).join('');
-    } catch (err) {
-      listEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error cargando padrón: ' + sanitizeHTML(err.message || String(err)) + '</div>';
-    }
+    await _ejecutarFetchSugerenciasPadron(q, { forceOpen: true, selectExactIfSingle: true });
   }
 
   async function cargarFichaDetalleAsociado(dni) {
@@ -669,4 +769,10 @@
   global.cargarFichaDetalleAsociado = cargarFichaDetalleAsociado;
   global.eliminarAsociadoPadron = eliminarAsociadoPadron;
   global.filtrarTimelinePadron360 = filtrarTimelinePadron360;
+  global.initVistaFichasAsociados = initVistaFichasAsociados;
+  global.buscarSugerenciasPadron = buscarSugerenciasPadron;
+  global.abrirSugerenciasPadron = abrirSugerenciasPadron;
+  global.cerrarSugerenciasPadron = cerrarSugerenciasPadron;
+  global.limpiarBusquedaPadron = limpiarBusquedaPadron;
+  global.seleccionarAsociadoDesdeSugerencia = seleccionarAsociadoDesdeSugerencia;
 })(window);

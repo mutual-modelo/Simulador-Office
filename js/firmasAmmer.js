@@ -1444,8 +1444,29 @@
     setC('chkGenReqVoz', valsTpl.selfie_voz_consentimiento);
     setC('chkGenReqFirma', valsTpl.firma_olografa !== false);
     setC('chkGenReqGps', valsTpl.gps_obligatorio);
-    setC('chkGenReqPin', valsTpl.requiere_pin_otp && !valsTpl.requiere_pin_email);
-    setC('chkGenReqPinEmail', Boolean(valsTpl.requiere_pin_email));
+    const tplPinEmail = Boolean(valsTpl.requiere_pin_email);
+    const tplPinWa = Object.prototype.hasOwnProperty.call(valsTpl, 'requiere_pin_whatsapp')
+      ? Boolean(valsTpl.requiere_pin_whatsapp)
+      : (Boolean(valsTpl.requiere_pin_otp) && !tplPinEmail);
+    setC('chkGenReqPin', tplPinWa);
+    setC('chkGenReqPinEmail', tplPinEmail);
+    const selCanalTpl = document.getElementById('selFirmaCanalPin');
+    if (selCanalTpl) {
+      if (tplPinEmail && tplPinWa) {
+        selCanalTpl.value = 'wa_link_email_pin';
+      } else if (tplPinEmail) {
+        if (selCanalTpl.value !== 'wa_link_email_pin') selCanalTpl.value = 'email';
+      } else if (tplPinWa) {
+        if (selCanalTpl.value === 'manual' || selCanalTpl.value === 'email' || selCanalTpl.value === 'wa_link_email_pin') {
+          selCanalTpl.value = 'whatsapp';
+        }
+      } else if (selCanalTpl.value === 'email' || selCanalTpl.value === 'wa_link_email_pin') {
+        selCanalTpl.value = 'manual';
+      }
+      if (typeof global.onToggleCanalPinGenerador === 'function') {
+        global.onToggleCanalPinGenerador();
+      }
+    }
     sincronizarAsignacionCamposDesdePlantillas_(activas, true);
     state.firmantesGenerar = derivarFirmantesDePlantillas(activas);
     aplicarCambioExpedienteGenerador_();
@@ -1594,7 +1615,7 @@
     const res = { firma_olografa: true, declaracion_uif: true, tapar_resaltados: true };
     (tplsList || []).forEach((t) => {
       const v = t.validaciones_json || {};
-      ['dni_frente_dorso', 'selfie_liveness', 'selfie_voz_consentimiento', 'gps_obligatorio', 'requiere_sello_png', 'requiere_pin_otp'].forEach((k) => {
+      ['dni_frente_dorso', 'selfie_liveness', 'selfie_voz_consentimiento', 'gps_obligatorio', 'requiere_sello_png', 'requiere_pin_otp', 'requiere_pin_whatsapp', 'requiere_pin_email'].forEach((k) => {
         if (v[k]) res[k] = true;
       });
       if (v.declaracion_uif === false) res.declaracion_uif = false;
@@ -1602,6 +1623,7 @@
       if (v.tapar_resaltados === false) res.tapar_resaltados = false;
     });
     if (res.selfie_voz_consentimiento) res.selfie_liveness = true;
+    if (res.requiere_pin_email || res.requiere_pin_whatsapp) res.requiere_pin_otp = true;
     return res;
   }
 
@@ -1684,6 +1706,7 @@
     setC('chkGenReqFirma', p.firma_olografa);
     setC('chkGenReqGps', p.gps_obligatorio);
     setC('chkGenReqPin', p.requiere_pin_otp);
+    setC('chkGenReqPinEmail', Boolean(p.requiere_pin_email));
     const inpTit = document.getElementById('inpFirmaTituloSinPdf');
     if (inpTit && !p.requiere_pdf) inpTit.value = p.tituloSinPdf || 'Validación de Identidad AMMER';
     _sincronizarBotonesPresetFirmas(presetId);
@@ -1701,8 +1724,10 @@
     const selCanal = document.getElementById('selFirmaCanalPin');
     if (selCanal && (elPinWa || elPinEmail)) {
       const emOn = Boolean(elPinEmail && elPinEmail.checked);
-      if (emOn && selCanal.value !== 'wa_link_email_pin') selCanal.value = 'email';
-      else if (!emOn && (selCanal.value === 'email' || selCanal.value === 'wa_link_email_pin')) selCanal.value = 'manual';
+      const waOn = Boolean(elPinWa && elPinWa.checked);
+      if (emOn && waOn) selCanal.value = 'wa_link_email_pin';
+      else if (emOn && selCanal.value !== 'wa_link_email_pin') selCanal.value = 'email';
+      else if (!emOn && (selCanal.value === 'email' || selCanal.value === 'wa_link_email_pin')) selCanal.value = waOn ? 'whatsapp' : 'manual';
       if (typeof window.onToggleCanalPinGenerador === 'function') {
         window.onToggleCanalPinGenerador();
       }
@@ -1735,6 +1760,8 @@
       selfie_voz_consentimiento: reqVoz,
       firma_olografa: getC('chkGenReqFirma', reqPdf),
       gps_obligatorio: getC('chkGenReqGps', false) || Boolean(baseTpl.gps_obligatorio),
+      requiere_pin_whatsapp: getC('chkGenReqPin', false),
+      requiere_pin_email: getC('chkGenReqPinEmail', false),
       requiere_pin_otp: getC('chkGenReqPin', false) || getC('chkGenReqPinEmail', false) || Boolean(baseTpl.requiere_pin_otp),
       requiere_sello_png: reqPdf ? Boolean(baseTpl.requiere_sello_png) : false,
       tapar_resaltados: reqPdf ? (baseTpl.tapar_resaltados !== false) : true,
@@ -1811,7 +1838,13 @@
       if (vals.selfie_voz_consentimiento) chips.push('🎙️ Voz + Frase Dinámica');
       if (vals.firma_olografa) chips.push('✍️ Firma manuscrita');
       if (vals.gps_obligatorio) chips.push('📍 GPS');
-      if (vals.requiere_pin_otp) chips.push('🔐 PIN 2FA');
+      if (vals.requiere_pin_email && vals.requiere_pin_whatsapp) {
+        chips.push('🔐📧 PIN WhatsApp + Email');
+      } else if (vals.requiere_pin_email) {
+        chips.push('📧 PIN Email');
+      } else if (vals.requiere_pin_otp) {
+        chips.push('🔐 PIN 2FA');
+      }
       if (vals.requiere_pdf && usaSello) chips.push('🏛️ Sello Institucional PNG');
       if (vals.requiere_pdf && vals.tapar_resaltados !== false) chips.push('🧹 Limpia resaltados');
       badgeVal.innerHTML = chips.map((c) => `<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;padding:4px 10px;border-radius:9999px;background:#eff6ff;color:#0f2744;border:1px solid #bfdbfe;">${escHtml(c)}</span>`).join(' ');
@@ -4788,7 +4821,12 @@
       setChk('chkValDniFrenteDorso', vals.dni_frente_dorso);
       setChk('chkValSelfieLiveness', vals.selfie_liveness);
       setChk('chkValSelfieVozConsentimiento', vals.selfie_voz_consentimiento);
-      setChk('chkValRequierePinOtp', vals.requiere_pin_otp);
+      const pinEmail = Boolean(vals.requiere_pin_email);
+      const pinWa = Object.prototype.hasOwnProperty.call(vals, 'requiere_pin_whatsapp')
+        ? Boolean(vals.requiere_pin_whatsapp)
+        : (Boolean(vals.requiere_pin_otp) && !pinEmail);
+      setChk('chkValRequierePinOtp', pinWa);
+      setChk('chkValRequierePinEmail', pinEmail);
 
       await cargarPdfEnCanvasEditor(res.pdfBase64, 1);
       renderMultiPdfQueueEditor_();
@@ -7138,6 +7176,7 @@
     setChk('chkValSelfieLiveness', false);
     setChk('chkValSelfieVozConsentimiento', false);
     setChk('chkValRequierePinOtp', false);
+    setChk('chkValRequierePinEmail', false);
     setChk('chkEditorVistaLimpia', false);
     setChk('chkEditorGrillaSnap', false);
     sincronizarSelectZoomEditor();
@@ -7210,6 +7249,8 @@
         return el ? !!el.checked : def;
       };
 
+      const reqPinWa = chk('chkValRequierePinOtp', false);
+      const reqPinEmail = chk('chkValRequierePinEmail', false);
       const enviarPdf = !esUpdate || Boolean(state.editor.pdfDirty);
       const payload = {
         id: state.editor.plantillaId || null,
@@ -7229,7 +7270,9 @@
           dni_frente_dorso: chk('chkValDniFrenteDorso', false),
           selfie_liveness: chk('chkValSelfieLiveness', false) || chk('chkValSelfieVozConsentimiento', false),
           selfie_voz_consentimiento: chk('chkValSelfieVozConsentimiento', false),
-          requiere_pin_otp: chk('chkValRequierePinOtp', false),
+          requiere_pin_whatsapp: reqPinWa,
+          requiere_pin_email: reqPinEmail,
+          requiere_pin_otp: reqPinWa || reqPinEmail,
         },
         activa: true,
       };

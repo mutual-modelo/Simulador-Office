@@ -1449,9 +1449,107 @@
       renderVistasGuardadas(modulo);
     }
 
+    function _toDateInputIsoAlta(valRaw) {
+      const s = String(valRaw || '').trim();
+      if (!s) return '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      return '';
+    }
+
+    async function abrirModalAltaSolicitudConAsociado(dniOAsoc, docOpcional = null) {
+      const session = (typeof getSession === 'function') ? getSession() : null;
+      const esMutualOAdmin = (typeof esUsuarioRolMutualOAdmin === 'function') ? esUsuarioRolMutualOAdmin(session) : false;
+      abrirModalAltaSolicitud(esMutualOAdmin ? 'mutual_sede' : 'comercializador');
+
+      let asoc = (dniOAsoc && typeof dniOAsoc === 'object') ? dniOAsoc : null;
+      const dniClean = String(asoc ? (asoc.dni || '') : (dniOAsoc || '')).replace(/\D/g, '').trim();
+
+      if (!asoc && dniClean.length >= 7 && typeof fetchConTimeout === 'function' && typeof RENDER_API_URL === 'string') {
+        try {
+          const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/ficha`, { method: 'GET' }, 15000);
+          if (resp && resp.ok) {
+            const data = await resp.json().catch(() => ({}));
+            if (data && data.asociado) asoc = data.asociado;
+          }
+        } catch (err) {
+          console.warn('No se pudo precargar ficha de asociado:', err);
+        }
+      }
+
+      const dataAsoc = asoc || { dni: dniClean };
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && val !== undefined && val !== null && String(val).trim() !== '') {
+          el.value = String(val).trim();
+        }
+      };
+
+      setVal('solDni', dniClean || dataAsoc.dni || '');
+      setVal('solNombre', dataAsoc.apellido_nombres || dataAsoc.nombre || '');
+      setVal('solicitud-fecha-nacimiento', _toDateInputIsoAlta(dataAsoc.fecha_nacimiento));
+      setVal('solCuil', dataAsoc.cuil || '');
+      setVal('solSexo', dataAsoc.sexo || '');
+      setVal('solEstadoCivil', dataAsoc.estado_civil || '');
+      setVal('solCelular', dataAsoc.celular || dataAsoc.telefono || '');
+      setVal('solEmail', dataAsoc.email || '');
+      setVal('solDomicilio', dataAsoc.domicilio || dataAsoc.servicio_domicilio || '');
+      setVal('solLocalidad', dataAsoc.localidad || '');
+
+      const orgRaw = String(dataAsoc.organismo || '').trim();
+      const orgSelectVal = /muni/i.test(orgRaw) ? 'Municipal' : 'Provincial';
+      const elOrg = document.getElementById('solOrganismo');
+      if (elOrg) {
+        elOrg.value = orgSelectVal;
+        if (typeof handleOrganismoChange === 'function') handleOrganismoChange(orgSelectVal, 'solLegajo');
+      }
+      setVal('solCondicion', dataAsoc.condicion || '');
+      setVal('solicitud-cargo', dataAsoc.cargo || '');
+      setVal('solLegajo', dataAsoc.legajo || '');
+      setVal('solDependencia', dataAsoc.dependencia || dataAsoc.dependencia_laboral || '');
+      const fIng = _toDateInputIsoAlta(dataAsoc.fecha_ingreso_laboral);
+      if (fIng) {
+        setVal('solicitud-fecha-ingreso', fIng);
+        if (typeof calcularAntiguedadReactiva === 'function') calcularAntiguedadReactiva(fIng);
+      }
+
+      setVal('altaBanco', dataAsoc.banco || '');
+      setVal('altaTipoCuenta', dataAsoc.tipo_cuenta || '');
+      setVal('altaNroCuenta', dataAsoc.nro_cuenta || '');
+      setVal('altaCbu', dataAsoc.cbu || '');
+      setVal('altaAlias', dataAsoc.alias || '');
+      setVal('altaTarjetaSidecreerNumero', dataAsoc.tarjeta_sidecreer_numero || '');
+      setVal('altaTarjetaSidecreerVencimiento', dataAsoc.tarjeta_sidecreer_vencimiento || '');
+      setVal('altaTarjetaSidecreerCvv', dataAsoc.tarjeta_sidecreer_cvv || '');
+
+      const badgePad = document.getElementById('badgePadronDni');
+      if (badgePad && asoc) badgePad.style.display = 'inline-flex';
+      if (typeof recalcularValidacionesEdadYCuotas === 'function') recalcularValidacionesEdadYCuotas();
+      if (typeof evaluarDocumentacionRequerida === 'function') evaluarDocumentacionRequerida();
+
+      const bannerAud = document.getElementById('bannerResumenAuditoriaModalAlta');
+      if (bannerAud) {
+        const msgs = [];
+        if (asoc) {
+          msgs.push(`✓ Datos personales, laborales y bancarios precargados desde Ficha 360° (DNI ${sanitizeHTML(dniClean || dataAsoc.dni || '')}).`);
+        }
+        if (docOpcional && docOpcional.nombre_archivo) {
+          msgs.push(`📎 Documentación vinculada: <strong>${sanitizeHTML(docOpcional.nombre_archivo)}</strong> (${sanitizeHTML(docOpcional.tipo_documento || 'DOCUMENTO')}).`);
+          window._docPendienteNuevaSolicitud = docOpcional;
+        }
+        if (msgs.length > 0) {
+          bannerAud.style.display = 'block';
+          bannerAud.innerHTML = `<div style="padding:0.65rem 0.85rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.78rem;line-height:1.45;">${msgs.join('<br/>')}</div>`;
+        }
+      }
+    }
+
     window.renderVistasGuardadas = renderVistasGuardadas;
     window.aplicarVistaGuardada = aplicarVistaGuardada;
     window.guardarVistaActual = guardarVistaActual;
     window.eliminarVistaGuardada = eliminarVistaGuardada;
+    window.abrirModalAltaSolicitudConAsociado = abrirModalAltaSolicitudConAsociado;
+
 
 

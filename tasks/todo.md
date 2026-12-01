@@ -35,17 +35,17 @@
 ---
 
 ## Fase 3: Nuevo Workspace del Asociado (`Simulador-Office`)
-- [ ] **Task 6 — Resumen Superior, Ficha Completa y Estándar Fechas AR (`js/fichasAsociados.js`, `src/styles/simulador.css`):**
+- [x] **Task 6 — Resumen Superior, Ficha Completa y Estándar Fechas AR (`js/fichasAsociados.js`, `src/styles/simulador.css`):**
   - Helper de fechas `DD/MM/AAAA` + hora AR (`America/Argentina/Buenos_Aires`).
   - Grupo Familiar con `DD/MM/AAAA (N años)` calculado en tiempo real; Tarjeta Sidecreer completa; Período del recibo en Económicos; historial documental completo.
-  - **Verificación:** `node --test tests/*.test.mjs`, `node --test tests/a11y_axe.test.mjs`.
-- [ ] **Task 7 — Modales y Flujos Interactivos (`index.html`, `js/fichasAsociados.js`, `js/firmasAmmer.js`):**
+  - **Verificación:** `node --test tests/*.test.mjs`, `node --test tests/a11y_wcag.test.mjs`.
+- [x] **Task 7 — Modales y Flujos Interactivos (`index.html`, `js/fichasAsociados.js`, `js/crmComercializador.js`, `js/fichaExpediente.js`):**
   - `abrirModalAltaSolicitudConAsociado(dni, docOpcional)` precargado.
   - `#modalEditarAsociadoUnificado` (Personales + Grupo Familiar con edad reactiva | Laborales | Económicos + Período | Bancarios + Sidecreer).
   - `#modalSubirDocumentoAsociado` (Sin asignar / Expediente existente / Nueva solicitud) + Drive en MAYÚSCULAS.
   - `verFichaCompleta(id)` completo en `Ayudas Económicas` + `🔗 Vincular a Expediente en Curso` + `tests/fichas_unificadas.test.mjs`.
 
 ### Checkpoint Final (Entrega)
-- [ ] `pytest` completo en `ammer-auditor-api`.
-- [ ] `node --test tests/*.test.mjs` + `bun run lint` + `bun run build` en `Simulador-Office`.
-- [ ] `graphify update .` tras finalizar los cambios.
+- [x] `pytest` completo en `ammer-auditor-api`.
+- [x] `node --test tests/*.test.mjs` + `bun run lint` + `bun run build` en `Simulador-Office`.
+- [x] `graphify update .` tras finalizar los cambios.

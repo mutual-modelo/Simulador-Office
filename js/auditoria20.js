@@ -602,7 +602,9 @@
       showToast('Seleccioná, arrastrá o unificá frente/dorso del DNI para validar.');
       return;
     }
-    if (fileOverride) establecerArchivoDniAudit20(fileOverride);
+    if (fileOverride && (!global._auditoria20Files || global._auditoria20Files.dni !== fileOverride)) {
+      establecerArchivoDniAudit20(fileOverride);
+    }
     const out = document.getElementById('resultadoDniAudit20');
     const btn = document.getElementById('btnValidarDniAudit20');
     const dniEsp = String((document.getElementById('inputDniEsperadoAudit20') || {}).value || '').replace(/\D/g, '').trim();
@@ -712,7 +714,13 @@
         actualizarEstadoEjemplarManualAudit20(data.validacion_ejemplar_manual);
       }
     } catch (err) {
-      if (out) out.innerHTML = '<div style="padding:0.85rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error validando DNI: ' + sanitizeHTML(err.message || String(err)) + '</div>';
+      const rawMsg = (err && err.message) ? String(err.message) : String(err || '');
+      const msgMostrar = /failed to fetch|networkerror|load failed/i.test(rawMsg)
+        ? 'No se pudo conectar con el servidor de auditoría (Render / CORS o archivo muy pesado). Si el DNI es una foto o PDF grande, probá con una imagen más liviana o reintentá en unos segundos.'
+        : (/timeout|aborted/i.test(rawMsg)
+          ? 'Tiempo de espera agotado al analizar el DNI en Render. Reintentá en unos segundos o con un archivo más liviano.'
+          : rawMsg);
+      if (out) out.innerHTML = '<div style="padding:0.85rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error validando DNI: ' + sanitizeHTML(msgMostrar) + '</div>';
     } finally {
       if (btn) { btn.disabled = false; btn.innerHTML = '<span>🪪 Auditar DNI</span>'; }
     }

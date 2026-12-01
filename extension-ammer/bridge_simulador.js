@@ -27,7 +27,7 @@
           authToken: tok,
           usuario: usr,
           apiBase: 'https://ammer-auditor-api.onrender.com',
-        });
+        }, () => { void chrome.runtime.lastError; });
       }
     } catch (_e) {}
   }

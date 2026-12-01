@@ -2306,6 +2306,9 @@
             : (item.email_auto && item.email_auto.ok === false
               ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;font-size:0.68rem;font-weight:800;" title="${escHtml(item.email_auto.error || 'Error enviando email')}">⚠️ Email falló</span>`
               : '');
+          const emailErrorBox = (item.email_auto && item.email_auto.ok === false && item.email_auto.error)
+            ? `<div style="margin-bottom:0.55rem;padding:0.48rem 0.7rem;border-radius:9px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.74rem;line-height:1.35;"><strong>⚠️ Error al enviar correo automático:</strong> ${escHtml(item.email_auto.error)}</div>`
+            : '';
           const waAutoBadge = item.whatsapp_auto && item.whatsapp_auto.ok
             ? '<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#dcfce7;border:1px solid #86efac;color:#166534;font-size:0.68rem;font-weight:800;">🤖 Enviado por Bot WA</span>'
             : (ordenSecuencial && (item.orden || idx + 1) > 1
@@ -2324,6 +2327,7 @@
                   ${waAutoBadge}${emailAutoBadge}
                 </div>
                 ${pinBadge}
+                ${emailErrorBox}
                 <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.55rem;">
                   <input type="text" id="txtEnlaceFirmante_${idx}" class="firmas-input firmas-input--sm font-mono" readonly value="${escHtml(item.url_firma)}" style="flex:1;min-width:210px;border-color:#6ee7b7;background:#f8fafc;"/>
                   <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarInputPorId('txtEnlaceFirmante_${idx}', 'Enlace de firma')" style="border-color:#059669;color:#047857;">📋 Copiar Enlace</button>
@@ -2414,7 +2418,12 @@
         box.style.display = 'block';
         try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
       }
-      notify(`Se generaron ${enlaces.length} enlace(s) de firma correctamente.`, 'success');
+      const emailErr = enlaces.find((x) => x.email_auto && x.email_auto.ok === false);
+      if (emailErr && emailErr.email_auto.error) {
+        notify(`⚠️ Enlace generado, pero falló el email automático: ${emailErr.email_auto.error}`, 'warning');
+      } else {
+        notify(`Se generaron ${enlaces.length} enlace(s) de firma correctamente.`, 'success');
+      }
       if (soloAnalista && enlaces.length > 0) {
         const canal = state.canalEntregaAnalista || 'link';
         const firstId = enlaces[0].solicitud_id || res.solicitud_id || '';
@@ -2533,7 +2542,9 @@
       if (smtp && smtp.configured) {
         badge.style.background = '#dcfce7';
         badge.style.color = '#166534';
-        badge.textContent = `🟢 SMTP DonWeb (${smtp.host}:${smtp.port || 465})`;
+        badge.textContent = smtp.relay_configured
+          ? `🟢 SMTP DonWeb (${smtp.host ? smtp.host + ' · ' : ''}Relay HTTPS)`
+          : `🟢 SMTP DonWeb (${smtp.host}:${smtp.port || 465})`;
       } else if (resend && resend.configured) {
         badge.style.background = '#dbeafe';
         badge.style.color = '#1e40af';

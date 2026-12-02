@@ -3344,20 +3344,19 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
   flex-wrap: wrap;
   width: 100%;
   margin-top: 0.55rem;
-  padding: 0.72rem 0.95rem;
-  background: linear-gradient(135deg, #0f2744 0%, #1d4ed8 58%, #0284c7 100%);
-  color: #ffffff;
-  border: 1px solid #1e40af;
-  border-radius: 0.75rem;
-  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.22);
+  padding: 0.65rem 0.9rem;
+  background: var(--bg-elevated);
+  color: var(--text-ink);
+  border: 1px solid var(--border-color);
+  border-radius: 0.65rem;
+  box-shadow: 0 1px 3px var(--shadow-color);
   cursor: pointer;
   text-align: left;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .doc-frente-dorso-banner:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 7px 18px rgba(29, 78, 216, 0.32);
-  filter: brightness(1.04);
+  background: var(--bg-subtle);
+  border-color: var(--text-muted);
 }
 .doc-frente-dorso-banner-left {
   display: flex;
@@ -3370,24 +3369,23 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  font-size: 1.05rem;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  font-size: 1rem;
   flex-shrink: 0;
 }
 .doc-frente-dorso-banner-title {
   font-size: 0.78rem;
-  font-weight: 800;
-  color: #ffffff;
+  font-weight: 700;
+  color: var(--text-ink);
   line-height: 1.25;
-  letter-spacing: 0.01em;
 }
 .doc-frente-dorso-banner-sub {
   font-size: 0.68rem;
-  color: #dbeafe;
+  color: var(--text-muted);
   line-height: 1.25;
   margin-top: 2px;
 }
@@ -3395,15 +3393,19 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.42rem 0.85rem;
-  background: #ffffff;
-  color: #1e3a8a;
-  border-radius: 8px;
-  font-size: 0.73rem;
-  font-weight: 800;
+  padding: 0.36rem 0.75rem;
+  background: var(--bg-surface);
+  color: var(--text-ink);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
   flex-shrink: 0;
+}
+.doc-frente-dorso-banner:hover .doc-frente-dorso-banner-cta {
+  background: var(--bg-elevated);
+  border-color: var(--text-muted);
 }
 .doc-complementaria-card {
   background: #f8fafc;

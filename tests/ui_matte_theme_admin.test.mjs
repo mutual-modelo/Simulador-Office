@@ -52,5 +52,9 @@ test('Simulador fila activa en azul, encabezados blancos unificados y cobertura 
   ]) {
     assert.ok(css.includes(selector), `Falta cobertura oscura para ${selector}`);
   }
+
+  const mDniBanner = css.match(/\.doc-frente-dorso-banner\s*\{([^}]*)\}/);
+  assert.ok(mDniBanner, 'Debe existir .doc-frente-dorso-banner');
+  assert.ok(!mDniBanner[1].includes('linear-gradient'), '.doc-frente-dorso-banner no debe usar degradado azul');
 });
 

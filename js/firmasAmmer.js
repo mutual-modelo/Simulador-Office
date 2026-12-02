@@ -2199,30 +2199,31 @@
     const val = String((sel && sel.value) || 'manual').toLowerCase();
     const isCombo = (val === 'wa_link_email_pin' || val === 'ambos');
     const isSoloEmail = (val === 'email');
-    const usaEmail = isSoloEmail || isCombo;
-    const usaWa = (val !== 'email');
+    const isPresencial = (val === 'manual');
+    const usaEmail = isSoloEmail || isCombo || isPresencial;
+    const usaWa = (val === 'whatsapp' || isCombo);
     if (inpWa) inpWa.style.display = usaWa ? '' : 'none';
     if (inpEm) inpEm.style.display = usaEmail ? '' : 'none';
-    if (lbl) lbl.setAttribute('for', isSoloEmail ? 'inpFirmaEmailPin' : 'inpFirmaTelefonoWa');
+    if (lbl) lbl.setAttribute('for', (isSoloEmail || isPresencial) ? 'inpFirmaEmailPin' : 'inpFirmaTelefonoWa');
     if (wrap) wrap.style.display = (usaEmail && !soloAnalista) ? 'flex' : 'none';
     if (btnTestSmtp) btnTestSmtp.style.display = esRolAdminFirmas() ? 'inline-flex' : 'none';
     if (hint) {
       if (val === 'whatsapp') {
-        hint.textContent = 'Envía automáticamente el link y el PIN 2FA al WhatsApp indicado arriba al generar.';
+        hint.textContent = 'Envía automáticamente el link y el PIN 2FA al WhatsApp indicado arriba al generar y al finalizar se envia el PDF firmado por el mismo medio.';
       } else if (val === 'email') {
-        hint.textContent = 'Envía automáticamente el link de validación y/o token de seguridad al Email indicado al generar.';
+        hint.textContent = 'Envía automáticamente el link y el Token 2FA al email indicado arriba al generar y al finalizar se envia el PDF firmado por el mismo medio.';
       } else if (isCombo) {
-        hint.textContent = 'Envía el link de validación por WhatsApp y el token PIN de domicilio electrónico por Email (DonWeb/SMTP).';
+        hint.textContent = 'Envía automáticamente el link por Whatsapp y el Token 2FA al email indicado arriba al generar y al finalizar se envia el PDF firmado por email.';
       } else {
-        hint.textContent = 'Genera el link para copiar o compartir manualmente.';
+        hint.textContent = 'Genera el link para copiar o compartir QR y se envia al email el PDF firmado.';
       }
     }
     const lblBtn = document.getElementById('lblBtnGenerarFirmaPrincipal');
     if (lblBtn && soloAnalista) {
-      if (val === 'whatsapp') lblBtn.textContent = 'Generar Firma y Enviar por WhatsApp';
-      else if (val === 'email') lblBtn.textContent = 'Generar Firma y Enviar por Email';
-      else if (isCombo) lblBtn.textContent = 'Generar Firma (WA + Email)';
-      else lblBtn.textContent = 'Generar Firma (Link Manual)';
+      if (val === 'whatsapp') lblBtn.textContent = 'Generar Firma (Canal Whatsapp)';
+      else if (val === 'email') lblBtn.textContent = 'Generar Firma (Canal Email)';
+      else if (isCombo) lblBtn.textContent = 'Generar Firma (Canal Hibrido)';
+      else lblBtn.textContent = 'Generar Firma (Canal Presencial)';
     }
   };
 
@@ -2252,8 +2253,9 @@
     const selCanalPin = document.getElementById('selFirmaCanalPin');
     const canalSeleccionado = String((selCanalPin && selCanalPin.value) || 'manual').trim().toLowerCase();
     const isSoloEmail = canalSeleccionado === 'email';
+    const isPresencial = canalSeleccionado === 'manual';
     const isComboWaEmail = canalSeleccionado === 'wa_link_email_pin' || canalSeleccionado === 'ambos';
-    const canalPin = (isSoloEmail || canalSeleccionado === 'wa_link_email_pin')
+    const canalPin = (isSoloEmail || isPresencial || canalSeleccionado === 'wa_link_email_pin')
       ? 'email'
       : (canalSeleccionado === 'ambos' ? 'ambos' : 'whatsapp');
     const enviarWaAuto = (canalSeleccionado === 'whatsapp' || isComboWaEmail);

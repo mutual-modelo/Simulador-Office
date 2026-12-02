@@ -1810,13 +1810,13 @@
                     <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
                       <label for="selFirmaCanalPin" class="firmas-label" style="margin:0;font-size:0.74rem;color:#4c1d95;">🔐 Canal PIN 2FA:</label>
                       <select id="selFirmaCanalPin" class="firmas-select" onchange="if(window.onToggleCanalPinGenerador)window.onToggleCanalPinGenerador()" style="flex:1;min-width:165px;height:34px;font-size:0.77rem;">
-                        <option value="manual" selected>🔗 Link manual (copiar / QR)</option>
-                        <option value="whatsapp">💬 Link por WhatsApp</option>
-                        <option value="email">📧 Link + Token por Email</option>
-                        <option value="wa_link_email_pin">💬🔗 Link WhatsApp + 📧 Token por Email</option>
+                        <option value="manual" selected>🏢 Canal Presencial</option>
+                        <option value="whatsapp">💬 Canal Whatsapp</option>
+                        <option value="email">📧 Canal Email</option>
+                        <option value="wa_link_email_pin">🔀 Canal Hibrido</option>
                       </select>
                     </div>
-                    <div id="txtAyudaCanalPinFirmas" style="font-size:0.71rem;color:#475569;line-height:1.35;">Genera el link para copiar junto al código QR para escanear o compartir.</div>
+                    <div id="txtAyudaCanalPinFirmas" style="font-size:0.71rem;color:#475569;line-height:1.35;">Genera el link para copiar o compartir QR y se envia al email el PDF firmado.</div>
                     <div id="wrapFirmaEmailPin" style="display:none;flex-direction:column;gap:0.35rem;">
                       <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
                         <label for="selFirmaEmailProvider" class="firmas-label" style="margin:0;font-size:0.71rem;color:#475569;">Proveedor:</label>

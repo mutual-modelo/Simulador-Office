@@ -826,8 +826,12 @@
   function cambiarTabFirmas(tabKey) {
     const soloAnalista = esRolSoloAnalistaFirmas();
     const esAdmin = esRolAdminFirmas();
+    const puedeVerEliminados = esAdminOAnalistaFirma();
     let targetTab = tabKey || 'generar';
-    if (!esAdmin && (targetTab === 'eliminados' || targetTab === 'editor' || targetTab === 'regenerar')) {
+    if (!esAdmin && (targetTab === 'editor' || targetTab === 'regenerar')) {
+      targetTab = 'generar';
+    }
+    if (!puedeVerEliminados && targetTab === 'eliminados') {
       targetTab = 'generar';
     }
     aplicarModoGeneradorPorRol_();
@@ -838,7 +842,9 @@
       const btn = document.getElementById('btnTabFirma_' + k);
       const pnl = document.getElementById('panelFirmas_' + k);
       if (btn) {
-        if ((k === 'editor' || k === 'eliminados' || k === 'regenerar') && !esAdmin) {
+        if ((k === 'editor' || k === 'regenerar') && !esAdmin) {
+          btn.style.display = 'none';
+        } else if (k === 'eliminados' && !puedeVerEliminados) {
           btn.style.display = 'none';
         } else {
           btn.style.display = 'inline-flex';
@@ -851,7 +857,7 @@
       }
       if (pnl) pnl.style.display = k === targetTab ? 'block' : 'none';
     });
-    if (targetTab === 'bandeja' || (targetTab === 'eliminados' && esAdmin)) cargarBandejaFirmas();
+    if (targetTab === 'bandeja' || (targetTab === 'eliminados' && puedeVerEliminados)) cargarBandejaFirmas();
     if (targetTab === 'regenerar' && typeof cargarPantallaRegenerarModelo === 'function') cargarPantallaRegenerarModelo();
   }
 
@@ -1248,11 +1254,11 @@
       });
 
       const inpWa = document.getElementById('inpFirmaTelefonoWa');
-      if (inpWa && !String(inpWa.value || '').trim() && ctxNuevo.solicitante.telefono) {
+      if (inpWa && (!inpWa.dataset || inpWa.dataset.userEdited !== '1') && !String(inpWa.value || '').trim() && ctxNuevo.solicitante.telefono) {
         inpWa.value = ctxNuevo.solicitante.telefono;
       }
       const inpEm = document.getElementById('inpFirmaEmailPin');
-      if (inpEm && !String(inpEm.value || '').trim() && ctxNuevo.solicitante.email) {
+      if (inpEm && (!inpEm.dataset || inpEm.dataset.userEdited !== '1') && !String(inpEm.value || '').trim() && ctxNuevo.solicitante.email) {
         inpEm.value = ctxNuevo.solicitante.email;
       }
       if (state.firmantesGenerar[0]) {
@@ -1280,9 +1286,15 @@
         state.firmantesGenerar[0].telefono = '';
       }
       const inpWa = document.getElementById('inpFirmaTelefonoWa');
-      if (inpWa) inpWa.value = '';
+      if (inpWa) {
+        inpWa.value = '';
+        if (inpWa.dataset) inpWa.dataset.userEdited = '';
+      }
       const inpEm = document.getElementById('inpFirmaEmailPin');
-      if (inpEm) inpEm.value = '';
+      if (inpEm) {
+        inpEm.value = '';
+        if (inpEm.dataset) inpEm.dataset.userEdited = '';
+      }
     }
     renderCamposCompletarFormulario();
     if (exp) {
@@ -1457,10 +1469,10 @@
       } else if (tplPinEmail) {
         if (selCanalTpl.value !== 'wa_link_email_pin') selCanalTpl.value = 'email';
       } else if (tplPinWa) {
-        if (selCanalTpl.value === 'manual' || selCanalTpl.value === 'email' || selCanalTpl.value === 'wa_link_email_pin') {
+        if (selCanalTpl.value === 'manual' || selCanalTpl.value === 'email') {
           selCanalTpl.value = 'whatsapp';
         }
-      } else if (selCanalTpl.value === 'email' || selCanalTpl.value === 'wa_link_email_pin') {
+      } else if (selCanalTpl.value === 'email') {
         selCanalTpl.value = 'manual';
       }
       if (typeof global.onToggleCanalPinGenerador === 'function') {
@@ -1531,6 +1543,13 @@
       state.firmantesGenerar[idx][prop] = val;
       if (idx === 0 && (prop === 'nombre' || prop === 'dni')) {
         actualizarPreviewFraseVozGenerador();
+      }
+      if (idx === 0 && prop === 'telefono') {
+        const inpWa = document.getElementById('inpFirmaTelefonoWa');
+        if (inpWa) {
+          inpWa.value = val;
+          if (inpWa.dataset) inpWa.dataset.userEdited = '1';
+        }
       }
       actualizarResumenAcordeonFirmantes_();
     }
@@ -1851,9 +1870,13 @@
     }
 
     const inpWa = document.getElementById('inpFirmaTelefonoWa');
-    if (inpWa && ctx.solicitante.telefono) inpWa.value = ctx.solicitante.telefono;
+    if (inpWa && (!inpWa.dataset || inpWa.dataset.userEdited !== '1') && !String(inpWa.value || '').trim() && ctx.solicitante.telefono) {
+      inpWa.value = ctx.solicitante.telefono;
+    }
     const inpEmail = document.getElementById('inpFirmaEmailPin');
-    if (inpEmail && ctx.solicitante.email) inpEmail.value = ctx.solicitante.email;
+    if (inpEmail && (!inpEmail.dataset || inpEmail.dataset.userEdited !== '1') && !String(inpEmail.value || '').trim() && ctx.solicitante.email) {
+      inpEmail.value = ctx.solicitante.email;
+    }
 
     const modoBar = document.getElementById('firmaCamposModoBar');
     const lblModoResumen = document.getElementById('lblResumenModoCamposFirma');
@@ -2145,7 +2168,11 @@
     setVal('inpBuscarExpedienteFirma', '');
     setVal('inpFirmaTelefonoWa', '');
     setVal('inpFirmaEmailPin', '');
-    setVal('selFirmaCanalPin', 'manual');
+    const inpWaClr = document.getElementById('inpFirmaTelefonoWa');
+    if (inpWaClr && inpWaClr.dataset) inpWaClr.dataset.userEdited = '';
+    const inpEmClr = document.getElementById('inpFirmaEmailPin');
+    if (inpEmClr && inpEmClr.dataset) inpEmClr.dataset.userEdited = '';
+    setVal('selFirmaCanalPin', 'wa_link_email_pin');
     setVal('selFirmaEmailProvider', 'smtp');
     setChk('chkOrdenSecuencialFirma', false);
     if (typeof window.onToggleCanalPinGenerador === 'function') window.onToggleCanalPinGenerador();
@@ -2233,9 +2260,10 @@
     const exp = getExpedienteSeleccionadoEnGenerador();
     const ctx = construirContextoDesdeExpediente(exp);
     const inpWa = document.getElementById('inpFirmaTelefonoWa');
-    const telWa = (inpWa && inpWa.value.trim()) || ctx.solicitante.telefono || '';
+    const telWaInput = String((inpWa && inpWa.value) || '').trim();
+    const telWa = telWaInput || ctx.solicitante.telefono || '';
     const selCanalPin = document.getElementById('selFirmaCanalPin');
-    const canalSeleccionado = String((selCanalPin && selCanalPin.value) || 'manual').trim().toLowerCase();
+    const canalSeleccionado = String((selCanalPin && selCanalPin.value) || 'wa_link_email_pin').trim().toLowerCase();
     const isSoloEmail = canalSeleccionado === 'email';
     const isComboWaEmail = canalSeleccionado === 'wa_link_email_pin' || canalSeleccionado === 'ambos';
     const canalPin = (isSoloEmail || canalSeleccionado === 'wa_link_email_pin')
@@ -2244,7 +2272,8 @@
     const enviarWaAuto = (canalSeleccionado === 'whatsapp' || isComboWaEmail);
     const enviarEmailAuto = (isSoloEmail || isComboWaEmail);
     const inpEmailPin = document.getElementById('inpFirmaEmailPin');
-    const emailPin = String((inpEmailPin && inpEmailPin.value) || (ctx.solicitante && (ctx.solicitante.email || ctx.solicitante.correo)) || '').trim().toLowerCase();
+    const emailPinInput = String((inpEmailPin && inpEmailPin.value) || '').trim().toLowerCase();
+    const emailPin = emailPinInput || String((ctx.solicitante && (ctx.solicitante.email || ctx.solicitante.correo)) || '').trim().toLowerCase();
     const selEmailProv = document.getElementById('selFirmaEmailProvider');
     if (selEmailProv && selEmailProv.value !== 'smtp') selEmailProv.value = 'smtp';
     const emailProvider = 'smtp';
@@ -2266,8 +2295,8 @@
       etiqueta: f.etiqueta || `Firmante ${idx + 1}`,
       nombre: f.nombre || (idx === 0 ? (ctx.solicitante.nombre || 'Asociado/a') : `Firmante ${idx + 1}`),
       dni: f.dni || (idx === 0 ? (ctx.solicitante.dni || '') : ''),
-      telefono: f.telefono || (idx === 0 ? telWa : ''),
-      email: f.email || (idx === 0 ? emailPin : ''),
+      telefono: idx === 0 ? (telWaInput || f.telefono || ctx.solicitante.telefono || '') : (f.telefono || ''),
+      email: idx === 0 ? (emailPinInput || f.email || (ctx.solicitante && (ctx.solicitante.email || ctx.solicitante.correo)) || '') : (f.email || ''),
       canal_pin: f.canal_pin || canalPin,
       orden: idx + 1,
     }));
@@ -3085,7 +3114,7 @@
                   <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.descargarPdfSolicitudFirma('${escHtml(r.id)}', '${tipoDescarga}')" title="${escHtml(labelDescarga)}">
                     📥 Descargar PDF
                   </button>
-                  ${!soloAnalista ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-danger" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')" title="Cancelar, desestimar o eliminar ficha con código de validación por WhatsApp">
+                  ${esAdminOAnalistaFirma() ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-danger" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')" title="Cancelar, desestimar o eliminar ficha con código de validación por WhatsApp">
                     🗑️
                   </button>` : ''}
                 </div>
@@ -3534,7 +3563,7 @@
     const cambiarModeloBtn = ((est === 'FIRMADO' || est === 'PARCIAL' || est === 'PENDIENTE' || est === 'ENVIADO') && !esSolicitudEnBaja(r) && esRolAdminFirmas())
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-indigo" onclick="window.abrirPantallaRegenerarModelo('${escHtml(r.id)}')" title="Regenerar documento con un nuevo modelo PDF y editar campos sin volver a hacer firmar">🔄 Cambiar Modelo</button>`
       : '';
-    const revocarBtn = (!soloAnalista && !esSolicitudEnBaja(r))
+    const revocarBtn = (esAdminOAnalistaFirma() && !esSolicitudEnBaja(r))
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" style="margin-left:auto;font-weight:800;" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')">🗑️ Cancelar / Desestimar / Borrar</button>`
       : '';
 
@@ -7663,7 +7692,28 @@
     }
     const btnElimTab = document.getElementById('btnTabFirma_eliminados');
     if (btnElimTab) {
-      btnElimTab.style.display = esAdmin ? 'inline-flex' : 'none';
+      btnElimTab.style.display = esAdminOAnalistaFirma() ? 'inline-flex' : 'none';
+    }
+    const inpWaInit = document.getElementById('inpFirmaTelefonoWa');
+    if (inpWaInit && (!inpWaInit.dataset || inpWaInit.dataset.editBound !== '1')) {
+      if (inpWaInit.dataset) inpWaInit.dataset.editBound = '1';
+      inpWaInit.addEventListener('input', () => {
+        if (inpWaInit.dataset) inpWaInit.dataset.userEdited = '1';
+        if (state.firmantesGenerar && state.firmantesGenerar[0]) {
+          state.firmantesGenerar[0].telefono = inpWaInit.value;
+          actualizarResumenAcordeonFirmantes_();
+        }
+      });
+    }
+    const inpEmInit = document.getElementById('inpFirmaEmailPin');
+    if (inpEmInit && (!inpEmInit.dataset || inpEmInit.dataset.editBound !== '1')) {
+      if (inpEmInit.dataset) inpEmInit.dataset.editBound = '1';
+      inpEmInit.addEventListener('input', () => {
+        if (inpEmInit.dataset) inpEmInit.dataset.userEdited = '1';
+      });
+    }
+    if (typeof window.onToggleCanalPinGenerador === 'function') {
+      window.onToggleCanalPinGenerador();
     }
     aplicarModoGeneradorPorRol_();
     aplicarModoBandejaPorRol_();

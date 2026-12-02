@@ -1791,18 +1791,18 @@
                     <span id="badgeEstadoBotWaFirmas" style="font-size:0.68rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#e2e8f0;color:#475569;">Bot WA: verificando...</span>
                   </div>
                   <input type="text" id="inpFirmaTelefonoWa" class="firmas-input" aria-label="WhatsApp de contacto" placeholder="Ej: 3434123456 (sin 0 ni 15)"/>
-                  <input type="email" id="inpFirmaEmailPin" class="firmas-input" aria-label="Email del firmante" placeholder="Email del firmante (ej: socio@gmail.com)" style="display:none;"/>
+                  <input type="email" id="inpFirmaEmailPin" class="firmas-input" aria-label="Email del firmante" placeholder="Email del firmante (ej: socio@gmail.com)"/>
                   <div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:0.42rem;">
                     <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
                       <label for="selFirmaCanalPin" class="firmas-label" style="margin:0;font-size:0.74rem;color:#4c1d95;">🔐 Canal PIN 2FA:</label>
                       <select id="selFirmaCanalPin" class="firmas-select" onchange="if(window.onToggleCanalPinGenerador)window.onToggleCanalPinGenerador()" style="flex:1;min-width:165px;height:34px;font-size:0.77rem;">
-                        <option value="manual" selected>🔗 Link manual (copiar / QR)</option>
+                        <option value="wa_link_email_pin" selected>🔀 Canal Híbrido (Link WhatsApp + Token Email)</option>
+                        <option value="manual">🔗 Link manual (copiar / QR)</option>
                         <option value="whatsapp">💬 Link por WhatsApp</option>
                         <option value="email">📧 Link + Token por Email</option>
-                        <option value="wa_link_email_pin">💬🔗 Link WhatsApp + 📧 Token por Email</option>
                       </select>
                     </div>
-                    <div id="txtAyudaCanalPinFirmas" style="font-size:0.71rem;color:#475569;line-height:1.35;">Genera el link para copiar junto al código QR para escanear o compartir.</div>
+                    <div id="txtAyudaCanalPinFirmas" style="font-size:0.71rem;color:#475569;line-height:1.35;">Envía el link de validación por WhatsApp y el token PIN de domicilio electrónico por Email (DonWeb/SMTP).</div>
                     <div id="wrapFirmaEmailPin" style="display:none;flex-direction:column;gap:0.35rem;">
                       <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
                         <label for="selFirmaEmailProvider" class="firmas-label" style="margin:0;font-size:0.71rem;color:#475569;">Proveedor:</label>
@@ -8137,7 +8137,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=13', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=12', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=67', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=68', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',

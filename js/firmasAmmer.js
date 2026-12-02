@@ -2291,6 +2291,14 @@
       : (canalSeleccionado === 'ambos' ? 'ambos' : 'whatsapp');
     const enviarWaAuto = (canalSeleccionado === 'whatsapp' || isComboWaEmail);
     const enviarEmailAuto = (isSoloEmail || isComboWaEmail);
+    if (isSoloEmail || isComboWaEmail) {
+      vals.requiere_pin_otp = true;
+      vals.requiere_pin_email = true;
+      if (canalSeleccionado === 'ambos') vals.requiere_pin_whatsapp = true;
+    } else if (canalSeleccionado === 'whatsapp') {
+      vals.requiere_pin_otp = true;
+      vals.requiere_pin_whatsapp = true;
+    }
     const inpEmailPin = document.getElementById('inpFirmaEmailPin');
     const emailPinInput = String((inpEmailPin && inpEmailPin.value) || '').trim().toLowerCase();
     const emailPin = emailPinInput || String((ctx.solicitante && (ctx.solicitante.email || ctx.solicitante.correo)) || '').trim().toLowerCase();
@@ -3136,21 +3144,12 @@
               : (canalPinNorm === 'whatsapp' ? 'WhatsApp' : '2FA'));
           let pinSecondRowHtml = '';
           if (pinCodigoRow) {
-            const verifBadge = r.pin_otp_verificado ? ' <span class="firmas-pin-ok-tag">✓ Verificado</span>' : '';
             pinSecondRowHtml = `
               <div class="firmas-td-actions-pin-row" title="PIN / Token 2FA enviado por ${escHtml(canalPinLbl)}">
                 <span class="firmas-pin-pill">
-                  🔐 PIN 2FA (${escHtml(canalPinLbl)}): <strong class="font-mono firmas-pin-code">${escHtml(pinCodigoRow)}</strong>${verifBadge}
+                  🔐 PIN 2FA (${escHtml(canalPinLbl)}): <strong class="font-mono firmas-pin-code">${escHtml(pinCodigoRow)}</strong>
                 </span>
                 <button type="button" class="firmas-btn firmas-btn--xs firmas-pin-copy-btn" onclick="window.copiarTextoSeguro('${escHtml(pinCodigoRow)}', 'PIN 2FA')" title="Copiar PIN / Token 2FA">📋</button>
-              </div>
-            `;
-          } else if (r.pin_otp_requerido) {
-            pinSecondRowHtml = `
-              <div class="firmas-td-actions-pin-row" title="PIN / Token 2FA (${escHtml(canalPinLbl)})">
-                <span class="firmas-pin-pill firmas-pin-pill--muted">
-                  🔐 PIN 2FA (${escHtml(canalPinLbl)}): ${r.pin_otp_verificado ? '✓ Verificado' : 'Enviado'}
-                </span>
               </div>
             `;
           }

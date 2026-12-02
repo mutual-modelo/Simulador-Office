@@ -82,7 +82,7 @@ test('firmar.html obtiene Turnstile antes de cubrir con overlay, usa timeouts fl
 test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y Descargas el PIN/Token 2FA enviado por Email o WhatsApp', async () => {
   const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=70'), 'index.html debe actualizar js/firmasAmmer.js?v=70');
+  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=71'), 'index.html debe actualizar js/firmasAmmer.js?v=71');
 
   const elements = new Map([
     ['tbodyBandejaFirmas', makeMockEl()],
@@ -110,6 +110,7 @@ test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y De
       plantilla_nombre: 'CUOTA SOCIAL (FEDEM)',
       telefono_whatsapp: '3434123456',
       pin_otp_requerido: true,
+      pin_otp_verificado: true,
       pin_otp_codigo: '749201',
       canal_pin: 'email',
       email_pin_enmascarado: 'fu***a@gmail.com',
@@ -127,6 +128,19 @@ test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y De
       pin_otp_codigo: '318640',
       canal_pin: 'whatsapp',
       created_at: '2026-12-02T14:20:00Z',
+    },
+    {
+      id: 'sol-sin-codigo',
+      estado: 'PENDIENTE',
+      nombre_solicitante: 'SIN CODIGO',
+      dni_solicitante: '30999888',
+      expediente_id: 'PROV-98584',
+      plantilla_nombre: 'CUOTA SOCIAL (FEDEM)',
+      telefono_whatsapp: '3434555777',
+      pin_otp_requerido: true,
+      pin_otp_verificado: false,
+      canal_pin: 'email',
+      created_at: '2026-12-02T14:22:00Z',
     },
   ];
 
@@ -172,6 +186,8 @@ test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y De
   assert.match(htmlBandeja, /Email/, 'Debe indicar canal Email junto al PIN/Token');
   assert.match(htmlBandeja, /318640/, 'Debe mostrar el PIN/Token 2FA enviado por WhatsApp');
   assert.match(htmlBandeja, /WhatsApp/, 'Debe indicar canal WhatsApp junto al PIN/Token');
+  assert.doesNotMatch(htmlBandeja, /Verificado/, 'La segunda fila del PIN no debe mostrar estado Verificado');
+  assert.doesNotMatch(htmlBandeja, /PIN 2FA \(Email\): Enviado/, 'No debe mostrar estado Enviado sin número de PIN');
 });
 
 
@@ -273,4 +289,95 @@ test('generarEnlaceFirmaMovil bloquea doble clic, deshabilita #btnGenerarFirmaPr
   await Promise.all([p1, p2]);
   assert.equal(btnGen.disabled, false, '#btnGenerarFirmaPrincipal debe volver a habilitarse al finalizar');
   assert.equal(lblBtn.textContent, 'Generar Enlace de Firma', 'Debe restaurar el texto original del botón');
+});
+
+
+test('generarEnlaceFirmaMovil activa requiere_pin_otp y requiere_pin_email al usar Canal Hibrido aunque los checkboxes de PIN no estén tildados', async () => {
+  const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
+  let capturedBody = null;
+  const elements = new Map([
+    ['btnGenerarFirmaPrincipal', makeMockEl({ disabled: false })],
+    ['lblBtnGenerarFirmaPrincipal', makeMockEl({ textContent: 'Generar Enlace de Firma' })],
+    ['selFirmaCanalPin', makeMockEl({ value: 'wa_link_email_pin' })],
+    ['selFirmaEmailProvider', makeMockEl({ value: 'smtp' })],
+    ['inpFirmaTelefonoWa', makeMockEl({ value: '3434111222' })],
+    ['inpFirmaEmailPin', makeMockEl({ value: 'nafussoni@gmail.com' })],
+    ['chkGenReqPdf', makeMockEl({ checked: false })],
+    ['chkGenReqFirma', makeMockEl({ checked: true })],
+    ['chkGenReqPin', makeMockEl({ checked: false })],
+    ['chkGenReqPinEmail', makeMockEl({ checked: false })],
+    ['firmaEnlaceGeneradoBox', makeMockEl()],
+    ['firmaEnlacesListaContainer', makeMockEl()],
+  ]);
+  const doc = {
+    body: makeMockEl(),
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, makeMockEl());
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    createElement() { return makeMockEl(); },
+    addEventListener() {},
+  };
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    URL,
+    Blob,
+    JSON,
+    Math,
+    Date,
+    Promise,
+    Error,
+    TypeError,
+    encodeURIComponent,
+    decodeURIComponent,
+    document: doc,
+    addEventListener() {},
+    localStorage: { getItem() { return ''; }, setItem() {}, removeItem() {} },
+    navigator: {},
+    location: { origin: 'https://mutual-modelo.github.io', pathname: '/Simulador-Office/', href: 'https://mutual-modelo.github.io/Simulador-Office/' },
+    AMMER_API_BASE: 'https://ammer-auditor-api.onrender.com',
+    getSession: () => ({ rol: 'Analista', nombre: 'Analista' }),
+    showToast() {},
+    fetch: async (url, opts) => {
+      if (String(url).endsWith('/api/firmas/solicitudes') && opts && opts.method === 'POST') {
+        capturedBody = JSON.parse(opts.body);
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              ok: true,
+              solicitud_id: 'sol-hibrido-1',
+              url_firma: 'https://mutual-modelo.github.io/Simulador-Office/firmar.html?t=hib',
+              pin_otp: '551199',
+              enlaces_firmantes: [{
+                solicitud_id: 'sol-hibrido-1',
+                etiqueta: 'Titular',
+                nombre: 'Nicolas',
+                url_firma: 'https://mutual-modelo.github.io/Simulador-Office/firmar.html?t=hib',
+                pin_otp: '551199',
+                canal_pin: 'email',
+                orden: 1,
+              }],
+            };
+          },
+        };
+      }
+      return { ok: true, status: 200, async json() { return { ok: true }; } };
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  await sandbox.generarEnlaceFirmaMovil();
+  assert.ok(capturedBody, 'Debe enviar POST /api/firmas/solicitudes');
+  assert.equal(capturedBody.validaciones.requiere_pin_otp, true, 'Canal Híbrido debe activar requiere_pin_otp');
+  assert.equal(capturedBody.validaciones.requiere_pin_email, true, 'Canal Híbrido debe activar requiere_pin_email');
+  assert.equal(capturedBody.enviar_email_auto, true, 'Canal Híbrido debe activar enviar_email_auto');
 });

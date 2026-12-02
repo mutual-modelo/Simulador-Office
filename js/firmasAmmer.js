@@ -730,6 +730,7 @@
 
     setVis('firmasModalidadAccordion', !soloAnalista);
     setVis('firmaModalidadSeguridadBox', !soloAnalista);
+    setVis('firmasPersonalizarValidacionesAccordion', true);
     setVis('selFirmaPlantilla', !soloAnalista);
     setVis('firmaPlantillaRadioList', soloAnalista, 'flex');
     setVis('btnEditarPlantillaDesdeGenerar', !soloAnalista, 'inline-flex');
@@ -756,14 +757,25 @@
     }
 
     if (soloAnalista) {
-      const chkPdf = document.getElementById('chkGenReqPdf');
-      if (chkPdf) chkPdf.checked = true;
+      if (!state._accordionsInitializedAnalista) {
+        const chkPdf = document.getElementById('chkGenReqPdf');
+        if (chkPdf) chkPdf.checked = true;
+      }
       if (typeof global.onToggleCanalPinGenerador === 'function') {
         global.onToggleCanalPinGenerador();
       }
     } else {
       const lblBtn = document.getElementById('lblBtnGenerarFirmaPrincipal');
       if (lblBtn) lblBtn.textContent = 'Generar Enlace(s) de Firma (24 h)';
+    }
+
+    const accPers = document.getElementById('firmasPersonalizarValidacionesAccordion');
+    if (accPers) {
+      accPers.classList.toggle('firmas-accordion--analista-box', soloAnalista);
+      if (!state._accordionsInitializedPers) {
+        accPers.open = false;
+        state._accordionsInitializedPers = true;
+      }
     }
 
     const accFirm = document.getElementById('accFirmasFirmantes');

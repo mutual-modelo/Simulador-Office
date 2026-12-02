@@ -308,3 +308,18 @@ test('index.html ubica el cuadro de confirmación #firmaEnlaceGeneradoBox debajo
   assert.ok(idxResultBox > idxHeader, '#firmaEnlaceGeneradoBox debe aparecer debajo del encabezado #lblGenerarHeroTitle');
   assert.ok(idxResultBox < idxModalidad, '#firmaEnlaceGeneradoBox debe aparecer arriba de #firmasModalidadAccordion y de los pasos de formulario');
 });
+
+test('Personalizar validaciones de seguridad es visible para analistas y aparece contraído por defecto', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const m = html.match(/<details id="firmasPersonalizarValidacionesAccordion"[^>]*>/);
+  assert.ok(m, 'Debe existir #firmasPersonalizarValidacionesAccordion en index.html');
+  assert.ok(!/\bopen\b/i.test(m[0]), 'El acordeón debe aparecer contraído por defecto (sin atributo open)');
+  const idxModEnd = html.indexOf('</details>', html.indexOf('id="firmasModalidadAccordion"'));
+  const idxPers = html.indexOf('id="firmasPersonalizarValidacionesAccordion"');
+  assert.ok(idxPers > idxModEnd, '#firmasPersonalizarValidacionesAccordion debe estar fuera de #firmasModalidadAccordion para ser visible al rol analista');
+
+  const firmasJs = fs.readFileSync(path.join(ROOT, 'js', 'firmasAmmer.js'), 'utf8');
+  assert.ok(firmasJs.includes("setVis('firmasPersonalizarValidacionesAccordion', true);"), 'Debe habilitarse para rol analista y admin');
+  assert.ok(firmasJs.includes('accPers.open = false;'), 'Debe inicializarse contraído por defecto');
+});
+

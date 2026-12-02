@@ -21,7 +21,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css?v=8"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=9"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -2383,7 +2383,7 @@
               <input id="cbFileImport" type="file" accept=".xlsx,.xls,.csv,.json" onchange="window.importarArchivoCarteraBase && window.importarArchivoCarteraBase(this.files)" style="display:none;" />
               <div style="display:flex;flex:1;min-width:240px;gap:6px;">
                 <input id="cbGoogleSheetUrl" type="text" placeholder="Pegar URL de Google Sheet (compartido o publicado)..." style="flex:1;padding:7px 10px;border:1px solid #93c5fd;border-radius:7px;font-size:0.8rem;background:#fff;" />
-                <button type="button" onclick="window.sincronizarGoogleSheetCarteraBase && window.sincronizarGoogleSheetCarteraBase()" style="padding:7px 12px;border-radius:7px;border:1px solid #16a34a;background:#16a34a;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;white-space:nowrap;">🔄 Sincronizar Sheet</button>
+                <button type="button" onclick="window.sincronizarGoogleSheetCarteraBase && window.sincronizarGoogleSheetCarteraBase()" style="padding:7px 12px;border-radius:7px;border:1px solid #15803d;background:#15803d;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;white-space:nowrap;">🔄 Sincronizar Sheet</button>
               </div>
               <button type="button" onclick="window.pegarDesdeExcelCarteraBase && window.pegarDesdeExcelCarteraBase()" style="padding:7px 11px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;font-size:0.8rem;cursor:pointer;">📋 Pegar filas</button>
               <button type="button" onclick="window.vaciarCarteraBase && window.vaciarCarteraBase()" style="padding:7px 11px;border-radius:7px;border:1px solid #fecaca;background:#fff1f2;color:#be123c;font-weight:700;font-size:0.8rem;cursor:pointer;">🗑️ Vaciar</button>

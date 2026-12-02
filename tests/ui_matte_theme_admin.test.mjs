@@ -69,12 +69,19 @@ test('Simulador fila activa en azul, encabezados blancos unificados y cobertura 
     '[data-theme="dark"] .alert-policy-amber',
     '[data-theme="dark"] .doc-compact-card.is-observed',
     '[data-theme="dark"] .firmas-score-factor-pill',
+    '[data-theme="dark"] .audit20-empty-split',
+    '[data-theme="dark"] .audit20-pillar-row',
+    '[data-theme="dark"] .audit20-btn--indigo',
+    '[data-theme="dark"] .qr-toggle-box',
+    '[data-theme="dark"] .add-doc-manual-bar',
+    '[data-theme="dark"] details.ui-accordion > .ui-accordion-body',
     '[style*="background:#fef9c3"]',
     '[style*="background:#fef08a"]',
     '[style*="rgba(255,255,255,0.85)"]'
   ]) {
     assert.ok(css.includes(sel), `Falta regla oscura de contraste para ${sel}`);
   }
+  assert.ok(!/^\s*--surface-card:\s*#ffffff;/m.test(css), 'No debe redefinirse --surface-card:#ffffff en :root luego del bloque [data-theme="dark"]');
 
   const firmasJs = fs.readFileSync(path.join(ROOT, 'js', 'firmasAmmer.js'), 'utf8');
   assert.ok(firmasJs.includes('firmas-score-factor-pill'), 'Los pills de factores Score AMMER deben usar .firmas-score-factor-pill');

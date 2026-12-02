@@ -33,7 +33,7 @@ test('Topbar Buscar (Ctrl+K): visible únicamente para usuarios con rol Admin', 
   );
   assert.ok(html.includes('actualizarVisibilidadCommandBtn'), 'Debe existir actualizarVisibilidadCommandBtn');
   assert.ok(html.includes('js/fichaExpediente.js?v=17'), 'Debe actualizar fichaExpediente.js?v=17');
-  assert.ok(html.includes('src/styles/simulador.css?v=8'), 'Debe actualizar simulador.css?v=8');
+  assert.ok(html.includes('src/styles/simulador.css?v=9'), 'Debe actualizar simulador.css?v=9');
 });
 
 test('Auditoría Documental y Crediticia AMMER: encabezado normalizado al diseño blanco sin degradado azul', () => {

@@ -375,10 +375,11 @@
           '</div>' +
           '<div style="margin-top:0.75rem;padding:0.85rem;border-radius:11px;background:#f8fafc;border:1px solid #e2e8f0;">' +
             '<div style="font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">💳 Datos Tarjeta Sidecreer</div>' +
-            '<div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0.75rem;align-items:end;">' +
+            '<div class="sidecreer-4col-grid">' +
               '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Número de Tarjeta</label><input type="text" id="editTarjetaSidecreerNumero" class="input-text" maxlength="24" placeholder="Ej: 4507 0000 0000 0000" value="' + sanitizeHTML(s.solicitante?.tarjetaSidecreerNumero || '') + '"/></div>' +
               '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Fecha de Vencimiento</label><input type="text" id="editTarjetaSidecreerVencimiento" class="input-text" maxlength="7" placeholder="MM/AA" value="' + sanitizeHTML(s.solicitante?.tarjetaSidecreerVencimiento || '') + '"/></div>' +
               '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Código de Seguridad</label><input type="text" id="editTarjetaSidecreerCvv" class="input-text" maxlength="4" placeholder="Ej: 123" value="' + sanitizeHTML(s.solicitante?.tarjetaSidecreerCvv || '') + '"/></div>' +
+              '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Titular</label><input type="text" id="editTarjetaSidecreerTitular" class="input-text" maxlength="80" placeholder="Nombre en la tarjeta" value="' + sanitizeHTML(s.solicitante?.tarjetaSidecreerTitular || '') + '"/></div>' +
             '</div>' +
           '</div>' +
           '<div id="editParejaWrap" style="margin-top:0.75rem;padding:0.85rem;border-radius:11px;background:#f8fafc;border:1px solid #e2e8f0;' + ((/casad|pareja|concub/i.test(String(s.solicitante?.estadoCivil || ''))) ? '' : 'display:none;') + '">' +
@@ -437,7 +438,7 @@
         '<div class="compare-offers-grid">' +
           '<!-- Tarjeta 1: Plan Deseado Solicitante -->' +
           '<div class="offer-card offer-card-desired">' +
-            '<div class="offer-card-title"><span style="color:#334155;">👤 Plan Deseado por el Socio</span><span class="badge-status" style="background:#e2e8f0;color:#334155;">Original</span></div>' +
+            '<div class="offer-card-title"><span style="color:var(--color-primary);">👤 Plan Deseado por el Socio</span><span class="badge-status" style="background:var(--bg-subtle);color:var(--text-ink);">Original</span></div>' +
             '<div class="offer-linea-pill"><span>Línea:</span> <strong>' + sanitizeHTML(lineaDeseadaNombre) + '</strong></div>' +
             renderKpiRecuadrosOfertaHtml({
               linea: lineaDeseadaKey,
@@ -509,7 +510,7 @@
                 '</select>' +
               '</div>' +
               '<div><label class="form-label" for="propCuotaEst">Monto de Cuota Resultante</label>' +
-                '<input type="text" id="propCuotaEst" class="input-text tabular-nums" style="font-weight:800;color:var(--cuota-color);background:#ecfdf5;border-color:#a7f3d0;" readonly value="' + valorResSim + '"/>' +
+                '<input type="text" id="propCuotaEst" class="input-text tabular-nums" style="font-weight:800;color:var(--cuota-color);background:var(--cuota-bg);border-color:var(--cuota-border);" readonly value="' + valorResSim + '"/>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -574,8 +575,8 @@
                   '<input type="number" id="propDeudaPrevia" class="input-text tabular-nums" style="font-weight:700;" min="0" step="any" placeholder="0" value="' + (refObj.montoDeudaPrevia || '') + '" oninput="recalcularRefinanciacion()"/>' +
                 '</div>' +
                 '<div>' +
-                  '<label class="form-label" style="font-size:.67rem;color:#166534;font-weight:700;">Neto de Bolsillo Efectivo ($)</label>' +
-                  '<input type="text" id="propNetoBolsillo" class="input-text tabular-nums" style="font-weight:800;color:#166534;background:#f0fdf4;" readonly value="' + formatMoney(refObj.montoBolsillo || Math.max(0, montoActual - (refObj.montoDeudaPrevia || 0))) + '"/>' +
+                  '<label class="form-label" style="font-size:.67rem;color:var(--cuota-color);font-weight:700;">Neto de Bolsillo Efectivo ($)</label>' +
+                  '<input type="text" id="propNetoBolsillo" class="input-text tabular-nums" style="font-weight:800;color:var(--cuota-color);background:var(--cuota-bg);border-color:var(--cuota-border);" readonly value="' + formatMoney(refObj.montoBolsillo || Math.max(0, montoActual - (refObj.montoDeudaPrevia || 0))) + '"/>' +
                 '</div>' +
               '</div>' +
               '<div class="prop-form-grid-2" style="margin-bottom:8px;">' +
@@ -1256,6 +1257,7 @@
       s.solicitante.tarjetaSidecreerNumero = sanitizeHTML(document.getElementById('editTarjetaSidecreerNumero')?.value?.trim() || '');
       s.solicitante.tarjetaSidecreerVencimiento = sanitizeHTML(document.getElementById('editTarjetaSidecreerVencimiento')?.value?.trim() || '');
       s.solicitante.tarjetaSidecreerCvv = sanitizeHTML(document.getElementById('editTarjetaSidecreerCvv')?.value?.trim() || '');
+      s.solicitante.tarjetaSidecreerTitular = sanitizeHTML(document.getElementById('editTarjetaSidecreerTitular')?.value?.trim() || '');
       s.solicitante.parejaNombre = sanitizeHTML(document.getElementById('editParejaNombre')?.value?.trim() || '');
       s.solicitante.parejaDni = sanitizeHTML(document.getElementById('editParejaDni')?.value?.trim() || '');
       s.solicitante.parejaEmail = sanitizeHTML(document.getElementById('editParejaEmail')?.value?.trim() || '');

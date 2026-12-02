@@ -199,6 +199,9 @@ function doPost(e) {
       case 'enviarPinFirmaEmail':
         return crearRespuestaJSON(enviarPinFirmaEmailBackend_(payload));
 
+      case 'enviarCopiaPdfFirmadoEmail':
+        return crearRespuestaJSON(enviarCopiaPdfFirmadoEmailBackend_(payload));
+
       default:
         return crearRespuestaJSON({
           ok: false,
@@ -5186,4 +5189,120 @@ function enviarPinFirmaEmailBackend_(payload) {
     };
   }
 }
+
+function enviarCopiaPdfFirmadoEmailBackend_(payload) {
+  try {
+    const p = payload || {};
+    const email = String(p.email || p.to || '').trim().toLowerCase();
+    if (!/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/.test(email)) {
+      return {
+        ok: false,
+        provider: 'mailapp',
+        status: 400,
+        error: 'Email de destino inválido o vacío.'
+      };
+    }
+
+    const nombre = String(p.nombre || 'Estimado/a').trim();
+    const plantillaNombre = String(p.plantillaNombre || p.documento || 'Documento AMMER').trim();
+    const nombreArchivo = String(p.nombreArchivo || (plantillaNombre.replace(/[^A-Za-z0-9._-]+/g, '_') + '_FIRMADO.pdf')).trim();
+    const pdfBase64 = String(p.pdfBase64 || '').trim();
+    const fechaFirma = String(p.fechaFirma || '').trim();
+    const codigoVerificacion = String(p.codigoVerificacion || '').trim();
+    const urlVerificacion = String(p.urlVerificacion || '').trim();
+    const solicitudId = String(p.solicitudId || '').trim();
+
+    const attachments = [];
+    let adjuntoIncluido = false;
+    if (pdfBase64 && pdfBase64.length <= 18 * 1024 * 1024) {
+      try {
+        const cleanB64 = pdfBase64.indexOf(',') !== -1 ? pdfBase64.split(',').pop() : pdfBase64;
+        const pdfBytes = Utilities.base64Decode(cleanB64);
+        const blob = Utilities.newBlob(pdfBytes, 'application/pdf', nombreArchivo);
+        attachments.push(blob);
+        adjuntoIncluido = true;
+      } catch (_blobErr) {
+        adjuntoIncluido = false;
+      }
+    }
+
+    const subject = 'Copia de tu Documento Firmado — ' + plantillaNombre + ' (AMMER)';
+    const lineasTexto = [
+      'Hola ' + nombre + ',',
+      '',
+      'Tu trámite de validación y firma electrónica en Asociación Mutual Modelo de Entre Ríos (AMMER) fue completado con éxito.',
+      'Documento: ' + plantillaNombre,
+      fechaFirma ? ('Fecha y hora: ' + fechaFirma) : '',
+      adjuntoIncluido
+        ? 'Adjuntamos a este correo tu copia del PDF completado y firmado para que puedas descargarlo y conservarlo.'
+        : 'Tu documento quedó resguardado correctamente en el sistema de AMMER.',
+      codigoVerificacion ? ('Código de verificación: ' + codigoVerificacion) : '',
+      urlVerificacion ? ('Verificar autenticidad: ' + urlVerificacion) : '',
+      solicitudId ? ('Referencia: ' + solicitudId) : '',
+      '',
+      'Asociación Mutual Modelo de Entre Ríos (AMMER)'
+    ].filter(Boolean);
+
+    const verifHtml = urlVerificacion
+      ? '<div style="margin:18px 0;text-align:center;">'
+        + '<a href="' + escHtmlPinEmail_(urlVerificacion) + '" style="display:inline-block;padding:11px 22px;background:#135596;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Verificar autenticidad del documento</a>'
+        + '</div>'
+      : '';
+
+    const htmlBody = ''
+      + '<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#FAF8F5;color:#2C2A29;">'
+      + '<div style="background:#ffffff;border:1px solid #E5E1D8;border-radius:12px;padding:24px;">'
+      + '<div style="font-size:12px;font-weight:700;color:#135596;text-transform:uppercase;letter-spacing:0.05em;">Asociación Mutual Modelo de Entre Ríos (AMMER)</div>'
+      + '<h2 style="margin:8px 0 12px;font-size:18px;color:#0f2744;">Tu documento firmado en PDF</h2>'
+      + '<p style="margin:0 0 12px;font-size:14px;line-height:1.5;">Hola <strong>' + escHtmlPinEmail_(nombre) + '</strong>,</p>'
+      + '<p style="margin:0 0 12px;font-size:14px;line-height:1.5;">Confirmamos que tu validación y firma electrónica para <strong>&ldquo;' + escHtmlPinEmail_(plantillaNombre) + '&rdquo;</strong> se completó correctamente.</p>'
+      + '<div style="margin:16px 0;padding:14px 16px;background:#ECFDF5;border:1px solid #86EFAC;border-radius:10px;font-size:13px;color:#065F46;line-height:1.5;">'
+      + (adjuntoIncluido
+        ? '📎 <strong>Copia PDF adjunta:</strong> podés descargar el archivo <strong>' + escHtmlPinEmail_(nombreArchivo) + '</strong> directamente desde este correo.'
+        : '✅ Tu documento fue firmado y resguardado con validez criptográfica en AMMER.')
+      + (fechaFirma ? '<br/>Fecha y hora: <strong>' + escHtmlPinEmail_(fechaFirma) + '</strong>' : '')
+      + (codigoVerificacion ? '<br/>Código de verificación: <strong style="font-family:monospace;">' + escHtmlPinEmail_(codigoVerificacion) + '</strong>' : '')
+      + '</div>'
+      + verifHtml
+      + (solicitudId ? '<p style="margin:12px 0 0;font-size:11px;color:#78716A;">Ref. solicitud: ' + escHtmlPinEmail_(solicitudId) + '</p>' : '')
+      + '</div></div>';
+
+    const mailOpts = {
+      to: email,
+      subject: subject,
+      body: lineasTexto.join('\n'),
+      htmlBody: htmlBody,
+      name: 'Mutual Modelo — Firmas AMMER',
+      noReply: true
+    };
+    if (attachments.length > 0) {
+      mailOpts.attachments = attachments;
+    }
+
+    MailApp.sendEmail(mailOpts);
+
+    let remainingDailyQuota = null;
+    try {
+      if (typeof MailApp.getRemainingDailyQuota === 'function') {
+        remainingDailyQuota = MailApp.getRemainingDailyQuota();
+      }
+    } catch (_qErr) {}
+
+    return {
+      ok: true,
+      provider: 'mailapp',
+      email: email,
+      adjuntoIncluido: adjuntoIncluido,
+      nombreArchivo: nombreArchivo,
+      remainingDailyQuota: remainingDailyQuota
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      provider: 'mailapp',
+      error: 'No se pudo enviar la copia PDF por email vía MailApp: ' + (err && err.message ? err.message : String(err))
+    };
+  }
+}
+
 

@@ -1,152 +1,86 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
-  <meta charset="UTF-8">
-  <title>AMMER — Gestor y Macros</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; width: 390px; margin: 0; padding: 14px; background: #f8fafc; color: #0f172a; }
-    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .hdr h1 { font-size: 0.96rem; margin: 0; color: #0f2744; }
-    .btns { display: flex; gap: 5px; }
-    .btn { padding: 5px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.73rem; font-weight: 600; cursor: pointer; color: #334155; }
-    .btn-pri { background: #0284c7; color: #fff; border-color: #0284c7; }
-    .btn-red { background: #dc2626; color: #fff; border-color: #dc2626; }
-    .btn-green { background: #16a34a; color: #fff; border-color: #16a34a; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-    .tab { flex: 1; padding: 6px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.76rem; font-weight: 700; cursor: pointer; text-align: center; }
-    .tab.active { background: #0f2744; color: #fff; border-color: #0f2744; }
-    .list { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
-    .item { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; font-size: 0.76rem; }
-    .item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
-    .badge { padding: 1px 6px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; }
-    .ok { background: #dcfce7; color: #166534; }
-    .err { background: #fee2e2; color: #991b1b; }
-    .ruta { color: #334155; font-family: monospace; font-size: 0.71rem; word-break: break-all; margin-bottom: 5px; }
-    .empty { text-align: center; color: #64748b; padding: 20px 8px; font-size: 0.8rem; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; font-size: 0.76rem; }
-    .card h3 { margin: 0 0 6px; font-size: 0.8rem; color: #0f2744; }
-    select, input[type="text"] { width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.76rem; box-sizing: border-box; margin-bottom: 6px; }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asistente AMMER v4.0</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
-  <div class="hdr">
-    <h1>📥 Asistente AMMER</h1>
-    <div class="btns">
-      <button id="btn_carpeta_def" class="btn" title="Abrir carpeta Descargas">📁</button>
-      <button id="btn_limpiar" class="btn" title="Limpiar historial">🗑️</button>
-      <button id="btn_opciones" class="btn btn-pri">⚙️ Opciones</button>
+<body class="ammer-popup">
+  <header class="sp-header">
+    <div class="sp-brand">
+      <div class="sp-logo" aria-hidden="true">A</div>
+      <div class="sp-brand-text">
+        <div class="sp-brand-title">
+          <span>Asistente AMMER</span>
+          <span class="sp-ver-badge">v4.0</span>
+        </div>
+        <div class="sp-brand-sub">Acceso rápido</div>
+      </div>
     </div>
-  </div>
-
-  <div id="carpeta_pc_perm_banner" class="card" style="display:none;background:#fef3c7;border-color:#f59e0b;color:#78350f;font-size:0.73rem;"></div>
-
-  <div class="tabs">
-    <button id="tab_hist" class="tab active">📥 Historial</button>
-    <button id="tab_macros" class="tab">⚡ Macros (3 modos)</button>
-  </div>
-
-  <div id="panel_hist">
-    <div id="lista_historial" class="list">
-      <div class="empty">Cargando historial...</div>
+    <div class="sp-header-actions">
+      <button id="btn_toggle_theme" type="button" class="btn btn-icon" title="Cambiar modo claro / oscuro">🌙</button>
+      <button id="btn_abrir_mapeador" type="button" class="btn btn-icon" title="Configuración y Mapeador Bidireccional">⚙️</button>
     </div>
-  </div>
+  </header>
 
-  <div id="panel_macros" style="display:none;">
-    <div id="exp_activo_box" class="card" style="background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a;">
-      Sin expediente activo. Abrí una ficha en Simulador-Office.
+  <main class="sp-main" style="padding:12px;">
+    <div class="card">
+      <div class="card-header" style="margin-bottom:6px;">
+        <h2 class="card-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          <span>Panel Lateral Persistente</span>
+        </h2>
+        <span class="pill pill-primary">Alt+A</span>
+      </div>
+      <p class="card-desc">
+        Trabajá con flujos, grabador inteligente y selector visual en pantalla sin que la extensión se cierre al hacer clic.
+      </p>
+      <button id="btn_abrir_sidepanel" type="button" class="btn btn-primary btn-block">
+        Abrir Panel Lateral AMMER
+      </button>
     </div>
-
-    <div id="macro_sugerida_box" class="card" style="display:none;background:#ecfdf5;border-color:#86efac;color:#14532d;"></div>
 
     <div class="card">
-      <h3>1. 🌐 Macro Web por DOM (Chrome)</h3>
-      <input type="text" id="inp_macro_nombre" placeholder="Nombre de la macro (antes de grabar o armar)..." style="width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;margin-bottom:5px;"/>
-      <input type="text" id="inp_macro_url" placeholder="URL sugerida (opcional, ej: https://tramites.renaper.gob.ar/...)" style="width:100%;box-sizing:border-box;padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.7rem;margin-bottom:5px;"/>
-      <label style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:#334155;margin-bottom:6px;cursor:pointer;">
-        <input type="checkbox" id="chk_macro_compartida" style="margin:0;"/>
-        <span>🌐 Compartida con todo el equipo (nube)</span>
-      </label>
-      <div style="display:flex;gap:5px;margin-bottom:6px;align-items:center;">
-        <select id="sel_split_pre_url" style="flex:1;margin:0;padding:4px 6px;font-size:0.71rem;">
-          <option value="https://tramites.renaper.gob.ar/mi_ejemplar/">🪪 RENAPER (Mi Ejemplar)</option>
-          <option value="https://datuar.com/">🔎 Datuar (Buscar DNI)</option>
-          <option value="https://drive.google.com/">📁 Google Drive (3en1)</option>
-        </select>
-        <button id="btn_abrir_split_pre" class="btn btn-pri" title="Abrir página auxiliar en pestaña dividida antes de grabar">🪟 Split View</button>
+      <div class="card-header" style="margin-bottom:6px;">
+        <h2 class="card-title">📋 Expediente Activo</h2>
+        <span id="pop_exp_badge" class="pill">Sin expediente</span>
       </div>
-      <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <button id="btn_grabar_dom" class="btn btn-red" style="flex:1;">🔴 Grabar pasos</button>
-        <button id="btn_picker_dom" class="btn btn-pri" style="display:none;" title="Marcar un dato o tabla en pantalla para extraer">🎯 Capturar Dato</button>
-        <button id="btn_detener_dom" class="btn" style="flex:1;display:none;">⏹️ Detener y guardar</button>
-      </div>
-      <select id="sel_macro_dom"><option value="">-- Sin macros guardadas --</option></select>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
-        <button id="btn_ejecutar_dom" class="btn btn-green" style="flex:1;">▶️ Ejecutar</button>
-        <button id="btn_editar_dom" class="btn" title="Editar pasos, nombre o compartir esta macro">✏️ Editar</button>
-        <button id="btn_compilar_extractor" class="btn btn-pri" title="Compilar pasos de extracción como esquema API crawl4ai">⚡ API</button>
-        <button id="btn_auto_reparar_dom" class="btn" title="Auto-reparar selectores rotos usando Worker RPA">🩹</button>
-        <button id="btn_exportar_dom" class="btn" title="Exportar macro (.json) para compartir">⬇️</button>
-        <button id="btn_importar_dom" class="btn" title="Importar macro (.json) de un compañero">⬆️</button>
-        <input type="file" id="inp_importar_dom" accept="application/json,.json" style="display:none;"/>
-        <button id="btn_eliminar_dom" class="btn" title="Eliminar macro">🗑️</button>
+      <div id="pop_exp_resumen" style="font-size:12px;color:var(--text-muted);">
+        Abrí una ficha en Simulador-Office para activar el contexto.
       </div>
     </div>
 
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <h3 style="margin:0;">🧩 Constructor / Editor de Pasos</h3>
-        <button id="btn_cancelar_edicion" class="btn" style="display:none;padding:2px 6px;font-size:0.68rem;">✕ Nueva</button>
+      <div class="card-header" style="margin-bottom:6px;">
+        <h2 class="card-title">⚡ Accesos Directos</h2>
       </div>
-      <div id="builder_edit_badge" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:4px 7px;font-size:0.7rem;font-weight:700;margin-bottom:6px;"></div>
-      <select id="sel_builder_tipo" style="margin-bottom:5px;font-size:0.72rem;">
-        <option value="abrir_split">🪟 Abrir página en Pestaña Dividida (Split View)</option>
-        <option value="abrir_url">🌐 Abrir URL en pestaña</option>
-        <option value="input">⌨️ Completar campo (selector + texto o {DNI}/{NOMBRE}/{CBU})</option>
-        <option value="click">🖱️ Clic en elemento (selector CSS)</option>
-        <option value="extraer_valor">🎯 Extraer valor de texto (selector + nombre campo)</option>
-        <option value="extraer_tabla">📊 Extraer tabla completa (selector + nombre campo)</option>
-        <option value="enviar_a_ammer">📤 Enviar datos extraídos a AMMER</option>
-        <option value="seleccionar_todo">🔲 Seleccionar todo (Ctrl+A)</option>
-        <option value="copiar">📋 Copiar texto / selección</option>
-        <option value="cortar">✂️ Cortar texto / selección</option>
-        <option value="pegar">📥 Pegar contenido en campo</option>
-        <option value="tecla_enter">⏎ Presionar Enter</option>
-        <option value="esperar">⏱️ Esperar (ms)</option>
-      </select>
-      <input type="text" id="inp_builder_selector" placeholder="Selector CSS (ej: #dni, input[name='cbu'])" style="width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.72rem;margin-bottom:4px;"/>
-      <input type="text" id="inp_builder_valor" placeholder="Valor / URL / ms (variables: {DNI} {CUIL} {NOMBRE} {CBU} {MONTO})" style="width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.72rem;margin-bottom:5px;"/>
-      <div style="display:flex;gap:5px;margin-bottom:5px;">
-        <button id="btn_builder_add" class="btn btn-pri" style="flex:1;">➕ Agregar paso</button>
-        <button id="btn_builder_clear" class="btn" title="Vaciar lista de pasos">🧹 Limpiar</button>
+      <div class="split-grid" style="margin-bottom:9px;">
+        <button id="btn_pop_renaper" type="button" class="split-card">
+          <span class="split-card-ico" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><circle cx="8" cy="11" r="2"/><path d="M5.5 16c.5-1.5 1.8-2.2 2.5-2.2s2 .7 2.5 2.2"/><line x1="14" y1="10" x2="19" y2="10"/><line x1="14" y1="13.5" x2="18" y2="13.5"/></svg>
+          </span>
+          <span class="split-card-lbl">RENAPER</span>
+        </button>
+        <button id="btn_pop_datuar" type="button" class="split-card">
+          <span class="split-card-ico">🔍</span>
+          <span class="split-card-lbl">Datuar</span>
+        </button>
+        <button id="btn_pop_drive" type="button" class="split-card">
+          <span class="split-card-ico">📂</span>
+          <span class="split-card-lbl">Drive</span>
+        </button>
       </div>
-      <div id="builder_pasos_lista" style="max-height:135px;overflow-y:auto;font-size:0.7rem;color:#334155;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;padding:4px 6px;margin-bottom:6px;">Sin pasos agregados aún.</div>
-      <button id="btn_builder_guardar" class="btn btn-green" style="width:100%;">💾 Guardar Macro Construida (Online + Local)</button>
+      <input id="inp_pop_pdf" type="file" accept="application/pdf,.pdf" style="display:none;" />
+      <button id="btn_enviar_pdf_drive" type="button" class="btn btn-soft-primary btn-sm btn-block">
+        📄 Subir PDF Externo → Legajo Drive
+      </button>
     </div>
+  </main>
 
-    <div class="card">
-      <h3>2. 🤖 Microsoft Power Automate Desktop</h3>
-      <button id="btn_power_automate" class="btn btn-pri" style="width:100%;">📤 Exportar Trigger JSON (Power Automate)</button>
-    </div>
+  <div id="sp_toast" class="sp-toast" role="status" aria-live="polite"></div>
 
-    <div class="card">
-      <h3>3. ⌨️ AutoHotkey (.ahk)</h3>
-      <button id="btn_ahk" class="btn" style="width:100%;border-color:#0f2744;color:#0f2744;">⬇️ Descargar Script .ahk con datos</button>
-    </div>
-
-    <div class="card">
-      <h3>4. 📄 Captura PDF Externa → Legajo Drive</h3>
-      <input type="text" id="inp_pdf_ext_tipo" value="COMPROBANTE EXTERNO" placeholder="Tipo documental (ej: COMPROBANTE SIDECREER)" style="width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.72rem;margin-bottom:5px;"/>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button id="btn_enviar_pdf_drive" class="btn btn-pri" style="flex:1;">📄 Normalizar PDF → Drive</button>
-        <button id="btn_abrir_mapeador" class="btn" title="Configurar Mapeador Bidireccional de Campos">🔄 Mapeos</button>
-      </div>
-      <input type="file" id="inp_pdf_ext_file" accept="application/pdf,.pdf" style="display:none;"/>
-    </div>
-
-    <div id="macro_status" style="font-size:0.74rem;color:#0369a1;font-weight:600;text-align:center;"></div>
-  </div>
-
-  <script src="fs_store.js"></script>
+  <script src="catalog.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

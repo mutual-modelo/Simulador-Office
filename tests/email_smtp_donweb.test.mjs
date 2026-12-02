@@ -14,7 +14,11 @@ test('index.html incluye proveedor único y por defecto SMTP DonWeb y canal comb
   assert.ok(!selBody.includes('value="auto"'), 'No debe ofrecer proveedor Automático');
   assert.ok(!selBody.includes('value="resend"'), 'No debe ofrecer proveedor Resend API');
   assert.ok(!selBody.includes('value="apps_script"'), 'No debe ofrecer proveedor Apps Script');
-  assert.ok(html.includes('value="wa_link_email_pin"'), 'Debe existir opción Link por WhatsApp + Token por Email');
+  assert.ok(html.includes('value="wa_link_email_pin"'), 'Debe existir opción Canal Hibrido (wa_link_email_pin)');
+  assert.ok(html.includes('Canal Presencial'), 'Debe mostrar etiqueta Canal Presencial');
+  assert.ok(html.includes('Canal Whatsapp'), 'Debe mostrar etiqueta Canal Whatsapp');
+  assert.ok(html.includes('Canal Email'), 'Debe mostrar etiqueta Canal Email');
+  assert.ok(html.includes('Canal Hibrido'), 'Debe mostrar etiqueta Canal Hibrido');
   assert.ok(html.includes('id="badgeEstadoEmailFirmas"'), 'Debe mostrar badge de estado del servidor de email');
   assert.ok(html.includes('id="btnProbarEmailSmtpFirma"'), 'Debe incluir botón de prueba SMTP para Admin');
 });

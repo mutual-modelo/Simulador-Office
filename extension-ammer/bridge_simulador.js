@@ -1,8 +1,9 @@
 (function () {
   'use strict';
 
-  const EXT_VERSION = '3.0.2';
+  const EXT_VERSION = '4.0.0';
   let authSyncTimer = null;
+  let lastSyncedTheme = '';
 
   function isExtContextValid() {
     try {
@@ -66,11 +67,25 @@
     } catch (_e) {}
   }
 
+  function sincronizarTemaExtension() {
+    if (!isExtContextValid()) return;
+    try {
+      const attrTheme = document.documentElement && document.documentElement.getAttribute('data-theme');
+      const lsTheme = localStorage.getItem('ammer_paper_theme');
+      const mode = (attrTheme === 'dark' || lsTheme === 'dark') ? 'dark' : 'light';
+      if (mode !== lastSyncedTheme) {
+        lastSyncedTheme = mode;
+        sendRuntimeMessageSafe({ accion: 'SYNC_THEME', theme: mode });
+      }
+    } catch (_e) {}
+  }
+
   function sincronizarAuthExtension() {
     if (!isExtContextValid()) {
       limpiarContextoInvalidado();
       return;
     }
+    sincronizarTemaExtension();
     try {
       const tok = sessionStorage.getItem('ammer_session_token') || localStorage.getItem('ammer_session_token') || localStorage.getItem('AMMER_SESSION_TOKEN') || '';
       const rawSess = sessionStorage.getItem('session') || localStorage.getItem('session') || '{}';
@@ -93,6 +108,9 @@
   marcarDisponible();
   sincronizarAuthExtension();
   authSyncTimer = setInterval(sincronizarAuthExtension, 8000);
+  window.addEventListener('storage', (ev) => {
+    if (ev && ev.key === 'ammer_paper_theme') sincronizarTemaExtension();
+  });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       marcarDisponible();

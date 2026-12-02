@@ -1,5 +1,52 @@
 importScripts("fs_store.js");
 
+function configurarSidePanelAmmer() {
+  try {
+    if (chrome.sidePanel && typeof chrome.sidePanel.setPanelBehavior === "function") {
+      chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+    }
+  } catch (_e) {}
+}
+
+configurarSidePanelAmmer();
+if (chrome.runtime && chrome.runtime.onInstalled) {
+  chrome.runtime.onInstalled.addListener(() => {
+    configurarSidePanelAmmer();
+  });
+}
+if (chrome.runtime && chrome.runtime.onStartup) {
+  chrome.runtime.onStartup.addListener(() => {
+    configurarSidePanelAmmer();
+  });
+}
+
+if (chrome.commands && chrome.commands.onCommand) {
+  chrome.commands.onCommand.addListener((command) => {
+    if (command === "open_split_view") {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const curTab = tabs && tabs[0];
+        if (!curTab || !curTab.id) return;
+        const url = "https://tramites.renaper.gob.ar/mi_ejemplar/";
+        chrome.tabs.create({ url, splitWithTabId: curTab.id, index: (curTab.index || 0) + 1, active: true })
+          .catch(() => chrome.tabs.create({ url, index: (curTab.index || 0) + 1, active: true }).catch(() => {}));
+      });
+    } else if (command === "run_suggested_macro") {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const curTab = tabs && tabs[0];
+        const url = String((curTab && curTab.url) || "").toLowerCase();
+        if (!curTab || !curTab.id) return;
+        chrome.storage.local.get({ ammerMacrosDom: [] }, (st) => {
+          const list = Array.isArray(st.ammerMacrosDom) ? st.ammerMacrosDom : [];
+          const match = list.find((m) => m && m.sitio && url.includes(String(m.sitio).toLowerCase()));
+          if (match && match.id) {
+            ejecutarMacroEnPestana(curTab, match, () => {});
+          }
+        });
+      });
+    }
+  });
+}
+
 const DEFAULT_EXT_CONFIG = {
   docs: {
     recibo: true,
@@ -324,6 +371,17 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     }, () => sendResponse({ ok: true }));
     return true;
   }
+  if (request.accion === "SYNC_THEME") {
+    const mode = request.theme === "dark" ? "dark" : "light";
+    chrome.storage.local.set({ ammerTheme: mode }, () => sendResponse({ ok: true, theme: mode }));
+    return true;
+  }
+  if (request.accion === "OBTENER_THEME") {
+    chrome.storage.local.get({ ammerTheme: "light" }, (res) => {
+      sendResponse({ ok: true, theme: res.ammerTheme === "dark" ? "dark" : "light" });
+    });
+    return true;
+  }
   if (request.accion === "OBTENER_MACROS_DOM") {
     chrome.storage.local.get({ ammerMacrosDom: [], ammerAuthContext: null }, async (res) => {
       let locales = Array.isArray(res.ammerMacrosDom) ? res.ammerMacrosDom : [];
@@ -451,79 +509,162 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
       if (!tabId) return sendResponse({ ok: false, error: "No hay pestaña activa." });
       const iniciar = request.accion === "INICIAR_GRABACION_DOM";
       chrome.storage.local.set({ ammerGrabandoMacro: iniciar });
-      chrome.scripting.executeScript(
-        {
-          target: { tabId },
-          func: (start) => {
-            function selectorParaEl(el) {
-              if (!el || el.nodeType !== 1) return "";
-              if (el.id) return "#" + CSS.escape(el.id);
-              const name = el.getAttribute("name");
-              if (name) return `${el.tagName.toLowerCase()}[name="${name.replace(/"/g, '\\"')}"]`;
-              const tid = el.getAttribute("data-testid");
-              if (tid) return `[data-testid="${tid.replace(/"/g, '\\"')}"]`;
-              return el.tagName.toLowerCase() + (el.className && typeof el.className === "string"
-                ? "." + el.className.trim().split(/\s+/).slice(0, 2).map((c) => CSS.escape(c)).join(".")
-                : "");
-            }
-            function metaParaEl(el) {
-              if (!el || el.nodeType !== 1) return null;
-              return {
-                tag: String(el.tagName || "").toLowerCase(),
-                id: el.id || "",
-                name: el.getAttribute("name") || "",
-                type: el.getAttribute("type") || "",
-                ariaLabel: el.getAttribute("aria-label") || "",
-                placeholder: el.getAttribute("placeholder") || "",
-                texto: String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().slice(0, 60),
-              };
-            }
-            const oldBanner = document.getElementById("ammerMacroRecBanner");
-            if (oldBanner) oldBanner.remove();
-            if (start) {
-              window.__ammerMacroPasos = [];
+      chrome.storage.local.get({ ammerExpedienteActivo: {} }, (stExp) => {
+        const expActivo = stExp.ammerExpedienteActivo || {};
+        chrome.scripting.executeScript(
+          {
+            target: { tabId },
+            func: (start, ctxExp) => {
+              function selectorParaEl(el) {
+                if (!el || el.nodeType !== 1) return "";
+                if (el.id) return "#" + CSS.escape(el.id);
+                const name = el.getAttribute("name");
+                if (name) return `${el.tagName.toLowerCase()}[name="${name.replace(/"/g, '\\"')}"]`;
+                const tid = el.getAttribute("data-testid");
+                if (tid) return `[data-testid="${tid.replace(/"/g, '\\"')}"]`;
+                const aria = el.getAttribute("aria-label");
+                if (aria) return `${el.tagName.toLowerCase()}[aria-label="${aria.replace(/"/g, '\\"')}"]`;
+                return el.tagName.toLowerCase() + (el.className && typeof el.className === "string"
+                  ? "." + el.className.trim().split(/\s+/).slice(0, 2).map((c) => CSS.escape(c)).join(".")
+                  : "");
+              }
+              function etiquetaHumanaEl(el) {
+                if (!el || el.nodeType !== 1) return "";
+                const aria = (el.getAttribute("aria-label") || "").trim();
+                const ph = (el.getAttribute("placeholder") || "").trim();
+                const lbl = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
+                const lblTxt = lbl ? String(lbl.innerText || "").replace(/\s+/g, " ").trim() : "";
+                const txt = String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().slice(0, 42);
+                return lblTxt || aria || ph || txt || el.getAttribute("name") || el.tagName.toLowerCase();
+              }
+              function metaParaEl(el) {
+                if (!el || el.nodeType !== 1) return null;
+                return {
+                  tag: String(el.tagName || "").toLowerCase(),
+                  id: el.id || "",
+                  name: el.getAttribute("name") || "",
+                  type: el.getAttribute("type") || "",
+                  ariaLabel: el.getAttribute("aria-label") || "",
+                  placeholder: el.getAttribute("placeholder") || "",
+                  texto: String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().slice(0, 60),
+                };
+              }
+              function autoparametrizarValor(rawVal) {
+                const v = String(rawVal || "").trim();
+                if (!v || !ctxExp) return v;
+                const digV = v.replace(/\D/g, "");
+                const candidatos = [
+                  { raw: ctxExp.dni, token: "{DNI}", digits: true, min: 6 },
+                  { raw: ctxExp.cuil, token: "{CUIL}", digits: true, min: 10 },
+                  { raw: ctxExp.cbu, token: "{CBU}", digits: true, min: 18 },
+                  { raw: ctxExp.tarjetaSidecreerNumero || ctxExp.tarjetaSidecreer, token: "{TARJETA_SIDECREER}", digits: true, min: 12 },
+                  { raw: ctxExp.nombre, token: "{NOMBRE}", digits: false, min: 4 },
+                  { raw: ctxExp.idExpediente, token: "{ID_EXPEDIENTE}", digits: false, min: 4 },
+                ];
+                for (const c of candidatos) {
+                  const base = String(c.raw || "").trim();
+                  if (!base) continue;
+                  if (c.digits) {
+                    const dBase = base.replace(/\D/g, "");
+                    if (dBase.length >= c.min && digV === dBase) return c.token;
+                  } else if (base.length >= c.min && v.toLowerCase() === base.toLowerCase()) {
+                    return c.token;
+                  }
+                }
+                return v;
+              }
+              const oldBanner = document.getElementById("ammerMacroRecBanner");
+              if (oldBanner) oldBanner.remove();
+              if (start) {
+                window.__ammerMacroPasos = [];
+                if (window.__ammerMacroCleanup) window.__ammerMacroCleanup();
+                const banner = document.createElement("div");
+                banner.id = "ammerMacroRecBanner";
+                banner.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:2147483647;background:#1F2937;color:#F9FAFB;padding:8px 14px;border-radius:999px;font:700 12px/1.25 system-ui,sans-serif;border:1.5px solid #DC2626;box-shadow:0 8px 24px rgba(0,0,0,0.34);pointer-events:none;display:flex;align-items:center;gap:8px;";
+                const updateBanner = () => {
+                  const n = Array.isArray(window.__ammerMacroPasos) ? window.__ammerMacroPasos.length : 0;
+                  banner.textContent = `🔴 Grabando flujo AMMER · ${n} ${n === 1 ? "paso" : "pasos"}`;
+                  try {
+                    chrome.runtime.sendMessage({ accion: "GRABACION_PASO_NUEVO", totalPasos: n });
+                  } catch (_e) {}
+                };
+                updateBanner();
+                document.body.appendChild(banner);
+                const onClick = (ev) => {
+                  if (ev.target && (ev.target.id === "ammerMacroRecBanner" || ev.target.closest?.("#ammerMacroRecBanner"))) return;
+                  if (window.__ammerPickerActivo) return;
+                  const tag = String(ev.target?.tagName || "").toLowerCase();
+                  if (tag === "input" || tag === "textarea" || tag === "select") return;
+                  const sel = selectorParaEl(ev.target);
+                  if (sel) {
+                    window.__ammerMacroPasos.push({
+                      tipo: "click",
+                      selector: sel,
+                      label: etiquetaHumanaEl(ev.target),
+                      metaSelector: metaParaEl(ev.target),
+                    });
+                    updateBanner();
+                  }
+                };
+                const onChange = (ev) => {
+                  const el = ev.target;
+                  if (!el || !("value" in el)) return;
+                  const sel = selectorParaEl(el);
+                  if (!sel) return;
+                  const valParam = autoparametrizarValor(el.value);
+                  const prev = window.__ammerMacroPasos[window.__ammerMacroPasos.length - 1];
+                  if (prev && prev.tipo === "input" && prev.selector === sel) {
+                    prev.valor = valParam;
+                  } else {
+                    window.__ammerMacroPasos.push({
+                      tipo: "input",
+                      selector: sel,
+                      label: etiquetaHumanaEl(el),
+                      metaSelector: metaParaEl(el),
+                      valor: valParam,
+                    });
+                  }
+                  updateBanner();
+                };
+                const onKeyDown = (ev) => {
+                  if (ev.key === "Enter" && ev.target && !window.__ammerPickerActivo) {
+                    const sel = selectorParaEl(ev.target);
+                    window.__ammerMacroPasos.push({
+                      tipo: "tecla_enter",
+                      selector: sel,
+                      label: etiquetaHumanaEl(ev.target),
+                      metaSelector: metaParaEl(ev.target),
+                    });
+                    updateBanner();
+                  }
+                };
+                document.addEventListener("click", onClick, true);
+                document.addEventListener("change", onChange, true);
+                document.addEventListener("keydown", onKeyDown, true);
+                window.__ammerMacroCleanup = () => {
+                  document.removeEventListener("click", onClick, true);
+                  document.removeEventListener("change", onChange, true);
+                  document.removeEventListener("keydown", onKeyDown, true);
+                };
+                return { grabando: true, pasos: [] };
+              }
               if (window.__ammerMacroCleanup) window.__ammerMacroCleanup();
-              const banner = document.createElement("div");
-              banner.id = "ammerMacroRecBanner";
-              banner.textContent = "🔴 Grabando Macro AMMER… (hacé tus clics/inputs y luego abrí la extensión para Detener)";
-              banner.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:2147483647;background:#dc2626;color:#fff;padding:8px 14px;border-radius:999px;font:700 12px/1.2 sans-serif;box-shadow:0 6px 20px rgba(0,0,0,0.28);pointer-events:none;";
-              document.body.appendChild(banner);
-              const onClick = (ev) => {
-                if (ev.target && ev.target.id === "ammerMacroRecBanner") return;
-                if (window.__ammerPickerActivo) return;
-                const sel = selectorParaEl(ev.target);
-                if (sel) window.__ammerMacroPasos.push({ tipo: "click", selector: sel, metaSelector: metaParaEl(ev.target) });
-              };
-              const onChange = (ev) => {
-                const el = ev.target;
-                if (!el || !("value" in el)) return;
-                const sel = selectorParaEl(el);
-                if (sel) window.__ammerMacroPasos.push({ tipo: "input", selector: sel, metaSelector: metaParaEl(el), valor: String(el.value || "") });
-              };
-              document.addEventListener("click", onClick, true);
-              document.addEventListener("change", onChange, true);
-              window.__ammerMacroCleanup = () => {
-                document.removeEventListener("click", onClick, true);
-                document.removeEventListener("change", onChange, true);
-              };
-              return { grabando: true, pasos: [] };
-            }
-            if (window.__ammerMacroCleanup) window.__ammerMacroCleanup();
-            const pasos = Array.isArray(window.__ammerMacroPasos) ? window.__ammerMacroPasos : [];
-            return { grabando: false, pasos };
+              const pasos = Array.isArray(window.__ammerMacroPasos) ? window.__ammerMacroPasos : [];
+              return { grabando: false, pasos };
+            },
+            args: [iniciar, expActivo],
           },
-          args: [iniciar],
-        },
-        (results) => {
-          if (chrome.runtime.lastError) {
-            chrome.storage.local.set({ ammerGrabandoMacro: false });
-            return sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+          (results) => {
+            if (chrome.runtime.lastError) {
+              chrome.storage.local.set({ ammerGrabandoMacro: false });
+              return sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+            }
+            const res = results && results[0] && results[0].result;
+            const tabUrl = (tabs && tabs[0] && tabs[0].url) || "";
+            sendResponse({ ok: true, urlInicial: tabUrl, ...(res || {}) });
           }
-          const res = results && results[0] && results[0].result;
-          const tabUrl = (tabs && tabs[0] && tabs[0].url) || "";
-          sendResponse({ ok: true, urlInicial: tabUrl, ...(res || {}) });
-        }
-      );
+        );
+      });
     });
     return true;
   }
@@ -604,6 +745,136 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             document.addEventListener("keydown", onKey, true);
             return { ok: true };
           },
+        },
+        (results) => {
+          if (chrome.runtime.lastError) return sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+          sendResponse({ ok: true, ...(results && results[0] && results[0].result) });
+        }
+      );
+    });
+    return true;
+  }
+  if (request.accion === "PICK_ELEMENT_FOR_BUILDER") {
+    const targetStepIndex = Number.isInteger(request.targetStepIndex) ? request.targetStepIndex : null;
+    const preferTable = Boolean(request.preferTable);
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tabId = tabs && tabs[0] && tabs[0].id;
+      if (!tabId) return sendResponse({ ok: false, error: "No hay pestaña activa para elegir elemento." });
+      chrome.scripting.executeScript(
+        {
+          target: { tabId },
+          func: (stepIdx, wantTable) => {
+            if (window.__ammerBuilderPickerCleanup) window.__ammerBuilderPickerCleanup();
+            window.__ammerPickerActivo = true;
+            let lastEl = null;
+            let prevOutline = "";
+            let prevOutlineOffset = "";
+            const banner = document.createElement("div");
+            banner.id = "ammerBuilderPickerBanner";
+            banner.textContent = wantTable
+              ? "🎯 Elegí una tabla en pantalla (ESC para cancelar)"
+              : "🎯 Hacé clic sobre el campo, botón o texto en pantalla (ESC para cancelar)";
+            banner.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#135596;color:#FFFFFF;padding:9px 16px;border-radius:999px;font:700 12px/1.25 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.34);pointer-events:none;border:2px solid #93C5FD;";
+            document.body.appendChild(banner);
+
+            const selectorParaEl = (el) => {
+              if (!el || el.nodeType !== 1) return "";
+              if (el.id) return "#" + CSS.escape(el.id);
+              const name = el.getAttribute("name");
+              if (name) return `${el.tagName.toLowerCase()}[name="${name.replace(/"/g, '\\"')}"]`;
+              const tid = el.getAttribute("data-testid");
+              if (tid) return `[data-testid="${tid.replace(/"/g, '\\"')}"]`;
+              const aria = el.getAttribute("aria-label");
+              if (aria) return `${el.tagName.toLowerCase()}[aria-label="${aria.replace(/"/g, '\\"')}"]`;
+              const cls = el.className && typeof el.className === "string"
+                ? el.className.trim().split(/\s+/).filter((c) => c && !c.includes(":")).slice(0, 2).map((c) => CSS.escape(c)).join(".")
+                : "";
+              return el.tagName.toLowerCase() + (cls ? "." + cls : "");
+            };
+
+            const etiquetaEl = (el) => {
+              if (!el || el.nodeType !== 1) return "";
+              const lbl = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
+              const lblTxt = lbl ? String(lbl.innerText || "").replace(/\s+/g, " ").trim() : "";
+              const aria = (el.getAttribute("aria-label") || "").trim();
+              const ph = (el.getAttribute("placeholder") || "").trim();
+              const txt = String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().slice(0, 42);
+              return lblTxt || aria || ph || txt || el.getAttribute("name") || el.tagName.toLowerCase();
+            };
+
+            const limpiar = () => {
+              window.__ammerPickerActivo = false;
+              if (lastEl && lastEl.style) {
+                lastEl.style.outline = prevOutline;
+                lastEl.style.outlineOffset = prevOutlineOffset;
+              }
+              const b = document.getElementById("ammerBuilderPickerBanner");
+              if (b) b.remove();
+              document.removeEventListener("mouseover", onOver, true);
+              document.removeEventListener("click", onPick, true);
+              document.removeEventListener("keydown", onKey, true);
+              window.__ammerBuilderPickerCleanup = null;
+            };
+            window.__ammerBuilderPickerCleanup = limpiar;
+
+            const onOver = (ev) => {
+              if (lastEl && lastEl.style) {
+                lastEl.style.outline = prevOutline;
+                lastEl.style.outlineOffset = prevOutlineOffset;
+              }
+              let cand = ev.target;
+              if (wantTable && cand && cand.closest && cand.closest("table")) {
+                cand = cand.closest("table");
+              }
+              lastEl = cand;
+              if (lastEl && lastEl.style) {
+                prevOutline = lastEl.style.outline || "";
+                prevOutlineOffset = lastEl.style.outlineOffset || "";
+                lastEl.style.outline = "2.5px solid #135596";
+                lastEl.style.outlineOffset = "2px";
+              }
+            };
+            const onKey = (ev) => {
+              if (ev.key === "Escape") {
+                limpiar();
+                try { chrome.runtime.sendMessage({ accion: "ELEMENTO_CAPTURADO_BUILDER", cancelado: true }); } catch (_e) {}
+              }
+            };
+            const onPick = (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              let elFinal = ev.target;
+              const tbl = elFinal && elFinal.closest ? elFinal.closest("table") : null;
+              if (wantTable && tbl) elFinal = tbl;
+              limpiar();
+              const payload = {
+                targetStepIndex: stepIdx,
+                selector: selectorParaEl(elFinal),
+                label: etiquetaEl(elFinal),
+                isTable: Boolean(elFinal && elFinal.tagName === "TABLE"),
+                sampleText: String(elFinal.value || elFinal.innerText || "").replace(/\s+/g, " ").trim().slice(0, 80),
+                url: window.location.href,
+                metaSelector: {
+                  tag: String(elFinal.tagName || "").toLowerCase(),
+                  id: elFinal.id || "",
+                  name: elFinal.getAttribute("name") || "",
+                  type: elFinal.getAttribute("type") || "",
+                  dataTestId: elFinal.getAttribute("data-testid") || "",
+                  ariaLabel: elFinal.getAttribute("aria-label") || "",
+                  placeholder: elFinal.getAttribute("placeholder") || "",
+                  texto: String(elFinal.innerText || elFinal.value || "").replace(/\s+/g, " ").trim().slice(0, 60),
+                },
+              };
+              try {
+                chrome.runtime.sendMessage({ accion: "ELEMENTO_CAPTURADO_BUILDER", payload });
+              } catch (_e) {}
+            };
+            document.addEventListener("mouseover", onOver, true);
+            document.addEventListener("click", onPick, true);
+            document.addEventListener("keydown", onKey, true);
+            return { ok: true };
+          },
+          args: [targetStepIndex, preferTable],
         },
         (results) => {
           if (chrome.runtime.lastError) return sendResponse({ ok: false, error: chrome.runtime.lastError.message });
@@ -739,201 +1010,26 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     sendResponse({ ok: true });
     return;
   }
-  if (request.accion === "EJECUTAR_MACRO_DOM") {
+  if (request.accion === "EJECUTAR_MACRO_DOM" || request.accion === "EJECUTAR_PASO_INDIVIDUAL") {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const tabId = tabs && tabs[0] && tabs[0].id;
-      const tabIdx = tabs && tabs[0] ? (tabs[0].index || 0) : 0;
-      if (!tabId) return sendResponse({ ok: false, error: "No hay pestaña activa." });
-      chrome.storage.local.get({ ammerExpedienteActivo: {}, ammerMacrosDom: [] }, async (st) => {
-        const macro = (st.ammerMacrosDom || []).find((m) => m.id === request.id) || request.macro;
-        if (!macro || !Array.isArray(macro.pasos) || !macro.pasos.length) {
-          return sendResponse({ ok: false, error: "La macro no tiene pasos." });
-        }
-        const exp = st.ammerExpedienteActivo || {};
-        const resolverUrlTokens = (raw) => {
-          const mapa = {
-            "{DNI}": encodeURIComponent(String(exp.dni || "")),
-            "{CUIL}": encodeURIComponent(String(exp.cuil || "")),
-            "{NOMBRE}": encodeURIComponent(String(exp.nombre || "")),
-            "{CBU}": encodeURIComponent(String(exp.cbu || "")),
-            "{MONTO}": encodeURIComponent(String(exp.monto || "")),
-            "{ID_EXPEDIENTE}": encodeURIComponent(String(exp.idExpediente || "")),
-            "{FECHA_NAC}": encodeURIComponent(String(exp.fechaNacimiento || "")),
-            "{SEXO}": encodeURIComponent(String(exp.sexo || "")),
+      const curTab = tabs && tabs[0];
+      if (!curTab || !curTab.id) return sendResponse({ ok: false, error: "No hay pestaña activa." });
+      chrome.storage.local.get({ ammerExpedienteActivo: {}, ammerMacrosDom: [] }, (st) => {
+        let macro = (st.ammerMacrosDom || []).find((m) => m.id === request.id) || request.macro;
+        if (request.accion === "EJECUTAR_PASO_INDIVIDUAL" && request.paso) {
+          macro = {
+            id: (macro && macro.id) || "debug_step",
+            nombre: (macro && macro.nombre) || "Paso individual",
+            pasos: [{ ...request.paso, _origIdx: Number.isInteger(request.stepIndex) ? request.stepIndex : 0 }],
           };
-          let out = String(raw || "");
-          for (const [k, v] of Object.entries(mapa)) out = out.replaceAll(k, v);
-          return out;
-        };
-        const domPasos = [];
-        for (const p of macro.pasos) {
-          if (p.tipo === "abrir_split" && p.valor) {
-            const urlResuelta = resolverUrlTokens(p.valor);
-            try {
-              await chrome.tabs.create({ url: urlResuelta, splitWithTabId: tabId, index: tabIdx + 1, active: false });
-            } catch (_e) {
-              await chrome.tabs.create({ url: urlResuelta, index: tabIdx + 1, active: false }).catch(() => {});
-            }
-            domPasos.push({ tipo: "esperar", valor: 600 });
-          } else if (p.tipo === "abrir_url" && p.valor) {
-            await chrome.tabs.update(tabId, { url: resolverUrlTokens(p.valor) }).catch(() => {});
-            domPasos.push({ tipo: "esperar", valor: 1500 });
-          } else {
-            domPasos.push(p);
-          }
         }
-        chrome.scripting.executeScript(
-          {
-            target: { tabId },
-            func: async (pasos, ctxExp) => {
-              const tokens = {
-                "{DNI}": String(ctxExp.dni || ""),
-                "{CUIL}": String(ctxExp.cuil || ""),
-                "{NOMBRE}": String(ctxExp.nombre || ""),
-                "{CBU}": String(ctxExp.cbu || ""),
-                "{MONTO}": String(ctxExp.monto || ""),
-                "{ID_EXPEDIENTE}": String(ctxExp.idExpediente || ""),
-                "{FECHA_NAC}": String(ctxExp.fechaNacimiento || ""),
-                "{SEXO}": String(ctxExp.sexo || ""),
-              };
-              const resolverTokens = (txt) => {
-                let out = String(txt || "");
-                for (const [k, v] of Object.entries(tokens)) out = out.replaceAll(k, v);
-                return out;
-              };
-              const buscarPorMeta = (meta) => {
-                if (!meta || typeof meta !== "object") return null;
-                const tagSel = meta.tag || "*";
-                const cands = Array.from(document.querySelectorAll(tagSel));
-                if (meta.id) {
-                  const byId = document.getElementById(meta.id);
-                  if (byId) return byId;
-                }
-                if (meta.ariaLabel) {
-                  const f = cands.find((el) => (el.getAttribute("aria-label") || "").trim() === meta.ariaLabel);
-                  if (f) return f;
-                }
-                if (meta.placeholder) {
-                  const f = cands.find((el) => (el.getAttribute("placeholder") || "").trim() === meta.placeholder);
-                  if (f) return f;
-                }
-                if (meta.name) {
-                  const f = cands.find((el) => (el.getAttribute("name") || "").trim() === meta.name);
-                  if (f) return f;
-                }
-                if (meta.texto) {
-                  const tLow = String(meta.texto).toLowerCase();
-                  const f = cands.find((el) => String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().toLowerCase().includes(tLow));
-                  if (f) return f;
-                }
-                return null;
-              };
-              const esperarSelector = (sel, meta, ms = 4000) => {
-                if (!sel && !meta) return Promise.resolve(document.activeElement || document.body);
-                return new Promise((res) => {
-                  const intentar = () => (sel ? document.querySelector(sel) : null) || buscarPorMeta(meta);
-                  const found = intentar();
-                  if (found) return res(found);
-                  const obs = new MutationObserver(() => {
-                    const f = intentar();
-                    if (f) { obs.disconnect(); res(f); }
-                  });
-                  obs.observe(document.body, { childList: true, subtree: true });
-                  setTimeout(() => { obs.disconnect(); res(intentar()); }, ms);
-                });
-              };
-              let ejecutados = 0;
-              let clipMem = "";
-              const datosExtraidos = {};
-              for (const p of pasos) {
-                if (p.tipo === "esperar") {
-                  await new Promise((r) => setTimeout(r, Math.max(100, Number(p.valor || 500))));
-                  ejecutados += 1;
-                  continue;
-                }
-                if (p.tipo === "enviar_a_ammer") {
-                  try {
-                    chrome.runtime.sendMessage({
-                      action: "AMMER_CAPTURA_EXTERNA",
-                      payload: {
-                        macro_id: macroMeta.id || null,
-                        macro_nombre: macroMeta.nombre || "Macro AMMER",
-                        url: window.location.href,
-                        dni: tokens["{DNI}"] || null,
-                        id_expediente: tokens["{ID_EXPEDIENTE}"] || null,
-                        datos: datosExtraidos,
-                        capturado_en: new Date().toISOString(),
-                      },
-                    });
-                  } catch (_e) {}
-                  ejecutados += 1;
-                  continue;
-                }
-                const el = await esperarSelector(p.selector, p.metaSelector);
-                if (!el) continue;
-                if (p.tipo === "extraer_valor") {
-                  const key = String(p.valor || "dato_extraido").trim();
-                  const valExt = el.value !== undefined && el.tagName !== "LI" ? String(el.value || "").trim() : String(el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
-                  datosExtraidos[key] = valExt;
-                  clipMem = valExt;
-                } else if (p.tipo === "extraer_tabla") {
-                  const key = String(p.valor || "tabla_datos").trim();
-                  const rows = Array.from(el.querySelectorAll("tr")).map((tr) =>
-                    Array.from(tr.querySelectorAll("th,td")).map((c) => String(c.innerText || "").replace(/\s+/g, " ").trim())
-                  ).filter((r) => r.length > 0);
-                  datosExtraidos[key] = rows;
-                } else if (p.tipo === "input") {
-                  el.focus();
-                  el.value = resolverTokens(p.valor);
-                  el.dispatchEvent(new Event("input", { bubbles: true }));
-                  el.dispatchEvent(new Event("change", { bubbles: true }));
-                } else if (p.tipo === "seleccionar_todo") {
-                  el.focus();
-                  if (typeof el.select === "function") el.select();
-                  else document.execCommand("selectAll");
-                } else if (p.tipo === "copiar") {
-                  el.focus();
-                  clipMem = el.value !== undefined ? String(el.value) : (window.getSelection ? String(window.getSelection()) : "");
-                  try { document.execCommand("copy"); } catch (_e) {}
-                } else if (p.tipo === "cortar") {
-                  el.focus();
-                  clipMem = el.value !== undefined ? String(el.value) : "";
-                  if (el.value !== undefined) {
-                    el.value = "";
-                    el.dispatchEvent(new Event("input", { bubbles: true }));
-                  }
-                  try { document.execCommand("cut"); } catch (_e) {}
-                } else if (p.tipo === "pegar") {
-                  el.focus();
-                  const valP = p.valor ? resolverTokens(p.valor) : clipMem;
-                  if (el.value !== undefined && valP) {
-                    el.value = valP;
-                    el.dispatchEvent(new Event("input", { bubbles: true }));
-                    el.dispatchEvent(new Event("change", { bubbles: true }));
-                  } else {
-                    try { document.execCommand("paste"); } catch (_e) {}
-                  }
-                } else if (p.tipo === "tecla_enter") {
-                  el.focus();
-                  el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
-                  el.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
-                } else {
-                  el.click();
-                }
-                ejecutados += 1;
-              }
-              return { ejecutados, total: pasos.length, datosExtraidos };
-            },
-            args: [domPasos, exp, { id: macro.id || null, nombre: macro.nombre || "" }],
-          },
-          (results) => {
-            if (chrome.runtime.lastError) {
-              return sendResponse({ ok: false, error: chrome.runtime.lastError.message });
-            }
-            const r = results && results[0] && results[0].result;
-            sendResponse({ ok: true, ...(r || {}) });
-          }
-        );
+        if (!macro || !Array.isArray(macro.pasos) || !macro.pasos.length) {
+          return sendResponse({ ok: false, error: "El flujo no tiene pasos configurados." });
+        }
+        ejecutarMacroEnPestana(curTab, macro, sendResponse, {
+          exp: st.ammerExpedienteActivo || {},
+          datosIniciales: request.datosIniciales || {},
+        });
       });
     });
     return true;
@@ -1035,3 +1131,409 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
 });
+
+function esperarCargaPestana(tabId, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { chrome.tabs.onUpdated.removeListener(onUpd); } catch (_e) {}
+      resolve();
+    };
+    const onUpd = (id, info) => {
+      if (id === tabId && info.status === "complete") finish();
+    };
+    try { chrome.tabs.onUpdated.addListener(onUpd); } catch (_e) { return resolve(); }
+    setTimeout(finish, timeoutMs);
+  });
+}
+
+async function ejecutarMacroEnPestana(curTab, macro, sendResponse, opts = {}) {
+  try {
+    let targetTabId = curTab.id;
+    const tabIdx = curTab.index || 0;
+    const exp = opts.exp || {};
+    const datosIniciales = opts.datosIniciales || {};
+
+    const resolverUrlTokens = (raw) => {
+      const mapa = {
+        "{DNI}": encodeURIComponent(String(exp.dni || "")),
+        "{CUIL}": encodeURIComponent(String(exp.cuil || "")),
+        "{NOMBRE}": encodeURIComponent(String(exp.nombre || "")),
+        "{CBU}": encodeURIComponent(String(exp.cbu || "")),
+        "{MONTO}": encodeURIComponent(String(exp.monto || "")),
+        "{CUOTA}": encodeURIComponent(String(exp.cuota || "")),
+        "{ID_EXPEDIENTE}": encodeURIComponent(String(exp.idExpediente || "")),
+        "{FECHA_NAC}": encodeURIComponent(String(exp.fechaNacimiento || "")),
+        "{SEXO}": encodeURIComponent(String(exp.sexo || "")),
+        "{TARJETA_SIDECREER}": encodeURIComponent(String(exp.tarjetaSidecreerNumero || exp.tarjetaSidecreer || "")),
+        "{TITULAR_SIDECREER}": encodeURIComponent(String(exp.tarjetaSidecreerTitular || "")),
+        "{LEGAJO}": encodeURIComponent(String(exp.legajo || "")),
+      };
+      let out = String(raw || "");
+      for (const [k, v] of Object.entries(mapa)) out = out.replaceAll(k, v);
+      return out;
+    };
+
+    const emitProgress = (stepIndex, estado, detalle = "", datosExtraidos = null) => {
+      try {
+        chrome.runtime.sendMessage({
+          accion: "MACRO_PROGRESO_PASO",
+          macroId: macro.id || null,
+          stepIndex,
+          estado,
+          detalle,
+          datosExtraidos,
+        });
+      } catch (_e) {}
+    };
+
+    const domPasos = [];
+    const navResultados = [];
+    for (let i = 0; i < macro.pasos.length; i++) {
+      const p = macro.pasos[i];
+      const origIdx = Number.isInteger(p._origIdx) ? p._origIdx : i;
+      if (p.tipo === "abrir_split" && p.valor) {
+        emitProgress(origIdx, "running", "Abriendo Vista Dividida...");
+        const urlResuelta = resolverUrlTokens(p.valor);
+        let newTab = null;
+        try {
+          newTab = await chrome.tabs.create({ url: urlResuelta, splitWithTabId: targetTabId, index: tabIdx + 1, active: true });
+        } catch (_e) {
+          newTab = await chrome.tabs.create({ url: urlResuelta, index: tabIdx + 1, active: true }).catch(() => null);
+        }
+        if (newTab && newTab.id) {
+          targetTabId = newTab.id;
+          await esperarCargaPestana(targetTabId, 7000);
+        }
+        emitProgress(origIdx, "ok", "Vista Dividida abierta");
+        navResultados.push({ stepIndex: origIdx, estado: "ok", detalle: "Vista Dividida abierta" });
+      } else if (p.tipo === "abrir_url" && p.valor) {
+        emitProgress(origIdx, "running", "Navegando a URL...");
+        await chrome.tabs.update(targetTabId, { url: resolverUrlTokens(p.valor) }).catch(() => {});
+        await esperarCargaPestana(targetTabId, 7000);
+        emitProgress(origIdx, "ok", "Página cargada");
+        navResultados.push({ stepIndex: origIdx, estado: "ok", detalle: "Página cargada" });
+      } else {
+        domPasos.push({ ...p, _origIdx: origIdx });
+      }
+    }
+
+    if (!domPasos.length) {
+      return sendResponse({
+        ok: true,
+        ejecutados: navResultados.length,
+        total: macro.pasos.length,
+        datosExtraidos: datosIniciales,
+        resultadosPasos: navResultados,
+      });
+    }
+
+    chrome.scripting.executeScript(
+      {
+        target: { tabId: targetTabId },
+        func: async (pasos, ctxExp, macroMeta, seedDatos) => {
+          const tokens = {
+            "{DNI}": String(ctxExp.dni || ""),
+            "{CUIL}": String(ctxExp.cuil || ""),
+            "{NOMBRE}": String(ctxExp.nombre || ""),
+            "{CBU}": String(ctxExp.cbu || ""),
+            "{MONTO}": String(ctxExp.monto || ""),
+            "{CUOTA}": String(ctxExp.cuota || ""),
+            "{ID_EXPEDIENTE}": String(ctxExp.idExpediente || ""),
+            "{FECHA_NAC}": String(ctxExp.fechaNacimiento || ""),
+            "{SEXO}": String(ctxExp.sexo || ""),
+            "{TARJETA_SIDECREER}": String(ctxExp.tarjetaSidecreerNumero || ctxExp.tarjetaSidecreer || ""),
+            "{TITULAR_SIDECREER}": String(ctxExp.tarjetaSidecreerTitular || ""),
+            "{LEGAJO}": String(ctxExp.legajo || ""),
+            "{BANCO}": String(ctxExp.banco || ""),
+            "{ALIAS}": String(ctxExp.alias || ""),
+            "{EMAIL}": String(ctxExp.email || ""),
+            "{TELEFONO}": String(ctxExp.telefono || ""),
+            "{DOMICILIO}": String(ctxExp.domicilio || ""),
+          };
+          const resolverTokens = (txt) => {
+            let out = String(txt || "");
+            for (const [k, v] of Object.entries(tokens)) out = out.replaceAll(k, v);
+            return out;
+          };
+          const notificar = (stepIndex, estado, detalle, datos) => {
+            try {
+              chrome.runtime.sendMessage({
+                accion: "MACRO_PROGRESO_PASO",
+                macroId: (macroMeta && macroMeta.id) || null,
+                stepIndex,
+                estado,
+                detalle,
+                datosExtraidos: datos || null,
+              });
+            } catch (_e) {}
+          };
+          const buscarPorMeta = (meta) => {
+            if (!meta || typeof meta !== "object") return null;
+            if (meta.id) {
+              const byId = document.getElementById(meta.id);
+              if (byId) return byId;
+            }
+            if (meta.dataTestId) {
+              const byTid = document.querySelector(`[data-testid="${String(meta.dataTestId).replace(/"/g, '\\"')}"]`);
+              if (byTid) return byTid;
+            }
+            const tagSel = meta.tag || "*";
+            const cands = Array.from(document.querySelectorAll(tagSel));
+            if (meta.name) {
+              const f = cands.find((el) => (el.getAttribute("name") || "").trim() === meta.name);
+              if (f) return f;
+            }
+            if (meta.ariaLabel) {
+              const f = cands.find((el) => (el.getAttribute("aria-label") || "").trim() === meta.ariaLabel);
+              if (f) return f;
+            }
+            if (meta.placeholder) {
+              const f = cands.find((el) => (el.getAttribute("placeholder") || "").trim() === meta.placeholder);
+              if (f) return f;
+            }
+            if (meta.texto) {
+              const tLow = String(meta.texto).toLowerCase();
+              const f = cands.find((el) =>
+                String(el.innerText || el.value || "").replace(/\s+/g, " ").trim().toLowerCase().includes(tLow)
+              );
+              if (f) return f;
+            }
+            return null;
+          };
+          const localizarAhora = (sel, meta) => {
+            if (sel) {
+              try {
+                const direct = document.querySelector(sel);
+                if (direct) return direct;
+              } catch (_e) {}
+            }
+            return buscarPorMeta(meta);
+          };
+          const esperarSelector = (sel, meta, ms = 4000) => {
+            if (!sel && !meta) return Promise.resolve(document.activeElement || document.body);
+            return new Promise((res) => {
+              const found = localizarAhora(sel, meta);
+              if (found) return res(found);
+              const obs = new MutationObserver(() => {
+                const f = localizarAhora(sel, meta);
+                if (f) { obs.disconnect(); res(f); }
+              });
+              obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
+              setTimeout(() => { obs.disconnect(); res(localizarAhora(sel, meta)); }, ms);
+            });
+          };
+
+          let ejecutados = 0;
+          let clipMem = "";
+          const datosExtraidos = { ...(seedDatos || {}) };
+          const resultadosPasos = [];
+          let ultimoError = null;
+          let saltarSiguiente = false;
+
+          for (let idx = 0; idx < pasos.length; idx++) {
+            const p = pasos[idx];
+            const origIdx = Number.isInteger(p._origIdx) ? p._origIdx : idx;
+
+            if (saltarSiguiente) {
+              saltarSiguiente = false;
+              notificar(origIdx, "skipped", "Saltado por condición anterior");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "skipped", detalle: "Saltado por condición" });
+              continue;
+            }
+
+            notificar(origIdx, "running", "Ejecutando...");
+
+            if (p.tipo === "esperar") {
+              const ms = Math.max(100, Number(p.valor || 500));
+              await new Promise((r) => setTimeout(r, ms));
+              ejecutados += 1;
+              notificar(origIdx, "ok", `Esperó ${ms} ms`);
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: `Esperó ${ms} ms` });
+              continue;
+            }
+
+            if (p.tipo === "enviar_a_ammer") {
+              try {
+                chrome.runtime.sendMessage({
+                  action: "AMMER_CAPTURA_EXTERNA",
+                  payload: {
+                    macro_id: (macroMeta && macroMeta.id) || null,
+                    macro_nombre: (macroMeta && macroMeta.nombre) || "Flujo AMMER",
+                    url: window.location.href,
+                    dni: tokens["{DNI}"] || null,
+                    id_expediente: tokens["{ID_EXPEDIENTE}"] || null,
+                    datos: datosExtraidos,
+                    capturado_en: new Date().toISOString(),
+                  },
+                });
+              } catch (_e) {}
+              ejecutados += 1;
+              const cnt = Object.keys(datosExtraidos).length;
+              const det = cnt ? `Enviados ${cnt} datos a Ficha AMMER` : "Señal enviada a AMMER";
+              notificar(origIdx, "ok", det, datosExtraidos);
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: det });
+              continue;
+            }
+
+            if (p.tipo === "wait_for_element") {
+              const waitMs = Math.max(500, Number(p.timeoutMs || p.valor || 8000));
+              const elWait = await esperarSelector(p.selector, p.metaSelector, waitMs);
+              if (!elWait) {
+                const msg = `No apareció el elemento (${p.label || p.selector || "sin selector"}) en ${Math.round(waitMs / 1000)}s.`;
+                ultimoError = { stepIndex: origIdx, mensaje: msg };
+                notificar(origIdx, "error", msg);
+                resultadosPasos.push({ stepIndex: origIdx, estado: "error", detalle: msg });
+                break;
+              }
+              ejecutados += 1;
+              notificar(origIdx, "ok", "Elemento listo en pantalla");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: "Elemento listo" });
+              continue;
+            }
+
+            if (p.tipo === "if_exists") {
+              const elCond = await esperarSelector(p.selector, p.metaSelector, Math.max(300, Number(p.timeoutMs || 1200)));
+              const existe = Boolean(elCond);
+              const cumple = p.condicion === "no_existe" ? !existe : existe;
+              const accion = p.accionSi || "continuar";
+              ejecutados += 1;
+              if (cumple && accion === "detener") {
+                const msg = `Condición cumplida (${existe ? "existe" : "no existe"}): flujo detenido.`;
+                notificar(origIdx, "ok", msg);
+                resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: msg });
+                break;
+              }
+              if (cumple && accion === "saltar_siguiente") {
+                saltarSiguiente = true;
+                const msg = "Condición cumplida: se salta el siguiente paso.";
+                notificar(origIdx, "ok", msg);
+                resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: msg });
+                continue;
+              }
+              const msg = `Condición evaluada (${existe ? "elemento presente" : "no presente"})`;
+              notificar(origIdx, "ok", msg);
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: msg });
+              continue;
+            }
+
+            const intentosMax = Math.min(3, Math.max(0, Number(p.reintentos || 0))) + 1;
+            let el = null;
+            for (let att = 0; att < intentosMax; att++) {
+              el = await esperarSelector(p.selector, p.metaSelector, att === 0 ? 4000 : 1800);
+              if (el) break;
+              await new Promise((r) => setTimeout(r, 400));
+            }
+
+            if (!el) {
+              const msg = `No se encontró el elemento "${p.label || p.selector || "sin selector"}" en esta página.`;
+              ultimoError = { stepIndex: origIdx, mensaje: msg };
+              notificar(origIdx, "error", msg);
+              resultadosPasos.push({ stepIndex: origIdx, estado: "error", detalle: msg });
+              continue;
+            }
+
+            try {
+              el.scrollIntoView?.({ block: "center", behavior: "instant" });
+            } catch (_e) {}
+
+            if (p.tipo === "extraer_valor") {
+              const key = String(p.valor || "dato_extraido").trim();
+              const valExt =
+                el.value !== undefined && el.tagName !== "LI"
+                  ? String(el.value || "").trim()
+                  : String(el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+              datosExtraidos[key] = valExt;
+              clipMem = valExt;
+              notificar(origIdx, "ok", `${key} = "${valExt.slice(0, 40)}"`, datosExtraidos);
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: `${key}: ${valExt.slice(0, 40)}` });
+            } else if (p.tipo === "extraer_tabla") {
+              const key = String(p.valor || "tabla_datos").trim();
+              const rows = Array.from(el.querySelectorAll("tr"))
+                .map((tr) => Array.from(tr.querySelectorAll("th,td")).map((c) => String(c.innerText || "").replace(/\s+/g, " ").trim()))
+                .filter((r) => r.length > 0);
+              datosExtraidos[key] = rows;
+              notificar(origIdx, "ok", `${rows.length} filas capturadas`, datosExtraidos);
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: `${rows.length} filas capturadas` });
+            } else if (p.tipo === "input") {
+              el.focus();
+              const valFinal = resolverTokens(p.valor);
+              el.value = valFinal;
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+              notificar(origIdx, "ok", `Escrito "${valFinal.slice(0, 32)}"`);
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: `Escrito "${valFinal.slice(0, 32)}"` });
+            } else if (p.tipo === "seleccionar_todo") {
+              el.focus();
+              if (typeof el.select === "function") el.select();
+              else document.execCommand("selectAll");
+              notificar(origIdx, "ok", "Texto seleccionado");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: "Seleccionado" });
+            } else if (p.tipo === "copiar") {
+              el.focus();
+              clipMem = el.value !== undefined ? String(el.value) : window.getSelection ? String(window.getSelection()) : "";
+              try { document.execCommand("copy"); } catch (_e) {}
+              notificar(origIdx, "ok", "Copiado a memoria");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: "Copiado" });
+            } else if (p.tipo === "cortar") {
+              el.focus();
+              clipMem = el.value !== undefined ? String(el.value) : "";
+              if (el.value !== undefined) {
+                el.value = "";
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+              }
+              try { document.execCommand("cut"); } catch (_e) {}
+              notificar(origIdx, "ok", "Cortado");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: "Cortado" });
+            } else if (p.tipo === "pegar") {
+              el.focus();
+              const valP = p.valor ? resolverTokens(p.valor) : clipMem;
+              if (el.value !== undefined && valP) {
+                el.value = valP;
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+                el.dispatchEvent(new Event("change", { bubbles: true }));
+              } else {
+                try { document.execCommand("paste"); } catch (_e) {}
+              }
+              notificar(origIdx, "ok", "Valor pegado");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: "Pegado" });
+            } else if (p.tipo === "tecla_enter") {
+              el.focus();
+              el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
+              el.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
+              notificar(origIdx, "ok", "Enter enviado");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: "Enter enviado" });
+            } else {
+              el.click();
+              notificar(origIdx, "ok", "Clic ejecutado");
+              resultadosPasos.push({ stepIndex: origIdx, estado: "ok", detalle: "Clic ejecutado" });
+            }
+            ejecutados += 1;
+          }
+
+          return { ejecutados, total: pasos.length, datosExtraidos, resultadosPasos, ultimoError };
+        },
+        args: [domPasos, exp, { id: macro.id || null, nombre: macro.nombre || "" }, datosIniciales],
+      },
+      (results) => {
+        if (chrome.runtime.lastError) {
+          return sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+        }
+        const r = (results && results[0] && results[0].result) || {};
+        sendResponse({
+          ok: true,
+          ejecutados: (r.ejecutados || 0) + navResultados.length,
+          total: macro.pasos.length,
+          datosExtraidos: r.datosExtraidos || datosIniciales,
+          resultadosPasos: [...navResultados, ...(r.resultadosPasos || [])],
+          ultimoError: r.ultimoError || null,
+        });
+      }
+    );
+  } catch (err) {
+    sendResponse({ ok: false, error: String((err && err.message) || err) });
+  }
+}
+

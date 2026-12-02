@@ -308,3 +308,48 @@ test('index.html ubica el cuadro de confirmación #firmaEnlaceGeneradoBox debajo
   assert.ok(idxResultBox > idxHeader, '#firmaEnlaceGeneradoBox debe aparecer debajo del encabezado #lblGenerarHeroTitle');
   assert.ok(idxResultBox < idxModalidad, '#firmaEnlaceGeneradoBox debe aparecer arriba de #firmasModalidadAccordion y de los pasos de formulario');
 });
+
+test('Personalizar validaciones de seguridad es visible para analistas y aparece contraído por defecto', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const m = html.match(/<details id="firmasPersonalizarValidacionesAccordion"[^>]*>/);
+  assert.ok(m, 'Debe existir #firmasPersonalizarValidacionesAccordion en index.html');
+  assert.ok(!/\bopen\b/i.test(m[0]), 'El acordeón debe aparecer contraído por defecto (sin atributo open)');
+  const idxModEnd = html.indexOf('</details>', html.indexOf('id="firmasModalidadAccordion"'));
+  const idxPers = html.indexOf('id="firmasPersonalizarValidacionesAccordion"');
+  assert.ok(idxPers > idxModEnd, '#firmasPersonalizarValidacionesAccordion debe estar fuera de #firmasModalidadAccordion para ser visible al rol analista');
+
+  const firmasJs = fs.readFileSync(path.join(ROOT, 'js', 'firmasAmmer.js'), 'utf8');
+  assert.ok(firmasJs.includes("setVis('firmasPersonalizarValidacionesAccordion', true);"), 'Debe habilitarse para rol analista y admin');
+  assert.ok(firmasJs.includes('accPers.open = false;'), 'Debe inicializarse contraído por defecto');
+});
+
+test('Validación con PDF oculta botón de descarga final, no permite reenvío a otro correo y envía por el canal del PIN/token (WhatsApp o Email)', () => {
+  const firmarHtml = fs.readFileSync(path.join(ROOT, 'firmar.html'), 'utf8');
+  assert.ok(firmarHtml.includes('id="boxEnvioEmailCopiaPdf"'), 'Debe incluir bloque informativo de envío');
+  assert.ok(!firmarHtml.includes('id="inpEmailCopiaFirmada"'), 'NO debe permitir ingresar otro correo en la pantalla pública');
+  assert.ok(!firmarHtml.includes('btnEnviarCopiaEmailManual'), 'NO debe incluir botón de reenvío a otro correo');
+  assert.ok(!firmarHtml.includes('/enviar-copia-email'), 'NO debe exponer reenvío público a correo arbitrario');
+  assert.ok(firmarHtml.includes("if (btnDown) btnDown.style.display = 'none';"), 'Debe ocultar el botón de descarga PDF en validaciones con PDF');
+  assert.ok(firmarHtml.includes("canalEnvio === 'email'") && firmarHtml.includes("canalEnvio === 'ambos'"), 'Debe informar canal según origen del PIN/token (WhatsApp, Email o ambos)');
+
+  const codeGs = fs.readFileSync(path.join(ROOT, 'Code.gs'), 'utf8');
+  assert.ok(codeGs.includes("case 'enviarCopiaPdfFirmadoEmail':"), 'Code.gs debe rutear enviarCopiaPdfFirmadoEmail');
+  assert.ok(codeGs.includes('function enviarCopiaPdfFirmadoEmailBackend_'), 'Code.gs debe implementar enviarCopiaPdfFirmadoEmailBackend_');
+  assert.ok(codeGs.includes("Utilities.newBlob(pdfBytes, 'application/pdf', nombreArchivo)"), 'Debe adjuntar el PDF firmado vía MailApp');
+});
+
+test('Editor de plantillas PDF soporta vista previa con texto de ejemplo, tamaño de fuente, alineación y estilo por campo', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('id="chkEditorVistaEjemplo"'), 'Toolbar debe incluir toggle Probar con ejemplo');
+  assert.ok(indexHtml.includes('toggleVistaEjemploEditor(this.checked)'));
+
+  const firmasJs = fs.readFileSync(path.join(ROOT, 'js', 'firmasAmmer.js'), 'utf8');
+  assert.ok(firmasJs.includes('function obtenerTextoEjemploCampo_('), 'Debe generar textos de ejemplo realistas');
+  assert.ok(firmasJs.includes('function aplicarPreviewTextoEnCajaEditor_('), 'Debe renderizar vista previa en vivo dentro de cada caja');
+  assert.ok(firmasJs.includes('id="editCampoTextoEjemplo"'), 'Inspector debe incluir input de texto de ejemplo');
+  assert.ok(firmasJs.includes("actualizarEstiloTextoCampoEditor('text_align','center')"), 'Inspector debe incluir alineación horizontal');
+  assert.ok(firmasJs.includes("actualizarEstiloTextoCampoEditor('valign','top')"), 'Inspector debe incluir alineación vertical');
+  assert.ok(firmasJs.includes("global.toggleVistaEjemploEditor = toggleVistaEjemploEditor;"));
+});
+
+

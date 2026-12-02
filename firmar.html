@@ -27,11 +27,11 @@
       --warn-bg: #fffbeb;
       --warn-border: #fde68a;
       --warn-text: #92400e;
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --border: #cbd5e1;
-      --text: #0f172a;
-      --muted: #475569;
+      --bg: #FAF8F5;
+      --card: #F4F1EA;
+      --border: #E2DDD5;
+      --text: #2C2A29;
+      --muted: #6E6A66;
     }
 
     * { box-sizing: border-box; }
@@ -44,6 +44,20 @@
       line-height: 1.42;
       font-size: 15px;
       padding-bottom: 72px; /* espacio compacto para la barra fija inferior */
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9998;
+      opacity: 0.16;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.4'/%3E%3C/svg%3E");
+    }
+    @media print {
+      body::before { display: none !important; }
     }
 
     header {
@@ -1658,16 +1672,19 @@
       <div class="receipt-hero">
         <div class="receipt-hero-ico" aria-hidden="true">✓</div>
         <div id="alertEstadoFirmado" style="font-size:0.96rem;color:#065f46;line-height:1.4;">
-          <strong>¡Listo! Tu documento fue firmado con éxito.</strong><br/>
-          <span style="font-weight:500;font-size:0.86rem;color:#047857;">Podés descargar tu copia firmada con el botón verde de abajo.</span>
+          <strong>¡Listo! Tu documento fue completado y firmado con éxito.</strong><br/>
+          <span style="font-weight:500;font-size:0.86rem;color:#047857;">Te enviaremos una copia del PDF firmado a tu correo electrónico para que puedas descargarlo.</span>
         </div>
       </div>
       <div class="meta-grid" style="margin-bottom:0.95rem;">
         <div class="meta-item"><div class="meta-lbl">Documento</div><div class="meta-val" id="resDocNombre">-</div></div>
         <div class="meta-item"><div class="meta-lbl">Fecha y hora</div><div class="meta-val" id="resFechaFirma">-</div></div>
       </div>
-      <button type="button" id="btnDescargarCopiaFirmada" class="btn btn-success" style="width:100%;min-height:48px;font-size:1rem;">
-        ⬇️ Descargar mi PDF Firmado
+      <div id="boxEnvioEmailCopiaPdf" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:0.9rem 1rem;margin-bottom:0.75rem;">
+        <div id="lblEstadoEnvioEmailCopia" style="font-size:0.88rem;color:#1e3a8a;line-height:1.45;font-weight:600;"></div>
+      </div>
+      <button type="button" id="btnDescargarCopiaFirmada" class="btn btn-success" style="display:none;width:100%;min-height:48px;font-size:1rem;">
+        ⬇️ Descargar Constancia PDF
       </button>
     </div>
 
@@ -3534,6 +3551,14 @@
       // ============================================================
       // PANTALLA FINAL CONFIRMADA
       // ============================================================
+      function _escEmailCopiaHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
       function mostrarPantallaFirmado(data) {
         limpiarProgresoParcial_();
         detenerCamaraEkyc();
@@ -3545,18 +3570,82 @@
 
         const alertBox = document.getElementById('alertEstadoFirmado');
         const btnDown = document.getElementById('btnDescargarCopiaFirmada');
-        if (data.estado === 'PARCIAL') {
-          if (alertBox) {
-            alertBox.innerHTML = `🕒 <strong>¡Tu firma quedó registrada (${data.firmas_completadas || 1} de ${data.firmas_requeridas || 2} personas)!</strong><br/>` +
-              `<span style="font-weight:500;font-size:0.9rem;">El trámite se completará en cuanto firmen las demás personas. Ya podés descargar tu constancia parcial.</span>`;
+        const boxEnvio = document.getElementById('boxEnvioEmailCopiaPdf');
+        const lblEnvio = document.getElementById('lblEstadoEnvioEmailCopia');
+
+        const esConPdf = Boolean(appState.requierePdf !== false);
+        const infoEnvio = (data && data.copia_pdf_envio) || (appState.docInfo && appState.docInfo.copia_pdf_envio) || null;
+        const canalEnvio = String((infoEnvio && infoEnvio.canal) || (appState.docInfo && appState.docInfo.canal_pin) || 'whatsapp').toLowerCase();
+
+        if (esConPdf) {
+          // Para validaciones con PDF: NO mostrar botón de descarga directa ni opción de reenvío a otro destino.
+          if (btnDown) btnDown.style.display = 'none';
+          if (boxEnvio) boxEnvio.style.display = 'block';
+
+          if (data.estado === 'PARCIAL') {
+            const canalTxt = canalEnvio === 'email'
+              ? 'correo electrónico informado previamente'
+              : (canalEnvio === 'ambos' ? 'WhatsApp y correo electrónico informados previamente' : 'WhatsApp informado previamente');
+            if (alertBox) {
+              alertBox.innerHTML = `🕒 <strong>¡Tu firma quedó registrada (${data.firmas_completadas || 1} de ${data.firmas_requeridas || 2} personas)!</strong><br/>` +
+                `<span style="font-weight:500;font-size:0.9rem;">Cuando completen su firma todas las personas, te enviaremos la copia del PDF firmado al ${canalTxt}.</span>`;
+            }
+            if (lblEnvio) {
+              lblEnvio.innerHTML = `📩 La copia final en PDF se enviará automáticamente al ${canalTxt} en cuanto se completen todas las firmas.`;
+            }
+          } else if (canalEnvio === 'email') {
+            const emObj = (infoEnvio && infoEnvio.email) || (data && data.email_copia_pdf) || null;
+            const emMask = (emObj && (emObj.email_enmascarado || emObj.email))
+              || (appState.docInfo && appState.docInfo.email_pin_enmascarado)
+              || '';
+            if (alertBox) {
+              alertBox.innerHTML = `<strong>¡Listo! Tu documento fue completado y firmado con éxito.</strong><br/>` +
+                `<span style="font-weight:500;font-size:0.86rem;color:#047857;">Te enviamos la copia del PDF firmado al correo electrónico informado previamente para que puedas descargarlo.</span>`;
+            }
+            if (lblEnvio) {
+              lblEnvio.innerHTML = emMask
+                ? `📧 <strong>Copia PDF enviada por correo electrónico a:</strong> ${_escEmailCopiaHtml(emMask)}<br/><span style="font-weight:500;font-size:0.8rem;color:#334155;">Revisá tu bandeja de entrada o carpeta de Spam para descargar tu documento.</span>`
+                : `📧 <strong>Copia PDF enviada al correo electrónico informado previamente.</strong><br/><span style="font-weight:500;font-size:0.8rem;color:#334155;">Revisá tu bandeja de entrada o carpeta de Spam para descargar tu documento.</span>`;
+            }
+          } else if (canalEnvio === 'ambos') {
+            const waMask = (infoEnvio && infoEnvio.whatsapp && infoEnvio.whatsapp.telefono_enmascarado) || '';
+            const emMask = (infoEnvio && infoEnvio.email && (infoEnvio.email.email_enmascarado || infoEnvio.email.email))
+              || (appState.docInfo && appState.docInfo.email_pin_enmascarado)
+              || '';
+            if (alertBox) {
+              alertBox.innerHTML = `<strong>¡Listo! Tu documento fue completado y firmado con éxito.</strong><br/>` +
+                `<span style="font-weight:500;font-size:0.86rem;color:#047857;">Te enviamos la copia del PDF firmado a tu WhatsApp y correo electrónico informados previamente para que puedas descargarlo.</span>`;
+            }
+            if (lblEnvio) {
+              const det = [
+                waMask ? `WhatsApp (${_escEmailCopiaHtml(waMask)})` : 'WhatsApp informado',
+                emMask ? `Email (${_escEmailCopiaHtml(emMask)})` : 'correo electrónico informado',
+              ].join(' y ');
+              lblEnvio.innerHTML = `💬📧 <strong>Copia PDF enviada a:</strong> ${det}.`;
+            }
+          } else {
+            const waMask = (infoEnvio && infoEnvio.whatsapp && infoEnvio.whatsapp.telefono_enmascarado) || '';
+            if (alertBox) {
+              alertBox.innerHTML = `<strong>¡Listo! Tu documento fue completado y firmado con éxito.</strong><br/>` +
+                `<span style="font-weight:500;font-size:0.86rem;color:#047857;">Te enviamos la copia del PDF firmado por WhatsApp al número informado previamente para que puedas descargarlo.</span>`;
+            }
+            if (lblEnvio) {
+              lblEnvio.innerHTML = waMask
+                ? `💬 <strong>Copia PDF enviada por WhatsApp a:</strong> ${_escEmailCopiaHtml(waMask)}<br/><span style="font-weight:500;font-size:0.8rem;color:#334155;">Recibirás el archivo PDF directamente en tu chat de WhatsApp para descargarlo.</span>`
+                : `💬 <strong>Copia PDF enviada por WhatsApp al número informado previamente.</strong><br/><span style="font-weight:500;font-size:0.8rem;color:#334155;">Recibirás el archivo PDF directamente en tu chat de WhatsApp para descargarlo.</span>`;
+            }
           }
-          if (btnDown) btnDown.textContent = '⬇️ Descargar copia con tu firma';
-        } else if (!appState.requiereFirma) {
+        } else {
+          // Validación de identidad sin PDF previo: mantener constancia probatoria
+          if (boxEnvio) boxEnvio.style.display = 'none';
+          if (btnDown) {
+            btnDown.style.display = 'inline-flex';
+            btnDown.textContent = '⬇️ Descargar Constancia PDF';
+          }
           if (alertBox) {
             alertBox.innerHTML = `<strong>¡Listo! Tu identidad fue validada con éxito.</strong><br/>` +
               `<span style="font-weight:500;font-size:0.86rem;color:#047857;">Podés descargar tu Constancia Probatoria AMMER con el botón verde de abajo.</span>`;
           }
-          if (btnDown) btnDown.textContent = '⬇️ Descargar Constancia PDF';
           const badgesRow = document.getElementById('receiptBadgesRow');
           if (badgesRow) {
             badgesRow.innerHTML =
@@ -3565,6 +3654,7 @@
               '<span class="r-badge">🛡️ Constancia SHA-256</span>';
           }
         }
+
         document.getElementById('resDocNombre').textContent = (appState.docInfo && appState.docInfo.plantilla_nombre) || 'Documento AMMER';
         let fechaPretty = data.firmado_en || '-';
         try {

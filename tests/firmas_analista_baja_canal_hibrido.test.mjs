@@ -50,7 +50,7 @@ test('index.html: Canal Híbrido (wa_link_email_pin) seleccionado por defecto en
 
   const mSel = html.match(/<select[^>]*id="selFirmaCanalPin"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(mSel, 'Debe existir #selFirmaCanalPin');
-  assert.match(mSel[1], /<option\s+value="wa_link_email_pin"\s+selected[^>]*>[^<]*Canal Híbrido/i, 'Canal Híbrido debe estar seleccionado por defecto');
+  assert.match(mSel[1], /<option\s+value="wa_link_email_pin"\s+selected[^>]*>[^<]*Canal H[íi]brido/i, 'Canal Híbrido debe estar seleccionado por defecto');
   assert.doesNotMatch(mSel[1], /<option\s+value="manual"\s+selected/i, 'manual no debe estar selected por defecto');
 
   const mEmailInp = html.match(/<input[^>]*id="inpFirmaEmailPin"[^>]*>/);

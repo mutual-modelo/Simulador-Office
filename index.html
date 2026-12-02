@@ -6,7 +6,7 @@
   <title>Simulador de Ayudas Económicas — Mutual Modelo</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./pwa-192x192.png"/>
   <link rel="manifest" href="./manifest.webmanifest"/>
-  <meta name="theme-color" content="#0f2744"/>
+  <meta name="theme-color" id="metaThemeColor" content="#FAF8F5"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
@@ -17,7 +17,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Lora:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
@@ -211,6 +211,20 @@
           <button class="btn-top-help" id="btnTopInstallExt" type="button" onclick="window.abrirModalInstalarExtensionAmmer()" style="background:#f0fdf4;border-color:#86efac;color:#166534;" title="Descargar e instalar Extensión Chrome AMMER v2.5.4 (Carpeta exclusiva PC, RENAPER auto-consulta, Datuar y Macros)" aria-label="Instalar Extensión v2.5.4">
             <span aria-hidden="true">🧩</span>
             <span class="btn-top-help-label">Instalar Extensión</span>
+          </button>
+
+          <!-- INTERRUPTOR TEMA MATE CLARO/OSCURO (SOLO VISIBLE PARA ROL ADMIN) -->
+          <button
+            class="theme-toggle-admin"
+            id="btnThemeToggleAdmin"
+            type="button"
+            onclick="window.toggleTemaEditorialAdmin()"
+            style="display:none;"
+            title="Cambiar entre Papel Blanco Mate y Papel Carbón Oscuro (Exclusivo Admin)"
+            aria-label="Cambiar modo de color"
+          >
+            <span class="theme-toggle-icon" id="themeToggleAdminIcon">◑</span>
+            <span class="theme-toggle-text" id="themeToggleAdminText">Papel Oscuro</span>
           </button>
 
           <!-- BOTÓN CENTRO DE AYUDA / WIKI -->
@@ -8367,6 +8381,81 @@
     }
     window.tieneAccesoBotWhatsapp = tieneAccesoBotWhatsapp;
 
+    const PAPER_THEME_STORAGE_KEY = 'ammer-paper-theme';
+
+    function esRolAdminEditorial_(sessObj) {
+      const s = sessObj || (typeof getSession === 'function' ? getSession() : null);
+      const rol = String((s && (s.rol || s.role)) || '').trim().toLowerCase();
+      return rol.includes('admin');
+    }
+
+    function aplicarTemaEditorialAdmin_(theme, persist = false, sessionObj = null) {
+      const htmlEl = document.documentElement;
+      const iconEl = document.getElementById('themeToggleAdminIcon');
+      const textEl = document.getElementById('themeToggleAdminText');
+      const sideBtn = document.getElementById('btnSidebarThemeToggleAdmin');
+      const sideIcon = document.getElementById('sidebarThemeIcon');
+      const sideText = document.getElementById('sidebarThemeText');
+      const metaEl = document.getElementById('metaThemeColor');
+      const esAdmin = esRolAdminEditorial_(sessionObj);
+      const targetTheme = (esAdmin && theme === 'dark') ? 'dark' : 'light';
+
+      if (targetTheme === 'dark') {
+        htmlEl.setAttribute('data-theme', 'dark');
+        if (textEl) textEl.textContent = 'Papel Claro';
+        if (iconEl) iconEl.textContent = '◐';
+        if (sideText) sideText.textContent = 'Modo Claro (Papel)';
+        if (sideIcon) sideIcon.textContent = '◐';
+        if (sideBtn) sideBtn.setAttribute('data-tooltip', 'Cambiar a Modo Claro');
+        if (metaEl) metaEl.setAttribute('content', '#222120');
+      } else {
+        htmlEl.removeAttribute('data-theme');
+        if (textEl) textEl.textContent = 'Papel Oscuro';
+        if (iconEl) iconEl.textContent = '◑';
+        if (sideText) sideText.textContent = 'Modo Oscuro (Gris)';
+        if (sideIcon) sideIcon.textContent = '◑';
+        if (sideBtn) sideBtn.setAttribute('data-tooltip', 'Cambiar a Modo Oscuro');
+        if (metaEl) metaEl.setAttribute('content', '#FAF8F5');
+      }
+
+      if (persist && esAdmin) {
+        try {
+          localStorage.setItem(PAPER_THEME_STORAGE_KEY, targetTheme);
+        } catch (_) {}
+      }
+    }
+
+    function sincronizarTemaEditorialAdmin_(sessionObj) {
+      const btn = document.getElementById('btnThemeToggleAdmin');
+      const esAdmin = Boolean(sessionObj) && esRolAdminEditorial_(sessionObj);
+      if (!esAdmin) {
+        if (btn) btn.style.display = 'none';
+        aplicarTemaEditorialAdmin_('light', false, null);
+        return;
+      }
+      if (btn) btn.style.display = 'inline-flex';
+      let saved = '';
+      try {
+        saved = localStorage.getItem(PAPER_THEME_STORAGE_KEY) || '';
+      } catch (_) {}
+      if (saved === 'dark' || saved === 'light') {
+        aplicarTemaEditorialAdmin_(saved, false, sessionObj);
+      } else {
+        const prefersDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        aplicarTemaEditorialAdmin_(prefersDark ? 'dark' : 'light', false, sessionObj);
+      }
+    }
+
+    window.toggleTemaEditorialAdmin = function () {
+      const session = (typeof getSession === 'function') ? getSession() : null;
+      if (!esRolAdminEditorial_(session)) {
+        sincronizarTemaEditorialAdmin_(session);
+        return;
+      }
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      aplicarTemaEditorialAdmin_(isDark ? 'light' : 'dark', true, session);
+    };
+
     function checkAuthAndInit() {
       const session = getSession();
       const loginWrapper = document.getElementById('loginScreenWrapper');
@@ -8376,6 +8465,7 @@
         if (typeof window.actualizarVisibilidadCommandBtn === 'function') window.actualizarVisibilidadCommandBtn();
         cerrarModalAvisoInactividad();
         if (window.estadoApp) window.estadoApp.usuarioActual = null;
+        sincronizarTemaEditorialAdmin_(null);
         if (appLayout) appLayout.style.display = 'none';
         if (loginWrapper) loginWrapper.style.display = 'block';
         cambiarPestana('view-login');
@@ -8394,6 +8484,7 @@
       }
 
       if (window.estadoApp) window.estadoApp.usuarioActual = session;
+      sincronizarTemaEditorialAdmin_(session);
       if (typeof window.actualizarVisibilidadCommandBtn === 'function') window.actualizarVisibilidadCommandBtn();
       if (loginWrapper) loginWrapper.style.display = 'none';
       if (appLayout) appLayout.style.display = 'flex';
@@ -8493,8 +8584,15 @@
         html += '<button type="button" class="sidebar-nav-item" data-tooltip="Centro de Ayuda" onclick="toggleMobileSidebar(false);abrirModalFaqWiki();">' +
           '<span class="sidebar-nav-icon">' + iconAyuda + '</span>' +
           '<span class="sidebar-nav-label ' + textCls + '">Centro de Ayuda</span></button>';
+        if (esAdminMenu) {
+          const isDarkNow = document.documentElement.getAttribute('data-theme') === 'dark';
+          html += '<button type="button" id="btnSidebarThemeToggleAdmin" class="sidebar-nav-item" data-tooltip="' + (isDarkNow ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro') + '" onclick="window.toggleTemaEditorialAdmin();">' +
+            '<span class="sidebar-nav-icon" id="sidebarThemeIcon" style="font-size:1rem;color:#60a5fa;">' + (isDarkNow ? '◐' : '◑') + '</span>' +
+            '<span class="sidebar-nav-label ' + textCls + '" id="sidebarThemeText">' + (isDarkNow ? 'Modo Claro (Papel)' : 'Modo Oscuro (Gris)') + '</span></button>';
+        }
 
         navBody.innerHTML = html;
+        sincronizarTemaEditorialAdmin_(session);
       }
 
       // Garantizar limpieza de caché residual si cambió el usuario autenticado

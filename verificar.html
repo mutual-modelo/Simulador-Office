@@ -16,14 +16,14 @@
       --navy-950: #0a1628;
       --navy-900: #0f2744;
       --navy-800: #163a63;
-      --slate-50: #f8fafc;
-      --slate-100: #f1f5f9;
-      --slate-200: #e2e8f0;
-      --slate-300: #cbd5e1;
-      --slate-500: #64748b;
-      --slate-600: #475569;
-      --slate-700: #334155;
-      --slate-900: #0f172a;
+      --slate-50: #FAF8F5;
+      --slate-100: #F4F1EA;
+      --slate-200: #E2DDD5;
+      --slate-300: #D8D1C6;
+      --slate-500: #6E6A66;
+      --slate-600: #6E6A66;
+      --slate-700: #4A4744;
+      --slate-900: #2C2A29;
       --ok-bg: #ecfdf5;
       --ok-border: #86efac;
       --ok-text: #166534;
@@ -41,12 +41,26 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: linear-gradient(180deg, #eef2f6 0%, #f8fafc 45%, #f1f5f9 100%);
+      background: linear-gradient(180deg, #FAF8F5 0%, #F4F1EA 65%, #EDE9E0 100%);
       color: var(--slate-900);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       line-height: 1.5;
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9998;
+      opacity: 0.16;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.4'/%3E%3C/svg%3E");
+    }
+    @media print {
+      body::before { display: none !important; }
     }
 
     header {

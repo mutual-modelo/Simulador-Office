@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
-test('Tema Blanco Mate base y Modo Oscuro Carbón Mate exclusivo para rol Admin', () => {
+test('Tema Blanco Mate base y Modo Oscuro Carbón Mate visible para todos en el encabezado (sin botón en sidebar)', () => {
   const css = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'simulador.css'), 'utf8');
   assert.ok(css.includes('--bg-paper:#FAF8F5'), 'Debe definir fondo Blanco Mate #FAF8F5');
   assert.ok(css.includes('--bg-card:#F4F1EA'), 'Debe definir superficie Blanco Mate #F4F1EA');
@@ -16,10 +16,12 @@ test('Tema Blanco Mate base y Modo Oscuro Carbón Mate exclusivo para rol Admin'
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('id="btnThemeToggleAdmin"'), 'Debe existir botón de tema en topbar');
-  assert.ok(html.includes('id="btnSidebarThemeToggleAdmin"'), 'Debe existir botón de tema en el sidebar');
-  assert.ok(html.includes('function esRolAdminEditorial_'), 'Debe validar rol Admin para habilitar tema oscuro');
-  assert.ok(html.includes('sincronizarTemaEditorialAdmin_(null)'), 'Debe forzar modo claro cuando no hay sesión');
-  assert.ok(html.includes('if (esAdminMenu)'), 'El botón del sidebar debe renderizarse solo bajo esAdminMenu');
+  assert.ok(!html.includes('btnSidebarThemeToggleAdmin'), 'No debe existir botón de tema en el sidebar');
+  assert.ok(!html.includes('function esRolAdminEditorial_'), 'El cambio de tema debe estar disponible para todos los usuarios');
+  const idxNotif = html.indexOf('id="notifWrapper"');
+  const idxTheme = html.indexOf('id="btnThemeToggleAdmin"');
+  const idxHelp = html.indexOf('id="btnOpenFaqWiki"');
+  assert.ok(idxNotif > 0 && idxTheme > idxNotif && idxHelp > idxTheme, 'El botón de tema debe ubicarse entre notificaciones y Centro de Ayuda');
 });
 
 test('Simulador fila activa en azul, encabezados blancos unificados y cobertura oscura completa', () => {

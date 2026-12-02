@@ -323,3 +323,31 @@ test('Personalizar validaciones de seguridad es visible para analistas y aparece
   assert.ok(firmasJs.includes('accPers.open = false;'), 'Debe inicializarse contraído por defecto');
 });
 
+test('Validación con PDF oculta botón de descarga final y envía copia firmada por email (firmar.html + Code.gs)', () => {
+  const firmarHtml = fs.readFileSync(path.join(ROOT, 'firmar.html'), 'utf8');
+  assert.ok(firmarHtml.includes('id="boxEnvioEmailCopiaPdf"'), 'Debe incluir bloque de confirmación de envío por email');
+  assert.ok(firmarHtml.includes('id="inpEmailCopiaFirmada"'), 'Debe permitir ingresar o cambiar correo si hace falta');
+  assert.ok(firmarHtml.includes('/enviar-copia-email'), 'Debe conectar con el endpoint público de envío de copia PDF por email');
+  assert.ok(firmarHtml.includes("if (btnDown) btnDown.style.display = 'none';"), 'Debe ocultar el botón de descarga PDF en validaciones con PDF');
+
+  const codeGs = fs.readFileSync(path.join(ROOT, 'Code.gs'), 'utf8');
+  assert.ok(codeGs.includes("case 'enviarCopiaPdfFirmadoEmail':"), 'Code.gs debe rutear enviarCopiaPdfFirmadoEmail');
+  assert.ok(codeGs.includes('function enviarCopiaPdfFirmadoEmailBackend_'), 'Code.gs debe implementar enviarCopiaPdfFirmadoEmailBackend_');
+  assert.ok(codeGs.includes("Utilities.newBlob(pdfBytes, 'application/pdf', nombreArchivo)"), 'Debe adjuntar el PDF firmado vía MailApp');
+});
+
+test('Editor de plantillas PDF soporta vista previa con texto de ejemplo, tamaño de fuente, alineación y estilo por campo', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('id="chkEditorVistaEjemplo"'), 'Toolbar debe incluir toggle Probar con ejemplo');
+  assert.ok(indexHtml.includes('toggleVistaEjemploEditor(this.checked)'));
+
+  const firmasJs = fs.readFileSync(path.join(ROOT, 'js', 'firmasAmmer.js'), 'utf8');
+  assert.ok(firmasJs.includes('function obtenerTextoEjemploCampo_('), 'Debe generar textos de ejemplo realistas');
+  assert.ok(firmasJs.includes('function aplicarPreviewTextoEnCajaEditor_('), 'Debe renderizar vista previa en vivo dentro de cada caja');
+  assert.ok(firmasJs.includes('id="editCampoTextoEjemplo"'), 'Inspector debe incluir input de texto de ejemplo');
+  assert.ok(firmasJs.includes("actualizarEstiloTextoCampoEditor('text_align','center')"), 'Inspector debe incluir alineación horizontal');
+  assert.ok(firmasJs.includes("actualizarEstiloTextoCampoEditor('valign','top')"), 'Inspector debe incluir alineación vertical');
+  assert.ok(firmasJs.includes("global.toggleVistaEjemploEditor = toggleVistaEjemploEditor;"));
+});
+
+

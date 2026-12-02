@@ -2135,6 +2135,10 @@
                         <input type="checkbox" id="chkEditorVistaLimpia" onchange="toggleVistaLimpiaEditor(this.checked)"/>
                         <span>👁️ Vista limpia</span>
                       </label>
+                      <label class="firmas-check-pill firmas-check-pill--emerald firmas-check-pill--compact" title="Muestra texto de ejemplo dentro de cada campo respetando tamaño de fuente, alineación y estilo real del PDF">
+                        <input type="checkbox" id="chkEditorVistaEjemplo" onchange="toggleVistaEjemploEditor(this.checked)"/>
+                        <span>🧪 Probar con ejemplo</span>
+                      </label>
                       <div style="display:inline-flex;align-items:center;gap:3px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:2px 4px;">
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="zoomEditorPdf(-0.2)" title="Alejar zoom (-)">−</button>
                         <select id="selEditorZoomPct" onchange="setZoomEditorPdf(parseFloat(this.value))" title="Nivel de zoom del PDF" style="border:none;background:transparent;font-size:0.74rem;font-weight:800;color:#0f172a;cursor:pointer;outline:none;padding:0 4px;">

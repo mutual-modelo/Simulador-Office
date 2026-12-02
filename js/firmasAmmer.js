@@ -4894,14 +4894,18 @@
 
     const baseVp = page.getViewport({ scale: 1.25 });
     state.editor._baseViewportW = baseVp.width;
+    const ptVp = page.getViewport({ scale: 1.0 });
+    state.editor._pdfPageWidthPt = ptVp.width || 595.28;
 
     const cssScale = 1.25 * zoom;
+    state.editor._cssScale = cssScale;
     const dpr = Math.min(global.devicePixelRatio || 1, 2);
     const vpCss = page.getViewport({ scale: cssScale });
     const vpRender = page.getViewport({ scale: cssScale * dpr });
 
     const cssW = Math.max(120, Math.round(vpCss.width));
     const cssH = Math.max(120, Math.round(vpCss.height));
+    state.editor._canvasCssW = cssW;
     canvas.width = Math.max(120, Math.round(vpRender.width));
     canvas.height = Math.max(120, Math.round(vpRender.height));
     canvas.style.width = `${cssW}px`;
@@ -4972,6 +4976,53 @@
   function toggleVistaLimpiaEditor(checked) {
     state.editor.vistaLimpia = !!checked;
     renderCajasOverlayEditor();
+  }
+
+  function toggleVistaEjemploEditor(checked) {
+    state.editor.vistaEjemplo = !!checked;
+    const chk = document.getElementById('chkEditorVistaEjemplo');
+    if (chk && chk.checked !== !!checked) chk.checked = !!checked;
+    renderCajasOverlayEditor();
+  }
+
+  function obtenerTextoEjemploCampo_(c) {
+    if (!c || c.tipo === 'firma' || c.tipo === 'sello' || c.tipo === 'borrador' || c.origen_campo === 'campo_vacio' || c.origen_campo === 'sello_institucional') {
+      return '';
+    }
+    if (String(c.texto_ejemplo || '').trim()) return String(c.texto_ejemplo).trim();
+    if (String(c.valor_manual || '').trim()) return String(c.valor_manual).trim();
+    const orig = String(c.origen_campo || '').trim();
+    const ejemplos = {
+      'solicitante.nombre': 'RAMIREZ JUAN CARLOS',
+      'solicitante.dni': '32.456.789',
+      'solicitante.cuil': '20-32456789-4',
+      'solicitante.domicilio': 'AV. RAMIREZ 2450, PARANA',
+      'solicitante.localidad': 'PARANA, ENTRE RIOS',
+      'solicitante.telefono': '343-4551234',
+      'solicitante.email': 'juan.ramirez@ejemplo.com',
+      'solicitante.fechaNacimiento': '15/08/1986',
+      'solicitante.sexo': 'M',
+      'solicitante.cbu': '0110599520000012345678',
+      'solicitante.banco': 'BANCO DE LA NACION ARGENTINA',
+      'solicitante.legajo': '10452',
+      'solicitante.tarjetaSidecreerNumero': '5895 6200 1234 5678',
+      'solicitante.tarjetaSidecreerTitular': 'RAMIREZ JUAN CARLOS',
+      'solicitante.tarjetaSidecreerVencimiento': '08/29',
+      'solicitante.tarjetaSidecreerCodigo': '482',
+      'prestamo.monto': '$ 450.000,00',
+      'prestamo.monto_letras': 'CUATROCIENTOS CINCUENTA MIL',
+      'prestamo.cuotas': '12',
+      'prestamo.valor_cuota': '$ 52.300,00',
+      'prestamo.tna': '53,69%',
+      'prestamo.organizacion': 'FEDEM',
+      'prestamo.linea': 'PROVINCIAL',
+      'fecha.hoy': '02/12/2026',
+      'fecha.dia': '02',
+      'fecha.mes': 'DICIEMBRE',
+      'fecha.anio': '2026',
+    };
+    if (ejemplos[orig]) return ejemplos[orig];
+    return c.etiqueta ? `${c.etiqueta} (Ejemplo)` : 'Texto de ejemplo';
   }
 
   function cambiarPaginaEditor(delta) {
@@ -6431,6 +6482,23 @@
       lbl.style.pointerEvents = 'none';
       el.appendChild(lbl);
 
+      const esTextoRellenable = c.tipo !== 'firma' && c.tipo !== 'sello' && c.tipo !== 'borrador'
+        && c.origen_campo !== 'campo_vacio' && c.origen_campo !== 'sello_institucional';
+      if (esTextoRellenable) {
+        const prevDiv = document.createElement('div');
+        prevDiv.className = 'campo-sample-preview';
+        prevDiv.style.position = 'absolute';
+        prevDiv.style.inset = '0';
+        prevDiv.style.pointerEvents = 'none';
+        prevDiv.style.overflow = 'hidden';
+        prevDiv.style.whiteSpace = 'nowrap';
+        prevDiv.style.textOverflow = 'ellipsis';
+        prevDiv.style.fontFamily = 'Helvetica, Arial, sans-serif';
+        prevDiv.style.lineHeight = '1.1';
+        el.appendChild(prevDiv);
+        aplicarPreviewTextoEnCajaEditor_(el, c);
+      }
+
       const handle = document.createElement('div');
       handle.setAttribute('data-resize-handle', '1');
       handle.style.position = 'absolute';
@@ -6946,8 +7014,12 @@
         ` : `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:0.55rem;align-items:end;">
             <div>
-              <label class="firmas-label" style="margin-bottom:4px;">Tamaño fuente</label>
-              <input type="number" class="firmas-input firmas-input--sm" min="6" max="18" step="0.5" value="${Number(c.font_size || 10)}" oninput="window.actualizarPropCampoEditor('font_size', parseFloat(this.value) || 10)"/>
+              <label for="editCampoFontSize" class="firmas-label" style="margin-bottom:4px;">Tamaño fuente (pt)</label>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:30px;" onclick="window.ajustarFontSizeCampoEditor && window.ajustarFontSizeCampoEditor(-0.5)" title="Disminuir fuente">−</button>
+                <input type="number" id="editCampoFontSize" class="firmas-input firmas-input--sm" min="6" max="24" step="0.5" value="${Number(c.font_size || 10)}" oninput="window.actualizarPropCampoEditor('font_size', parseFloat(this.value) || 10)"/>
+                <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:30px;" onclick="window.ajustarFontSizeCampoEditor && window.ajustarFontSizeCampoEditor(0.5)" title="Aumentar fuente">+</button>
+              </div>
             </div>
             <div>
               <label class="firmas-check-pill firmas-check-pill--compact" style="width:100%;justify-content:center;" title="Blanquea el texto previo que hubiera debajo en el PDF base">
@@ -6956,15 +7028,55 @@
               </label>
             </div>
           </div>
-          ${(c.tipo !== 'firma' && c.tipo !== 'sello' && c.origen_campo !== 'sello_institucional') ? `
+          ${(c.tipo !== 'firma' && c.tipo !== 'sello' && c.origen_campo !== 'sello_institucional') ? (() => {
+            const curAlign = String(c.text_align || c.alineacion || 'left').toLowerCase();
+            const curValign = String(c.valign || c.alineacion_vertical || 'middle').toLowerCase();
+            const curBold = Boolean(c.bold) || String(c.font_weight || '').toLowerCase() === 'bold';
+            const curColor = String(c.text_color || '#0f172a');
+            const mkBtn = (active) => active
+              ? 'firmas-btn firmas-btn--xs firmas-btn-navy'
+              : 'firmas-btn firmas-btn--xs';
+            return `
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem 0.75rem;display:flex;flex-direction:column;gap:0.55rem;">
+            <div style="font-size:0.74rem;font-weight:800;color:#0f2744;">🧪 Vista previa y estilo del texto dentro del campo</div>
+            <div>
+              <label for="editCampoTextoEjemplo" class="firmas-label" style="margin-bottom:4px;">Texto de ejemplo (solo para probar cómo queda en el PDF)</label>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <input type="text" id="editCampoTextoEjemplo" class="firmas-input firmas-input--sm" value="${escHtml(c.texto_ejemplo || '')}" oninput="window.actualizarPropCampoEditor('texto_ejemplo', this.value)" placeholder="${escHtml(obtenerTextoEjemploCampo_(c))}"/>
+                <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.aplicarEjemploAutoCampoEditor && window.aplicarEjemploAutoCampoEditor()" title="Cargar texto de ejemplo realista según el tipo de campo">✨ Auto</button>
+                ${c.texto_ejemplo ? `<button type="button" class="firmas-btn firmas-btn--xs" onclick="window.actualizarPropCampoEditor('texto_ejemplo', '');window.renderInspectorCamposEditor && window.renderInspectorCamposEditor();" title="Limpiar texto de ejemplo">✕</button>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+              <div style="display:flex;gap:3px;align-items:center;">
+                <span style="font-size:0.68rem;font-weight:700;color:#64748b;margin-right:2px;">Alineación:</span>
+                <button type="button" class="${mkBtn(curAlign === 'left')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','left')" title="Alinear texto a la izquierda">⬅ Izq</button>
+                <button type="button" class="${mkBtn(curAlign === 'center')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','center')" title="Centrar texto horizontalmente">↔ Centro</button>
+                <button type="button" class="${mkBtn(curAlign === 'right')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','right')" title="Alinear texto a la derecha">➡ Der</button>
+              </div>
+              <div style="display:flex;gap:3px;align-items:center;">
+                <span style="font-size:0.68rem;font-weight:700;color:#64748b;margin-right:2px;">Vert.:</span>
+                <button type="button" class="${mkBtn(curValign === 'top')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','top')" title="Alinear arriba">⬆</button>
+                <button type="button" class="${mkBtn(curValign === 'middle')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','middle')" title="Centrar verticalmente">↕</button>
+                <button type="button" class="${mkBtn(curValign === 'bottom')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','bottom')" title="Alinear abajo">⬇</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="${mkBtn(curBold)}" onclick="window.actualizarEstiloTextoCampoEditor('bold', ${!curBold})" title="Alternar negrita en el texto estampado"><strong>B</strong> Negrita</button>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.72rem;font-weight:700;color:#334155;">
+                <span>Color:</span>
+                <input type="color" id="editCampoTextColor" value="${escHtml(curColor)}" oninput="window.actualizarPropCampoEditor('text_color', this.value)" style="width:28px;height:24px;padding:0;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer;background:transparent;"/>
+              </label>
+            </div>
+          </div>
           <div>
             <label for="editCampoCompletarPor" class="firmas-label" style="margin-bottom:4px;">Quién completa por defecto</label>
             <select id="editCampoCompletarPor" class="firmas-select firmas-select--sm" onchange="window.actualizarPropCampoEditor('completar_por', this.value)">
               <option value="analista" ${String(c.completar_por || 'analista').toLowerCase() !== 'asociado' ? 'selected' : ''}>👨‍💼 Analista (al generar enlace)</option>
               <option value="asociado" ${String(c.completar_por || 'analista').toLowerCase() === 'asociado' ? 'selected' : ''}>🧑 Asociado (en el Paso 1)</option>
             </select>
-          </div>
-          ` : ''}
+          </div>`;
+          })() : ''}
           <div>
             <label for="editCampoValorManual" class="firmas-label" style="margin-bottom:4px;">Valor por defecto / texto fijo (opcional)</label>
             <div style="display:flex;gap:5px;align-items:center;">
@@ -7025,6 +7137,80 @@
     renderInspectorCamposEditor();
   }
 
+  function aplicarPreviewTextoEnCajaEditor_(box, c) {
+    if (!box || !c) return;
+    const prevDiv = box.querySelector('.campo-sample-preview');
+    if (!prevDiv) return;
+    const textoEjemploManual = String(c.texto_ejemplo || '').trim();
+    const mostrar = Boolean(state.editor.vistaEjemplo) || Boolean(textoEjemploManual);
+    if (!mostrar) {
+      prevDiv.style.display = 'none';
+      prevDiv.textContent = '';
+      return;
+    }
+    const txt = obtenerTextoEjemploCampo_(c);
+    if (!txt) {
+      prevDiv.style.display = 'none';
+      return;
+    }
+    const cssScale = Number(state.editor._cssScale || (1.25 * Number(state.editor.zoom || 1.0)));
+    const fontPt = Math.max(6, Math.min(24, Number(c.font_size || 9.5)));
+    const fontPx = Math.max(7, fontPt * cssScale);
+    const align = String(c.text_align || c.alineacion || 'left').toLowerCase();
+    const valign = String(c.valign || c.alineacion_vertical || 'middle').toLowerCase();
+    const isBold = Boolean(c.bold) || String(c.font_weight || '').toLowerCase() === 'bold';
+    const color = String(c.text_color || '#0f172a');
+
+    prevDiv.style.display = 'flex';
+    prevDiv.style.padding = `1px ${Math.max(2, Math.round(2 * cssScale))}px`;
+    prevDiv.style.fontSize = `${fontPx.toFixed(1)}px`;
+    prevDiv.style.fontWeight = isBold ? '700' : '400';
+    prevDiv.style.color = color;
+    prevDiv.style.textAlign = align === 'center' ? 'center' : (align === 'right' ? 'right' : 'left');
+    prevDiv.style.justifyContent = align === 'center' ? 'center' : (align === 'right' ? 'flex-end' : 'flex-start');
+    prevDiv.style.alignItems = valign === 'top' ? 'flex-start' : (valign === 'bottom' ? 'flex-end' : 'center');
+    prevDiv.style.background = c.cubrir_fondo !== false ? 'rgba(255,255,255,0.94)' : 'transparent';
+    prevDiv.textContent = txt;
+  }
+
+  function actualizarEstiloTextoCampoEditor(prop, val) {
+    const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
+    if (!c) return;
+    pushUndoEditor_();
+    c[prop] = val;
+    if (prop === 'bold') c.font_weight = val ? 'bold' : 'normal';
+    const overlay = document.getElementById('overlayCamposPlantilla');
+    const box = overlay && overlay.querySelector(`[data-field-id="${CSS.escape(c.id)}"]`);
+    if (box) aplicarPreviewTextoEnCajaEditor_(box, c);
+    renderInspectorCamposEditor();
+  }
+
+  function ajustarFontSizeCampoEditor(delta) {
+    const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
+    if (!c) return;
+    const next = Math.max(6, Math.min(24, Number(((Number(c.font_size || 10)) + Number(delta || 0)).toFixed(1))));
+    c.font_size = next;
+    const inp = document.getElementById('editCampoFontSize');
+    if (inp) inp.value = String(next);
+    const overlay = document.getElementById('overlayCamposPlantilla');
+    const box = overlay && overlay.querySelector(`[data-field-id="${CSS.escape(c.id)}"]`);
+    if (box) aplicarPreviewTextoEnCajaEditor_(box, c);
+  }
+
+  function aplicarEjemploAutoCampoEditor() {
+    const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
+    if (!c) return;
+    c.texto_ejemplo = '';
+    const autoTxt = obtenerTextoEjemploCampo_(c);
+    c.texto_ejemplo = autoTxt;
+    const inp = document.getElementById('editCampoTextoEjemplo');
+    if (inp) inp.value = autoTxt;
+    const overlay = document.getElementById('overlayCamposPlantilla');
+    const box = overlay && overlay.querySelector(`[data-field-id="${CSS.escape(c.id)}"]`);
+    if (box) aplicarPreviewTextoEnCajaEditor_(box, c);
+    renderInspectorCamposEditor();
+  }
+
   function actualizarPropCampoEditor(prop, val) {
     const c = state.editor.campos.find((x) => x.id === state.editor.selectedFieldId);
     if (!c) return;
@@ -7041,6 +7227,7 @@
         const lbl = box.querySelector('.campo-tag-lbl');
         if (lbl) lbl.textContent = obtenerTextoEtiquetaCaja(c);
         box.title = `${c.etiqueta || ''} (${c.origen_campo || ''})`;
+        aplicarPreviewTextoEnCajaEditor_(box, c);
       }
     }
     const pill = document.querySelector(`#editorListaCamposResumen [data-pill-id="${CSS.escape(c.id)}"]`);
@@ -8879,6 +9066,10 @@
   global.zoomEditorPdf = zoomEditorPdf;
   global.ajustarZoomEditorPdf = ajustarZoomEditorPdf;
   global.toggleVistaLimpiaEditor = toggleVistaLimpiaEditor;
+  global.toggleVistaEjemploEditor = toggleVistaEjemploEditor;
+  global.actualizarEstiloTextoCampoEditor = actualizarEstiloTextoCampoEditor;
+  global.ajustarFontSizeCampoEditor = ajustarFontSizeCampoEditor;
+  global.aplicarEjemploAutoCampoEditor = aplicarEjemploAutoCampoEditor;
   global.toggleGrillaSnapEditor = toggleGrillaSnapEditor;
   global.activarModoClickAgregarCampo = activarModoClickAgregarCampo;
   global.deshacerCambioEditor = deshacerCambioEditor;

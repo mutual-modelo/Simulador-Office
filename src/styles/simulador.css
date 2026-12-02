@@ -7509,6 +7509,19 @@ details.ui-accordion > .ui-accordion-body {
 [data-theme="dark"] .firmas-btn-primary:hover:not(:disabled) {
   background: #0E4D92 !important;
 }
+[data-theme="dark"] .firmas-btn-emerald {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  background-color: #047857 !important;
+  border-color: #059669 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3) !important;
+}
+[data-theme="dark"] .firmas-btn-emerald:hover:not(:disabled) {
+  background: linear-gradient(135deg, #047857, #065f46) !important;
+  background-color: #065f46 !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+}
 [data-theme="dark"] .firmas-btn-soft-blue,
 [data-theme="dark"] .firmas-check-pill:has(input:checked),
 [data-theme="dark"] .firmas-channel-pill.active,

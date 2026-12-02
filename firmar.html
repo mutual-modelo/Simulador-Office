@@ -2187,47 +2187,79 @@
       let _tsWidgetId = null;
       let _tsTokenActual = '';
       let _tsActionActual = '';
+      let _tsTokenCreatedAt = 0;
+      let _tsScriptReloadAttempted = false;
       let _tsInFlightPromise = null;
       let _tsInFlightAction = '';
+      const TS_TOKEN_MAX_AGE_MS = 210000;
+
+      function recargarScriptTurnstile_() {
+        if (_tsScriptReloadAttempted) return;
+        _tsScriptReloadAttempted = true;
+        try {
+          const s = document.createElement('script');
+          s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&retry=' + Date.now();
+          s.async = true;
+          s.defer = true;
+          document.head.appendChild(s);
+        } catch (_) {}
+      }
 
       function esperarTurnstileApi_(maxMs) {
         if (window.turnstile && typeof window.turnstile.render === 'function') {
           return Promise.resolve(true);
         }
+        const limite = maxMs || 15000;
         return new Promise((resolve) => {
           const started = Date.now();
+          let reinjected = false;
           const iv = setInterval(() => {
             if (window.turnstile && typeof window.turnstile.render === 'function') {
               clearInterval(iv);
               resolve(true);
               return;
             }
-            if (Date.now() - started >= (maxMs || 5000)) {
+            const elapsed = Date.now() - started;
+            if (!reinjected && elapsed >= 4000) {
+              reinjected = true;
+              recargarScriptTurnstile_();
+            }
+            if (elapsed >= limite) {
               clearInterval(iv);
               resolve(false);
             }
-          }, 120);
+          }, 150);
         });
       }
 
       function obtenerTokenTurnstile_(actionName, opts) {
         const action = actionName || 'firmar';
         const focusOnWait = Boolean(opts && opts.focusOnWait);
-        if (_tsTokenActual && _tsActionActual === action) {
+        const forceFresh = Boolean(opts && opts.forceFresh);
+        const tokenVigente = _tsTokenActual
+          && _tsActionActual === action
+          && _tsTokenCreatedAt > 0
+          && (Date.now() - _tsTokenCreatedAt) < TS_TOKEN_MAX_AGE_MS;
+        if (!forceFresh && tokenVigente) {
           return Promise.resolve(_tsTokenActual);
         }
-        if (_tsInFlightPromise && _tsInFlightAction === action) {
+        if (forceFresh) {
+          _tsTokenActual = '';
+          _tsTokenCreatedAt = 0;
+        }
+        if (_tsInFlightPromise && _tsInFlightAction === action && !forceFresh) {
           return _tsInFlightPromise;
         }
         _tsInFlightAction = action;
         _tsInFlightPromise = (async () => {
-          const apiReady = await esperarTurnstileApi_(5000);
+          const apiReady = await esperarTurnstileApi_(15000);
           const box = document.getElementById('turnstileSignerBox');
           if (!apiReady || !box || box.offsetParent === null) {
             return '';
           }
-          return await new Promise((resolve) => {
+          const ejecutarRender = (timeoutMs) => new Promise((resolve) => {
             _tsTokenActual = '';
+            _tsTokenCreatedAt = 0;
             _tsActionActual = action;
             let settled = false;
             let timer = null;
@@ -2239,13 +2271,13 @@
               if (scrollTimer) clearTimeout(scrollTimer);
               resolve(tok || '');
             };
-            timer = setTimeout(() => finish(_tsTokenActual || ''), 10000);
+            timer = setTimeout(() => finish(_tsTokenActual || ''), timeoutMs);
             if (focusOnWait) {
               scrollTimer = setTimeout(() => {
                 if (!settled && box && box.offsetParent !== null && box.offsetHeight > 8) {
                   try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
                 }
-              }, 2400);
+              }, 2200);
             }
             try {
               if (_tsWidgetId !== null) {
@@ -2262,13 +2294,16 @@
                 appearance: 'interaction-only',
                 callback: (tok) => {
                   _tsTokenActual = tok || '';
+                  _tsTokenCreatedAt = _tsTokenActual ? Date.now() : 0;
                   finish(_tsTokenActual);
                 },
                 'expired-callback': () => {
                   _tsTokenActual = '';
+                  _tsTokenCreatedAt = 0;
                 },
                 'error-callback': () => {
                   _tsTokenActual = '';
+                  _tsTokenCreatedAt = 0;
                   finish('');
                 },
               });
@@ -2276,6 +2311,14 @@
               finish('');
             }
           });
+
+          const waitMs = focusOnWait ? 28000 : 18000;
+          let tokRes = await ejecutarRender(waitMs);
+          if (!tokRes && focusOnWait) {
+            await new Promise((r) => setTimeout(r, 900));
+            tokRes = await ejecutarRender(22000);
+          }
+          return tokRes;
         })().finally(() => {
           _tsInFlightPromise = null;
           _tsInFlightAction = '';
@@ -2292,6 +2335,7 @@
       function reiniciarTurnstile_() {
         _tsTokenActual = '';
         _tsActionActual = '';
+        _tsTokenCreatedAt = 0;
         _tsInFlightPromise = null;
         _tsInFlightAction = '';
         if (window.turnstile && _tsWidgetId !== null) {
@@ -2882,7 +2926,7 @@
             const fd = new FormData();
             fd.append('file', blob, `prueba_vida.${ext}`);
             const ctrlUp = typeof AbortController === 'function' ? new AbortController() : null;
-            const timerUp = ctrlUp ? setTimeout(() => ctrlUp.abort(), 30000) : null;
+            const timerUp = ctrlUp ? setTimeout(() => ctrlUp.abort(), 60000) : null;
             try {
               const respUp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/subir-video`, {
                 method: 'POST',
@@ -2910,7 +2954,7 @@
             videoMeta = await preSubirVideoBinario_();
           }
           const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-          const timerAbort = ctrl ? setTimeout(() => ctrl.abort(), 75000) : null;
+          const timerAbort = ctrl ? setTimeout(() => ctrl.abort(), 110000) : null;
           try {
             const resp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/validar-identidad`, {
               method: 'POST',
@@ -4706,10 +4750,38 @@
           return;
         }
         try {
-          const resp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}`);
-          const data = await resp.json();
-          if (!resp.ok) {
-            throw new Error(data.detail || `Error HTTP ${resp.status}`);
+          let resp = null;
+          let data = null;
+          for (let intentoInit = 1; intentoInit <= 3; intentoInit++) {
+            const ctrlInit = typeof AbortController === 'function' ? new AbortController() : null;
+            const timerInit = ctrlInit ? setTimeout(() => ctrlInit.abort(), 45000) : null;
+            try {
+              resp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}`, {
+                signal: ctrlInit ? ctrlInit.signal : undefined,
+              });
+              const txtInit = await resp.text();
+              try {
+                data = txtInit ? JSON.parse(txtInit) : {};
+              } catch (_) {
+                data = {};
+              }
+              if (resp.status >= 500 && intentoInit < 3) {
+                await new Promise((r) => setTimeout(r, intentoInit * 1800));
+                continue;
+              }
+              break;
+            } catch (errInit) {
+              if (intentoInit < 3) {
+                await new Promise((r) => setTimeout(r, intentoInit * 1800));
+                continue;
+              }
+              throw errInit;
+            } finally {
+              if (timerInit) clearTimeout(timerInit);
+            }
+          }
+          if (!resp || !resp.ok) {
+            throw new Error((data && data.detail) || `Error HTTP ${resp ? resp.status : 'de red'}`);
           }
           appState.docInfo = data;
           appState.pdfB64Actual = data.pdfBase64;
@@ -4756,13 +4828,11 @@
           }
 
           const prest = (data.datos_resumen && data.datos_resumen.prestamo) || {};
-          if (prest.monto || prest.cuotas) {
+          if (prest.lineaNombre) {
             const boxP = document.getElementById('docPrestamoResumen');
             boxP.style.display = 'grid';
             boxP.innerHTML = `
-              <div class="meta-item"><div class="meta-lbl">Línea</div><div class="meta-val">${escHtml(prest.lineaNombre || '-')}</div></div>
-              <div class="meta-item"><div class="meta-lbl">Monto Neto</div><div class="meta-val">$ ${Number(prest.monto || 0).toLocaleString('es-AR')}</div></div>
-              <div class="meta-item"><div class="meta-lbl">Plan de Cuotas</div><div class="meta-val">${escHtml(prest.cuotas || '-')} cuotas${prest.valorCuota ? ' de $ ' + Number(prest.valorCuota).toLocaleString('es-AR') : ''}</div></div>
+              <div class="meta-item"><div class="meta-lbl">Línea</div><div class="meta-val">${escHtml(prest.lineaNombre)}</div></div>
             `;
           }
 
@@ -5091,70 +5161,150 @@
       });
 
       async function enviarCierreTramitePublico(firmaPngOpt) {
-        const tsTokenSign = await obtenerTokenTurnstile_('firmar_documento', { focusOnWait: true });
-        if (!tsTokenSign && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-          reiniciarTurnstile_();
-          precalentarTurnstile_('firmar_documento');
-          throw new Error('No pudimos completar la verificación anti-bots de Cloudflare. Verificá tu conexión e intentá nuevamente.');
-        }
         const duracionMs = appState.startTime ? (Date.now() - appState.startTime) : 0;
         let pinOtpVal = null;
         if (appState.requierePinOtp) {
           const inpPin = document.getElementById('inpPinOtpFirma');
           pinOtpVal = String((inpPin && inpPin.value) || '').replace(/\D/g, '');
           if (pinOtpVal.length !== 6 && pinOtpVal.length !== 4) {
-            throw new Error('Escribí los 6 números del código de seguridad que recibiste por WhatsApp.');
+            throw new Error('Escribí los 6 números del código de seguridad que recibiste.');
           }
         }
-        const resp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/firmar`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Idempotency-Key': idempotencyKey,
-          },
-          body: JSON.stringify({
-            firmaPngBase64: firmaPngOpt || null,
-            consentimientoAceptado: true,
-            geoLatitud: appState.gps.lat,
-            geoLongitud: appState.gps.lng,
-            geoPrecisionMetros: appState.gps.accuracy,
-            pinOtp: pinOtpVal,
-            turnstileToken: tsTokenSign || null,
-            valoresCamposAsociado: (appState.camposAsociado && appState.camposAsociado.length > 0)
-              ? (appState.valoresAsociado || {})
-              : null,
-            declaracionJuradaUif: appState.requiereUif ? {
-              es_pep: appState.ddjjUif.pep === 'si',
-              pep_respuesta: appState.ddjjUif.pep || 'no',
-              pep_detalle: appState.ddjjUif.pepDetalle || '',
-              pep_art_123_respuesta: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt123) ? 'si' : 'no',
-              pep_art_123_motivo: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt123) ? (appState.ddjjUif.pepArt123Motivo || '') : '',
-              pep_art_6_respuesta: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt6) ? 'si' : 'no',
-              pep_art_6_motivo: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt6) ? (appState.ddjjUif.pepArt6Motivo || '') : '',
-              pep_art_4_respuesta: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt4) ? 'si' : 'no',
-              pep_art_4_motivo: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt4) ? (appState.ddjjUif.pepArt4Motivo || '') : '',
-              es_sujeto_obligado: appState.ddjjUif.sujetoObligado === 'si',
-              sujeto_obligado_respuesta: appState.ddjjUif.sujetoObligado || 'no',
-              constancia_uif_archivo: appState.ddjjUif.constanciaNombre || '',
-              origen_licito_y_repet_aceptado: Boolean(appState.ddjjUif.repetAceptado),
-              domicilio_electronico: String(
-                (appState.valoresAsociado && appState.valoresAsociado['origen:solicitante.email'])
-                || (appState.docInfo && appState.docInfo.datos_resumen && appState.docInfo.datos_resumen.solicitante && appState.docInfo.datos_resumen.solicitante.email)
-                || ''
-              ).trim(),
-              fecha_declaracion: new Date().toISOString(),
-            } : null,
-            telemetriaTrazo: firmaPngOpt ? {
-              puntos_totales: appState.puntosTotales,
-              trazos: appState.trazos,
-              duracion_ms: duracionMs,
-            } : null,
-          }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) {
-          throw new Error(data.detail || `Error HTTP ${resp.status}`);
+        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const esErrorRedCierre = (err) => {
+          const m = String((err && err.message) || '');
+          const n = String((err && err.name) || '');
+          return n === 'AbortError' || /failed to fetch|load failed|networkerror|network request failed|err_name|timeout|aborted|fetch/i.test(m);
+        };
+
+        const obtenerTokenSeguro = async (forceFresh) => {
+          ocultarProcesandoGlobal_();
+          let tok = await obtenerTokenTurnstile_('firmar_documento', { focusOnWait: true, forceFresh: Boolean(forceFresh) });
+          if (!tok && !isLocal) {
+            reiniciarTurnstile_();
+            await new Promise((r) => setTimeout(r, 900));
+            tok = await obtenerTokenTurnstile_('firmar_documento', { focusOnWait: true, forceFresh: true });
+          }
+          if (!tok && !isLocal) {
+            reiniciarTurnstile_();
+            precalentarTurnstile_('firmar_documento');
+            throw new Error('La verificación de seguridad tardó demasiado (conexión lenta). Esperá unos segundos y tocá "Confirmar y Firmar" nuevamente.');
+          }
+          return tok;
+        };
+
+        let tsTokenSign = await obtenerTokenSeguro(false);
+        const maxIntentos = 3;
+        let data = null;
+
+        try {
+          for (let intento = 1; intento <= maxIntentos; intento++) {
+            mostrarProcesandoGlobal_(
+              intento === 1 ? 'Procesando todo…' : `Reintentando envío (${intento}/${maxIntentos})…`,
+              intento === 1
+                ? 'Estamos registrando tu firma electrónica, validando las evidencias y generando el documento final. Por favor esperá sin cerrar esta pantalla.'
+                : 'Detectamos una demora en la conexión. Estamos reenviando tu firma de forma segura, por favor no cierres esta pantalla.'
+            );
+
+            const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timerAbort = ctrl ? setTimeout(() => ctrl.abort(), 95000) : null;
+            let resp = null;
+            try {
+              resp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/firmar`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Idempotency-Key': idempotencyKey,
+                },
+                signal: ctrl ? ctrl.signal : undefined,
+                body: JSON.stringify({
+                  firmaPngBase64: firmaPngOpt || null,
+                  consentimientoAceptado: true,
+                  geoLatitud: appState.gps.lat,
+                  geoLongitud: appState.gps.lng,
+                  geoPrecisionMetros: appState.gps.accuracy,
+                  pinOtp: pinOtpVal,
+                  turnstileToken: tsTokenSign || null,
+                  valoresCamposAsociado: (appState.camposAsociado && appState.camposAsociado.length > 0)
+                    ? (appState.valoresAsociado || {})
+                    : null,
+                  declaracionJuradaUif: appState.requiereUif ? {
+                    es_pep: appState.ddjjUif.pep === 'si',
+                    pep_respuesta: appState.ddjjUif.pep || 'no',
+                    pep_detalle: appState.ddjjUif.pepDetalle || '',
+                    pep_art_123_respuesta: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt123) ? 'si' : 'no',
+                    pep_art_123_motivo: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt123) ? (appState.ddjjUif.pepArt123Motivo || '') : '',
+                    pep_art_6_respuesta: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt6) ? 'si' : 'no',
+                    pep_art_6_motivo: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt6) ? (appState.ddjjUif.pepArt6Motivo || '') : '',
+                    pep_art_4_respuesta: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt4) ? 'si' : 'no',
+                    pep_art_4_motivo: (appState.ddjjUif.pep === 'si' && appState.ddjjUif.pepArt4) ? (appState.ddjjUif.pepArt4Motivo || '') : '',
+                    es_sujeto_obligado: appState.ddjjUif.sujetoObligado === 'si',
+                    sujeto_obligado_respuesta: appState.ddjjUif.sujetoObligado || 'no',
+                    constancia_uif_archivo: appState.ddjjUif.constanciaNombre || '',
+                    origen_licito_y_repet_aceptado: Boolean(appState.ddjjUif.repetAceptado),
+                    domicilio_electronico: String(
+                      (appState.valoresAsociado && appState.valoresAsociado['origen:solicitante.email'])
+                      || (appState.docInfo && appState.docInfo.datos_resumen && appState.docInfo.datos_resumen.solicitante && appState.docInfo.datos_resumen.solicitante.email)
+                      || ''
+                    ).trim(),
+                    fecha_declaracion: new Date().toISOString(),
+                  } : null,
+                  telemetriaTrazo: firmaPngOpt ? {
+                    puntos_totales: appState.puntosTotales,
+                    trazos: appState.trazos,
+                    duracion_ms: duracionMs,
+                  } : null,
+                }),
+              });
+
+              const rawTxt = await resp.text();
+              let parsed = {};
+              try {
+                parsed = rawTxt ? JSON.parse(rawTxt) : {};
+              } catch (_) {
+                parsed = {};
+              }
+
+              if (resp.ok) {
+                data = parsed;
+                break;
+              }
+
+              const detailMsg = String((parsed && (parsed.detail || parsed.message)) || '');
+              const esTurnstileExpirado = resp.status === 403 && /turnstile|anti-?bots|expirada|utilizada/i.test(detailMsg);
+              const esTransitorioSrv = resp.status === 429 || resp.status === 502 || resp.status === 503 || resp.status === 504;
+
+              if (esTurnstileExpirado && intento < maxIntentos) {
+                reiniciarTurnstile_();
+                tsTokenSign = await obtenerTokenSeguro(true);
+                continue;
+              }
+              if (esTransitorioSrv && intento < maxIntentos) {
+                await new Promise((r) => setTimeout(r, intento * 2000));
+                reiniciarTurnstile_();
+                tsTokenSign = await obtenerTokenSeguro(true);
+                continue;
+              }
+              throw new Error(detailMsg || `Error temporal del servidor (HTTP ${resp.status}). Intentá nuevamente.`);
+            } catch (errTry) {
+              if (esErrorRedCierre(errTry) && intento < maxIntentos) {
+                await new Promise((r) => setTimeout(r, intento * 2000));
+                reiniciarTurnstile_();
+                tsTokenSign = await obtenerTokenSeguro(true);
+                continue;
+              }
+              if (esErrorRedCierre(errTry)) {
+                throw new Error('Conexión lenta o inestable al enviar tu firma. Tus datos siguen en pantalla: tocá "Confirmar y Firmar" de nuevo.');
+              }
+              throw errTry;
+            } finally {
+              if (timerAbort) clearTimeout(timerAbort);
+            }
+          }
+        } finally {
+          ocultarProcesandoGlobal_();
         }
+
         reiniciarTurnstile_();
         mostrarPantallaFirmado(data);
         return data;
@@ -5210,7 +5360,7 @@
           const inpPin = document.getElementById('inpPinOtpFirma');
           const pv = String((inpPin && inpPin.value) || '').replace(/\D/g, '');
           if (pv.length !== 6 && pv.length !== 4) {
-            mostrarErrorEnPaso('Escribí los 6 números del código de seguridad que recibiste por WhatsApp.');
+            mostrarErrorEnPaso('Escribí los 6 números del código de seguridad que recibiste.');
             if (inpPin) inpPin.focus();
             return;
           }
@@ -5218,11 +5368,7 @@
 
         const btn = document.getElementById('btnConfirmarFirmar');
         btn.disabled = true;
-        btn.textContent = '⏳ Procesando todo, por favor esperá...';
-        mostrarProcesandoGlobal_(
-          'Procesando todo…',
-          'Estamos registrando tu firma electrónica, validando las evidencias y generando el documento final. Por favor esperá sin cerrar esta pantalla.'
-        );
+        btn.textContent = '⏳ Verificando y guardando tu firma...';
 
         try {
           const canvas = document.getElementById('canvasFirmaMovil');

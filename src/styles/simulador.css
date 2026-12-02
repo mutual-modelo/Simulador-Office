@@ -4419,6 +4419,12 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 .firmas-responsive-table tbody tr:hover{background:#f8fafc}
 .firmas-td-actions{text-align:right;white-space:nowrap;width:1%}
 .firmas-td-actions-inner{display:inline-flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:nowrap}
+.firmas-td-actions-pin-row{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:6px}
+.firmas-pin-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:9999px;font-size:0.71rem;font-weight:700;background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;line-height:1.4}
+.firmas-pin-pill--muted{background:#f8fafc;color:#475569;border-color:#cbd5e1}
+.firmas-pin-code{font-size:0.78rem;letter-spacing:1.4px;font-weight:800}
+.firmas-pin-ok-tag{color:#15803d;font-weight:800;margin-left:2px}
+.firmas-pin-copy-btn{padding:2px 6px !important;min-height:24px !important;font-size:0.7rem !important;line-height:1 !important}
 
 /* Editor Visual PDF (Canvas-First Studio) */
 .firmas-editor-studio-card{gap:0.85rem;padding:1.15rem 1.3rem}
@@ -7572,6 +7578,18 @@ details.ui-accordion > .ui-accordion-body {
 [data-theme="dark"] .firmas-responsive-table tbody tr:hover {
   background: rgba(255, 255, 255, 0.03) !important;
 }
+[data-theme="dark"] .firmas-pin-pill {
+  background: rgba(139, 92, 246, 0.16) !important;
+  border-color: rgba(167, 139, 250, 0.35) !important;
+  color: #ddd6fe !important;
+}
+[data-theme="dark"] .firmas-pin-pill--muted {
+  background: rgba(148, 163, 184, 0.12) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .firmas-pin-ok-tag {
+  color: #86efac !important;
 }
 
 /* WhatsApp Hub, 360 Drawer, Audio, Kanban & Agente en Modo Oscuro */

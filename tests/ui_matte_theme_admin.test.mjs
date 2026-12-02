@@ -75,6 +75,7 @@ test('Simulador fila activa en azul, encabezados blancos unificados y cobertura 
     '[data-theme="dark"] .qr-toggle-box',
     '[data-theme="dark"] .add-doc-manual-bar',
     '[data-theme="dark"] details.ui-accordion > .ui-accordion-body',
+    '[data-theme="dark"] .sim-admin-desglose-item',
     '[style*="background:#fef9c3"]',
     '[style*="background:#fef08a"]',
     '[style*="rgba(255,255,255,0.85)"]'

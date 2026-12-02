@@ -1975,7 +1975,7 @@ body::before {
 .matrix-table td{padding:.72rem 1rem;border-bottom:1px solid var(--border-color);font-family:var(--font-mono);font-size:.98rem;font-weight:800;letter-spacing:-.01em}
 .matrix-table td:first-child{text-align:left;color:var(--text-main);font-weight:800}
 .matrix-table td:nth-child(2){text-align:center;font-family:var(--font-sans);color:var(--text-main);font-weight:800}
-.matrix-table td:nth-child(3){text-align:right;color:var(--cuota-color);font-weight:800;font-size:1.03rem}
+.matrix-table td:nth-child(3){text-align:right;color:var(--text-main);font-weight:800;font-size:1.03rem}
 .matrix-table tr.active-matrix-row{background-color:#e6f0fc}
 .matrix-table tr.active-matrix-row td{font-weight:800;border-bottom-color:#bfdbfe}
 .matrix-table tr.active-matrix-row td:first-child{color:#0f2744;font-weight:800}

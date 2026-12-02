@@ -28,6 +28,8 @@ test('Simulador fila activa en azul, encabezados blancos unificados y cobertura 
   const mRow = css.match(/\.matrix-table tr\.active-matrix-row\{([^}]*)\}/);
   assert.ok(mRow, 'Debe existir .matrix-table tr.active-matrix-row');
   assert.ok(!mRow[1].includes('#dcfce7') && !mRow[1].includes('#ecfdf5'), 'La fila seleccionada del simulador no debe ser verde');
+  const mCol3 = css.match(/\.matrix-table td:nth-child\(3\)\{([^}]*)\}/);
+  assert.ok(mCol3 && mCol3[1].includes('var(--text-main)'), 'La columna Monto de Cuota debe usar --text-main igual que las otras columnas');
 
   for (const heroClass of ['mp-hub-hero', 'wa-hub-hero', 'firmas-hero', 'audit20-hero']) {
     const m = css.match(new RegExp(`\\.${heroClass}\\{([^}]*)\\}`));

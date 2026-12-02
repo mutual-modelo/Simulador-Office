@@ -23,6 +23,7 @@
     { group: 'Solicitante', value: 'solicitante.tarjetaSidecreerNumero', label: 'Solicitante: Tarjeta Sidecreer - N° de Tarjeta' },
     { group: 'Solicitante', value: 'solicitante.tarjetaSidecreerVencimiento', label: 'Solicitante: Tarjeta Sidecreer - Vencimiento' },
     { group: 'Solicitante', value: 'solicitante.tarjetaSidecreerCvv', label: 'Solicitante: Tarjeta Sidecreer - Código de Seguridad' },
+    { group: 'Solicitante', value: 'solicitante.tarjetaSidecreerTitular', label: 'Solicitante: Tarjeta Sidecreer - Titular' },
     { group: 'Solicitante', value: 'solicitante.organismo', label: 'Solicitante: Organismo / Repartición' },
     { group: 'Solicitante', value: 'solicitante.legajo', label: 'Solicitante: N° Legajo' },
     { group: 'Solicitante', value: 'solicitante.estadoCivil', label: 'Solicitante: Estado Civil' },
@@ -584,6 +585,7 @@
         tarjetaSidecreerNumero: _pickFirstStrFirmas(sol.tarjetaSidecreerNumero, dc.tarjetaSidecreerNumero, db.tarjetaSidecreerNumero, e.tarjetaSidecreerNumero, e.Tarjeta_Sidecreer_Numero, fa.tarjetaSidecreerNumero),
         tarjetaSidecreerVencimiento: _pickFirstStrFirmas(sol.tarjetaSidecreerVencimiento, dc.tarjetaSidecreerVencimiento, db.tarjetaSidecreerVencimiento, e.tarjetaSidecreerVencimiento, e.Tarjeta_Sidecreer_Vencimiento, fa.tarjetaSidecreerVencimiento),
         tarjetaSidecreerCvv: _pickFirstStrFirmas(sol.tarjetaSidecreerCvv, dc.tarjetaSidecreerCvv, db.tarjetaSidecreerCvv, e.tarjetaSidecreerCvv, e.Tarjeta_Sidecreer_CVV, fa.tarjetaSidecreerCvv),
+        tarjetaSidecreerTitular: _pickFirstStrFirmas(sol.tarjetaSidecreerTitular, dc.tarjetaSidecreerTitular, db.tarjetaSidecreerTitular, e.tarjetaSidecreerTitular, e.Tarjeta_Sidecreer_Titular, fa.tarjetaSidecreerTitular, fa.tarjeta_sidecreer_titular),
         parejaNombre: _pickFirstStrFirmas(sol.parejaNombre, dc.parejaNombre, e.parejaNombre, e.Pareja_Nombre, fa.parejaNombre),
         parejaDni: _pickFirstStrFirmas(sol.parejaDni, dc.parejaDni, e.parejaDni, e.Pareja_DNI, fa.parejaDni),
         parejaEmail: _pickFirstStrFirmas(sol.parejaEmail, dc.parejaEmail, e.parejaEmail, e.Pareja_Email, fa.parejaEmail),
@@ -1181,6 +1183,7 @@
         mapPair('tarjetaSidecreerNumero', ['tarjetaSidecreerNumero', 'Tarjeta_Sidecreer_Numero']);
         mapPair('tarjetaSidecreerVencimiento', ['tarjetaSidecreerVencimiento', 'Tarjeta_Sidecreer_Vencimiento']);
         mapPair('tarjetaSidecreerCvv', ['tarjetaSidecreerCvv', 'Tarjeta_Sidecreer_CVV']);
+        mapPair('tarjetaSidecreerTitular', ['tarjetaSidecreerTitular', 'Tarjeta_Sidecreer_Titular', 'tarjeta_sidecreer_titular']);
         mapPair('parejaNombre', ['parejaNombre', 'Pareja_Nombre']);
         mapPair('parejaDni', ['parejaDni', 'Pareja_DNI']);
         mapPair('parejaEmail', ['parejaEmail', 'Pareja_Email']);

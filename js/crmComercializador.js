@@ -815,7 +815,8 @@
         alias: sanitizeHTML((document.getElementById('altaAlias')?.value || '').trim()),
         tarjetaSidecreerNumero: sanitizeHTML((document.getElementById('altaTarjetaSidecreerNumero')?.value || '').trim()),
         tarjetaSidecreerVencimiento: sanitizeHTML((document.getElementById('altaTarjetaSidecreerVencimiento')?.value || '').trim()),
-        tarjetaSidecreerCvv: sanitizeHTML((document.getElementById('altaTarjetaSidecreerCvv')?.value || '').trim())
+        tarjetaSidecreerCvv: sanitizeHTML((document.getElementById('altaTarjetaSidecreerCvv')?.value || '').trim()),
+        tarjetaSidecreerTitular: sanitizeHTML((document.getElementById('altaTarjetaSidecreerTitular')?.value || '').trim())
       };
       const datosLaboralesObj = {
         condicion: sanitizeHTML(condicionVal),
@@ -911,7 +912,8 @@
           alias: sanitizeHTML((document.getElementById('altaAlias')?.value || '').trim()),
           tarjetaSidecreerNumero: sanitizeHTML((document.getElementById('altaTarjetaSidecreerNumero')?.value || '').trim()),
           tarjetaSidecreerVencimiento: sanitizeHTML((document.getElementById('altaTarjetaSidecreerVencimiento')?.value || '').trim()),
-          tarjetaSidecreerCvv: sanitizeHTML((document.getElementById('altaTarjetaSidecreerCvv')?.value || '').trim())
+          tarjetaSidecreerCvv: sanitizeHTML((document.getElementById('altaTarjetaSidecreerCvv')?.value || '').trim()),
+          tarjetaSidecreerTitular: sanitizeHTML((document.getElementById('altaTarjetaSidecreerTitular')?.value || '').trim())
         },
         prestamo: {
           linea: lineaKey,
@@ -1534,6 +1536,7 @@
       setVal('altaTarjetaSidecreerNumero', dataAsoc.tarjeta_sidecreer_numero || '');
       setVal('altaTarjetaSidecreerVencimiento', dataAsoc.tarjeta_sidecreer_vencimiento || '');
       setVal('altaTarjetaSidecreerCvv', dataAsoc.tarjeta_sidecreer_cvv || '');
+      setVal('altaTarjetaSidecreerTitular', dataAsoc.tarjeta_sidecreer_titular || '');
 
       const badgePad = document.getElementById('badgePadronDni');
       if (badgePad && asoc) badgePad.style.display = 'inline-flex';

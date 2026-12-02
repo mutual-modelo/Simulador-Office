@@ -3683,7 +3683,7 @@
             </div>
             <div style="margin-top:0.9rem;padding-top:0.85rem;border-top:1px dashed #cbd5e1;">
               <div style="font-size:0.8rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">💳 Datos Tarjeta Sidecreer</div>
-              <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0.75rem;align-items:end;">
+              <div class="sidecreer-4col-grid">
                 <div class="ds-field">
                   <label class="ds-label" for="asocTarjetaSidecreerNumero"><span>Número de la Tarjeta</span></label>
                   <input type="text" id="asocTarjetaSidecreerNumero" class="ds-input" maxlength="24" placeholder="Ej: 4507 0000 0000 0000"/>
@@ -3695,6 +3695,10 @@
                 <div class="ds-field">
                   <label class="ds-label" for="asocTarjetaSidecreerCvv"><span>Código de Seguridad</span></label>
                   <input type="text" id="asocTarjetaSidecreerCvv" class="ds-input" maxlength="4" placeholder="Ej: 123"/>
+                </div>
+                <div class="ds-field">
+                  <label class="ds-label" for="asocTarjetaSidecreerTitular"><span>Titular</span></label>
+                  <input type="text" id="asocTarjetaSidecreerTitular" class="ds-input" maxlength="80" placeholder="Nombre en la tarjeta"/>
                 </div>
               </div>
             </div>
@@ -4368,7 +4372,7 @@
             </div>
             <div style="margin-top:0.9rem;padding-top:0.85rem;border-top:1px dashed #cbd5e1;">
               <div style="font-size:0.8rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">💳 Datos Tarjeta Sidecreer</div>
-              <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0.75rem;align-items:end;">
+              <div class="sidecreer-4col-grid">
                 <div class="ds-field">
                   <label class="ds-label" for="altaTarjetaSidecreerNumero"><span>Número de la Tarjeta</span></label>
                   <input type="text" id="altaTarjetaSidecreerNumero" class="ds-input" maxlength="24" placeholder="Ej: 4507 0000 0000 0000"/>
@@ -4380,6 +4384,10 @@
                 <div class="ds-field">
                   <label class="ds-label" for="altaTarjetaSidecreerCvv"><span>Código de Seguridad</span></label>
                   <input type="text" id="altaTarjetaSidecreerCvv" class="ds-input" maxlength="4" placeholder="Ej: 123"/>
+                </div>
+                <div class="ds-field">
+                  <label class="ds-label" for="altaTarjetaSidecreerTitular"><span>Titular</span></label>
+                  <input type="text" id="altaTarjetaSidecreerTitular" class="ds-input" maxlength="80" placeholder="Nombre en la tarjeta"/>
                 </div>
               </div>
             </div>
@@ -10674,6 +10682,7 @@
       const tarjetaSidecreerNumVal = (document.getElementById('asocTarjetaSidecreerNumero')?.value || '').trim();
       const tarjetaSidecreerVtoVal = (document.getElementById('asocTarjetaSidecreerVencimiento')?.value || '').trim();
       const tarjetaSidecreerCvvVal = (document.getElementById('asocTarjetaSidecreerCvv')?.value || '').trim();
+      const tarjetaSidecreerTitularVal = (document.getElementById('asocTarjetaSidecreerTitular')?.value || '').trim();
 
       const nuevoAsociado = {
         dni: dniVal,
@@ -10695,6 +10704,7 @@
         tarjetaSidecreerNumero: tarjetaSidecreerNumVal,
         tarjetaSidecreerVencimiento: tarjetaSidecreerVtoVal,
         tarjetaSidecreerCvv: tarjetaSidecreerCvvVal,
+        tarjetaSidecreerTitular: tarjetaSidecreerTitularVal,
         condicion: condicionVal,
         organismo: organismoVal,
         legajo: legajoVal,
@@ -10745,6 +10755,8 @@
         tarjetaSidecreerVencimiento: tarjetaSidecreerVtoVal,
         Tarjeta_Sidecreer_CVV: tarjetaSidecreerCvvVal,
         tarjetaSidecreerCvv: tarjetaSidecreerCvvVal,
+        Tarjeta_Sidecreer_Titular: tarjetaSidecreerTitularVal,
+        tarjetaSidecreerTitular: tarjetaSidecreerTitularVal,
         Organismo: organismoVal,
         Legajo: legajoVal,
         Dependencia: dependenciaVal,
@@ -11245,6 +11257,7 @@
           tarjetaSidecreerNumero: String(contacto.tarjetaSidecreerNumero || s.tarjetaSidecreerNumero || s.Tarjeta_Sidecreer_Numero || ''),
           tarjetaSidecreerVencimiento: String(contacto.tarjetaSidecreerVencimiento || s.tarjetaSidecreerVencimiento || s.Tarjeta_Sidecreer_Vencimiento || ''),
           tarjetaSidecreerCvv: String(contacto.tarjetaSidecreerCvv || s.tarjetaSidecreerCvv || s.Tarjeta_Sidecreer_CVV || ''),
+          tarjetaSidecreerTitular: String(contacto.tarjetaSidecreerTitular || s.tarjetaSidecreerTitular || s.Tarjeta_Sidecreer_Titular || ''),
           parejaNombre: String(contacto.parejaNombre || s.parejaNombre || s.Pareja_Nombre || ''),
           parejaDni: String(contacto.parejaDni || s.parejaDni || s.Pareja_DNI || ''),
           parejaEmail: String(contacto.parejaEmail || s.parejaEmail || s.Pareja_Email || ''),
@@ -11284,6 +11297,7 @@
         if (!s.solicitante.tarjetaSidecreerNumero && (contacto.tarjetaSidecreerNumero || s.tarjetaSidecreerNumero || s.Tarjeta_Sidecreer_Numero)) s.solicitante.tarjetaSidecreerNumero = contacto.tarjetaSidecreerNumero || s.tarjetaSidecreerNumero || s.Tarjeta_Sidecreer_Numero;
         if (!s.solicitante.tarjetaSidecreerVencimiento && (contacto.tarjetaSidecreerVencimiento || s.tarjetaSidecreerVencimiento || s.Tarjeta_Sidecreer_Vencimiento)) s.solicitante.tarjetaSidecreerVencimiento = contacto.tarjetaSidecreerVencimiento || s.tarjetaSidecreerVencimiento || s.Tarjeta_Sidecreer_Vencimiento;
         if (!s.solicitante.tarjetaSidecreerCvv && (contacto.tarjetaSidecreerCvv || s.tarjetaSidecreerCvv || s.Tarjeta_Sidecreer_CVV)) s.solicitante.tarjetaSidecreerCvv = contacto.tarjetaSidecreerCvv || s.tarjetaSidecreerCvv || s.Tarjeta_Sidecreer_CVV;
+        if (!s.solicitante.tarjetaSidecreerTitular && (contacto.tarjetaSidecreerTitular || s.tarjetaSidecreerTitular || s.Tarjeta_Sidecreer_Titular)) s.solicitante.tarjetaSidecreerTitular = contacto.tarjetaSidecreerTitular || s.tarjetaSidecreerTitular || s.Tarjeta_Sidecreer_Titular;
         if (!s.solicitante.parejaNombre && (contacto.parejaNombre || s.parejaNombre || s.Pareja_Nombre)) s.solicitante.parejaNombre = contacto.parejaNombre || s.parejaNombre || s.Pareja_Nombre;
         if (!s.solicitante.parejaDni && (contacto.parejaDni || s.parejaDni || s.Pareja_DNI)) s.solicitante.parejaDni = contacto.parejaDni || s.parejaDni || s.Pareja_DNI;
         if (!s.solicitante.parejaEmail && (contacto.parejaEmail || s.parejaEmail || s.Pareja_Email)) s.solicitante.parejaEmail = contacto.parejaEmail || s.parejaEmail || s.Pareja_Email;

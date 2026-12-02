@@ -6259,8 +6259,8 @@ details.ui-accordion > .ui-accordion-body {
   color: #EAE6DF;
 }
 [data-theme="dark"] .sidebar-user-card {
-  background: #242321;
-  border-color: #3A3835;
+  background: transparent;
+  border-color: transparent;
 }
 
 /* Utilidades en oscuro */

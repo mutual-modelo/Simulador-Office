@@ -2255,6 +2255,9 @@
   };
 
   async function generarEnlaceFirmaMovil() {
+    if (state._generandoEnlaceFirma) {
+      return;
+    }
     const valsBase = obtenerValidacionesGenerador();
     const esSinPdf = valsBase.requiere_pdf === false;
     const tpls = esSinPdf ? [] : obtenerPlantillasSeleccionadasGenerador();
@@ -2326,6 +2329,16 @@
         ? `Paquete (${tpls.length} docs): ${tpls.map((t) => t.nombre).slice(0, 3).join(' + ')}`
         : tpl.nombre);
     const camposAsig = esSinPdf ? {} : obtenerMapaAsignacionCamposGenerador();
+
+    state._generandoEnlaceFirma = true;
+    const btnGen = document.getElementById('btnGenerarFirmaPrincipal');
+    const lblBtnGen = document.getElementById('lblBtnGenerarFirmaPrincipal');
+    const prevLblTxt = lblBtnGen ? lblBtnGen.textContent : '';
+    if (btnGen) {
+      btnGen.disabled = true;
+      btnGen.setAttribute('aria-busy', 'true');
+    }
+    if (lblBtnGen) lblBtnGen.textContent = '⏳ Generando y enviando...';
 
     notify(
       esSinPdf
@@ -2542,6 +2555,13 @@
       }
     } catch (err) {
       notify('Error al generar enlace de firma: ' + err.message, 'error');
+    } finally {
+      state._generandoEnlaceFirma = false;
+      if (btnGen) {
+        btnGen.disabled = false;
+        if (typeof btnGen.removeAttribute === 'function') btnGen.removeAttribute('aria-busy');
+      }
+      if (lblBtnGen && prevLblTxt) lblBtnGen.textContent = prevLblTxt;
     }
   }
 
@@ -2759,10 +2779,12 @@
     try {
       notify('Enviando notificación por WhatsApp...', 'info');
       const cached = obtenerEnlaceCacheadoSolicitud_(solId) || {};
+      const solObj = (Array.isArray(state.solicitudes) ? state.solicitudes : []).find((s) => String(s.id) === String(solId)) || null;
+      const esPinEmail = solObj && String(solObj.canal_pin || '').toLowerCase() === 'email';
       const bodyPayload = {
         tipo: tipo || 'recordatorio',
         url_firma: (opts && opts.url_firma) || cached.url_firma || null,
-        pin_otp: (opts && opts.pin_otp) || cached.pin_otp || null,
+        pin_otp: esPinEmail ? null : ((opts && opts.pin_otp) || cached.pin_otp || null),
       };
       const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/notificar-whatsapp`, {
         method: 'POST',

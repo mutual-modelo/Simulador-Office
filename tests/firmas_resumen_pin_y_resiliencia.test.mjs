@@ -82,7 +82,7 @@ test('firmar.html obtiene Turnstile antes de cubrir con overlay, usa timeouts fl
 test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y Descargas el PIN/Token 2FA enviado por Email o WhatsApp', async () => {
   const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=69'), 'index.html debe actualizar js/firmasAmmer.js?v=69');
+  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=70'), 'index.html debe actualizar js/firmasAmmer.js?v=70');
 
   const elements = new Map([
     ['tbodyBandejaFirmas', makeMockEl()],
@@ -172,4 +172,105 @@ test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y De
   assert.match(htmlBandeja, /Email/, 'Debe indicar canal Email junto al PIN/Token');
   assert.match(htmlBandeja, /318640/, 'Debe mostrar el PIN/Token 2FA enviado por WhatsApp');
   assert.match(htmlBandeja, /WhatsApp/, 'Debe indicar canal WhatsApp junto al PIN/Token');
+});
+
+
+test('generarEnlaceFirmaMovil bloquea doble clic, deshabilita #btnGenerarFirmaPrincipal y evita duplicar solicitudes', async () => {
+  const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
+  const btnGen = makeMockEl({ disabled: false });
+  const lblBtn = makeMockEl({ textContent: 'Generar Enlace de Firma' });
+  const elements = new Map([
+    ['btnGenerarFirmaPrincipal', btnGen],
+    ['lblBtnGenerarFirmaPrincipal', lblBtn],
+    ['selFirmaPlantilla', makeMockEl({ value: '' })],
+    ['selFirmaCanalPin', makeMockEl({ value: 'manual' })],
+    ['selFirmaEmailProvider', makeMockEl({ value: 'smtp' })],
+    ['inpFirmaTelefonoWa', makeMockEl({ value: '3434111222' })],
+    ['inpFirmaEmailPin', makeMockEl({ value: 'socio@gmail.com' })],
+    ['chkGenReqPdf', makeMockEl({ checked: false })],
+    ['chkGenReqFirma', makeMockEl({ checked: true })],
+    ['firmaEnlaceGeneradoBox', makeMockEl()],
+    ['firmaEnlacesListaContainer', makeMockEl()],
+  ]);
+  const doc = {
+    body: makeMockEl(),
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, makeMockEl());
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    createElement() { return makeMockEl(); },
+    addEventListener() {},
+  };
+
+  let postCount = 0;
+  let disabledDurantePost = false;
+  let resolverPost = null;
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    URL,
+    Blob,
+    JSON,
+    Math,
+    Date,
+    Promise,
+    Error,
+    TypeError,
+    encodeURIComponent,
+    decodeURIComponent,
+    document: doc,
+    addEventListener() {},
+    localStorage: { getItem() { return ''; }, setItem() {}, removeItem() {} },
+    navigator: {},
+    location: { origin: 'https://mutual-modelo.github.io', pathname: '/Simulador-Office/', href: 'https://mutual-modelo.github.io/Simulador-Office/' },
+    AMMER_API_BASE: 'https://ammer-auditor-api.onrender.com',
+    getSession: () => ({ rol: 'Analista', nombre: 'Analista' }),
+    showToast() {},
+    fetch: (url, opts) => {
+      if (String(url).endsWith('/api/firmas/solicitudes') && opts && opts.method === 'POST') {
+        postCount += 1;
+        disabledDurantePost = btnGen.disabled === true;
+        return new Promise((resolve) => {
+          resolverPost = () => resolve({
+            ok: true,
+            status: 200,
+            async json() {
+              return {
+                ok: true,
+                solicitud_id: 'sol-unica-1',
+                url_firma: 'https://mutual-modelo.github.io/Simulador-Office/firmar.html?t=unico',
+                enlaces_firmantes: [{
+                  solicitud_id: 'sol-unica-1',
+                  etiqueta: 'Titular',
+                  nombre: 'Asociado',
+                  url_firma: 'https://mutual-modelo.github.io/Simulador-Office/firmar.html?t=unico',
+                  orden: 1,
+                }],
+              };
+            },
+          });
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, async json() { return { ok: true }; } });
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  // Simular doble clic simultáneo
+  const p1 = sandbox.generarEnlaceFirmaMovil();
+  const p2 = sandbox.generarEnlaceFirmaMovil();
+  assert.equal(postCount, 1, 'Doble clic simultáneo solo debe disparar 1 POST /api/firmas/solicitudes');
+  assert.equal(disabledDurantePost, true, '#btnGenerarFirmaPrincipal debe estar deshabilitado mientras se genera');
+
+  resolverPost();
+  await Promise.all([p1, p2]);
+  assert.equal(btnGen.disabled, false, '#btnGenerarFirmaPrincipal debe volver a habilitarse al finalizar');
+  assert.equal(lblBtn.textContent, 'Generar Enlace de Firma', 'Debe restaurar el texto original del botón');
 });

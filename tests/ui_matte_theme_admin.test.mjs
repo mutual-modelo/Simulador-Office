@@ -58,5 +58,26 @@ test('Simulador fila activa en azul, encabezados blancos unificados y cobertura 
   assert.ok(!mDniBanner[1].includes('linear-gradient'), '.doc-frente-dorso-banner no debe usar degradado azul');
   assert.ok(css.includes('.firmas-signature-light-box'), 'Debe existir .firmas-signature-light-box para mantener el recuadro de firma siempre claro');
   assert.ok(css.includes('[data-theme="dark"] .firmas-btn-soft-blue'), 'Los botones de Firmas deben adaptarse al modo oscuro');
+
+  const idxFallbackBg = css.indexOf('[style*="background:#fff"]');
+  const idxSigLight = css.lastIndexOf('[data-theme="dark"] .firmas-signature-light-box');
+  assert.ok(idxFallbackBg > 0 && idxSigLight > idxFallbackBg, 'Las reglas de recuadro claro para firma deben ir después de los fallbacks [style*="background:#fff"]');
+
+  for (const sel of [
+    '[data-theme="dark"] .badge-Pendiente',
+    '[data-theme="dark"] .tlp-mark',
+    '[data-theme="dark"] .alert-policy-amber',
+    '[data-theme="dark"] .doc-compact-card.is-observed',
+    '[data-theme="dark"] .firmas-score-factor-pill',
+    '[style*="background:#fef9c3"]',
+    '[style*="background:#fef08a"]',
+    '[style*="rgba(255,255,255,0.85)"]'
+  ]) {
+    assert.ok(css.includes(sel), `Falta regla oscura de contraste para ${sel}`);
+  }
+
+  const firmasJs = fs.readFileSync(path.join(ROOT, 'js', 'firmasAmmer.js'), 'utf8');
+  assert.ok(firmasJs.includes('firmas-score-factor-pill'), 'Los pills de factores Score AMMER deben usar .firmas-score-factor-pill');
+  assert.ok(!/firmas-signature-light-[^>]+background:\s*#fff/i.test(firmasJs), 'No debe fijarse background:#ffffff inline en .firmas-signature-light-* para evitar colisión en cascada');
 });
 

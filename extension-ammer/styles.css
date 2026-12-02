@@ -582,6 +582,10 @@ code.inline-code {
 .split-card-ico {
   font-size: 18px;
   line-height: 1;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .split-card-lbl {

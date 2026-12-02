@@ -43,7 +43,7 @@
   const TIPOS_PASO = {
     abrir_split: {
       grupo: "Navegación",
-      icono: "🪟",
+      icono: "📑",
       label: "Abrir página en Vista Dividida",
       ayuda: "Abre un portal externo al lado de AMMER sin perder tu pestaña.",
       needsUrl: true,

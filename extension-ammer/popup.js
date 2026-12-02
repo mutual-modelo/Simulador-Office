@@ -62,7 +62,7 @@
 
     const abrirSplit = async (url, label) => {
       const r = await sendBg({ accion: "ABRIR_URL_SPLIT_DESDE_POPUP", url });
-      if (r && r.ok) toast(`🪟 ${label} abierto en Vista Dividida.`, "ok");
+      if (r && r.ok) toast(`📑 ${label} abierto en Vista Dividida.`, "ok");
       else toast("❌ " + ((r && r.error) || "No se pudo abrir"), "err");
     };
     document.getElementById("btn_pop_renaper")?.addEventListener("click", () => abrirSplit("https://tramites.renaper.gob.ar/mi_ejemplar/", "RENAPER"));

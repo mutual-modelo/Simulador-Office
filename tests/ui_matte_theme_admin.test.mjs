@@ -56,5 +56,7 @@ test('Simulador fila activa en azul, encabezados blancos unificados y cobertura 
   const mDniBanner = css.match(/\.doc-frente-dorso-banner\s*\{([^}]*)\}/);
   assert.ok(mDniBanner, 'Debe existir .doc-frente-dorso-banner');
   assert.ok(!mDniBanner[1].includes('linear-gradient'), '.doc-frente-dorso-banner no debe usar degradado azul');
+  assert.ok(css.includes('.firmas-signature-light-box'), 'Debe existir .firmas-signature-light-box para mantener el recuadro de firma siempre claro');
+  assert.ok(css.includes('[data-theme="dark"] .firmas-btn-soft-blue'), 'Los botones de Firmas deben adaptarse al modo oscuro');
 });
 

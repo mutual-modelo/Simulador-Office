@@ -7236,7 +7236,18 @@ details.ui-accordion > .ui-accordion-body {
   color: #FDA4AF !important;
 }
 
-/* Firmas AMMER en Modo Oscuro (preservando lienzos PDF/QR/Firma) */
+/* Firmas AMMER — Recuadros de Trazo de Firma SIEMPRE CLAROS en cualquier tema */
+.firmas-signature-light-box,
+[data-theme="dark"] .firmas-signature-light-box,
+.firmas-signature-light-img,
+[data-theme="dark"] .firmas-signature-light-img {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+/* Firmas AMMER en Modo Oscuro (armonioso en Generar, Bandeja, Eliminados, Editor PDF y Ficha) */
 [data-theme="dark"] .firmas-card,
 [data-theme="dark"] .firmas-kpi-card,
 [data-theme="dark"] .firmas-table-wrap,
@@ -7245,10 +7256,16 @@ details.ui-accordion > .ui-accordion-body {
 [data-theme="dark"] .firmas-status-chip,
 [data-theme="dark"] .firmas-section-box,
 [data-theme="dark"] .firmas-step-card,
-[data-theme="dark"] .firmas-ficha-sector-card {
+[data-theme="dark"] .firmas-ficha-sector-card,
+[data-theme="dark"] .firmas-cta-bar--top,
+[data-theme="dark"] .firmas-page-order-card,
+[data-theme="dark"] .firmas-foto-card {
   background: #2A2927 !important;
   border-color: #3A3835 !important;
   color: #EAE6DF !important;
+}
+[data-theme="dark"] .firmas-card--danger {
+  border-color: rgba(251, 113, 133, 0.38) !important;
 }
 [data-theme="dark"] .firmas-tabs-bar,
 [data-theme="dark"] .firmas-field-card,
@@ -7258,19 +7275,137 @@ details.ui-accordion > .ui-accordion-body {
 [data-theme="dark"] .firmas-editor-fields-list,
 [data-theme="dark"] .firmas-qr-card,
 [data-theme="dark"] .firmas-ficha-review-pdf-pane,
+[data-theme="dark"] .firmas-accordion,
+[data-theme="dark"] .firmas-accordion--analista-box,
+[data-theme="dark"] .firmas-page-order-thumb,
 [data-theme="dark"] .firmas-responsive-table thead th {
   background: #252422 !important;
   border-color: #3A3835 !important;
   color: #EAE6DF !important;
 }
+[data-theme="dark"] .firmas-accordion[open],
+[data-theme="dark"] .firmas-accordion--analista-box[open],
+[data-theme="dark"] .firmas-field-card:focus-within {
+  background: #2D2C29 !important;
+  border-color: #4D8FD6 !important;
+}
+[data-theme="dark"] .firmas-accordion summary {
+  background: transparent !important;
+  color: #EAE6DF !important;
+}
+[data-theme="dark"] .firmas-editor-canvas-viewport {
+  background-color: #1B1A19 !important;
+  background-image: radial-gradient(rgba(234, 230, 223, 0.08) 1px, transparent 1px) !important;
+  border-color: #3A3835 !important;
+}
+[data-theme="dark"] .firmas-sello-box {
+  background: rgba(139, 92, 246, 0.14) !important;
+  border-color: rgba(167, 139, 250, 0.35) !important;
+  color: #EAE6DF !important;
+}
+[data-theme="dark"] .firmas-review-audit-note {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-color: rgba(251, 191, 36, 0.35) !important;
+}
+[data-theme="dark"] .firmas-review-audit-note label {
+  color: #FCD34D !important;
+}
+[data-theme="dark"] .firmas-review-audit-note textarea {
+  border-color: rgba(251, 191, 36, 0.38) !important;
+}
 [data-theme="dark"] .firmas-tab-btn {
   color: #C9C4BC !important;
+}
+[data-theme="dark"] .firmas-tab-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #EAE6DF !important;
 }
 [data-theme="dark"] .firmas-tab-btn.active,
 [data-theme="dark"] .firmas-status-chip.active {
   background: #135596 !important;
   border-color: #4D8FD6 !important;
   color: #FFFFFF !important;
+}
+[data-theme="dark"] .firmas-tab-btn--danger.active,
+[data-theme="dark"] .firmas-status-chip--warn.active {
+  background: #991B1B !important;
+  border-color: #EF4444 !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .firmas-status-chip-count {
+  background: #353330 !important;
+  color: #EAE6DF !important;
+}
+[data-theme="dark"] .firmas-tab-badge {
+  background: rgba(244, 63, 94, 0.22) !important;
+  color: #FDA4AF !important;
+}
+[data-theme="dark"] .firmas-btn,
+[data-theme="dark"] .firmas-btn--ghost,
+[data-theme="dark"] .firmas-check-pill,
+[data-theme="dark"] .firmas-channel-pill,
+[data-theme="dark"] .firmas-radio-option,
+[data-theme="dark"] .firmas-editor-tool-btn {
+  background: #312F2C !important;
+  border-color: #4A4742 !important;
+  color: #EAE6DF !important;
+}
+[data-theme="dark"] .firmas-btn:hover:not(:disabled),
+[data-theme="dark"] .firmas-btn--ghost:hover:not(:disabled),
+[data-theme="dark"] .firmas-check-pill:hover,
+[data-theme="dark"] .firmas-channel-pill:hover,
+[data-theme="dark"] .firmas-radio-option:hover,
+[data-theme="dark"] .firmas-editor-tool-btn:hover:not(:disabled) {
+  background: #3A3835 !important;
+  border-color: #4D8FD6 !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .firmas-btn-navy,
+[data-theme="dark"] .firmas-btn-primary {
+  background: #135596 !important;
+  border-color: #4D8FD6 !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .firmas-btn-navy:hover:not(:disabled),
+[data-theme="dark"] .firmas-btn-primary:hover:not(:disabled) {
+  background: #0E4D92 !important;
+}
+[data-theme="dark"] .firmas-btn-soft-blue,
+[data-theme="dark"] .firmas-check-pill:has(input:checked),
+[data-theme="dark"] .firmas-channel-pill.active,
+[data-theme="dark"] .firmas-radio-option.is-selected,
+[data-theme="dark"] .firmas-page-order-card.is-current {
+  background: rgba(19, 85, 150, 0.28) !important;
+  border-color: rgba(77, 143, 214, 0.55) !important;
+  color: #93C5FD !important;
+}
+[data-theme="dark"] .firmas-btn-soft-blue:hover:not(:disabled) {
+  background: rgba(19, 85, 150, 0.4) !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .firmas-btn-indigo {
+  background: rgba(99, 102, 241, 0.22) !important;
+  border-color: rgba(129, 140, 248, 0.45) !important;
+  color: #C7D2FE !important;
+}
+[data-theme="dark"] .firmas-btn-danger {
+  background: rgba(244, 63, 94, 0.18) !important;
+  border-color: rgba(251, 113, 133, 0.42) !important;
+  color: #FDA4AF !important;
+}
+[data-theme="dark"] .firmas-btn-danger:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.3) !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .firmas-btn-danger-solid {
+  background: #991B1B !important;
+  border-color: #EF4444 !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .firmas-check-pill--emerald:has(input:checked) {
+  background: rgba(16, 185, 129, 0.2) !important;
+  border-color: rgba(52, 211, 153, 0.5) !important;
+  color: #6EE7B7 !important;
 }
 [data-theme="dark"] .firmas-kpi-val,
 [data-theme="dark"] .firmas-section-title,
@@ -7292,6 +7427,11 @@ details.ui-accordion > .ui-accordion-body {
   background: #222120 !important;
   border-color: #3A3835 !important;
   color: #EAE6DF !important;
+}
+[data-theme="dark"] .firmas-cta-bar,
+[data-theme="dark"] .firmas-editor-studio-bar,
+[data-theme="dark"] .firmas-step-header {
+  border-color: #3A3835 !important;
 }
 [data-theme="dark"] .firmas-responsive-table tbody tr {
   border-bottom-color: #3A3835 !important;

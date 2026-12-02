@@ -3291,7 +3291,7 @@
     }
     vis.innerHTML = `
       <div style="color:#ffffff;font-weight:800;font-size:0.95rem;margin-bottom:0.65rem;">${escHtml(titulo || 'Imagen de evidencia')}</div>
-      <img src="${src}" alt="${escHtml(titulo || 'Captura')}" style="max-width:92vw;max-height:80vh;border-radius:10px;background:#ffffff;box-shadow:0 20px 45px rgba(0,0,0,0.45);object-fit:contain;"/>
+      <img class="firmas-signature-light-img" src="${src}" alt="${escHtml(titulo || 'Captura')}" style="max-width:92vw;max-height:80vh;border-radius:10px;background:#ffffff;box-shadow:0 20px 45px rgba(0,0,0,0.45);object-fit:contain;"/>
       <div style="color:#cbd5e1;font-size:0.76rem;margin-top:0.65rem;">Hacé clic en cualquier lugar para cerrar</div>
     `;
     vis.style.display = 'flex';
@@ -3566,12 +3566,12 @@
       }
       const src = b64.startsWith('data:') ? b64 : `data:${mimeDef};base64,${b64}`;
       return `
-        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.5rem;box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+        <div class="firmas-foto-card" style="background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.5rem;box-shadow:0 2px 6px var(--shadow-color);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span style="font-size:0.77rem;font-weight:800;color:#0f2744;">${escHtml(titulo)}</span>
+            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">${escHtml(titulo)}</span>
             <button type="button" class="firmas-btn firmas-btn--xs" data-ampliar-foto="${escHtml(src)}" data-ampliar-titulo="${escHtml(titulo)}">🔍 Ampliar</button>
           </div>
-          <img src="${src}" alt="${escHtml(titulo)}" style="width:100%;height:175px;object-fit:contain;background:#f8fafc;border-radius:9px;border:1px solid #e2e8f0;cursor:pointer;" data-ampliar-foto="${escHtml(src)}" data-ampliar-titulo="${escHtml(titulo)}"/>
+          <img class="firmas-signature-light-img" src="${src}" alt="${escHtml(titulo)}" style="width:100%;height:175px;object-fit:contain;background:#ffffff;border-radius:9px;border:1px solid #cbd5e1;cursor:pointer;" data-ampliar-foto="${escHtml(src)}" data-ampliar-titulo="${escHtml(titulo)}"/>
         </div>
       `;
     };
@@ -3926,17 +3926,17 @@
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.6rem;">
               ${evImgs.map((it) => `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.seleccionarEvidenciaReviewMode('${escHtml(toSrc(it))}', '${escHtml(it.lbl)}')">${escHtml(it.lbl)}</button>`).join('')}
             </div>
-            <div style="height:310px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0.5rem;">
+            <div class="firmas-signature-light-box" style="height:310px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0.5rem;">
               ${firstImg
-                ? `<img id="reviewSplitImg" src="${escHtml(toSrc(firstImg))}" alt="Evidencia" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.18s ease;transform-origin:center center;"/>`
-                : '<span style="color:#94a3b8;font-size:0.78rem;">No hay capturas de DNI/Selfie/Firma en esta solicitud.</span>'}
+                ? `<img id="reviewSplitImg" class="firmas-signature-light-img" src="${escHtml(toSrc(firstImg))}" alt="Evidencia" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform 0.18s ease;transform-origin:center center;"/>`
+                : '<span style="color:#64748b;font-size:0.78rem;">No hay capturas de DNI/Selfie/Firma en esta solicitud.</span>'}
             </div>
           </div>
 
           <!-- DERECHA: DATOS OCR + SCORE + DECISIÓN HÍBRIDA CON NOTA OBLIGATORIA -->
           <div style="display:flex;flex-direction:column;gap:0.75rem;">
             <div class="firmas-section-box" style="margin-bottom:0;font-size:0.77rem;">
-              <div style="font-weight:800;color:#0f2744;margin-bottom:0.45rem;">📋 Datos Declarados vs. Extraídos (OCR / PDF417)</div>
+              <div style="font-weight:800;color:var(--color-primary);margin-bottom:0.45rem;">📋 Datos Declarados vs. Extraídos (OCR / PDF417)</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem 0.65rem;">
                 <div><strong>Titular:</strong> ${escHtml(r.nombre_solicitante || '-')}</div>
                 <div><strong>DNI Esperado:</strong> ${escHtml(r.dni_solicitante || '-')}</div>
@@ -3945,7 +3945,7 @@
                 <div><strong>Ejemplar / Trámite:</strong> ${escHtml((dniEx.ejemplar || '-') + ' / ' + (dniEx.nro_tramite || '-'))}</div>
                 <div><strong>Vencimiento DNI:</strong> ${escHtml(dniEx.fecha_vencimiento || '-')}</div>
               </div>
-              ${scRev && scRev.confianza_pct != null ? `<div style="margin-top:0.5rem;font-weight:800;color:${scRev.confianza_pct >= 85 ? '#166534' : (scRev.confianza_pct >= 65 ? '#92400e' : '#b91c1c')};">🛡️ Score Confianza AMMER: ${scRev.confianza_pct}/100 (Riesgo ${escHtml(scRev.nivel_riesgo || '')})</div>` : ''}
+              ${scRev && scRev.confianza_pct != null ? `<div style="margin-top:0.5rem;font-weight:800;color:${scRev.confianza_pct >= 85 ? 'var(--cuota-color)' : (scRev.confianza_pct >= 65 ? 'var(--capital-color)' : '#ef4444')};">🛡️ Score Confianza AMMER: ${scRev.confianza_pct}/100 (Riesgo ${escHtml(scRev.nivel_riesgo || '')})</div>` : ''}
             </div>
 
             ${revMan ? `
@@ -3955,13 +3955,13 @@
               </div>
             ` : ''}
 
-            <div class="firmas-section-box" style="margin-bottom:0;background:#fffbeb;border-color:#fde68a;">
+            <div class="firmas-section-box firmas-review-audit-note" style="margin-bottom:0;background:#fffbeb;border-color:#fde68a;">
               <label for="txtReviewNotaObligatoria" style="display:block;font-size:0.78rem;font-weight:800;color:#92400e;margin-bottom:0.35rem;">✍️ Nota de Auditoría Obligatoria (Audit Trail) *</label>
               <textarea id="txtReviewNotaObligatoria" rows="3" placeholder="Explicá el motivo de aprobación, pedido de reenvío o rechazo (mínimo 5 caracteres)..." style="width:100%;box-sizing:border-box;padding:0.5rem 0.65rem;border:1px solid #fcd34d;border-radius:8px;font-size:0.77rem;font-family:inherit;resize:vertical;background:#ffffff;"></textarea>
               <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.6rem;">
                 <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
                 <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">🔄 Solicitar Reenvío</button>
-                <button type="button" class="firmas-btn firmas-btn--sm" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c;" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">⛔ Rechazar</button>
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">⛔ Rechazar</button>
               </div>
             </div>
           </div>

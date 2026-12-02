@@ -3104,6 +3104,35 @@
                 ${badgesHtml ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${badgesHtml}</div>` : ''}
               </td>`;
 
+          const cachedLinkRow = obtenerEnlaceCacheadoSolicitud_(r.id) || {};
+          const pinCodigoRow = String(r.pin_otp_codigo || cachedLinkRow.pin_otp || '').trim();
+          const canalPinNorm = String(r.canal_pin || '').toLowerCase();
+          const canalPinLbl = canalPinNorm === 'email'
+            ? 'Email'
+            : (canalPinNorm === 'ambos'
+              ? 'WhatsApp + Email'
+              : (canalPinNorm === 'whatsapp' ? 'WhatsApp' : '2FA'));
+          let pinSecondRowHtml = '';
+          if (pinCodigoRow) {
+            const verifBadge = r.pin_otp_verificado ? ' <span class="firmas-pin-ok-tag">✓ Verificado</span>' : '';
+            pinSecondRowHtml = `
+              <div class="firmas-td-actions-pin-row" title="PIN / Token 2FA enviado por ${escHtml(canalPinLbl)}">
+                <span class="firmas-pin-pill">
+                  🔐 PIN 2FA (${escHtml(canalPinLbl)}): <strong class="font-mono firmas-pin-code">${escHtml(pinCodigoRow)}</strong>${verifBadge}
+                </span>
+                <button type="button" class="firmas-btn firmas-btn--xs firmas-pin-copy-btn" onclick="window.copiarTextoSeguro('${escHtml(pinCodigoRow)}', 'PIN 2FA')" title="Copiar PIN / Token 2FA">📋</button>
+              </div>
+            `;
+          } else if (r.pin_otp_requerido) {
+            pinSecondRowHtml = `
+              <div class="firmas-td-actions-pin-row" title="PIN / Token 2FA (${escHtml(canalPinLbl)})">
+                <span class="firmas-pin-pill firmas-pin-pill--muted">
+                  🔐 PIN 2FA (${escHtml(canalPinLbl)}): ${r.pin_otp_verificado ? '✓ Verificado' : 'Enviado'}
+                </span>
+              </div>
+            `;
+          }
+
           return `
             <tr>
               <td data-label="Asociado / Exp." style="padding:0.85rem 0.78rem;font-size:0.83rem;">
@@ -3135,6 +3164,7 @@
                     🗑️
                   </button>` : ''}
                 </div>
+                ${pinSecondRowHtml}
               </td>
             </tr>
           `;
@@ -8997,6 +9027,7 @@
   global.enviarDirectoBotWaGenerado = enviarDirectoBotWaGenerado;
   global.ampliarQrModal = ampliarQrModal;
   global.copiarInputPorId = copiarInputPorId;
+  global.copiarTextoSeguro = copiarTextoSeguro;
   global.abrirWhatsAppFirmante = abrirWhatsAppFirmante;
   global.descargarUltimoPreviewPdfFirma = () => {
     if (!state.ultimoPdfPreviewB64) { notify('Generá una vista previa primero.', 'warning'); return; }

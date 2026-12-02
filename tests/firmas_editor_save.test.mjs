@@ -323,12 +323,14 @@ test('Personalizar validaciones de seguridad es visible para analistas y aparece
   assert.ok(firmasJs.includes('accPers.open = false;'), 'Debe inicializarse contraído por defecto');
 });
 
-test('Validación con PDF oculta botón de descarga final y envía copia firmada por email (firmar.html + Code.gs)', () => {
+test('Validación con PDF oculta botón de descarga final, no permite reenvío a otro correo y envía por el canal del PIN/token (WhatsApp o Email)', () => {
   const firmarHtml = fs.readFileSync(path.join(ROOT, 'firmar.html'), 'utf8');
-  assert.ok(firmarHtml.includes('id="boxEnvioEmailCopiaPdf"'), 'Debe incluir bloque de confirmación de envío por email');
-  assert.ok(firmarHtml.includes('id="inpEmailCopiaFirmada"'), 'Debe permitir ingresar o cambiar correo si hace falta');
-  assert.ok(firmarHtml.includes('/enviar-copia-email'), 'Debe conectar con el endpoint público de envío de copia PDF por email');
+  assert.ok(firmarHtml.includes('id="boxEnvioEmailCopiaPdf"'), 'Debe incluir bloque informativo de envío');
+  assert.ok(!firmarHtml.includes('id="inpEmailCopiaFirmada"'), 'NO debe permitir ingresar otro correo en la pantalla pública');
+  assert.ok(!firmarHtml.includes('btnEnviarCopiaEmailManual'), 'NO debe incluir botón de reenvío a otro correo');
+  assert.ok(!firmarHtml.includes('/enviar-copia-email'), 'NO debe exponer reenvío público a correo arbitrario');
   assert.ok(firmarHtml.includes("if (btnDown) btnDown.style.display = 'none';"), 'Debe ocultar el botón de descarga PDF en validaciones con PDF');
+  assert.ok(firmarHtml.includes("canalEnvio === 'email'") && firmarHtml.includes("canalEnvio === 'ambos'"), 'Debe informar canal según origen del PIN/token (WhatsApp, Email o ambos)');
 
   const codeGs = fs.readFileSync(path.join(ROOT, 'Code.gs'), 'utf8');
   assert.ok(codeGs.includes("case 'enviarCopiaPdfFirmadoEmail':"), 'Code.gs debe rutear enviarCopiaPdfFirmadoEmail');

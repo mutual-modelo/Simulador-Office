@@ -82,7 +82,7 @@ test('firmar.html obtiene Turnstile antes de cubrir con overlay, usa timeouts fl
 test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y Descargas el PIN/Token 2FA enviado por Email o WhatsApp', async () => {
   const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=72'), 'index.html debe actualizar js/firmasAmmer.js?v=72');
+  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=73'), 'index.html debe actualizar js/firmasAmmer.js?v=73');
 
   const elements = new Map([
     ['tbodyBandejaFirmas', makeMockEl()],
@@ -380,4 +380,49 @@ test('generarEnlaceFirmaMovil activa requiere_pin_otp y requiere_pin_email al us
   assert.equal(capturedBody.validaciones.requiere_pin_otp, true, 'Canal Híbrido debe activar requiere_pin_otp');
   assert.equal(capturedBody.validaciones.requiere_pin_email, true, 'Canal Híbrido debe activar requiere_pin_email');
   assert.equal(capturedBody.enviar_email_auto, true, 'Canal Híbrido debe activar enviar_email_auto');
+});
+
+
+test('aplicarPresetValidacionFirmas("pdf_std") marca siempre #chkGenReqPinEmail (Confirmar con PIN por Email)', () => {
+  const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
+  const chkPinEmail = makeMockEl({ checked: false });
+  const elements = new Map([
+    ['chkGenReqPdf', makeMockEl({ checked: false })],
+    ['chkGenReqUif', makeMockEl({ checked: false })],
+    ['chkGenReqDni', makeMockEl({ checked: false })],
+    ['chkGenReqSelfie', makeMockEl({ checked: false })],
+    ['chkGenReqVoz', makeMockEl({ checked: false })],
+    ['chkGenReqFirma', makeMockEl({ checked: false })],
+    ['chkGenReqGps', makeMockEl({ checked: false })],
+    ['chkGenReqPin', makeMockEl({ checked: false })],
+    ['chkGenReqPinEmail', chkPinEmail],
+  ]);
+  const doc = {
+    body: makeMockEl(),
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, makeMockEl());
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    createElement() { return makeMockEl(); },
+    addEventListener() {},
+  };
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    document: doc,
+    addEventListener() {},
+    localStorage: { getItem() { return ''; }, setItem() {}, removeItem() {} },
+    navigator: {},
+    location: { origin: 'https://mutual-modelo.github.io', pathname: '/Simulador-Office/', href: 'https://mutual-modelo.github.io/Simulador-Office/' },
+    AMMER_API_BASE: 'https://ammer-auditor-api.onrender.com',
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  sandbox.aplicarPresetValidacionFirmas('pdf_std');
+  assert.equal(chkPinEmail.checked, true, 'Preset pdf_std debe marcar #chkGenReqPinEmail');
 });

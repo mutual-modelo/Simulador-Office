@@ -1716,7 +1716,7 @@
                     <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqFirma" checked onchange="onToggleValidacionGenerador()"/> ✍️ Firma Ológrafa</label>
                     <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqGps" onchange="onToggleValidacionGenerador()"/> 📍 GPS</label>
                     <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqPin" onchange="onToggleValidacionGenerador()"/> 🔐 PIN 2FA (WhatsApp)</label>
-                    <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqPinEmail" onchange="onToggleValidacionGenerador()"/> 📧 Confirmar con PIN por Email (Domicilio Electrónico)</label>
+                    <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqPinEmail" checked onchange="onToggleValidacionGenerador()"/> 📧 Confirmar con PIN por Email (Domicilio Electrónico)</label>
                   </div>
 
                   <div id="firmaTituloSinPdfWrap" style="display:none;margin-top:0.7rem;background:#ffffff;border:1px solid #cbd5e1;border-radius:11px;padding:0.65rem 0.85rem;">
@@ -8163,7 +8163,7 @@
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=13', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=12', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=72', check: () => typeof window.initFirmasAmmerView === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=73', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',

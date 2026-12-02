@@ -103,7 +103,7 @@ function loadFirmasAmmerSandbox(fetchImpl) {
 
 test('Resiliencia de guardado de plantilla: index.html actualiza cache bust y firmasAmmer.js incluye timeout/lock/estado', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('js/firmasAmmer.js?v=67'), 'Debe actualizar ?v=67 en index.html');
+  assert.ok(html.includes('js/firmasAmmer.js?v=68'), 'Debe actualizar ?v=68 en index.html');
 
   const js = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   assert.ok(js.includes('AbortController'), 'apiFetchJson debe usar AbortController para timeout');

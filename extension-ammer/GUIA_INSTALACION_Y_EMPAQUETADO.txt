@@ -1,11 +1,11 @@
 ======================================================================
-EXTENSIÓN CHROME AMMER — GESTOR DOCUMENTAL Y MACROS (v2.1.0)
+EXTENSIÓN CHROME AMMER — PANEL LATERAL, FLUJOS Y RESPALDO (v4.0.0)
 GUÍA DE INSTALACIÓN, CONFIGURACIÓN POR PUESTO Y EMPAQUETADO
 ======================================================================
 
 1. INSTALACIÓN EN GOOGLE CHROME / MICROSOFT EDGE
 ----------------------------------------------------------------------
-1) Descomprimí el archivo .zip en una carpeta fija de tu PC
+1) Descomprimí ammer-extension-v4.0.0.zip en una carpeta fija de tu PC
    (ejemplo recomendado: C:\AMMER\extension-ammer).
 2) Abrí Google Chrome y entrá a: chrome://extensions/
 3) Activá el interruptor "Modo de desarrollador" (arriba a la derecha).
@@ -13,37 +13,31 @@ GUÍA DE INSTALACIÓN, CONFIGURACIÓN POR PUESTO Y EMPAQUETADO
    descomprimiste la extensión (la que contiene manifest.json).
 5) Fijá el ícono "Asistente AMMER" en la barra superior de Chrome.
 
-2. CONFIGURACIÓN POR PUESTO (1 CLIC)
+2. PANEL LATERAL PERSISTENTE Y ATAJOS DE TECLADO
 ----------------------------------------------------------------------
-1) Hacé clic en el ícono de la extensión -> "Opciones"
-   (o clic derecho en el ícono -> Opciones).
-2) Hacé clic en "Importar Perfil JSON" y elegí según el puesto:
-   - perfiles/perfil_mesa_entradas.json
-     -> Guarda Recibos y DNI automáticamente en Downloads/AMMER_MesaEntradas/{DNI}/
-   - perfiles/perfil_tesoreria.json
-     -> Guarda Mutuo, Pagaré y Transferencia al pasar a Liquidado en
-        Downloads/AMMER_Tesoreria/{ORGANIZACION}/{LINEA}/{DNI}/
-   - perfiles/perfil_auditoria.json
-     -> Guarda todos los documentos + Scoring IA en modo manual en
-        Downloads/AMMER_Auditoria/{FECHA}/{ID_EXPEDIENTE}/
-3) Hacé clic en "Guardar Preferencias".
+- Alt+A : Abre o enfoca el Panel Lateral AMMER.
+- Alt+S : Abre RENAPER en Vista Dividida junto a tu pestaña actual.
+- Alt+R : Ejecuta automáticamente el flujo sugerido para la página actual.
 
-3. USO DE MACROS Y AUTOMATIZACIÓN (PESTAÑA "MACROS" DEL POPUP)
+3. CONFIGURACIÓN POR PUESTO (1 CLIC)
 ----------------------------------------------------------------------
-- Macros Web por DOM: grabá clics e inputs en cualquier portal web y
-  reproducilos inyectando {DNI}, {CUIL}, {NOMBRE}, {CBU}, {MONTO},
-  {ID_EXPEDIENTE} del expediente abierto en Simulador-Office.
-- Power Automate Desktop: exporta trigger_{ID_EXPEDIENTE}.json en
-  Downloads/AMMER_Trigger/.
-- AutoHotkey (.ahk): descarga macro_{ID_EXPEDIENTE}.ahk en
-  Downloads/AMMER_Macros/ listo para ejecutar con doble clic.
+Desde la pestaña "Ajustes" del Panel Lateral o en Configuración Completa
+(Opciones), aplicá en 1 clic:
+  - Auditoría / Riesgo
+  - Mesa de Entradas
+  - Tesorería / Liquidación
 
-4. EMPAQUETADO (.ZIP) PARA DISTRIBUCIÓN INTERNA
+4. FLUJOS, GRABADOR INTELIGENTE Y HERRAMIENTAS DE ESCRITORIO
+----------------------------------------------------------------------
+- En la pestaña "Flujos" podés grabar acciones reales, armar pasos con
+  selector visual en pantalla, probar paso a paso y exportar/importar JSON.
+- Power Automate Desktop y AutoHotkey (.ahk) están disponibles en el
+  acordeón desplegable "Integraciones de Escritorio · Avanzado".
+
+5. EMPAQUETADO (.ZIP) PARA DISTRIBUCIÓN INTERNA
 ----------------------------------------------------------------------
 Desde la carpeta raíz del repositorio Simulador-Office:
   mkdir -p downloads
   cd extension-ammer
-  zip -r ../downloads/ammer-extension-v2.1.0.zip \
-    manifest.json background.js content.js options.html options.js \
-    popup.html popup.js perfiles/ README.md GUIA_INSTALACION_Y_EMPAQUETADO.txt
+  zip -r ../downloads/ammer-extension-v4.0.0.zip .
 ======================================================================

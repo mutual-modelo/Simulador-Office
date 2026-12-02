@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Asistente AMMER — Split View, Gestor Documental y Macros",
-  "version": "3.0.2",
-  "description": "Extensión unificada AMMER: RENAPER, Datuar & Drive Split View, respaldo documental en carpeta exclusiva y macros sincronizadas.",
+  "name": "Asistente AMMER — Panel Lateral, Flujos y Respaldo",
+  "version": "4.0.0",
+  "description": "Extensión AMMER v4: Panel Lateral persistente, Constructor Visual de Flujos con selector en pantalla, Split View (RENAPER/Datuar/Drive) y respaldo documental inteligente.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -15,7 +15,8 @@
     "storage",
     "notifications",
     "scripting",
-    "activeTab"
+    "activeTab",
+    "sidePanel"
   ],
   "host_permissions": [
     "https://tramites.renaper.gob.ar/*",
@@ -38,7 +39,30 @@
       "128": "icons/icon128.png"
     },
     "default_popup": "popup.html",
-    "default_title": "Asistente AMMER"
+    "default_title": "Abrir Panel Lateral AMMER (Alt+A)"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+A"
+      },
+      "description": "Abrir o enfocar el Panel Lateral AMMER"
+    },
+    "open_split_view": {
+      "suggested_key": {
+        "default": "Alt+S"
+      },
+      "description": "Abrir RENAPER en Vista Dividida junto a la pestaña actual"
+    },
+    "run_suggested_macro": {
+      "suggested_key": {
+        "default": "Alt+R"
+      },
+      "description": "Ejecutar el flujo AMMER sugerido para la página actual"
+    }
   },
   "options_ui": {
     "page": "options.html",

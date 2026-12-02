@@ -1,22 +1,23 @@
-# Extensión Chrome AMMER — Gestor Documental (v2.1.0)
+# Extensión Chrome AMMER — Panel Lateral, Flujos y Respaldo (v4.0.0)
+
+## Novedades de v4.0.0
+- **Panel Lateral persistente (`Side Panel`)**: Al hacer clic en el ícono de AMMER (o presionar `Alt+A`), el asistente permanece abierto junto a la página web para que nunca se cierre mientras grabás flujos o elegís elementos en pantalla.
+- **Diseño Papel Mate sincronizado**: Se adapta automáticamente al modo Claro (Papel Blanco Mate) u Oscuro (Papel Carbón Mate) de Simulador-Office, con botón rápido de cambio en el encabezado.
+- **Constructor Visual de Flujos y Depurador en vivo**:
+  - Grabador Inteligente v2 que detecta automáticamente `{DNI}`, `{CUIL}`, `{NOMBRE}`, `{CBU}` y `{TARJETA_SIDECREER}` mientras trabajás.
+  - Selector visual **🎯 Elegir elemento en pantalla** sin ventanas `prompt()` molestas.
+  - Pasos inteligentes: **Esperar a que aparezca un elemento (`wait_for_element`)**, **Condición si existe (`if_exists`)**, reintentos automáticos y depuración **Paso a paso** con botón **🎯 Re-vincular elemento** si falla un paso.
+  - 3 plantillas oficiales listas de fábrica (RENAPER Mi Ejemplar, Datuar y Captura de Disponible → AMMER).
+- **Integraciones de Escritorio en acordeón**: Power Automate Desktop y AutoHotkey (`.ahk`) ordenados dentro del acordeón `Integraciones de Escritorio · Avanzado`.
 
 ## Instalación en PC de Oficina (Google Chrome / Edge)
-1. Descargá o descomprimí la carpeta `extension-ammer/` en una ruta fija de tu PC (por ejemplo `C:\AMMER\extension-ammer`).
+1. Descargá y descomprimí `ammer-extension-v4.0.0.zip` en una carpeta fija de tu PC (ejemplo: `C:\AMMER\extension-ammer`).
 2. Abrí Google Chrome y entrá a `chrome://extensions/`.
 3. Activá **Modo de desarrollador** (arriba a la derecha).
-4. Hacé clic en **Cargar descomprimida** y seleccioná la carpeta `extension-ammer/`.
-5. Fijá el ícono de **Asistente AMMER** en la barra de Chrome.
-
-## Configuración por Puesto (1 clic)
-1. Hacé clic derecho en el ícono de la extensión → **Opciones** (o abrí el popup → **⚙️ Opciones**).
-2. Hacé clic en **📥 Importar Perfil JSON** y elegí el perfil según el puesto:
-   - `perfiles/perfil_mesa_entradas.json` → Guarda **Recibos y DNI** automáticamente en `Downloads/AMMER_MesaEntradas/{DNI}/`.
-   - `perfiles/perfil_tesoreria.json` → Guarda **Mutuo, Pagaré y Transferencia** al pasar a **Liquidado** en `Downloads/AMMER_Tesoreria/{ORGANIZACION}/{LINEA}/{DNI}/`.
-   - `perfiles/perfil_auditoria.json` → Guarda **todos los documentos + Scoring IA** en modo manual en `Downloads/AMMER_Auditoria/{FECHA}/{ID_EXPEDIENTE}/`.
-3. Hacé clic en **💾 Guardar Preferencias**.
+4. Hacé clic en **Cargar descomprimida** y elegí la carpeta que contiene `manifest.json`.
+5. Fijá el ícono **Asistente AMMER** en la barra superior de Chrome.
 
 ## Empaquetado `.zip`
-Desde la raíz del repo podés generar el paquete distribuible ejecutando:
 ```bash
-cd extension-ammer && zip -r dist/extension-ammer-v2.1.0.zip manifest.json background.js content.js options.html options.js popup.html popup.js perfiles/ README.md
+cd extension-ammer && zip -r ../downloads/ammer-extension-v4.0.0.zip .
 ```

@@ -8088,7 +8088,7 @@
         <details class="firmas-accordion" style="margin-top:0.42rem;padding:0.42rem 0.6rem;font-size:0.68rem;color:#334155;">
           <summary style="font-size:0.69rem;">🧩 Pestaña Dividida Chrome + Autocompletado</summary>
           <div style="margin-top:0.35rem;line-height:1.4;">
-            1. <a href="downloads/ammer-extension-v3.0.2.zip" download style="color:#135596;font-weight:700;text-decoration:underline;">Descargá la extensión (.zip)</a> y descomprimila.<br/>
+            1. <a href="downloads/ammer-extension-v4.0.0.zip" download style="color:#135596;font-weight:700;text-decoration:underline;">Descargá la extensión (.zip)</a> y descomprimila.<br/>
             2. En <code>chrome://extensions</code> activá <strong>Modo desarrollador</strong> y <strong>Cargar descomprimida</strong>.<br/>
             3. Recargá (<code>F5</code>) para usar Split View automático.
           </div>

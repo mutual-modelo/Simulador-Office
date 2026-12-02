@@ -46,7 +46,7 @@ function makeMockEl(initial = {}) {
 
 test('index.html: Canal Híbrido (wa_link_email_pin) seleccionado por defecto en #selFirmaCanalPin y cache bust v=68', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('js/firmasAmmer.js?v=71'), 'Debe actualizar js/firmasAmmer.js?v=71');
+  assert.ok(html.includes('js/firmasAmmer.js?v=72'), 'Debe actualizar js/firmasAmmer.js?v=72');
 
   const mSel = html.match(/<select[^>]*id="selFirmaCanalPin"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(mSel, 'Debe existir #selFirmaCanalPin');
@@ -151,6 +151,8 @@ test('Rol Analista puede ver pestaña Eliminados/Cancelados y botón Cancelar/El
   assert.equal(elements.get('btnTabFirma_eliminados').style.display, 'inline-flex', 'Analista debe ver el botón de pestaña Eliminados/Cancelados');
   assert.equal(elements.get('btnTabFirma_editor').style.display, 'none', 'Editor debe seguir restringido a Admin');
   assert.equal(elements.get('btnTabFirma_regenerar').style.display, 'none', 'Regenerar debe seguir restringido a Admin');
+  assert.notEqual(elements.get('firmasModalidadAccordion').style.display, 'none', 'Analista debe ver el desplegable Modalidad del Trámite y Validaciones de Seguridad');
+  assert.notEqual(elements.get('firmaModalidadSeguridadBox').style.display, 'none', 'Analista debe ver el contenido de Modalidad del Trámite y Validaciones de Seguridad');
 
   sandbox.cambiarTabFirmas('eliminados');
   assert.equal(elements.get('panelFirmas_eliminados').style.display, 'block', 'Analista debe poder abrir la bandeja Eliminados/Cancelados');

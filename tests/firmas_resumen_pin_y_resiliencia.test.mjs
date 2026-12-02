@@ -82,7 +82,7 @@ test('firmar.html obtiene Turnstile antes de cubrir con overlay, usa timeouts fl
 test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y Descargas el PIN/Token 2FA enviado por Email o WhatsApp', async () => {
   const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=71'), 'index.html debe actualizar js/firmasAmmer.js?v=71');
+  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=72'), 'index.html debe actualizar js/firmasAmmer.js?v=72');
 
   const elements = new Map([
     ['tbodyBandejaFirmas', makeMockEl()],

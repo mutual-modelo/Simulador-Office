@@ -728,8 +728,8 @@
         : 'Completá los datos faltantes, verificá las validaciones requeridas y generá el enlace seguro.';
     }
 
-    setVis('firmasModalidadAccordion', !soloAnalista);
-    setVis('firmaModalidadSeguridadBox', !soloAnalista);
+    setVis('firmasModalidadAccordion', true);
+    setVis('firmaModalidadSeguridadBox', true);
     setVis('firmasPersonalizarValidacionesAccordion', true);
     setVis('selFirmaPlantilla', !soloAnalista);
     setVis('firmaPlantillaRadioList', soloAnalista, 'flex');

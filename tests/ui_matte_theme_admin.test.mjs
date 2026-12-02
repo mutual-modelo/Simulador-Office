@@ -21,3 +21,32 @@ test('Tema Blanco Mate base y Modo Oscuro Carbón Mate exclusivo para rol Admin'
   assert.ok(html.includes('sincronizarTemaEditorialAdmin_(null)'), 'Debe forzar modo claro cuando no hay sesión');
   assert.ok(html.includes('if (esAdminMenu)'), 'El botón del sidebar debe renderizarse solo bajo esAdminMenu');
 });
+
+test('Simulador fila activa en azul, encabezados blancos unificados y cobertura oscura completa', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'simulador.css'), 'utf8');
+
+  const mRow = css.match(/\.matrix-table tr\.active-matrix-row\{([^}]*)\}/);
+  assert.ok(mRow, 'Debe existir .matrix-table tr.active-matrix-row');
+  assert.ok(!mRow[1].includes('#dcfce7') && !mRow[1].includes('#ecfdf5'), 'La fila seleccionada del simulador no debe ser verde');
+
+  for (const heroClass of ['mp-hub-hero', 'wa-hub-hero', 'firmas-hero', 'audit20-hero']) {
+    const m = css.match(new RegExp(`\\.${heroClass}\\{([^}]*)\\}`));
+    assert.ok(m, `Debe existir .${heroClass}`);
+    assert.ok(/background:\s*#ffffff/i.test(m[1]), `.${heroClass} debe usar fondo blanco en modo claro`);
+    assert.ok(!m[1].includes('linear-gradient'), `.${heroClass} no debe usar degradado azul oscuro`);
+  }
+
+  for (const selector of [
+    '[data-theme="dark"] #sidecreerConsultaCard',
+    '[data-theme="dark"] .fv-tabs-bar',
+    '[data-theme="dark"] .modal-window',
+    '[data-theme="dark"] .offer-card-mutual',
+    '[data-theme="dark"] .faq-category-header',
+    '[data-theme="dark"] .wa-context-360',
+    '[data-theme="dark"] .tlp-kpi-card',
+    '[data-theme="dark"] .ui-skeleton'
+  ]) {
+    assert.ok(css.includes(selector), `Falta cobertura oscura para ${selector}`);
+  }
+});
+

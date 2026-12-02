@@ -290,8 +290,8 @@
             </div>
 
             <!-- CONSULTA DE DISPONIBLE - CONVENIO SIDECREER (PRIMERO AL SELECCIONAR SIDECREER) -->
-            <div id="sidecreerConsultaCard" style="display:none;margin-top:0;margin-bottom:0.85rem;padding:0.9rem 0.95rem;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 1px 4px rgba(15,23,42,0.05);">
-              <div style="font-size:0.8rem;font-weight:800;color:#0f172a;margin-bottom:0.55rem;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <div id="sidecreerConsultaCard" class="sidecreer-consulta-card" style="display:none;">
+              <div class="sidecreer-consulta-head">
                 <span>💳 Consulta de Disponible - Convenio Sidecreer</span>
                 <button type="button" id="btnAdminConfigWhatsAppSidecreer" onclick="abrirModalAdminWhatsAppSidecreer()" title="Vincular o revisar estado de línea WhatsApp (Admin)" style="display:none;align-items:center;gap:4px;padding:0.22rem 0.55rem;border-radius:6px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-size:0.68rem;font-weight:700;cursor:pointer;">
                   📱 WhatsApp QR
@@ -307,7 +307,7 @@
                   <span>🔍 Consultar</span>
                 </button>
               </div>
-              <div style="margin-top:0.6rem;padding:0.5rem 0.65rem;background:#f8fafc;border:1px solid #e2e8f0;border-left:3px solid var(--color-brand-blue);border-radius:6px;font-size:0.72rem;line-height:1.45;color:#475569;">
+              <div class="sidecreer-consulta-hint">
                 Ingresá los dígitos de la tarjeta y presioná <strong>Consultar</strong> para obtener el disponible en cuotas y contado (con respaldo al chat web si la línea está pendiente de vinculación).
               </div>
               <div id="sidecreer-resultado-box" style="display:none;margin-top:0.6rem;padding:0.55rem 0.7rem;border-radius:8px;font-size:0.75rem;line-height:1.45;"></div>
@@ -2453,14 +2453,14 @@
                 <span>Centro WhatsApp AMMER</span>
                 <span class="wa-hub-role-pill">ADMIN</span>
               </div>
-              <div style="font-size:0.79rem;color:rgba(255,255,255,0.86);margin-top:4px;line-height:1.42;max-width:760px;">
+              <div class="wa-hub-hero-sub">
                 Operá en modo dual: líneas escaneadas por <strong>QR</strong> (WhatsApp normal o Business) y líneas con <strong>API Oficial Meta</strong> (Cloud API / Coexistence), desde una misma bandeja.
               </div>
               <div id="waBotSummaryKpis" class="wa-hub-kpis"></div>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;min-width:280px;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <input type="text" id="inpWaBotNuevoAlias" maxlength="60" placeholder="Nombre nueva línea (ej: Propuestas)" style="flex:1;min-width:170px;padding:0.48rem 0.72rem;border-radius:9px;border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.96);color:#0f172a;font-size:0.79rem;font-weight:600;"/>
+                <input type="text" id="inpWaBotNuevoAlias" maxlength="60" placeholder="Nombre nueva línea (ej: Propuestas)" style="flex:1;min-width:170px;padding:0.48rem 0.72rem;border-radius:9px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.79rem;font-weight:600;"/>
                 <button type="button" id="btnWaBotCrearLinea" class="wa-hub-btn-primary" onclick="window.crearNuevaLineaWhatsappBotAdmin()">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                   <span>Nueva Línea QR</span>
@@ -2618,12 +2618,12 @@
 
                 <!-- HILO DE MENSAJES -->
                 <div id="waChatThread" class="wa-chat-thread">
-                  <div style="margin:auto;text-align:center;max-width:430px;background:rgba(255,255,255,0.9);border:1px solid rgba(203,213,225,0.8);border-radius:14px;padding:1.35rem;box-shadow:0 2px 10px rgba(15,23,42,0.06);">
-                    <div style="width:42px;height:42px;border-radius:9999px;background:#dcfce7;color:#15803d;display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;">
+                  <div style="margin:auto;text-align:center;max-width:430px;background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:14px;padding:1.35rem;box-shadow:0 2px 10px var(--shadow-color);">
+                    <div style="width:42px;height:42px;border-radius:9999px;background:var(--cuota-bg);color:var(--cuota-color);display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                     </div>
-                    <div style="font-size:0.88rem;font-weight:800;color:#0f2744;">WhatsApp Directo AMMER</div>
-                    <div style="font-size:0.76rem;color:#475569;margin-top:4px;line-height:1.45;">
+                    <div style="font-size:0.88rem;font-weight:800;color:var(--color-primary);">WhatsApp Directo AMMER</div>
+                    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;line-height:1.45;">
                       Elegí un asociado o ingresá un número en el panel izquierdo para enviar mensajes, fotos, PDFs, notas de voz, encuestas/botones o plantillas oficiales Meta.
                     </div>
                   </div>
@@ -3124,8 +3124,8 @@
                 <button type="button" class="tlp-mobile-back-btn" onclick="window.volverListaChatsTelepromMobile && window.volverListaChatsTelepromMobile()">← Chats</button>
                 <div id="tlpActiveAvatar" class="tlp-wa-avatar" aria-hidden="true">WA</div>
                 <div>
-                  <div id="tlpActivePhone" style="font-size:0.9rem;font-weight:800;color:#0f172a;">Selecciona una conversación</div>
-                  <div id="tlpActiveSub" style="font-size:0.72rem;color:#64748b;">Archivo histórico de WhatsApp · Cuenta MutualModelo2</div>
+                  <div id="tlpActivePhone" style="font-size:0.9rem;font-weight:800;color:var(--color-primary);">Selecciona una conversación</div>
+                  <div id="tlpActiveSub" style="font-size:0.72rem;color:var(--text-muted);">Archivo histórico de WhatsApp · Cuenta MutualModelo2</div>
                 </div>
               </div>
               <div id="tlpActiveActions" class="tlp-wa-actions" style="display:none;">
@@ -3152,18 +3152,18 @@
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
                 <span>Mutual Pay — Backoffice Unificado</span>
                 <span class="mp-hub-role-pill">Solo Admin</span>
-                <span class="mp-hub-role-pill" style="background:rgba(16,185,129,0.22);border-color:rgba(167,243,208,0.45);">Cruce AMMER Core</span>
+                <span class="mp-hub-role-pill mp-hub-role-pill--ok">Cruce AMMER Core</span>
               </div>
-              <div style="font-size:0.79rem;color:rgba(241,245,249,0.9);margin-top:4px;line-height:1.45;max-width:860px;">
+              <div class="mp-hub-hero-sub">
                 Administrá legajos KYC (con auditoría IA AMMER), ayudas económicas, comercios aliados, liquidaciones QR 24–48 hs, cobranzas manuales, convenios Sidecreer y economía circular desde el panel interno de la Mutual.
               </div>
               <div id="mpHubKpis" class="mp-hub-kpis"></div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="wa-hub-btn-ghost" onclick="window.verificarEstadoMutualPay(true)">
+              <button type="button" class="audit20-btn audit20-btn--hero-ghost" onclick="window.verificarEstadoMutualPay(true)">
                 <span>🩺 Estado S2S</span>
               </button>
-              <button type="button" id="btnMpRefreshAll" class="wa-hub-btn-primary" style="background:#ffffff;color:#0E4D92;" onclick="window.cargarTodoMutualPayBackoffice(true)">
+              <button type="button" id="btnMpRefreshAll" class="mp-btn mp-btn-primary" onclick="window.cargarTodoMutualPayBackoffice(true)">
                 <span>🔄 Actualizar Datos</span>
               </button>
             </div>

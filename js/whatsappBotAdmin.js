@@ -918,14 +918,14 @@
 
     if (kpiBox) {
       kpiBox.innerHTML =
-        `<span style="padding:4px 10px;border-radius:9999px;font-size:0.74rem;font-weight:800;background:${readyCount > 0 ? 'rgba(22,163,74,0.22)' : 'rgba(239,68,68,0.24)'};color:#ffffff;border:1px solid ${readyCount > 0 ? 'rgba(134,239,172,0.5)' : 'rgba(254,202,202,0.5)'};">` +
+        `<span class="wa-hub-kpi-pill ${readyCount > 0 ? 'wa-hub-kpi-pill--ok' : 'wa-hub-kpi-pill--err'}">` +
           `${readyCount > 0 ? '🟢' : '🔴'} ${readyCount} de ${sesiones.length} líneas conectadas` +
         `</span>` +
         (metaCount > 0
-          ? `<span style="padding:4px 10px;border-radius:9999px;font-size:0.74rem;font-weight:700;background:rgba(59,130,246,0.28);color:#dbeafe;border:1px solid rgba(147,197,253,0.45);">☁️ ${metaCount} API Oficial Meta</span>`
+          ? `<span class="wa-hub-kpi-pill wa-hub-kpi-pill--info">☁️ ${metaCount} API Oficial Meta</span>`
           : '') +
         (qrCount > 0
-          ? `<span style="padding:4px 10px;border-radius:9999px;font-size:0.74rem;font-weight:700;background:rgba(245,158,11,0.24);color:#fef3c7;border:1px solid rgba(253,230,138,0.45);">📷 ${qrCount} esperando QR</span>`
+          ? `<span class="wa-hub-kpi-pill wa-hub-kpi-pill--warn">📷 ${qrCount} esperando QR</span>`
           : '');
     }
 

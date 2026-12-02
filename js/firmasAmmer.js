@@ -3441,7 +3441,7 @@
       <div class="firmas-ficha-dialog" style="max-width:1080px;">
         <div class="firmas-ficha-header" style="align-items:center;">
           <div style="font-weight:800;font-size:1rem;">📋 Cargando Ficha Completa de Firma y Evidencia...</div>
-          <button type="button" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:9px;width:32px;height:32px;font-weight:800;cursor:pointer;">✕</button>
+          <button type="button" class="wiki-btn-close" style="width:32px;height:32px;font-size:0.95rem;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'">✕</button>
         </div>
         <div style="padding:2.5rem;text-align:center;color:#475569;font-size:0.9rem;">⏳ Recuperando PDF, capturas biométricas, validaciones e historial forense...</div>
       </div>
@@ -4080,11 +4080,11 @@
               <span style="padding:2px 10px;border-radius:9999px;font-size:0.71rem;font-weight:800;background:${bg};color:${col};">${escHtml(est)}</span>
               ${r.es_paquete ? `<span style="padding:2px 9px;border-radius:9999px;font-size:0.71rem;font-weight:700;background:#e0e7ff;color:#1e3a8a;">📦 Paquete (${r.paquete_cantidad} docs)</span>` : ''}
             </div>
-            <div style="font-size:0.78rem;color:rgba(226,232,240,0.92);margin-top:4px;">
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
               <span class="font-mono">DNI ${escHtml(r.dni_solicitante || '-')}</span> · Expediente: <strong>${escHtml(r.expediente_id || '-')}</strong> · Documento: <strong>${escHtml(r.plantilla_nombre || '-')}</strong>
             </div>
           </div>
-          <button type="button" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:9px;width:34px;height:34px;font-weight:800;cursor:pointer;font-size:0.95rem;flex-shrink:0;">✕</button>
+          <button type="button" class="wiki-btn-close" style="width:34px;height:34px;font-size:0.95rem;flex-shrink:0;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'">✕</button>
         </div>
 
         ${bajaBannerHtml}
@@ -5293,9 +5293,9 @@
           <div class="firmas-ficha-header">
             <div>
               <div style="font-size:1.02rem;font-weight:800;">📑 Ordenar Páginas y Cambiar Número de Hoja</div>
-              <div style="font-size:0.77rem;color:rgba(226,232,240,0.92);margin-top:3px;">Arrastrá las hojas, usá las flechas ⬅️ ➡️ o elegí el nuevo número de página. Los campos mapeados acompañan automáticamente a su hoja.</div>
+              <div style="font-size:0.77rem;color:var(--text-muted);margin-top:3px;">Arrastrá las hojas, usá las flechas ⬅️ ➡️ o elegí el nuevo número de página. Los campos mapeados acompañan automáticamente a su hoja.</div>
             </div>
-            <button type="button" id="btnCerrarModalOrdenPaginas" aria-label="Cerrar organizador de páginas" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:9px;width:34px;height:34px;font-weight:800;cursor:pointer;">✕</button>
+            <button type="button" id="btnCerrarModalOrdenPaginas" class="wiki-btn-close" aria-label="Cerrar organizador de páginas" style="width:34px;height:34px;font-size:0.95rem;">✕</button>
           </div>
           <div class="firmas-ficha-body">
             <div class="firmas-page-order-grid">${cardsHtml}</div>

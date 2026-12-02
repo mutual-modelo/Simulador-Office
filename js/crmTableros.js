@@ -731,7 +731,7 @@
         return '<div class="kanban-col">' +
           '<div class="kanban-col-header" style="background:' + etapa.headerBg + ';color:' + etapa.headerColor + ';border-color:' + etapa.border + ';">' +
             '<span style="display:flex;align-items:center;gap:4px;">' + etapa.emoji + ' ' + etapa.label + '</span>' +
-            '<span style="background:#fff;padding:1px 6px;border-radius:10px;font-size:0.68rem;border:1px solid ' + etapa.border + ';font-weight:800;color:var(--text-main);">' + cards.length + '</span>' +
+            '<span style="background:var(--bg-elevated);padding:1px 6px;border-radius:10px;font-size:0.68rem;border:1px solid ' + etapa.border + ';font-weight:800;color:var(--text-main);">' + cards.length + '</span>' +
           '</div>' +
           '<div class="kanban-cards-box">' + cardsHtml + '</div>' +
         '</div>';

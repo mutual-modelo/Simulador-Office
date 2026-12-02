@@ -437,7 +437,7 @@
         '<div class="compare-offers-grid">' +
           '<!-- Tarjeta 1: Plan Deseado Solicitante -->' +
           '<div class="offer-card offer-card-desired">' +
-            '<div class="offer-card-title"><span style="color:#334155;">👤 Plan Deseado por el Socio</span><span class="badge-status" style="background:#e2e8f0;color:#334155;">Original</span></div>' +
+            '<div class="offer-card-title"><span style="color:var(--color-primary);">👤 Plan Deseado por el Socio</span><span class="badge-status" style="background:var(--bg-subtle);color:var(--text-ink);">Original</span></div>' +
             '<div class="offer-linea-pill"><span>Línea:</span> <strong>' + sanitizeHTML(lineaDeseadaNombre) + '</strong></div>' +
             renderKpiRecuadrosOfertaHtml({
               linea: lineaDeseadaKey,
@@ -509,7 +509,7 @@
                 '</select>' +
               '</div>' +
               '<div><label class="form-label" for="propCuotaEst">Monto de Cuota Resultante</label>' +
-                '<input type="text" id="propCuotaEst" class="input-text tabular-nums" style="font-weight:800;color:var(--cuota-color);background:#ecfdf5;border-color:#a7f3d0;" readonly value="' + valorResSim + '"/>' +
+                '<input type="text" id="propCuotaEst" class="input-text tabular-nums" style="font-weight:800;color:var(--cuota-color);background:var(--cuota-bg);border-color:var(--cuota-border);" readonly value="' + valorResSim + '"/>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -574,8 +574,8 @@
                   '<input type="number" id="propDeudaPrevia" class="input-text tabular-nums" style="font-weight:700;" min="0" step="any" placeholder="0" value="' + (refObj.montoDeudaPrevia || '') + '" oninput="recalcularRefinanciacion()"/>' +
                 '</div>' +
                 '<div>' +
-                  '<label class="form-label" style="font-size:.67rem;color:#166534;font-weight:700;">Neto de Bolsillo Efectivo ($)</label>' +
-                  '<input type="text" id="propNetoBolsillo" class="input-text tabular-nums" style="font-weight:800;color:#166534;background:#f0fdf4;" readonly value="' + formatMoney(refObj.montoBolsillo || Math.max(0, montoActual - (refObj.montoDeudaPrevia || 0))) + '"/>' +
+                  '<label class="form-label" style="font-size:.67rem;color:var(--cuota-color);font-weight:700;">Neto de Bolsillo Efectivo ($)</label>' +
+                  '<input type="text" id="propNetoBolsillo" class="input-text tabular-nums" style="font-weight:800;color:var(--cuota-color);background:var(--cuota-bg);border-color:var(--cuota-border);" readonly value="' + formatMoney(refObj.montoBolsillo || Math.max(0, montoActual - (refObj.montoDeudaPrevia || 0))) + '"/>' +
                 '</div>' +
               '</div>' +
               '<div class="prop-form-grid-2" style="margin-bottom:8px;">' +

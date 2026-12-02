@@ -8063,29 +8063,31 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'modalGuiaRenaperEjemplar';
-      modal.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99999;max-width:430px;width:calc(100vw - 32px);max-height:88vh;overflow-y:auto;background:#ffffff;border:1.5px solid #135596;border-radius:16px;box-shadow:0 22px 50px rgba(15,23,42,0.28);padding:1.1rem;font-family:inherit;';
+      modal.className = 'renaper-assist-modal';
       document.body.appendChild(modal);
+    } else {
+      modal.className = 'renaper-assist-modal';
     }
 
     const rowFn = (lbl, val, copyId, copiedAuto) => `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.48rem 0.68rem;margin-bottom:0.4rem;">
+      <div class="renaper-assist-cell">
         <div style="min-width:0;">
-          <div style="font-size:0.65rem;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.03em;">${escHtml(lbl)}</div>
-          <div style="font-size:0.85rem;font-weight:800;color:#0f172a;word-break:break-word;">${escHtml(val || 'No informado')}${copiedAuto ? ' <span style="font-size:0.68rem;color:#059669;">(Copiado)</span>' : ''}</div>
+          <div class="renaper-assist-lbl">${escHtml(lbl)}</div>
+          <div class="renaper-assist-val">${escHtml(val || 'No informado')}${copiedAuto ? ' <span style="font-size:0.62rem;color:#059669;">✓</span>' : ''}</div>
         </div>
-        ${copyId && val ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" data-copy-renaper="${escHtml(val)}">📋 Copiar</button>` : ''}
+        ${copyId && val ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:24px;padding:0 0.42rem;font-size:0.66rem;flex-shrink:0;" data-copy-renaper="${escHtml(val)}">📋</button>` : ''}
       </div>
     `;
 
     const extHintHtml = tieneExt
       ? ''
       : `
-        <details class="firmas-accordion" style="margin-top:0.55rem;padding:0.55rem 0.75rem;font-size:0.71rem;color:#334155;">
-          <summary style="font-size:0.73rem;">🧩 ¿Querés usar Pestaña Dividida nativa de Chrome + Autocompletado?</summary>
-          <div style="margin-top:0.4rem;line-height:1.45;">
-            1. <a href="downloads/ammer-extension-v3.0.2.zip" download style="color:#135596;font-weight:700;text-decoration:underline;">Descargá la extensión AMMER (.zip)</a> y descomprimila.<br/>
-            2. En Chrome abrí <code>chrome://extensions</code>, activá <strong>Modo de desarrollador</strong> y tocá <strong>Cargar descomprimida</strong>.<br/>
-            3. Recargá esta página (<code>F5</code>). Desde Chrome 155 abre RENAPER en pestaña dividida real y completa el formulario solo.
+        <details class="firmas-accordion" style="margin-top:0.42rem;padding:0.42rem 0.6rem;font-size:0.68rem;color:#334155;">
+          <summary style="font-size:0.69rem;">🧩 Pestaña Dividida Chrome + Autocompletado</summary>
+          <div style="margin-top:0.35rem;line-height:1.4;">
+            1. <a href="downloads/ammer-extension-v3.0.2.zip" download style="color:#135596;font-weight:700;text-decoration:underline;">Descargá la extensión (.zip)</a> y descomprimila.<br/>
+            2. En <code>chrome://extensions</code> activá <strong>Modo desarrollador</strong> y <strong>Cargar descomprimida</strong>.<br/>
+            3. Recargá (<code>F5</code>) para usar Split View automático.
           </div>
         </details>
       `;
@@ -8096,59 +8098,63 @@
     const estadoPrevCol = prevManual ? (prevManual.valido ? '#166534' : '#b91c1c') : '#334155';
     const estadoPrevTxt = prevManual
       ? (prevManual.valido
-        ? `✅ Marcado como <strong>VÁLIDO</strong> por ${escHtml(prevManual.analista_nombre || 'Asesor')}.`
-        : `⛔ Marcado como <strong>NO VÁLIDO</strong> por ${escHtml(prevManual.analista_nombre || 'Asesor')}.`)
+        ? `✅ Marcado <strong>VÁLIDO</strong> por ${escHtml(prevManual.analista_nombre || 'Asesor')}.`
+        : `⛔ Marcado <strong>NO VÁLIDO</strong> por ${escHtml(prevManual.analista_nombre || 'Asesor')}.`)
       : '';
 
     modal.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.55rem;padding-bottom:0.5rem;border-bottom:1px solid #e2e8f0;">
-        <div style="font-size:0.9rem;font-weight:800;color:#0f2744;">🪪 Asistente RENAPER Mi Ejemplar</div>
-        <button type="button" class="firmas-btn firmas-btn--xs" style="width:28px;padding:0;" onclick="document.getElementById('modalGuiaRenaperEjemplar').style.display='none'" title="Ocultar asistente">✕</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.4rem;padding-bottom:0.35rem;border-bottom:1px solid #e2e8f0;">
+        <div style="font-size:0.82rem;font-weight:800;color:#0f2744;">🪪 Asistente RENAPER Mi Ejemplar</div>
+        <button type="button" class="firmas-btn firmas-btn--xs" style="width:24px;height:24px;padding:0;" onclick="document.getElementById('modalGuiaRenaperEjemplar').style.display='none'" title="Ocultar asistente">✕</button>
       </div>
-      <div id="boxEstadoVentanaRenaper" style="font-size:0.72rem;border:1px solid #86efac;border-radius:9px;padding:0.45rem 0.65rem;margin-bottom:0.5rem;line-height:1.38;"></div>
-      <div style="font-size:0.76rem;color:#475569;margin-bottom:0.5rem;">Titular: <strong style="color:#0f172a;">${escHtml(nombre)}</strong></div>
-      ${rowFn('1. DNI (solo dígitos)', dniClean, true, Boolean(dniClean))}
-      ${rowFn('2. Sexo en DNI', sexoLabel, false, false)}
-      ${rowFn('3. Fecha de Nacimiento (DD/MM/AAAA)', fechaNac, Boolean(fechaNac), false)}
+      <div id="boxEstadoVentanaRenaper" style="font-size:0.68rem;border:1px solid #86efac;border-radius:7px;padding:0.32rem 0.5rem;margin-bottom:0.38rem;line-height:1.3;"></div>
+      <div style="font-size:0.71rem;color:#475569;margin-bottom:0.35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Titular: <strong style="color:#0f172a;">${escHtml(nombre)}</strong></div>
+      <div style="display:flex;flex-direction:column;gap:0.32rem;margin-bottom:0.42rem;">
+        ${rowFn('1. DNI (solo dígitos)', dniClean, true, Boolean(dniClean))}
+        <div class="renaper-assist-grid-2">
+          ${rowFn('2. Sexo en DNI', sexoLabel, false, false)}
+          ${rowFn('3. F. Nacimiento', fechaNac, Boolean(fechaNac), false)}
+        </div>
+      </div>
 
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:0.65rem 0.75rem;margin:0.55rem 0;">
-        <div style="font-size:0.7rem;font-weight:800;color:#135596;text-transform:uppercase;margin-bottom:0.4rem;">🔎 Datos del DNI para comparar con RENAPER</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:0.45rem;">
-          <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:9px;padding:0.42rem 0.58rem;">
-            <div style="font-size:0.64rem;font-weight:700;color:#64748b;text-transform:uppercase;">Ejemplar en DNI</div>
-            <div style="font-size:0.9rem;font-weight:800;color:#0f172a;">${escHtml(ejemplar ? ('Ejemplar ' + ejemplar) : 'No leído')}</div>
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:0.45rem 0.55rem;margin-bottom:0.42rem;">
+        <div style="font-size:0.63rem;font-weight:800;color:#135596;text-transform:uppercase;margin-bottom:0.3rem;">🔎 Datos del DNI para comparar</div>
+        <div class="renaper-assist-grid-2">
+          <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:7px;padding:0.3rem 0.45rem;">
+            <div style="font-size:0.58rem;font-weight:700;color:#64748b;text-transform:uppercase;">Ejemplar</div>
+            <div style="font-size:0.79rem;font-weight:800;color:#0f172a;">${escHtml(ejemplar ? ('Ejemplar ' + ejemplar) : 'No leído')}</div>
           </div>
-          <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:9px;padding:0.42rem 0.58rem;">
-            <div style="font-size:0.64rem;font-weight:700;color:#64748b;text-transform:uppercase;">Fecha de Emisión</div>
-            <div class="font-mono" style="font-size:0.9rem;font-weight:800;color:#135596;">${escHtml(fechaEmisionFmt || 'No leída')}</div>
+          <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:7px;padding:0.3rem 0.45rem;">
+            <div style="font-size:0.58rem;font-weight:700;color:#64748b;text-transform:uppercase;">Emisión</div>
+            <div class="font-mono" style="font-size:0.79rem;font-weight:800;color:#135596;">${escHtml(fechaEmisionFmt || 'No leída')}</div>
           </div>
         </div>
       </div>
 
-      <div class="firmas-section-box" style="padding:0.7rem 0.78rem;margin-bottom:0.55rem;">
-        <div style="font-size:0.73rem;font-weight:800;color:#0f2744;margin-bottom:0.45rem;">⚖️ Validación Manual del Asesor</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:0.45rem;margin-bottom:0.45rem;">
+      <div class="firmas-section-box" style="padding:0.5rem 0.58rem;margin-bottom:0.4rem;">
+        <div style="font-size:0.69rem;font-weight:800;color:#0f2744;margin-bottom:0.32rem;">⚖️ Validación Manual del Asesor</div>
+        <div class="renaper-assist-grid-2" style="margin-bottom:0.32rem;">
           <div>
-            <label class="firmas-label" style="font-size:0.67rem;margin-bottom:3px;">Ejemplar en RENAPER</label>
-            <input type="text" id="inpRenaperCompEjemplar" class="firmas-input firmas-input--sm" maxlength="4" value="${escHtml((prevManual && prevManual.ejemplar_renaper) || ejemplar || '')}" placeholder="Ej: A / B / C" style="font-weight:700;text-transform:uppercase;"/>
+            <label class="firmas-label" style="font-size:0.61rem;margin-bottom:2px;">Ejemplar RENAPER</label>
+            <input type="text" id="inpRenaperCompEjemplar" class="firmas-input firmas-input--sm" maxlength="4" value="${escHtml((prevManual && prevManual.ejemplar_renaper) || ejemplar || '')}" placeholder="Ej: A / B / C" style="height:29px;font-size:0.74rem;font-weight:700;text-transform:uppercase;"/>
           </div>
           <div>
-            <label class="firmas-label" style="font-size:0.67rem;margin-bottom:3px;">Emisión en RENAPER</label>
-            <input type="text" id="inpRenaperCompEmision" class="firmas-input firmas-input--sm font-mono" value="${escHtml((prevManual && prevManual.fecha_emision_renaper) || fechaEmisionFmt || '')}" placeholder="DD/MM/AAAA" style="font-weight:700;"/>
+            <label class="firmas-label" style="font-size:0.61rem;margin-bottom:2px;">Emisión RENAPER</label>
+            <input type="text" id="inpRenaperCompEmision" class="firmas-input firmas-input--sm font-mono" value="${escHtml((prevManual && prevManual.fecha_emision_renaper) || fechaEmisionFmt || '')}" placeholder="DD/MM/AAAA" style="height:29px;font-size:0.74rem;font-weight:700;"/>
           </div>
         </div>
-        <input type="text" id="inpRenaperCompObs" class="firmas-input firmas-input--sm" value="${escHtml((prevManual && prevManual.observaciones) || '')}" placeholder="Observaciones (opcional: coincide ejemplar y fecha)" style="margin-bottom:0.48rem;"/>
-        <div id="boxEstadoManualEjemplarModal" style="display:${estadoPrevDisplay};background:${estadoPrevBg};border:1px solid ${estadoPrevBd};color:${estadoPrevCol};border-radius:8px;padding:0.42rem 0.58rem;font-size:0.74rem;margin-bottom:0.48rem;">${estadoPrevTxt}</div>
-        <div style="display:flex;gap:0.45rem;">
-          <button type="button" id="btnRenaperManualValido" class="firmas-btn firmas-btn--sm firmas-btn-emerald" style="flex:1;" onclick="window.guardarDecisionManualRenaperModal(true)">✅ Marcar Válido</button>
-          <button type="button" id="btnRenaperManualInvalido" class="firmas-btn firmas-btn--sm firmas-btn-danger-solid" style="flex:1;" onclick="window.guardarDecisionManualRenaperModal(false)">⛔ Marcar No Válido</button>
+        <input type="text" id="inpRenaperCompObs" class="firmas-input firmas-input--sm" value="${escHtml((prevManual && prevManual.observaciones) || '')}" placeholder="Observaciones (opcional)..." style="height:29px;font-size:0.72rem;margin-bottom:0.35rem;"/>
+        <div id="boxEstadoManualEjemplarModal" style="display:${estadoPrevDisplay};background:${estadoPrevBg};border:1px solid ${estadoPrevBd};color:${estadoPrevCol};border-radius:7px;padding:0.3rem 0.45rem;font-size:0.69rem;margin-bottom:0.35rem;">${estadoPrevTxt}</div>
+        <div style="display:flex;gap:0.35rem;">
+          <button type="button" id="btnRenaperManualValido" class="firmas-btn firmas-btn--xs firmas-btn-emerald" style="flex:1;height:30px;" onclick="window.guardarDecisionManualRenaperModal(true)">✅ Marcar Válido</button>
+          <button type="button" id="btnRenaperManualInvalido" class="firmas-btn firmas-btn--xs firmas-btn-danger-solid" style="flex:1;height:30px;" onclick="window.guardarDecisionManualRenaperModal(false)">⛔ No Válido</button>
         </div>
       </div>
 
-      <div style="display:flex;gap:0.45rem;margin-top:0.45rem;flex-wrap:wrap;">
-        ${info.solicitudId ? `<button type="button" id="btnValidarRenaperWorkerAuto" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" style="flex:1;" onclick="window.validarEjemplarRenaperAuto('${escHtml(info.solicitudId)}')">⚡ Validar Automático</button>` : ''}
-        <button type="button" id="btnCerrarVentanaRenaperModal" class="firmas-btn firmas-btn--sm" style="flex:1;" onclick="window.cerrarVentanaRenaperMiEjemplar()">✕ Cerrar RENAPER</button>
-        <button type="button" id="btnReabrirVentanaRenaperModal" class="firmas-btn firmas-btn--sm firmas-btn-primary" style="display:none;flex:1;" onclick="window.abrirAsistenteRenaperMiEjemplar(window._ultimoPayloadRenaperModal)">↗️ Reabrir RENAPER</button>
+      <div style="display:flex;gap:0.35rem;margin-top:0.3rem;flex-wrap:wrap;">
+        ${info.solicitudId ? `<button type="button" id="btnValidarRenaperWorkerAuto" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="flex:1;height:28px;" onclick="window.validarEjemplarRenaperAuto('${escHtml(info.solicitudId)}')">⚡ Validar Auto</button>` : ''}
+        <button type="button" id="btnCerrarVentanaRenaperModal" class="firmas-btn firmas-btn--xs" style="flex:1;height:28px;" onclick="window.cerrarVentanaRenaperMiEjemplar()">✕ Cerrar RENAPER</button>
+        <button type="button" id="btnReabrirVentanaRenaperModal" class="firmas-btn firmas-btn--xs firmas-btn-primary" style="display:none;flex:1;height:28px;" onclick="window.abrirAsistenteRenaperMiEjemplar(window._ultimoPayloadRenaperModal)">↗️ Reabrir</button>
       </div>
       ${extHintHtml}
     `;

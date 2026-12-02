@@ -2686,7 +2686,7 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 .badge-analista-asignado{display:inline-flex;align-items:center;gap:0.3rem;padding:0.25rem 0.6rem;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:0.72rem;font-weight:600;white-space:nowrap}
 .btn-derivar-caso{display:inline-flex;align-items:center;gap:0.32rem;padding:0.3rem 0.72rem;border-radius:8px;background:#fff;border:1px solid #6366f1;color:#4338ca;font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:all 0.15s ease;box-shadow:0 1px 2px rgba(79,70,229,0.08)}
 .btn-derivar-caso:hover{background:#eef2ff;border-color:#4338ca;transform:translateY(-1px)}
-.modal-window.modal-large{max-width:min(1240px,95vw)}
+.modal-window.modal-large{max-width:min(1440px,96vw)}
 .modal-window.modal-form-wide{
   width:94vw;
   max-width:60rem;
@@ -3732,21 +3732,23 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 /* COMPARATIVO: DESEADO VS PROPUESTA MUTUAL */
 .compare-offers-grid{display:grid;grid-template-columns:1fr;gap:1.15rem;margin-bottom:1.15rem;align-items:start}
 @media(min-width:960px){
-  .compare-offers-grid{grid-template-columns:minmax(310px,0.74fr) minmax(0,1.26fr)}
+  .compare-offers-grid{grid-template-columns:minmax(385px,0.9fr) minmax(0,1.2fr)}
   .offer-card-desired{position:sticky;top:0.5rem}
 }
-.offer-card{border-radius:14px;padding:1.1rem 1.2rem;border:1px solid var(--border-color);font-size:.78rem;box-shadow:0 2px 10px rgba(15,23,42,0.04)}
+.offer-card{border-radius:14px;padding:1.05rem 1.15rem;border:1px solid var(--border-color);font-size:.78rem;box-shadow:0 2px 10px rgba(15,23,42,0.04);min-width:0}
 .offer-card-desired{background:linear-gradient(180deg,#f8fafc 0%,#f1f5f9 100%);border-color:#cbd5e1}
 .offer-card-mutual{background:#ffffff;border:1.5px solid #93c5fd;box-shadow:0 6px 18px rgba(19,85,150,0.07)}
 .offer-card-title{font-size:.86rem;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:.75rem;padding-bottom:.6rem;border-bottom:1px solid rgba(203,213,225,0.7)}
 .offer-linea-pill{display:inline-flex;align-items:center;gap:6px;padding:0.3rem 0.65rem;border-radius:8px;background:#ffffff;border:1px solid #cbd5e1;font-size:0.74rem;color:#334155;margin-bottom:0.35rem}
 .offer-card .kpi-cards-grid--compact{gap:.65rem;margin:.65rem 0}
-.offer-card .kpi-card{padding:.68rem .82rem;border-radius:10px;border-width:1.5px;box-shadow:none;min-width:0}
-.offer-card .kpi-card-header{gap:6px;flex-wrap:nowrap;align-items:center}
-.offer-card .kpi-label{font-size:.64rem;font-weight:800;letter-spacing:.025em;line-height:1.2}
-.offer-card .kpi-badge{font-size:.59rem;font-weight:700;padding:.14rem .44rem;white-space:nowrap;flex-shrink:0}
+.offer-card .kpi-card{padding:.68rem .82rem;border-radius:10px;border-width:1.5px;box-shadow:none;min-width:0;overflow:hidden}
+.offer-card .kpi-card-header{gap:4px 6px;flex-wrap:wrap;align-items:center}
+.offer-card .kpi-label{font-size:.63rem;font-weight:800;letter-spacing:.02em;line-height:1.25}
+.offer-card .kpi-badge{font-size:.58rem;font-weight:700;padding:.13rem .42rem;white-space:nowrap;flex-shrink:0}
 .offer-card .kpi-value,
-.offer-card .card-cuota-plazo .kpi-value{font-size:1.24rem;font-weight:800;letter-spacing:-.015em;line-height:1.18;margin-top:0.15rem}
+.offer-card .card-cuota-plazo .kpi-value{font-size:clamp(0.95rem,1.12vw,1.18rem);font-weight:800;letter-spacing:-.02em;line-height:1.18;margin-top:0.18rem;white-space:nowrap}
+.offer-card-desired .kpi-value,
+.offer-card-desired .card-cuota-plazo .kpi-value{font-size:clamp(0.9rem,1.04vw,1.12rem)}
 .prop-section-block{background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:0.85rem 0.95rem;margin-bottom:0.85rem}
 .prop-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem}
 .prop-section-lbl{font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#475569;display:inline-flex;align-items:center;gap:5px}
@@ -3763,10 +3765,10 @@ a.crm-btn-docs:hover{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 .prop-section-block .input-text,.prop-decision-panel .input-text{width:100%;height:36px;font-size:0.76rem;box-sizing:border-box}
 .prop-desglose-box{margin:0.65rem 0 0.9rem;padding:0.72rem 0.88rem;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;color:#0c4a6e}
 .prop-desglose-head{font-size:0.67rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#0369a1;margin-bottom:0.45rem}
-.prop-desglose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.45rem;margin-bottom:0.5rem}
-.prop-desglose-item{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#ffffff;border:1px solid #e0f2fe;border-radius:7px;padding:0.32rem 0.55rem;font-size:0.7rem}
-.prop-desglose-item span{color:#475569;font-weight:600}
-.prop-desglose-item strong{color:#0f172a;font-weight:800}
+.prop-desglose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.5rem;margin-bottom:0.55rem}
+.prop-desglose-item{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ffffff;border:1px solid #e0f2fe;border-radius:7px;padding:0.38rem 0.62rem;font-size:0.72rem}
+.prop-desglose-item span{color:#475569;font-weight:600;white-space:nowrap}
+.prop-desglose-item strong{color:#0f172a;font-weight:800;white-space:nowrap}
 .prop-desglose-rates{display:flex;flex-wrap:wrap;gap:0.4rem}
 .prop-rate-chip{display:inline-flex;align-items:center;gap:4px;font-size:0.67rem;font-weight:600;color:#0369a1;background:rgba(255,255,255,0.85);border:1px solid #bae6fd;border-radius:6px;padding:0.16rem 0.5rem}
 .prop-rate-chip strong{font-weight:800;color:#0c4a6e;font-variant-numeric:tabular-nums}
@@ -8493,6 +8495,72 @@ details.ui-accordion > .ui-accordion-body {
 [data-theme="dark"] .border-emerald-200 { border-color: rgba(52, 211, 153, 0.38) !important; }
 [data-theme="dark"] .border-blue-200,
 [data-theme="dark"] .border-blue-300 { border-color: rgba(77, 143, 214, 0.42) !important; }
+
+/* Asistente RENAPER Mi Ejemplar — Ventana flotante compacta y legible en ambos temas */
+.renaper-assist-modal {
+  position: fixed;
+  bottom: 14px;
+  right: 14px;
+  z-index: 99999;
+  width: min(350px, calc(100vw - 24px));
+  max-height: 82vh;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1.5px solid #135596;
+  border-radius: 14px;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.28);
+  padding: 0.72rem 0.85rem;
+  font-family: inherit;
+}
+.renaper-assist-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.renaper-assist-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.34rem 0.52rem;
+  min-width: 0;
+}
+.renaper-assist-lbl {
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+}
+.renaper-assist-val {
+  font-size: 0.77rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="dark"] .renaper-assist-modal {
+  background: #2A2927 !important;
+  color: #EAE6DF !important;
+  border-color: #4D8FD6 !important;
+}
+[data-theme="dark"] .renaper-assist-cell {
+  background: #312F2C !important;
+  border-color: #46433F !important;
+}
+[data-theme="dark"] .renaper-assist-lbl {
+  color: #9E9A93 !important;
+}
+[data-theme="dark"] .renaper-assist-val {
+  color: #EAE6DF !important;
+}
 
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
 .firmas-signature-light-box,

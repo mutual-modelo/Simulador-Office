@@ -209,7 +209,19 @@
     ejecutarAuditoriaIntegralAudit20(true);
   }
 
-  global._auditoria20Files = global._auditoria20Files || { dni: null, dniDorso: null, domicilio: null };
+  global._auditoria20Files = global._auditoria20Files || {
+    dni: null,
+    dniDorso: null,
+    ladosConfirmados: false,
+    domicilio: null
+  };
+
+  function _esPdfAudit20(file) {
+    if (!file) return false;
+    const t = String(file.type || '').toLowerCase();
+    const n = String(file.name || '').toLowerCase();
+    return t.includes('pdf') || n.endsWith('.pdf');
+  }
 
   function _renderFilePillAudit20(pillId, file, extraTag = '') {
     const el = document.getElementById(pillId);
@@ -220,7 +232,7 @@
       return;
     }
     const kb = Math.max(1, Math.round((Number(file.size || 0)) / 1024));
-    const isPdf = (file.type && String(file.type).toLowerCase().includes('pdf')) || String(file.name || '').toLowerCase().endsWith('.pdf');
+    const isPdf = _esPdfAudit20(file);
     const ico = isPdf ? '📄' : '🖼️';
     el.style.display = 'block';
     el.innerHTML = '<span class="ai-file-pill" onclick="event.stopPropagation()">' +
@@ -237,11 +249,112 @@
       return;
     }
     const kb = Math.max(1, Math.round((Number(file.size || 0)) / 1024));
+    const confirmado = Boolean(global._auditoria20Files && global._auditoria20Files.ladosConfirmados);
+    const prefijo = confirmado ? '🪪 Dorso:' : '🖼️ 2da foto:';
     el.style.display = 'inline-flex';
     el.innerHTML = '<span class="ai-file-pill" style="display:inline-flex;align-items:center;gap:6px;" onclick="event.stopPropagation()">' +
-      '<span>🖼️ Dorso: <strong>' + sanitizeHTML(file.name || 'dorso.jpg') + '</strong> (' + kb + ' KB)</span>' +
-      '<button type="button" onclick="quitarArchivoDniDorsoAudit20()" title="Quitar dorso" style="border:none;background:transparent;color:#9f1239;font-weight:800;cursor:pointer;padding:0 2px;">✕</button>' +
+      '<span>' + prefijo + ' <strong>' + sanitizeHTML(file.name || 'dorso.jpg') + '</strong> (' + kb + ' KB)</span>' +
+      '<button type="button" onclick="quitarArchivoDniDorsoAudit20()" title="Quitar 2da foto" style="border:none;background:transparent;color:#9f1239;font-weight:800;cursor:pointer;padding:0 2px;">✕</button>' +
     '</span>';
+  }
+
+  function _actualizarPreviewDniAudit20(preferSide = 'frente') {
+    if (typeof window.renderPreviewDocumentoSplitIA !== 'function') return;
+    const f1 = global._auditoria20Files && global._auditoria20Files.dni;
+    const f2 = global._auditoria20Files && global._auditoria20Files.dniDorso;
+    const confirmado = Boolean(global._auditoria20Files && global._auditoria20Files.ladosConfirmados);
+    const items = [];
+    if (f1 && f2) {
+      items.push({ file: f1, nombre: f1.name || 'dni_frente.jpg', label: confirmado ? '🪪 Frente' : '🪪 Frente (Foto 1)' });
+      items.push({ file: f2, nombre: f2.name || 'dni_dorso.jpg', label: confirmado ? '🪪 Dorso' : '🪪 Dorso (Foto 2)' });
+    } else if (f1) {
+      items.push({ file: f1, nombre: f1.name || 'dni.jpg', label: '' });
+    } else if (f2) {
+      items.push({ file: f2, nombre: f2.name || 'dni_lado2.jpg', label: '📷 Foto cargada' });
+    }
+    const activeIdx = (items.length > 1 && preferSide === 'dorso') ? 1 : 0;
+    window.renderPreviewDocumentoSplitIA('dniPreviewSplitBox', items.length ? items : null, activeIdx);
+  }
+
+  function _aplicarOrdenLadosDniAudit20(ladosInfo, orig1Ref, orig2Ref) {
+    if (!ladosInfo || ladosInfo.modo !== 'frente_y_dorso') return false;
+    const stF = global._auditoria20Files || {};
+    const r1 = orig1Ref || stF.dni;
+    const r2 = orig2Ref || stF.dniDorso;
+    if (!r1 || !r2) return false;
+    const swapped = Boolean(ladosInfo.swap_aplicado);
+    stF.dni = swapped ? r2 : r1;
+    stF.dniDorso = swapped ? r1 : r2;
+    stF.ladosConfirmados = true;
+    _renderFilePillAudit20('dniArchivoSeleccionadoPill', stF.dni, 'Frente detectado');
+    _renderDorsoPillAudit20(stF.dniDorso);
+    const inp = document.getElementById('fileInputDniAudit20');
+    if (inp && typeof DataTransfer === 'function' && stF.dni) {
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(stF.dni);
+        inp.files = dt.files;
+      } catch (_) {}
+    }
+    _actualizarPreviewDniAudit20('frente');
+    return swapped;
+  }
+
+  async function _clasificarLadosRapidoAudit20() {
+    const stF = global._auditoria20Files || {};
+    if (!stF.dni || !stF.dniDorso || typeof _leerArchivoPayloadAudit20 !== 'function') return null;
+    if (_esPdfAudit20(stF.dni) || _esPdfAudit20(stF.dniDorso)) return null;
+    const f1Ref = stF.dni;
+    const f2Ref = stF.dniDorso;
+    const seq = (global._dniClasifSeqAudit20 = (global._dniClasifSeqAudit20 || 0) + 1);
+    try {
+      const [p1, p2] = await Promise.all([
+        _leerArchivoPayloadAudit20(f1Ref),
+        _leerArchivoPayloadAudit20(f2Ref),
+      ]);
+      if (seq !== global._dniClasifSeqAudit20) return null;
+      const sigueMismoPar = (
+        (global._auditoria20Files.dni === f1Ref && global._auditoria20Files.dniDorso === f2Ref) ||
+        (global._auditoria20Files.dni === f2Ref && global._auditoria20Files.dniDorso === f1Ref)
+      );
+      if (!sigueMismoPar) return null;
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/dni/clasificar-lados`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imagen1Base64: p1.fileBase64,
+          imagen1MimeType: p1.mimeType || 'image/jpeg',
+          imagen2Base64: p2.fileBase64,
+          imagen2MimeType: p2.mimeType || 'image/jpeg',
+        }),
+      }, 12000);
+      if (!resp.ok) return null;
+      const info = await resp.json().catch(() => null);
+      if (!info || seq !== global._dniClasifSeqAudit20) return null;
+      const sigueMismoParFin = (
+        (global._auditoria20Files.dni === f1Ref && global._auditoria20Files.dniDorso === f2Ref) ||
+        (global._auditoria20Files.dni === f2Ref && global._auditoria20Files.dniDorso === f1Ref)
+      );
+      if (sigueMismoParFin) {
+        _aplicarOrdenLadosDniAudit20(info, f1Ref, f2Ref);
+      }
+      return info;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function _mostrarAvisoEsperaSegundoLadoAudit20(conFrenteYaCargado) {
+    const out = document.getElementById('resultadoDniAudit20');
+    if (!out) return;
+    out.style.display = 'block';
+    out.innerHTML =
+      '<div style="padding:0.9rem 1rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.79rem;line-height:1.45;">' +
+        '<strong>📷 ' + (conFrenteYaCargado ? '1ª imagen del DNI cargada' : '2ª imagen del DNI cargada') + ' · Esperando el otro lado para análisis conjunto</strong><br/>' +
+        (conFrenteYaCargado
+          ? 'Para dar un dictamen verídico y completo sin analizar las caras por separado, adjuntá ahora la otra foto (<strong>📷 + Adjuntar 2da foto</strong> o arrastrala aquí). El sistema detectará automáticamente cuál es Frente y cuál es Dorso.<br/><span style="opacity:0.85;">Si esta sola foto ya contiene ambas caras juntas, tocá <strong>🪪 Auditar DNI</strong>.</span>'
+          : 'Ahora subí la otra cara del DNI en el recuadro superior para analizar Frente y Dorso en conjunto.') +
+      '</div>';
   }
 
   function manejarDragOverAudit20(ev, dzId) {
@@ -278,13 +391,20 @@
   function establecerArchivoDniDorsoAudit20(file) {
     if (!file) {
       global._auditoria20Files.dniDorso = null;
+      global._auditoria20Files.ladosConfirmados = false;
       _renderDorsoPillAudit20(null);
       const inpD = document.getElementById('fileInputDniDorsoAudit20');
       if (inpD) inpD.value = '';
+      if (global._auditoria20Files.dni) {
+        _renderFilePillAudit20('dniArchivoSeleccionadoPill', global._auditoria20Files.dni, '');
+      }
+      _actualizarPreviewDniAudit20('frente');
       return null;
     }
     global._auditoria20Files.dniDorso = file;
+    global._auditoria20Files.ladosConfirmados = false;
     _renderDorsoPillAudit20(file);
+    _actualizarPreviewDniAudit20('frente');
     return file;
   }
 
@@ -296,10 +416,12 @@
     if (!file) return null;
     establecerArchivoDniDorsoAudit20(file);
     if (global._auditoria20Files && global._auditoria20Files.dni) {
+      _clasificarLadosRapidoAudit20();
       return ejecutarValidacionDniAudit20();
     }
+    _mostrarAvisoEsperaSegundoLadoAudit20(false);
     if (typeof showToast === 'function') {
-      showToast('📷 Dorso adjuntado. Ahora subí la foto del Frente para auditar ambos lados.');
+      showToast('📷 2ª foto cargada. Subí la otra cara del DNI para analizarlas en conjunto.');
     }
     return file;
   }
@@ -307,13 +429,13 @@
   function establecerArchivoDniAudit20(file, opts = {}) {
     if (!file) return null;
     global._auditoria20Files.dni = file;
+    global._auditoria20Files.ladosConfirmados = false;
     if (opts.desdeFusion) {
-      establecerArchivoDniDorsoAudit20(null);
+      global._auditoria20Files.dniDorso = null;
+      _renderDorsoPillAudit20(null);
     }
     _renderFilePillAudit20('dniArchivoSeleccionadoPill', file, opts.desdeFusion ? 'Frente + Dorso PDF A4' : '');
-    if (typeof window.renderPreviewDocumentoSplitIA === 'function') {
-      window.renderPreviewDocumentoSplitIA('dniPreviewSplitBox', file);
-    }
+    _actualizarPreviewDniAudit20('frente');
     const inp = document.getElementById('fileInputDniAudit20');
     if (inp && typeof DataTransfer === 'function') {
       try {
@@ -328,20 +450,60 @@
   async function manejarArchivoDniAudit20(fileOrList) {
     if (!fileOrList) return null;
     const isList = typeof FileList !== 'undefined' && fileOrList instanceof FileList || Array.isArray(fileOrList);
-    if (isList) {
-      const lista = Array.from(fileOrList).filter(Boolean);
-      if (lista.length === 0) return null;
+    const lista = isList ? Array.from(fileOrList).filter(Boolean) : [fileOrList].filter(Boolean);
+    if (lista.length === 0) return null;
+
+    if (lista.length >= 2) {
       establecerArchivoDniAudit20(lista[0]);
-      if (lista.length >= 2) {
-        establecerArchivoDniDorsoAudit20(lista[1]);
-        if (typeof showToast === 'function') {
-          showToast('🪪 Frente y Dorso adjuntados. Auditando ambos lados...');
-        }
+      establecerArchivoDniDorsoAudit20(lista[1]);
+      if (typeof showToast === 'function') {
+        showToast('🪪 Ambas caras adjuntadas. Detectando Frente/Dorso y auditando en conjunto...');
       }
-      return ejecutarValidacionDniAudit20(lista[0]);
+      _clasificarLadosRapidoAudit20();
+      return ejecutarValidacionDniAudit20();
     }
-    establecerArchivoDniAudit20(fileOrList);
-    return ejecutarValidacionDniAudit20(fileOrList);
+
+    const unico = lista[0];
+    if (_esPdfAudit20(unico)) {
+      global._auditoria20Files.dniDorso = null;
+      _renderDorsoPillAudit20(null);
+      establecerArchivoDniAudit20(unico);
+      return ejecutarValidacionDniAudit20(unico);
+    }
+
+    const yaHabiaUnoSinAuditar = Boolean(
+      global._auditoria20Files.dni &&
+      !global._auditoria20Files.dniDorso &&
+      !(global._auditoria20Estado && global._auditoria20Estado.dni) &&
+      !_esPdfAudit20(global._auditoria20Files.dni) &&
+      global._auditoria20Files.dni !== unico
+    );
+    if (yaHabiaUnoSinAuditar) {
+      establecerArchivoDniDorsoAudit20(unico);
+      if (typeof showToast === 'function') {
+        showToast('🪪 2ª cara del DNI agregada. Auditando Frente y Dorso en conjunto...');
+      }
+      _clasificarLadosRapidoAudit20();
+      return ejecutarValidacionDniAudit20();
+    }
+
+    if (global._auditoria20Estado && global._auditoria20Estado.dni && global._auditoria20Files.dniDorso) {
+      global._auditoria20Files.dniDorso = null;
+      _renderDorsoPillAudit20(null);
+    }
+    if (global._auditoria20Estado) global._auditoria20Estado.dni = null;
+    establecerArchivoDniAudit20(unico);
+
+    if (global._auditoria20Files.dniDorso) {
+      _clasificarLadosRapidoAudit20();
+      return ejecutarValidacionDniAudit20();
+    }
+
+    _mostrarAvisoEsperaSegundoLadoAudit20(true);
+    if (typeof showToast === 'function') {
+      showToast('📷 1ª imagen cargada. Adjuntá la 2ª foto para analizar ambos lados juntos o tocá Auditar DNI.');
+    }
+    return unico;
   }
 
   function establecerArchivoDomAudit20(file, opts = {}) {
@@ -369,7 +531,7 @@
   }
 
   function limpiarEstadoAuditoria20() {
-    global._auditoria20Files = { dni: null, dniDorso: null, domicilio: null };
+    global._auditoria20Files = { dni: null, dniDorso: null, ladosConfirmados: false, domicilio: null };
     _renderFilePillAudit20('dniArchivoSeleccionadoPill', null);
     _renderDorsoPillAudit20(null);
     _renderFilePillAudit20('domArchivoSeleccionadoPill', null);
@@ -390,7 +552,7 @@
       integral: null
     };
     [
-      'inputDniEsperadoAudit20', 'fileInputDniAudit20',
+      'inputDniEsperadoAudit20', 'fileInputDniAudit20', 'fileInputDniDorsoAudit20',
       'inputDomNombreAudit20', 'inputDomDniAudit20', 'inputDomDirDniAudit20', 'fileInputDomAudit20',
       'inputCajaJperDniAudit20', 'inputCajaJperNucAudit20', 'selectCajaJperTipoReciboAudit20'
     ].forEach(id => {
@@ -827,10 +989,16 @@
     const rawPrevOutHtml = (prevDniOk && out && out.innerHTML) ? out.innerHTML : '';
     const prevOutHtml = rawPrevOutHtml.replace(/<div id="dniReauditBannerAudit20"[\s\S]*?<\/div>\s*/i, '');
 
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando DNI...'; }
+    const tieneDosLados = Boolean(global._auditoria20Files && global._auditoria20Files.dniDorso && !_esPdfAudit20(file));
+    if (btn) { btn.disabled = true; btn.textContent = tieneDosLados ? '⏳ Analizando Frente + Dorso...' : '⏳ Analizando DNI...'; }
     if (out) {
       out.style.display = 'block';
-      const loadingBanner = '<div id="dniReauditBannerAudit20" style="padding:0.75rem 0.9rem;margin-bottom:0.65rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.78rem;font-weight:600;">⏳ ' + (prevOutHtml ? 'Actualizando análisis del DNI (conservando dictamen previo)...' : 'Analizando documento de identidad...') + '</div>';
+      const txtCargando = prevOutHtml
+        ? 'Actualizando análisis del DNI (conservando dictamen previo)...'
+        : (tieneDosLados
+          ? 'Identificando Frente/Dorso y analizando ambas caras del DNI en conjunto...'
+          : 'Analizando documento de identidad...');
+      const loadingBanner = '<div id="dniReauditBannerAudit20" style="padding:0.75rem 0.9rem;margin-bottom:0.65rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.78rem;font-weight:600;">⏳ ' + txtCargando + '</div>';
       out.innerHTML = prevOutHtml ? (loadingBanner + prevOutHtml) : loadingBanner;
     }
 
@@ -862,6 +1030,10 @@
       const data = await resp.json().catch(() => ({}));
       if (reqSeq !== global._dniAuditReqSeqAudit20) return;
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+
+      if (data.lados_detectados) {
+        _aplicarOrdenLadosDniAudit20(data.lados_detectados, file, dorsoFile);
+      }
 
       const nuevoDniNum = String((data.validacion_determinista && data.validacion_determinista.dni_extraido) || (data.datos_extraidos && data.datos_extraidos.dni) || '').replace(/\D/g, '');
       if (prevManualEj && !data.validacion_ejemplar_manual && (!prevDniNum || !nuevoDniNum || prevDniNum === nuevoDniNum)) {

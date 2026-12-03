@@ -3270,13 +3270,21 @@
           urls.push(url);
           const nombre = it.name || 'documento';
           const mime = String(it.type || (nombre.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg')).toLowerCase();
-          return { nombre, url, esPdf: mime.includes('pdf') || nombre.toLowerCase().endsWith('.pdf') };
+          return { nombre, label: '', url, esPdf: mime.includes('pdf') || nombre.toLowerCase().endsWith('.pdf') };
+        }
+        if (it && typeof Blob !== 'undefined' && it.file instanceof Blob) {
+          const f = it.file;
+          const url = URL.createObjectURL(f);
+          urls.push(url);
+          const nombre = it.nombre || f.name || 'documento';
+          const mime = String(it.mimeType || f.type || (nombre.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg')).toLowerCase();
+          return { nombre, label: String(it.label || ''), url, esPdf: mime.includes('pdf') || nombre.toLowerCase().endsWith('.pdf') };
         }
         const nombre = it.nombre || it.fileName || 'documento';
         const mime = String(it.mimeType || 'application/pdf').toLowerCase();
         const url = it.base64 ? _base64ABlobUrlAudit(it.base64, mime) : (it.url || '');
         if (url && url.startsWith('blob:')) urls.push(url);
-        return { nombre, url, esPdf: mime.includes('pdf') || nombre.toLowerCase().endsWith('.pdf') };
+        return { nombre, label: String(it.label || ''), url, esPdf: mime.includes('pdf') || nombre.toLowerCase().endsWith('.pdf') };
       }).filter(e => e.url);
 
       if (!entries.length) {
@@ -3291,9 +3299,10 @@
       _auditSplitPreviewState[containerId] = { urls, entries, idx, items: rawList, rot: 0, zoom: 1 };
 
       const tabsHtml = entries.length > 1
-        ? '<div class="audit20-preview-tabs">' + entries.map((e, i) =>
-            '<button type="button" class="audit20-preview-tab' + (i === idx ? ' is-active' : '') + '" data-prev-idx="' + i + '">#' + (i + 1) + ' ' + sanitizeHTML(e.nombre.slice(0, 22)) + '</button>'
-          ).join('') + '</div>'
+        ? '<div class="audit20-preview-tabs">' + entries.map((e, i) => {
+            const tabTxt = e.label ? sanitizeHTML(e.label) : ('#' + (i + 1) + ' ' + sanitizeHTML(e.nombre.slice(0, 22)));
+            return '<button type="button" class="audit20-preview-tab' + (i === idx ? ' is-active' : '') + '" data-prev-idx="' + i + '">' + tabTxt + '</button>';
+          }).join('') + '</div>'
         : '';
 
       const toolsHtml = cur.esPdf
@@ -3308,9 +3317,10 @@
         ? '<iframe src="' + sanitizeHTML(cur.url) + '" title="Vista previa de ' + sanitizeHTML(cur.nombre) + '"></iframe>'
         : '<img src="' + sanitizeHTML(cur.url) + '" alt="Vista previa de ' + sanitizeHTML(cur.nombre) + '" />';
 
+      const hdrTxt = cur.label ? (cur.label + ' · ' + cur.nombre) : cur.nombre;
       box.innerHTML =
         '<div class="audit20-preview-hdr">' +
-          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;">👁️ ' + sanitizeHTML(cur.nombre) + '</span>' +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;">👁️ ' + sanitizeHTML(hdrTxt) + '</span>' +
           '<span class="audit20-preview-tools">' + toolsHtml + '</span>' +
         '</div>' +
         tabsHtml +

@@ -81,9 +81,103 @@ test('auditoria20.js versionado en index.html y manejo de blob preview + error C
     1,
     'manejarArchivoDniAudit20 no debe regenerar/revocar dos veces el blob URL de vista previa'
   );
+  const waitHtml = elements.get('resultadoDniAudit20').innerHTML;
+  assert.match(waitHtml, /Esperando el otro lado para análisis conjunto/i, 'Con 1 sola imagen debe esperar el 2do lado en lugar de emitir un dictamen parcial');
+
+  await sandbox.ejecutarValidacionDniAudit20();
   const resHtml = elements.get('resultadoDniAudit20').innerHTML;
   assert.match(resHtml, /No se pudo conectar|CORS|Render|archivo muy pesado/i, 'Debe traducir TypeError Failed to fetch / CORS a mensaje claro');
   assert.equal(elements.get('btnValidarDniAudit20').disabled, false, 'Debe rehabilitar el botón tras error');
+});
+
+test('manejarArchivoDniDorsoAudit20 analiza ambas caras en conjunto y ordena botones Frente y Dorso en el visor izquierdo', async () => {
+  const code = fs.readFileSync(path.join(ROOT, 'js/auditoria20.js'), 'utf8');
+  const previewCalls = [];
+  const fetchCalls = [];
+  const elements = new Map([
+    ['resultadoDniAudit20', makeMockEl()],
+    ['btnValidarDniAudit20', makeMockEl()],
+    ['inputDniEsperadoAudit20', makeMockEl({ value: '71171457' })],
+  ]);
+
+  const dorsoImg = { name: 'dorso_subido_primero.jpg', type: 'image/jpeg', size: 112000 };
+  const frenteImg = { name: 'frente_subido_segundo.jpg', type: 'image/jpeg', size: 119000 };
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    JSON,
+    Math,
+    Date,
+    Promise,
+    Error,
+    TypeError,
+    document: {
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, makeMockEl());
+        return elements.get(id);
+      },
+      querySelectorAll() { return []; },
+    },
+    RENDER_API_URL: 'https://ammer-auditor-api.onrender.com',
+    sanitizeHTML: (v) => String(v ?? ''),
+    showToast() {},
+    archivoABase64Puro: async () => 'JVBERi0xLjQ=',
+    renderPreviewDocumentoSplitIA(containerId, itemsOrFile, activeIdx) {
+      previewCalls.push({ containerId, itemsOrFile, activeIdx });
+    },
+    fetchConTimeout: async (url) => {
+      fetchCalls.push(url);
+      if (url.includes('/api/dni/clasificar-lados')) {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true, modo: 'frente_y_dorso', swap_aplicado: true, imagen_1: 'dorso', imagen_2: 'frente' };
+          },
+        };
+      }
+      if (url.includes('/api/validar-dni')) {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              ok: true,
+              es_valido: true,
+              dictamen_final: 'APROBADO',
+              motivos: ['OK'],
+              datos_extraidos: { apellido: 'FUSSONI GOMEZ', nombres: 'FRANCINA NINA', dni: '71171457', sexo: 'F' },
+              validacion_determinista: { dni_extraido: '71171457', mrz: { mrz_presente: true, checks: { compuesto_global: true } } },
+              lados_detectados: { modo: 'frente_y_dorso', swap_aplicado: true, imagen_1: 'dorso', imagen_2: 'frente' },
+            };
+          },
+        };
+      }
+      return { ok: true, status: 200, async json() { return { ok: true, validacion_ejemplar_manual: { valido: true } }; } };
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  // 1ra foto (dorso) -> no llama a /api/validar-dni aún
+  await sandbox.manejarArchivoDniAudit20(dorsoImg);
+  assert.equal(fetchCalls.filter((u) => u.includes('/api/validar-dni')).length, 0);
+
+  // 2da foto (frente) -> ejecuta 1 sola auditoría conjunta y reordena Frente primero
+  await sandbox.manejarArchivoDniDorsoAudit20(frenteImg);
+  assert.equal(fetchCalls.filter((u) => u.includes('/api/validar-dni')).length, 1);
+  assert.equal(sandbox._auditoria20Files.dni.name, 'frente_subido_segundo.jpg');
+  assert.equal(sandbox._auditoria20Files.dniDorso.name, 'dorso_subido_primero.jpg');
+
+  const lastPreview = previewCalls.filter((c) => c.containerId === 'dniPreviewSplitBox').pop();
+  assert.equal(lastPreview.activeIdx, 0);
+  assert.equal(lastPreview.itemsOrFile[0].label, '🪪 Frente');
+  assert.equal(lastPreview.itemsOrFile[1].label, '🪪 Dorso');
+  assert.equal(lastPreview.itemsOrFile[0].file.name, 'frente_subido_segundo.jpg');
 });
 
 test('ejecutarValidacionDniAudit20 conserva el dictamen previo si falla la re-validación al adjuntar dorso', async () => {

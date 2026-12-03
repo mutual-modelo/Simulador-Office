@@ -821,15 +821,20 @@
     const out = document.getElementById('resultadoDniAudit20');
     const btn = document.getElementById('btnValidarDniAudit20');
     const dniEsp = String((document.getElementById('inputDniEsperadoAudit20') || {}).value || '').replace(/\D/g, '').trim();
+    const reqSeq = (global._dniAuditReqSeqAudit20 = (global._dniAuditReqSeqAudit20 || 0) + 1);
+    const prevDni = global._auditoria20Estado && global._auditoria20Estado.dni;
+    const prevDniOk = Boolean(prevDni && prevDni.datos_extraidos);
+    const rawPrevOutHtml = (prevDniOk && out && out.innerHTML) ? out.innerHTML : '';
+    const prevOutHtml = rawPrevOutHtml.replace(/<div id="dniReauditBannerAudit20"[\s\S]*?<\/div>\s*/i, '');
 
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando DNI...'; }
     if (out) {
       out.style.display = 'block';
-      out.innerHTML = '<div style="padding:0.85rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.78rem;font-weight:600;">⏳ Analizando documento de identidad...</div>';
+      const loadingBanner = '<div id="dniReauditBannerAudit20" style="padding:0.75rem 0.9rem;margin-bottom:0.65rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.78rem;font-weight:600;">⏳ ' + (prevOutHtml ? 'Actualizando análisis del DNI (conservando dictamen previo)...' : 'Analizando documento de identidad...') + '</div>';
+      out.innerHTML = prevOutHtml ? (loadingBanner + prevOutHtml) : loadingBanner;
     }
 
     try {
-      const prevDni = global._auditoria20Estado && global._auditoria20Estado.dni;
       const prevManualEj = prevDni && prevDni.validacion_ejemplar_manual ? prevDni.validacion_ejemplar_manual : null;
       const prevDniNum = String((prevDni && prevDni.validacion_determinista && prevDni.validacion_determinista.dni_extraido) || (prevDni && prevDni.datos_extraidos && prevDni.datos_extraidos.dni) || '').replace(/\D/g, '');
 
@@ -855,6 +860,7 @@
         })
       }, 90000);
       const data = await resp.json().catch(() => ({}));
+      if (reqSeq !== global._dniAuditReqSeqAudit20) return;
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
 
       const nuevoDniNum = String((data.validacion_determinista && data.validacion_determinista.dni_extraido) || (data.datos_extraidos && data.datos_extraidos.dni) || '').replace(/\D/g, '');
@@ -941,6 +947,7 @@
         consultarEjemplarRenaperAutoAudit20(data, { autoAbrirSplit: true });
       }
     } catch (err) {
+      if (reqSeq !== global._dniAuditReqSeqAudit20) return;
       const rawMsg = (err && err.message) ? String(err.message) : String(err || '');
       const esAbortReal = Boolean(err && err.name === 'AbortError') || (!/HTTP|Router|Gemini|Respaldo|API_KEY/i.test(rawMsg) && /timeout|aborted/i.test(rawMsg));
       const msgMostrar = /failed to fetch|networkerror|load failed/i.test(rawMsg)
@@ -948,9 +955,21 @@
         : (esAbortReal
           ? 'Tiempo de espera agotado al analizar el DNI en Render. Reintentá en unos segundos o con un archivo más liviano.'
           : rawMsg);
-      if (out) out.innerHTML = '<div style="padding:0.85rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error validando DNI: ' + sanitizeHTML(msgMostrar) + '</div>';
+      if (out) {
+        if (prevOutHtml) {
+          out.innerHTML =
+            '<div id="dniReauditBannerAudit20" style="padding:0.75rem 0.9rem;margin-bottom:0.65rem;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.77rem;">' +
+              '⚠️ No se pudo actualizar el análisis del DNI (' + sanitizeHTML(msgMostrar) + '). Se conserva el último dictamen válido; podés reintentar con <strong>🪪 Auditar DNI</strong>.' +
+            '</div>' + prevOutHtml;
+        } else {
+          out.innerHTML = '<div style="padding:0.85rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error validando DNI: ' + sanitizeHTML(msgMostrar) + '</div>';
+        }
+      }
     } finally {
-      if (btn) { btn.disabled = false; btn.innerHTML = '<span>🪪 Auditar DNI</span>'; }
+      if (btn && reqSeq === global._dniAuditReqSeqAudit20) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🪪 Auditar DNI</span>';
+      }
     }
   }
 

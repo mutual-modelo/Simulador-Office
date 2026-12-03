@@ -8296,6 +8296,7 @@
           : 'Validación manual de Ejemplar marcada como NO VÁLIDA.',
         reg.valido ? 'success' : 'warning'
       );
+      cerrarVentanaRenaperMiEjemplar();
     } catch (err) {
       notify('Error guardando validación manual: ' + err.message, 'error');
     } finally {
@@ -9347,6 +9348,7 @@
           }
         }
         notify(`RENAPER validado automáticamente: ${reg.valido ? 'Válido' : 'No válido'}.`, reg.valido ? 'success' : 'warning');
+        cerrarVentanaRenaperMiEjemplar();
       } else if (res && res.requires_human_captcha) {
         notify(res.motivo || 'El portal requiere validación CAPTCHA humana: completala en Chrome Split View.', 'warning');
       } else {

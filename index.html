@@ -1317,19 +1317,27 @@
                          style="margin-top:0.75rem;"
                          role="button"
                          tabindex="0"
-                         aria-label="Subir o arrastrar DNI en PDF o Imagen"
+                         aria-label="Subir o arrastrar DNI en PDF o 1-2 Imágenes"
                          onclick="document.getElementById('fileInputDniAudit20').click()"
                          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('fileInputDniAudit20').click();}"
                          ondragover="manejarDragOverAudit20(event)"
                          ondragleave="manejarDragLeaveAudit20(event)"
                          ondrop="manejarDropAudit20(event, 'dni')">
-                      <input id="fileInputDniAudit20" type="file" accept="application/pdf,image/*" style="display:none;" onchange="manejarArchivoDniAudit20(this.files[0])" />
+                      <input id="fileInputDniAudit20" type="file" accept="application/pdf,image/*" multiple style="display:none;" onchange="manejarArchivoDniAudit20(this.files)" />
                       <div class="ai-dropzone-icon" aria-hidden="true">🪪</div>
                       <div style="font-weight:800;font-size:.92rem;color:var(--color-primary);">
-                        📁 Subir o arrastrar DNI (PDF o Imagen)
+                        📁 Subir o arrastrar DNI (PDF o 1–2 Imágenes)
                       </div>
-                      <div class="ai-dropzone-sub">Frente + dorso unificados o PDF único para lectura MRZ y código PDF417.</div>
+                      <div class="ai-dropzone-sub">Subí 1 PDF, 1 imagen o seleccioná/arrastrá las 2 fotos juntas (Frente y Dorso) para leer MRZ y PDF417.</div>
                       <div id="dniArchivoSeleccionadoPill" style="margin-top:.45rem;"></div>
+                    </div>
+
+                    <div style="margin-top:0.55rem;display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;">
+                      <input id="fileInputDniDorsoAudit20" type="file" accept="image/*" style="display:none;" onchange="manejarArchivoDniDorsoAudit20(this.files[0])" />
+                      <button type="button" onclick="document.getElementById('fileInputDniDorsoAudit20').click()" class="audit20-btn audit20-btn--secondary" style="font-size:0.75rem;padding:0.35rem 0.7rem;">
+                        <span>📷 + Adjuntar Dorso separado (2da foto)</span>
+                      </button>
+                      <div id="dniDorsoSeleccionadoPill" style="display:none;"></div>
                     </div>
 
                     <div class="audit20-actions" style="margin-top:0.85rem;">
@@ -8161,7 +8169,7 @@
 
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
-      auditoria20: { src: 'js/auditoria20.js?v=15', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
+      auditoria20: { src: 'js/auditoria20.js?v=16', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
       fichas: { src: 'js/fichasAsociados.js?v=12', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=75', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },

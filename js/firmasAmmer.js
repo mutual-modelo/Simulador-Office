@@ -3860,11 +3860,39 @@
         </div>`
       : '';
 
+    const ladosDniEx = dniEx.lados_detectados || (ek && ek.lados_dni_detectados) || null;
+    const recorteFotoDni = (ek && ek.recorte_foto_dni_b64) || r.recorte_foto_dni_b64 || '';
+    const recorteFirmaDni = cfObj.recorte_firma_dni_b64 || (ek && ek.recorte_firma_dni_b64) || '';
+    const mrzChecksDni = (dniEx.mrz_checks && typeof dniEx.mrz_checks === 'object') ? dniEx.mrz_checks : {};
+    const mrzChecksKeys = Object.keys(mrzChecksDni);
+    const estDniUp = String(dniEx.estado_dni || '').toUpperCase();
+    const estDniBadge = estDniUp
+      ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:${estDniUp === 'APROBADO' ? '#dcfce7' : (estDniUp === 'RECHAZADO' ? '#fee2e2' : '#fef3c7')};color:${estDniUp === 'APROBADO' ? '#166534' : (estDniUp === 'RECHAZADO' ? '#b91c1c' : '#92400e')};">${estDniUp === 'APROBADO' ? '✅ ' : (estDniUp === 'RECHAZADO' ? '⛔ ' : '⚠️ ')}${escHtml(estDniUp.replace(/_/g, ' '))}</span>`
+      : '';
+    const mrzBadgesFirmasHtml = mrzChecksKeys.length > 0
+      ? `<div style="margin-top:0.55rem;padding-top:0.5rem;border-top:1px dashed #cbd5e1;display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem;">
+          <span style="font-size:0.71rem;font-weight:800;color:#475569;margin-right:4px;">🔐 MRZ ICAO 9303:</span>
+          ${mrzChecksKeys.map((k) => {
+            const v = Boolean(mrzChecksDni[k]);
+            return `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:9999px;font-size:0.69rem;font-weight:700;background:${v ? '#ecfdf5' : '#fff1f2'};color:${v ? '#065f46' : '#9f1239'};border:1px solid ${v ? '#a7f3d0' : '#fecdd3'};">${v ? '✔' : '✖'} ${escHtml(k)}</span>`;
+          }).join('')}
+        </div>`
+      : '';
+    const motivosDniArr = Array.isArray(dniEx.motivos_dni) ? dniEx.motivos_dni.filter(Boolean) : [];
+    const motivosDniHtml = (motivosDniArr.length && estDniUp !== 'APROBADO')
+      ? `<ul style="margin:0.45rem 0 0 1.1rem;padding:0;font-size:0.73rem;color:${estDniUp === 'RECHAZADO' ? '#9f1239' : '#92400e'};">${motivosDniArr.map((m) => `<li>${escHtml(m)}</li>`).join('')}</ul>`
+      : '';
+
     const dniExtraidoBoxHtml = (dniEx.dni || dniEx.nombre || dniEx.fecha_nacimiento || dniEx.ejemplar || dniEx.fecha_emision)
       ? `<div class="firmas-section-box" style="margin-bottom:0.85rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
-            <strong style="font-size:0.83rem;color:#0f2744;">🪪 Datos completos extraídos del DNI</strong>
-            ${dniEx.formato_dni ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:#e0f2fe;color:#0369a1;">${escHtml(dniEx.formato_dni)}</span>` : ''}
+            <strong style="font-size:0.83rem;color:#0f2744;">🪪 Datos completos extraídos del DNI (Análisis conjunto Frente + Dorso)</strong>
+            <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+              ${estDniBadge}
+              ${dniEx.discrepancia_ia_vs_reglas ? '<span style="font-size:0.69rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#7f1d1d;color:#ffffff;">⚠️ Revisión manual sugerida</span>' : ''}
+              ${(ladosDniEx && ladosDniEx.swap_aplicado) ? '<span style="font-size:0.69rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">🔄 Frente/Dorso auto-ordenados</span>' : ''}
+              ${dniEx.formato_dni ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:#e0f2fe;color:#0369a1;">${escHtml(dniEx.formato_dni)}</span>` : ''}
+            </div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.6rem;font-size:0.78rem;color:#334155;">
             <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Apellido y Nombre</span><div style="font-weight:800;color:#0f172a;">${escHtml(dniEx.nombre || '-')}</div></div>
@@ -3877,6 +3905,8 @@
             <div><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Lugar de Nacimiento / Nac.</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.lugar_nacimiento || '-')}${dniEx.nacionalidad ? ` (${escHtml(dniEx.nacionalidad)})` : ''}</div></div>
             <div style="grid-column:1/-1;"><span style="color:#64748b;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Domicilio en DNI</span><div style="font-weight:700;color:#0f172a;">${escHtml(dniEx.domicilio || 'No detectado')}${dniEx.progenitores ? ` · Hijo/a de: ${escHtml(dniEx.progenitores)}` : ''}</div></div>
           </div>
+          ${mrzBadgesFirmasHtml}
+          ${motivosDniHtml}
         </div>`
       : '';
 
@@ -3885,10 +3915,11 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0.75rem;">
         ${fotoCard('🪪 DNI Frente', imgs.dni_frente_b64, 'image/jpeg', 'Sin foto DNI frente')}
         ${fotoCard('🪪 DNI Dorso', imgs.dni_dorso_b64, 'image/jpeg', 'Sin foto DNI dorso')}
+        ${recorteFotoDni ? fotoCard('🖼️ Foto Aislada del DNI', recorteFotoDni, 'image/jpeg', '') : ''}
         ${fotoCard('🤳 Selfie 1 · Mirada Frontal', imgs.selfie_b64, 'image/jpeg', 'Sin captura de selfie')}
         ${(imgs.selfie_2_b64 || imgs.selfie_desafio_b64) ? fotoCard('🤳 Selfie 2 · Sonrisa', imgs.selfie_2_b64 || imgs.selfie_desafio_b64, 'image/jpeg', '') : ''}
         ${imgs.selfie_3_b64 ? fotoCard('🤳 Selfie 3 · Giro de Cabeza', imgs.selfie_3_b64, 'image/jpeg', '') : ''}
-        ${cfObj.recorte_firma_dni_b64 ? fotoCard('✒️ Firma Aislada del DNI', cfObj.recorte_firma_dni_b64, 'image/png', '') : ''}
+        ${recorteFirmaDni ? fotoCard('✒️ Firma Aislada del DNI', recorteFirmaDni, 'image/png', '') : ''}
         ${fotoCard('✍️ Firma Ológrafa Capturada', imgs.firma_png_b64, 'image/png', 'Aún sin firma manuscrita')}
       </div>
     `;
@@ -4001,8 +4032,9 @@
       const evImgs = [
         { k: 'dni_f', lbl: '🪪 DNI Frente', b64: imgs.dni_frente_b64, mime: 'image/jpeg' },
         { k: 'dni_d', lbl: '🪪 DNI Dorso', b64: imgs.dni_dorso_b64, mime: 'image/jpeg' },
+        { k: 'foto_dni', lbl: '🖼️ Foto DNI', b64: recorteFotoDni, mime: 'image/jpeg' },
         { k: 'selfie', lbl: '🤳 Selfie', b64: imgs.selfie_b64, mime: 'image/jpeg' },
-        { k: 'firma_dni', lbl: '✒️ Firma DNI', b64: cfRev.recorte_firma_dni_b64, mime: 'image/png' },
+        { k: 'firma_dni', lbl: '✒️ Firma DNI', b64: recorteFirmaDni, mime: 'image/png' },
         { k: 'firma_trazo', lbl: '✍️ Trazo Firma', b64: imgs.firma_png_b64, mime: 'image/png' },
       ].filter((it) => Boolean(it.b64));
       const firstImg = evImgs[0] || null;

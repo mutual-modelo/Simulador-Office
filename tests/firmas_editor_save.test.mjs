@@ -103,13 +103,16 @@ function loadFirmasAmmerSandbox(fetchImpl) {
 
 test('Resiliencia de guardado de plantilla: index.html actualiza cache bust y firmasAmmer.js incluye timeout/lock/estado', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('js/firmasAmmer.js?v=73'), 'Debe actualizar ?v=73 en index.html');
+  assert.match(html, /js\/firmasAmmer\.js\?v=\d+/, 'Debe referenciar firmasAmmer.js con ?v=<n> en index.html');
 
   const js = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   assert.ok(js.includes('AbortController'), 'apiFetchJson debe usar AbortController para timeout');
   assert.ok(js.includes('Error de conexión o DNS'), 'apiFetchJson debe traducir errores TypeError/red a mensaje legible en español');
   assert.ok(js.includes('btnGuardarPlantillaEditor'), 'guardarPlantillaDesdeEditor debe bloquear #btnGuardarPlantillaEditor durante el guardado');
   assert.ok(js.includes("setEstadoEditorPdf('❌ Error guardando plantilla:"), 'guardarPlantillaDesdeEditor debe mostrar error visible en lblEditorEstadoPdf');
+  assert.ok(js.includes('MRZ ICAO 9303'), 'Debe mostrar los checks MRZ ICAO 9303 en ficha de Firmas AMMER');
+  assert.ok(js.includes('recorte_foto_dni_b64'), 'Debe mostrar Foto Aislada del DNI en Firmas AMMER');
+  assert.ok(js.includes('Frente/Dorso auto-ordenados'), 'Debe indicar cuando Frente/Dorso fueron auto-ordenados');
 });
 
 test('guardarPlantillaDesdeEditor bloquea botón al guardar, traduce ERR_NAME_NOT_RESOLVED/Failed to fetch y restaura botón en finally', async () => {

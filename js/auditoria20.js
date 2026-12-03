@@ -347,6 +347,158 @@
     actualizarBadgesTabsAuditoria20();
   }
 
+  function abrirZoomCapturaDniAudit20(src, titulo) {
+    if (!src) return;
+    let ov = document.getElementById('modalZoomCapturaDniAudit20');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'modalZoomCapturaDniAudit20';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.78);display:flex;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(2px);';
+      ov.addEventListener('click', function (ev) {
+        if (ev.target === ov) ov.style.display = 'none';
+      });
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML =
+      '<div style="background:#ffffff;border-radius:14px;max-width:92vw;max-height:90vh;padding:0.85rem 1rem;box-shadow:0 24px 48px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:0.65rem;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">' +
+          '<strong style="font-size:0.88rem;color:#0f2744;">' + sanitizeHTML(titulo || 'Captura DNI') + '</strong>' +
+          '<button type="button" onclick="document.getElementById(\'modalZoomCapturaDniAudit20\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;border-radius:8px;padding:3px 9px;font-weight:800;cursor:pointer;">✕</button>' +
+        '</div>' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.75rem;display:flex;align-items:center;justify-content:center;overflow:auto;">' +
+          '<img src="' + sanitizeHTML(src) + '" alt="' + sanitizeHTML(titulo || 'Captura DNI') + '" style="max-width:82vw;max-height:72vh;object-fit:contain;border-radius:6px;" />' +
+        '</div>' +
+      '</div>';
+    ov.style.display = 'flex';
+  }
+
+  function _renderCapturasRecortesDniAudit20(data) {
+    if (!data) return '';
+    const fotoB64 = data.recorte_foto_dni_b64 || '';
+    const firmaB64 = data.recorte_firma_dni_b64 || '';
+    const renderCard = function (titulo, b64, mime, fallbackMsg, fondoClaro) {
+      if (!b64) {
+        return '<div style="background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem;text-align:center;">' +
+          '<div style="font-size:0.76rem;font-weight:800;color:#334155;margin-bottom:0.25rem;">' + sanitizeHTML(titulo) + '</div>' +
+          '<div style="font-size:0.72rem;color:#94a3b8;padding:0.85rem 0;">' + sanitizeHTML(fallbackMsg) + '</div>' +
+        '</div>';
+      }
+      const src = String(b64).startsWith('data:') ? b64 : ('data:' + mime + ';base64,' + b64);
+      const boxBg = fondoClaro ? '#ffffff' : '#f8fafc';
+      return '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:0.7rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px rgba(15,23,42,0.04);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+          '<span style="font-size:0.76rem;font-weight:800;color:#0f2744;">' + sanitizeHTML(titulo) + '</span>' +
+          '<button type="button" data-audit20-zoom-title="' + sanitizeHTML(titulo) + '" onclick="var img=this.closest(\'div\').parentElement.querySelector(\'img\');if(img&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(img.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
+        '</div>' +
+        '<div style="background:' + boxBg + ';border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:145px;">' +
+          '<img src="' + src + '" alt="' + sanitizeHTML(titulo) + '" data-audit20-zoom-title="' + sanitizeHTML(titulo) + '" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" />' +
+        '</div>' +
+      '</div>';
+    };
+
+    return '<div style="margin-top:0.85rem;">' +
+      '<div style="font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.45rem;">🖼️ Capturas aisladas del DNI (Foto y Firma · clic para ampliar)</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.65rem;">' +
+        renderCard('🪪 Foto del Titular (DNI)', fotoB64, 'image/jpeg', 'No se pudo aislar el retrato del frente', false) +
+        renderCard('✒️ Firma Aislada del DNI', firmaB64, 'image/png', 'Firma no detectada automáticamente (puede estar oculta por reflejo o formato)', true) +
+      '</div>' +
+    '</div>';
+  }
+
+  async function consultarEjemplarRenaperAutoAudit20(dniData, opts = {}) {
+    const data = dniData || (global._auditoria20Estado && global._auditoria20Estado.dni);
+    if (!data) return null;
+    const ext = data.datos_extraidos || {};
+    const det = data.validacion_determinista || {};
+    const dniClean = String(det.dni_extraido || ext.dni || '').replace(/\D/g, '').trim();
+    const fechaNac = String(det.fecha_nacimiento_iso || ext.fecha_nacimiento || '').trim();
+    const sexo = String(ext.sexo || '').trim();
+    const ejemplarDni = String(ext.ejemplar || det.ejemplar || '').trim().toUpperCase() || null;
+    const fechaEmisionDni = String(det.fecha_emision_iso || ext.fecha_emision || '').trim() || null;
+
+    if (!dniClean) return null;
+
+    const ren = data.renaper || {};
+    if (ren.disponible && (ren.estado === 'VALIDADO' || ren.estado === 'OBSERVADO')) {
+      const respOf = ren.respuesta || {};
+      const regOf = {
+        valido: ren.estado === 'VALIDADO',
+        estado: ren.estado === 'VALIDADO' ? 'VALIDO' : 'INVALIDO',
+        ejemplar_dni: ejemplarDni,
+        fecha_emision_dni: fechaEmisionDni,
+        ejemplar_renaper: respOf.ejemplar || ejemplarDni,
+        fecha_emision_renaper: respOf.fecha_emision || fechaEmisionDni,
+        observaciones: 'Consulta automática vía RENAPER API.',
+        analista_nombre: 'RENAPER API'
+      };
+      data.validacion_ejemplar_manual = regOf;
+      actualizarEstadoEjemplarManualAudit20(regOf);
+      ejecutarAuditoriaIntegralAudit20(true);
+      return regOf;
+    }
+
+    const el = document.getElementById('audit20ManualEjemplarStatus');
+    if (el) {
+      el.style.display = 'block';
+      el.innerHTML = '<div style="padding:0.65rem 0.85rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.75rem;font-weight:600;">⏳ Consultando automáticamente ejemplar vigente en RENAPER...</div>';
+    }
+
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/renaper/validar-ejemplar-auto`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dni: dniClean,
+          fecha_nacimiento: fechaNac,
+          sexo: sexo,
+          ejemplar_dni: ejemplarDni,
+          fecha_emision_dni: fechaEmisionDni
+        })
+      }, 28000);
+      const res = await resp.json().catch(() => ({}));
+      if (res && res.ok && res.validacion_ejemplar_manual) {
+        data.validacion_ejemplar_manual = res.validacion_ejemplar_manual;
+        actualizarEstadoEjemplarManualAudit20(res.validacion_ejemplar_manual);
+        ejecutarAuditoriaIntegralAudit20(true);
+        return res.validacion_ejemplar_manual;
+      }
+
+      const motivo = (res && res.motivo) || 'RENAPER Mi Ejemplar requiere verificación en navegador visible.';
+      const tieneExt = Boolean(
+        document.documentElement &&
+        document.documentElement.dataset &&
+        document.documentElement.dataset.ammerSplitExt
+      );
+      if (el) {
+        el.style.display = 'block';
+        el.innerHTML =
+          '<div style="padding:0.68rem 0.88rem;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;color:#0c4a6e;font-size:0.75rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">' +
+            '<div><strong>🪪 Consulta RENAPER:</strong> ' + sanitizeHTML(motivo) + '</div>' +
+            '<button type="button" onclick="abrirValidacionRenaperAudit20()" style="padding:4px 10px;border-radius:8px;border:1px solid #0284c7;background:#0284c7;color:#ffffff;font-size:0.73rem;font-weight:800;cursor:pointer;flex-shrink:0;">🪪 Abrir Split View RENAPER</button>' +
+          '</div>';
+      }
+
+      if (opts.autoAbrirSplit && tieneExt && fechaNac && sexo) {
+        const autoKey = dniClean + '|' + (ejemplarDni || '');
+        if (global._ultimoAutoSplitRenaperKey !== autoKey) {
+          global._ultimoAutoSplitRenaperKey = autoKey;
+          abrirValidacionRenaperAudit20();
+        }
+      }
+      return null;
+    } catch (_err) {
+      if (el) {
+        el.style.display = 'block';
+        el.innerHTML =
+          '<div style="padding:0.68rem 0.88rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;color:#334155;font-size:0.75rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">' +
+            '<div><strong>🪪 RENAPER:</strong> No se pudo completar la consulta automática de fondo. Podés validarlo con Split View.</div>' +
+            '<button type="button" onclick="abrirValidacionRenaperAudit20()" style="padding:4px 10px;border-radius:8px;border:1px solid #0284c7;background:#ffffff;color:#0369a1;font-size:0.73rem;font-weight:800;cursor:pointer;flex-shrink:0;">🪪 Validar Ejemplar (RENAPER)</button>' +
+          '</div>';
+      }
+      return null;
+    }
+  }
+
   function _renderBloqueForenseAudit20(forense) {
     if (!forense) return '';
     const esAdmin = (typeof global.esAdminAuditoria === 'function') ? global.esAdminAuditoria() : false;
@@ -702,6 +854,7 @@
           '<div style="padding:0.65rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="color:#64748b;font-size:11px;">Trámite N° / Of. Ident.</div><div style="font-weight:700;font-family:monospace;color:#0f172a;">' + sanitizeHTML(ext.nro_tramite || '—') + (ext.oficina_identificadora ? (' · Of. ' + sanitizeHTML(ext.oficina_identificadora)) : '') + (ext.nro_serie ? (' · Serie ' + sanitizeHTML(ext.nro_serie)) : '') + '</div></div>' +
           '<div style="padding:0.65rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;grid-column:span 2;"><div style="color:#64748b;font-size:11px;">Domicilio DNI</div><div style="font-weight:700;color:#0f172a;">' + sanitizeHTML(ext.domicilio_dni || 'No visible (requiere dorso)') + (ext.progenitores ? (' · Hijo/a de: ' + sanitizeHTML(ext.progenitores)) : '') + '</div></div>' +
         '</div>' +
+        _renderCapturasRecortesDniAudit20(data) +
         '<details class="ui-accordion" style="margin-top:0.75rem;">' +
           '<summary>🔐 Verificación MRZ &amp; Códigos de Seguridad' + (codUbicTxt ? (' · ' + sanitizeHTML(codUbicTxt)) : '') + '</summary>' +
           '<div class="ui-accordion-body">' +
@@ -712,6 +865,8 @@
         _renderBloqueForenseAudit20(data.forense);
       if (data.validacion_ejemplar_manual) {
         actualizarEstadoEjemplarManualAudit20(data.validacion_ejemplar_manual);
+      } else {
+        consultarEjemplarRenaperAutoAudit20(data, { autoAbrirSplit: true });
       }
     } catch (err) {
       const rawMsg = (err && err.message) ? String(err.message) : String(err || '');
@@ -1046,6 +1201,8 @@
   global.cambiarTabAuditoria20 = cambiarTabAuditoria20;
   global.ejecutarValidacionDniAudit20 = ejecutarValidacionDniAudit20;
   global.abrirValidacionRenaperAudit20 = abrirValidacionRenaperAudit20;
+  global.consultarEjemplarRenaperAutoAudit20 = consultarEjemplarRenaperAutoAudit20;
+  global.abrirZoomCapturaDniAudit20 = abrirZoomCapturaDniAudit20;
   global.abrirConsultaDatuarAudit20 = abrirConsultaDatuarAudit20;
   global.ejecutarValidacionDomicilioAudit20 = ejecutarValidacionDomicilioAudit20;
   global.inspeccionarSoloForenseAudit20 = inspeccionarSoloForenseAudit20;

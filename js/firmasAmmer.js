@@ -8457,7 +8457,7 @@
       </div>
 
       <div style="display:flex;gap:0.35rem;margin-top:0.3rem;flex-wrap:wrap;">
-        ${info.solicitudId ? `<button type="button" id="btnValidarRenaperWorkerAuto" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="flex:1;height:28px;" onclick="window.validarEjemplarRenaperAuto('${escHtml(info.solicitudId)}')">⚡ Validar Auto</button>` : ''}
+        ${(info.solicitudId || dniClean) ? `<button type="button" id="btnValidarRenaperWorkerAuto" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="flex:1;height:28px;" onclick="window.validarEjemplarRenaperAuto('${escHtml(info.solicitudId || '')}')">⚡ Validar Auto</button>` : ''}
         <button type="button" id="btnCerrarVentanaRenaperModal" class="firmas-btn firmas-btn--xs" style="flex:1;height:28px;" onclick="window.cerrarVentanaRenaperMiEjemplar()">✕ Cerrar RENAPER</button>
         <button type="button" id="btnReabrirVentanaRenaperModal" class="firmas-btn firmas-btn--xs firmas-btn-primary" style="display:none;flex:1;height:28px;" onclick="window.abrirAsistenteRenaperMiEjemplar(window._ultimoPayloadRenaperModal)">↗️ Reabrir</button>
       </div>
@@ -9275,9 +9275,11 @@
   }
 
   async function validarEjemplarRenaperAuto(solId) {
-    const id = String(solId || (global._ultimoPayloadRenaperModal && global._ultimoPayloadRenaperModal.solicitudId) || '').trim();
-    if (!id) {
-      notify('No se identificó la solicitud de firma para consulta automática.', 'warning');
+    const info = global._ultimoPayloadRenaperModal || {};
+    const id = String(solId || info.solicitudId || '').trim();
+    const dniModal = String(info.dni || '').replace(/\D/g, '').trim();
+    if (!id && !dniModal) {
+      notify('No se identificó la solicitud o DNI para consulta automática.', 'warning');
       return;
     }
     const btn = document.getElementById('btnValidarRenaperWorkerAuto');
@@ -9287,9 +9289,18 @@
       btn.textContent = '⏳ Consultando worker...';
     }
     try {
-      const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(id)}/validar-ejemplar-auto`, {
-        method: 'POST',
-      });
+      const res = id
+        ? await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(id)}/validar-ejemplar-auto`, { method: 'POST' })
+        : await apiFetchJson('/api/renaper/validar-ejemplar-auto', {
+          method: 'POST',
+          body: JSON.stringify({
+            dni: dniModal,
+            fecha_nacimiento: String(info.fecha_nacimiento || ''),
+            sexo: String(info.sexo || ''),
+            ejemplar_dni: info.ejemplar ? String(info.ejemplar).toUpperCase() : null,
+            fecha_emision_dni: info.fecha_emision ? String(info.fecha_emision) : null,
+          }),
+        });
       if (res && res.ok) {
         const reg = res.validacion_ejemplar_manual || {};
         const inpEj = document.getElementById('inpRenaperCompEjemplar');
@@ -9308,17 +9319,32 @@
           box.textContent = `${reg.valido ? '✅ VÁLIDO (Worker RPA)' : '⛔ NO VÁLIDO (Worker RPA)'} · Ejemplar ${reg.ejemplar_renaper || '-'}`;
         }
 
-        const row = (state.solicitudesFirma || []).find((x) => String(x.id) === id);
-        if (row) {
-          row.validacion_ejemplar_manual = reg;
+        if (id) {
+          const row = (state.solicitudesFirma || []).find((x) => String(x.id) === id);
+          if (row) row.validacion_ejemplar_manual = reg;
         }
-        if (global._ultimoPayloadRenaperModal && String(global._ultimoPayloadRenaperModal.solicitudId) === id) {
+        if (info.origen === 'auditoria20' && global._auditoria20Estado) {
+          if (!global._auditoria20Estado.dni) {
+            global._auditoria20Estado.dni = { datos_extraidos: {}, validacion_determinista: {} };
+          }
+          global._auditoria20Estado.dni.validacion_ejemplar_manual = reg;
+          if (typeof global.actualizarEstadoEjemplarManualAudit20 === 'function') {
+            global.actualizarEstadoEjemplarManualAudit20(reg);
+          }
+          if (typeof global.ejecutarAuditoriaIntegralAudit20 === 'function') {
+            global.ejecutarAuditoriaIntegralAudit20(true);
+          }
+        }
+
+        if (global._ultimoPayloadRenaperModal && id && String(global._ultimoPayloadRenaperModal.solicitudId) === id) {
           global._ultimoPayloadRenaperModal.validacionManual = reg;
         }
-        renderBandejaFirmas();
-        const modalFicha = document.getElementById('modalFichaSolicitudFirmaOverlay');
-        if (modalFicha && modalFicha.style.display && modalFicha.style.display !== 'none') {
-          abrirFichaSolicitudFirma(id);
+        if (id) {
+          renderBandejaFirmas();
+          const modalFicha = document.getElementById('modalFichaSolicitudFirmaOverlay');
+          if (modalFicha && modalFicha.style.display && modalFicha.style.display !== 'none') {
+            abrirFichaSolicitudFirma(id);
+          }
         }
         notify(`RENAPER validado automáticamente: ${reg.valido ? 'Válido' : 'No válido'}.`, reg.valido ? 'success' : 'warning');
       } else if (res && res.requires_human_captcha) {

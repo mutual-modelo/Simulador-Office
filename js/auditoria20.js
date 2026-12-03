@@ -781,7 +781,7 @@
           dniEsperado: dniEsp || null,
           consultarRenaper: true
         })
-      }, 65000);
+      }, 75000);
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
 
@@ -870,9 +870,10 @@
       }
     } catch (err) {
       const rawMsg = (err && err.message) ? String(err.message) : String(err || '');
+      const esAbortReal = Boolean(err && err.name === 'AbortError') || (!/HTTP|Router|Gemini|Respaldo|API_KEY/i.test(rawMsg) && /timeout|aborted/i.test(rawMsg));
       const msgMostrar = /failed to fetch|networkerror|load failed/i.test(rawMsg)
         ? 'No se pudo conectar con el servidor de auditoría (Render / CORS o archivo muy pesado). Si el DNI es una foto o PDF grande, probá con una imagen más liviana o reintentá en unos segundos.'
-        : (/timeout|aborted/i.test(rawMsg)
+        : (esAbortReal
           ? 'Tiempo de espera agotado al analizar el DNI en Render. Reintentá en unos segundos o con un archivo más liviano.'
           : rawMsg);
       if (out) out.innerHTML = '<div style="padding:0.85rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error validando DNI: ' + sanitizeHTML(msgMostrar) + '</div>';

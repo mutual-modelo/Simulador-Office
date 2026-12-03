@@ -607,35 +607,97 @@
     ov.style.display = 'flex';
   }
 
+  function alternarModoFotoDniAudit20(btn, modo) {
+    if (!btn) return;
+    const card = btn.closest('[data-audit20-foto-card]');
+    if (!card) return;
+    const img = card.querySelector('img[data-audit20-foto-img]');
+    const zoomBtn = card.querySelector('button[data-audit20-zoom-btn]');
+    const srcOrig = card.getAttribute('data-src-orig') || '';
+    const srcEnh = card.getAttribute('data-src-enh') || '';
+    const usarEnh = modo === 'mejorada' && Boolean(srcEnh);
+    const nextSrc = usarEnh ? srcEnh : srcOrig;
+    const nextTitle = usarEnh ? '🪪 Foto del Titular (DNI · ✨ Iluminación Mejorada)' : '🪪 Foto del Titular (DNI · Original)';
+    if (img && nextSrc) {
+      img.src = nextSrc;
+      img.setAttribute('data-audit20-zoom-title', nextTitle);
+    }
+    if (zoomBtn) zoomBtn.setAttribute('data-audit20-zoom-title', nextTitle);
+    card.querySelectorAll('button[data-audit20-foto-mode]').forEach((b) => {
+      const m = b.getAttribute('data-audit20-foto-mode');
+      const active = (usarEnh && m === 'mejorada') || (!usarEnh && m === 'original');
+      b.style.background = active ? '#0f2744' : '#f1f5f9';
+      b.style.color = active ? '#ffffff' : '#334155';
+      b.style.borderColor = active ? '#0f2744' : '#cbd5e1';
+    });
+  }
+
   function _renderCapturasRecortesDniAudit20(data) {
     if (!data) return '';
     const fotoB64 = data.recorte_foto_dni_b64 || '';
+    const fotoEnhB64 = data.recorte_foto_dni_mejorada_b64 || '';
+    const fotoMeta = (data.capturas_recortes && data.capturas_recortes.foto_meta) || {};
     const firmaB64 = data.recorte_firma_dni_b64 || '';
-    const renderCard = function (titulo, b64, mime, fallbackMsg, fondoClaro) {
-      if (!b64) {
+    const condLuz = String(fotoMeta.condicion_luz || '').toLowerCase();
+
+    const fotoCardHtml = (() => {
+      const titulo = '🪪 Foto del Titular (DNI)';
+      if (!fotoB64) {
         return '<div style="background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem;text-align:center;">' +
           '<div style="font-size:0.76rem;font-weight:800;color:#334155;margin-bottom:0.25rem;">' + sanitizeHTML(titulo) + '</div>' +
-          '<div style="font-size:0.72rem;color:#94a3b8;padding:0.85rem 0;">' + sanitizeHTML(fallbackMsg) + '</div>' +
+          '<div style="font-size:0.72rem;color:#94a3b8;padding:0.85rem 0;">No se pudo aislar el retrato del frente</div>' +
         '</div>';
       }
-      const src = String(b64).startsWith('data:') ? b64 : ('data:' + mime + ';base64,' + b64);
-      const boxBg = fondoClaro ? '#ffffff' : '#f8fafc';
+      const srcOrig = String(fotoB64).startsWith('data:') ? fotoB64 : ('data:image/jpeg;base64,' + fotoB64);
+      const srcEnh = fotoEnhB64 ? (String(fotoEnhB64).startsWith('data:') ? fotoEnhB64 : ('data:image/jpeg;base64,' + fotoEnhB64)) : '';
+      const luzHint = condLuz === 'oscura'
+        ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;">🌑 Oscura</span>'
+        : (condLuz === 'clara' ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;">☀️ Alta luz</span>' : '');
+      const toggleHtml = srcEnh
+        ? ('<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
+            '<button type="button" data-audit20-foto-mode="original" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'original\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;">📷 Original</button>' +
+            '<button type="button" data-audit20-foto-mode="mejorada" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'mejorada\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;">✨ Mejorada</button>' +
+            luzHint +
+          '</div>')
+        : '';
+
+      return '<div data-audit20-foto-card="1" data-src-orig="' + sanitizeHTML(srcOrig) + '" data-src-enh="' + sanitizeHTML(srcEnh) + '" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:0.7rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px rgba(15,23,42,0.04);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+          '<span style="font-size:0.76rem;font-weight:800;color:#0f2744;">' + sanitizeHTML(titulo) + '</span>' +
+          '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-title="🪪 Foto del Titular (DNI · Original)" onclick="var img=this.closest(\'[data-audit20-foto-card]\').querySelector(\'img[data-audit20-foto-img]\');if(img&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(img.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
+        '</div>' +
+        toggleHtml +
+        '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:145px;">' +
+          '<img data-audit20-foto-img="1" src="' + srcOrig + '" alt="' + sanitizeHTML(titulo) + '" data-audit20-zoom-title="🪪 Foto del Titular (DNI · Original)" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" />' +
+        '</div>' +
+      '</div>';
+    })();
+
+    const firmaCardHtml = (function () {
+      const titulo = '✒️ Firma Aislada del DNI';
+      if (!firmaB64) {
+        return '<div style="background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem;text-align:center;">' +
+          '<div style="font-size:0.76rem;font-weight:800;color:#334155;margin-bottom:0.25rem;">' + sanitizeHTML(titulo) + '</div>' +
+          '<div style="font-size:0.72rem;color:#94a3b8;padding:0.85rem 0;">Firma no detectada automáticamente (puede estar oculta por reflejo o formato)</div>' +
+        '</div>';
+      }
+      const src = String(firmaB64).startsWith('data:') ? firmaB64 : ('data:image/png;base64,' + firmaB64);
       return '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:0.7rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px rgba(15,23,42,0.04);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
           '<span style="font-size:0.76rem;font-weight:800;color:#0f2744;">' + sanitizeHTML(titulo) + '</span>' +
           '<button type="button" data-audit20-zoom-title="' + sanitizeHTML(titulo) + '" onclick="var img=this.closest(\'div\').parentElement.querySelector(\'img\');if(img&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(img.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
         '</div>' +
-        '<div style="background:' + boxBg + ';border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:145px;">' +
+        '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:145px;">' +
           '<img src="' + src + '" alt="' + sanitizeHTML(titulo) + '" data-audit20-zoom-title="' + sanitizeHTML(titulo) + '" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" />' +
         '</div>' +
       '</div>';
-    };
+    })();
 
     return '<div style="margin-top:0.85rem;">' +
-      '<div style="font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.45rem;">🖼️ Capturas aisladas del DNI (Foto y Firma · clic para ampliar)</div>' +
+      '<div style="font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.45rem;">🖼️ Capturas aisladas del DNI (Foto Original/Mejorada y Firma · clic para ampliar)</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.65rem;">' +
-        renderCard('🪪 Foto del Titular (DNI)', fotoB64, 'image/jpeg', 'No se pudo aislar el retrato del frente', false) +
-        renderCard('✒️ Firma Aislada del DNI', firmaB64, 'image/png', 'Firma no detectada automáticamente (puede estar oculta por reflejo o formato)', true) +
+        fotoCardHtml +
+        firmaCardHtml +
       '</div>' +
     '</div>';
   }
@@ -1480,6 +1542,7 @@
   global.abrirValidacionRenaperAudit20 = abrirValidacionRenaperAudit20;
   global.consultarEjemplarRenaperAutoAudit20 = consultarEjemplarRenaperAutoAudit20;
   global.abrirZoomCapturaDniAudit20 = abrirZoomCapturaDniAudit20;
+  global.alternarModoFotoDniAudit20 = alternarModoFotoDniAudit20;
   global.abrirConsultaDatuarAudit20 = abrirConsultaDatuarAudit20;
   global.ejecutarValidacionDomicilioAudit20 = ejecutarValidacionDomicilioAudit20;
   global.inspeccionarSoloForenseAudit20 = inspeccionarSoloForenseAudit20;

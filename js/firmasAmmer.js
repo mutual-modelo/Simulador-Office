@@ -3482,6 +3482,35 @@
     if (lbl) lbl.textContent = titulo || 'Evidencia visual';
   };
 
+  window.alternarModoFotoDniFirmas = function alternarModoFotoDniFirmas(btn, modo) {
+    if (!btn) return;
+    const card = btn.closest('[data-firmas-foto-card]');
+    if (!card) return;
+    const img = card.querySelector('img[data-firmas-foto-img]');
+    const zoomBtn = card.querySelector('button[data-firmas-zoom-btn]');
+    const srcOrig = card.getAttribute('data-src-orig') || '';
+    const srcEnh = card.getAttribute('data-src-enh') || '';
+    const usarEnh = modo === 'mejorada' && Boolean(srcEnh);
+    const nextSrc = usarEnh ? srcEnh : srcOrig;
+    const nextTitle = usarEnh ? '🖼️ Foto Aislada del DNI (✨ Iluminación Mejorada)' : '🖼️ Foto Aislada del DNI (Original)';
+    if (img && nextSrc) {
+      img.src = nextSrc;
+      img.setAttribute('data-ampliar-foto', nextSrc);
+      img.setAttribute('data-ampliar-titulo', nextTitle);
+    }
+    if (zoomBtn && nextSrc) {
+      zoomBtn.setAttribute('data-ampliar-foto', nextSrc);
+      zoomBtn.setAttribute('data-ampliar-titulo', nextTitle);
+    }
+    card.querySelectorAll('button[data-firmas-foto-mode]').forEach((b) => {
+      const m = b.getAttribute('data-firmas-foto-mode');
+      const active = (usarEnh && m === 'mejorada') || (!usarEnh && m === 'original');
+      b.style.background = active ? '#0f2744' : '#f1f5f9';
+      b.style.color = active ? '#ffffff' : '#334155';
+      b.style.borderColor = active ? '#0f2744' : '#cbd5e1';
+    });
+  };
+
   window.ajustarEvidenciaReviewMode = function ajustarEvidenciaReviewMode(dz, drot, reset) {
     const img = document.getElementById('reviewSplitImg');
     if (!img) return;
@@ -3862,6 +3891,8 @@
 
     const ladosDniEx = dniEx.lados_detectados || (ek && ek.lados_dni_detectados) || null;
     const recorteFotoDni = (ek && ek.recorte_foto_dni_b64) || r.recorte_foto_dni_b64 || '';
+    const recorteFotoDniEnh = (ek && ek.recorte_foto_dni_mejorada_b64) || r.recorte_foto_dni_mejorada_b64 || '';
+    const recorteFotoMeta = (ek && ek.recorte_foto_meta) || r.recorte_foto_meta || {};
     const recorteFirmaDni = cfObj.recorte_firma_dni_b64 || (ek && ek.recorte_firma_dni_b64) || '';
     const mrzChecksDni = (dniEx.mrz_checks && typeof dniEx.mrz_checks === 'object') ? dniEx.mrz_checks : {};
     const mrzChecksKeys = Object.keys(mrzChecksDni);
@@ -3910,12 +3941,37 @@
         </div>`
       : '';
 
+    const fotoDniDualCardHtml = (() => {
+      if (!recorteFotoDni) return '';
+      const srcOrig = String(recorteFotoDni).startsWith('data:') ? recorteFotoDni : `data:image/jpeg;base64,${recorteFotoDni}`;
+      const srcEnh = recorteFotoDniEnh ? (String(recorteFotoDniEnh).startsWith('data:') ? recorteFotoDniEnh : `data:image/jpeg;base64,${recorteFotoDniEnh}`) : '';
+      if (!srcEnh) return fotoCard('🖼️ Foto Aislada del DNI', recorteFotoDni, 'image/jpeg', '');
+      const condLuz = String(recorteFotoMeta.condicion_luz || '').toLowerCase();
+      const luzTag = condLuz === 'oscura'
+        ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;">🌑 Oscura</span>'
+        : (condLuz === 'clara' ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;">☀️ Alta luz</span>' : '');
+      return `
+        <div class="firmas-foto-card" data-firmas-foto-card="1" data-src-orig="${escHtml(srcOrig)}" data-src-enh="${escHtml(srcEnh)}" style="background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px var(--shadow-color);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">🖼️ Foto Aislada del DNI</span>
+            <button type="button" class="firmas-btn firmas-btn--xs" data-firmas-zoom-btn="1" data-ampliar-foto="${escHtml(srcOrig)}" data-ampliar-titulo="🖼️ Foto Aislada del DNI (Original)">🔍 Ampliar</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+            <button type="button" data-firmas-foto-mode="original" onclick="window.alternarModoFotoDniFirmas(this,'original')" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;">📷 Original</button>
+            <button type="button" data-firmas-foto-mode="mejorada" onclick="window.alternarModoFotoDniFirmas(this,'mejorada')" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;">✨ Mejorada</button>
+            ${luzTag}
+          </div>
+          <img class="firmas-signature-light-img" data-firmas-foto-img="1" src="${escHtml(srcOrig)}" alt="🖼️ Foto Aislada del DNI" style="width:100%;height:175px;object-fit:contain;border-radius:9px;border:1px solid #cbd5e1;cursor:pointer;" data-ampliar-foto="${escHtml(srcOrig)}" data-ampliar-titulo="🖼️ Foto Aislada del DNI (Original)"/>
+        </div>
+      `;
+    })();
+
     const fotosGridHtml = `
       <div style="font-size:0.83rem;font-weight:800;color:#0f2744;margin-bottom:0.6rem;">Capturas Documentales, 3 Momentos Biométricos y Cotejo de Firma (clic para ampliar)</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0.75rem;">
         ${fotoCard('🪪 DNI Frente', imgs.dni_frente_b64, 'image/jpeg', 'Sin foto DNI frente')}
         ${fotoCard('🪪 DNI Dorso', imgs.dni_dorso_b64, 'image/jpeg', 'Sin foto DNI dorso')}
-        ${recorteFotoDni ? fotoCard('🖼️ Foto Aislada del DNI', recorteFotoDni, 'image/jpeg', '') : ''}
+        ${fotoDniDualCardHtml}
         ${fotoCard('🤳 Selfie 1 · Mirada Frontal', imgs.selfie_b64, 'image/jpeg', 'Sin captura de selfie')}
         ${(imgs.selfie_2_b64 || imgs.selfie_desafio_b64) ? fotoCard('🤳 Selfie 2 · Sonrisa', imgs.selfie_2_b64 || imgs.selfie_desafio_b64, 'image/jpeg', '') : ''}
         ${imgs.selfie_3_b64 ? fotoCard('🤳 Selfie 3 · Giro de Cabeza', imgs.selfie_3_b64, 'image/jpeg', '') : ''}
@@ -4032,7 +4088,8 @@
       const evImgs = [
         { k: 'dni_f', lbl: '🪪 DNI Frente', b64: imgs.dni_frente_b64, mime: 'image/jpeg' },
         { k: 'dni_d', lbl: '🪪 DNI Dorso', b64: imgs.dni_dorso_b64, mime: 'image/jpeg' },
-        { k: 'foto_dni', lbl: '🖼️ Foto DNI', b64: recorteFotoDni, mime: 'image/jpeg' },
+        { k: 'foto_dni', lbl: '🖼️ Foto DNI (Orig)', b64: recorteFotoDni, mime: 'image/jpeg' },
+        { k: 'foto_dni_enh', lbl: '✨ Foto DNI (Mej)', b64: recorteFotoDniEnh, mime: 'image/jpeg' },
         { k: 'selfie', lbl: '🤳 Selfie', b64: imgs.selfie_b64, mime: 'image/jpeg' },
         { k: 'firma_dni', lbl: '✒️ Firma DNI', b64: recorteFirmaDni, mime: 'image/png' },
         { k: 'firma_trazo', lbl: '✍️ Trazo Firma', b64: imgs.firma_png_b64, mime: 'image/png' },

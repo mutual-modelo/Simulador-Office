@@ -255,3 +255,79 @@ test('ejecutarValidacionDniAudit20 conserva el dictamen previo si falla la re-va
   assert.match(htmlFinal, /Se conserva el último dictamen válido/, 'Debe informar que falló la actualización y conservar el dictamen');
 });
 
+test('Auditoría 2.0 y Firmas AMMER soportan modo Original y Mejorada para Foto Aislada del DNI', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.match(html, /js\/auditoria20\.js\?v=20/, 'index.html debe referenciar auditoria20.js?v=20');
+  assert.match(html, /js\/firmasAmmer\.js\?v=77/, 'index.html debe referenciar firmasAmmer.js?v=77');
+
+  const auditCode = fs.readFileSync(path.join(ROOT, 'js/auditoria20.js'), 'utf8');
+  const firmasCode = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
+  assert.match(auditCode, /recorte_foto_dni_mejorada_b64/);
+  assert.match(auditCode, /alternarModoFotoDniAudit20/);
+  assert.match(firmasCode, /recorte_foto_dni_mejorada_b64/);
+  assert.match(firmasCode, /alternarModoFotoDniFirmas/);
+
+  const elements = new Map([['resultadoDniAudit20', makeMockEl()]]);
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    JSON,
+    Math,
+    Date,
+    Promise,
+    Error,
+    TypeError,
+    document: {
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, makeMockEl());
+        return elements.get(id);
+      },
+      querySelectorAll() { return []; },
+    },
+    RENDER_API_URL: 'https://ammer-auditor-api.onrender.com',
+    sanitizeHTML: (v) => String(v ?? ''),
+    showToast() {},
+    archivoABase64Puro: async () => 'JVBERi0xLjQ=',
+    renderPreviewDocumentoSplitIA() {},
+    fetchConTimeout: async (url) => {
+      if (url.includes('/api/validar-dni')) {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              ok: true,
+              es_valido: true,
+              dictamen_final: 'APROBADO',
+              motivos: ['OK'],
+              datos_extraidos: { apellido: 'GOMEZ', nombres: 'DARIO', dni: '25033591', sexo: 'M' },
+              validacion_determinista: { dni_extraido: '25033591', mrz: { mrz_presente: false } },
+              recorte_foto_dni_b64: 'T1JJRw==',
+              recorte_foto_dni_mejorada_b64: 'TUVKT1JBREE=',
+              recorte_firma_dni_b64: 'RklSTUE=',
+              capturas_recortes: { foto_meta: { detectada: true, condicion_luz: 'oscura' } },
+            };
+          },
+        };
+      }
+      return { ok: true, status: 200, async json() { return { ok: true, validacion_ejemplar_manual: { valido: true } }; } };
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(auditCode, sandbox);
+
+  sandbox._auditoria20Files.dni = { name: 'frente.jpg', type: 'image/jpeg', size: 1000 };
+  sandbox._auditoria20Files.dniDorso = { name: 'dorso.jpg', type: 'image/jpeg', size: 1000 };
+  await sandbox.ejecutarValidacionDniAudit20();
+
+  const outHtml = elements.get('resultadoDniAudit20').innerHTML;
+  assert.match(outHtml, /data-audit20-foto-mode="original"/);
+  assert.match(outHtml, /data-audit20-foto-mode="mejorada"/);
+  assert.match(outHtml, /Oscura/);
+  assert.match(outHtml, /T1JJRw==/);
+  assert.match(outHtml, /TUVKT1JBREE=/);
+});
+

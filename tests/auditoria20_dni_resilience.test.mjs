@@ -127,8 +127,8 @@ test('manejarArchivoDniDorsoAudit20 analiza ambas caras en conjunto y ordena bot
     renderPreviewDocumentoSplitIA(containerId, itemsOrFile, activeIdx) {
       previewCalls.push({ containerId, itemsOrFile, activeIdx });
     },
-    fetchConTimeout: async (url) => {
-      fetchCalls.push(url);
+    fetchConTimeout: async (url, opts = {}) => {
+      fetchCalls.push({ url, body: opts.body ? JSON.parse(opts.body) : {} });
       if (url.includes('/api/dni/clasificar-lados')) {
         return {
           ok: true,
@@ -139,6 +139,8 @@ test('manejarArchivoDniDorsoAudit20 analiza ambas caras en conjunto y ordena bot
         };
       }
       if (url.includes('/api/validar-dni')) {
+        const reqBody = opts.body ? JSON.parse(opts.body) : {};
+        const vinoInvertido = reqBody.fileName === 'dorso_subido_primero.jpg';
         return {
           ok: true,
           status: 200,
@@ -150,7 +152,12 @@ test('manejarArchivoDniDorsoAudit20 analiza ambas caras en conjunto y ordena bot
               motivos: ['OK'],
               datos_extraidos: { apellido: 'FUSSONI GOMEZ', nombres: 'FRANCINA NINA', dni: '71171457', sexo: 'F' },
               validacion_determinista: { dni_extraido: '71171457', mrz: { mrz_presente: true, checks: { compuesto_global: true } } },
-              lados_detectados: { modo: 'frente_y_dorso', swap_aplicado: true, imagen_1: 'dorso', imagen_2: 'frente' },
+              lados_detectados: {
+                modo: 'frente_y_dorso',
+                swap_aplicado: vinoInvertido && !reqBody.forzarOrdenLados,
+                imagen_1: vinoInvertido ? 'dorso' : 'frente',
+                imagen_2: vinoInvertido ? 'frente' : 'dorso',
+              },
             };
           },
         };
@@ -165,11 +172,13 @@ test('manejarArchivoDniDorsoAudit20 analiza ambas caras en conjunto y ordena bot
 
   // 1ra foto (dorso) -> no llama a /api/validar-dni aún
   await sandbox.manejarArchivoDniAudit20(dorsoImg);
-  assert.equal(fetchCalls.filter((u) => u.includes('/api/validar-dni')).length, 0);
+  assert.equal(fetchCalls.filter((c) => c.url.includes('/api/validar-dni')).length, 0);
 
-  // 2da foto (frente) -> ejecuta 1 sola auditoría conjunta y reordena Frente primero
+  // 2da foto (frente) -> clasifica rápido primero, envía Frente real a /api/validar-dni y deja Frente primero
   await sandbox.manejarArchivoDniDorsoAudit20(frenteImg);
-  assert.equal(fetchCalls.filter((u) => u.includes('/api/validar-dni')).length, 1);
+  const valCalls = fetchCalls.filter((c) => c.url.includes('/api/validar-dni'));
+  assert.equal(valCalls.length, 1);
+  assert.equal(valCalls[0].body.fileName, 'frente_subido_segundo.jpg');
   assert.equal(sandbox._auditoria20Files.dni.name, 'frente_subido_segundo.jpg');
   assert.equal(sandbox._auditoria20Files.dniDorso.name, 'dorso_subido_primero.jpg');
 
@@ -178,6 +187,13 @@ test('manejarArchivoDniDorsoAudit20 analiza ambas caras en conjunto y ordena bot
   assert.equal(lastPreview.itemsOrFile[0].label, '🪪 Frente');
   assert.equal(lastPreview.itemsOrFile[1].label, '🪪 Dorso');
   assert.equal(lastPreview.itemsOrFile[0].file.name, 'frente_subido_segundo.jpg');
+
+  // Swap manual con intercambiarFrenteDorsoAudit20 -> envía forzarOrdenLados=true y conserva el orden elegido
+  await sandbox.intercambiarFrenteDorsoAudit20();
+  const valCalls2 = fetchCalls.filter((c) => c.url.includes('/api/validar-dni'));
+  assert.equal(valCalls2.length, 2);
+  assert.equal(valCalls2[1].body.forzarOrdenLados, true);
+  assert.equal(sandbox._auditoria20Files.dni.name, 'dorso_subido_primero.jpg');
 });
 
 test('ejecutarValidacionDniAudit20 conserva el dictamen previo si falla la re-validación al adjuntar dorso', async () => {

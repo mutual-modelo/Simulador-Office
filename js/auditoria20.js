@@ -254,6 +254,7 @@
     el.style.display = 'inline-flex';
     el.innerHTML = '<span class="ai-file-pill" style="display:inline-flex;align-items:center;gap:6px;" onclick="event.stopPropagation()">' +
       '<span>' + prefijo + ' <strong>' + sanitizeHTML(file.name || 'dorso.jpg') + '</strong> (' + kb + ' KB)</span>' +
+      '<button type="button" onclick="intercambiarFrenteDorsoAudit20()" title="Intercambiar Frente y Dorso" style="border:1px solid #cbd5e1;background:#ffffff;color:#1e3a8a;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;padding:1px 6px;">⇄ Invertir</button>' +
       '<button type="button" onclick="quitarArchivoDniDorsoAudit20()" title="Quitar 2da foto" style="border:none;background:transparent;color:#9f1239;font-weight:800;cursor:pointer;padding:0 2px;">✕</button>' +
     '</span>';
   }
@@ -286,7 +287,7 @@
     stF.dni = swapped ? r2 : r1;
     stF.dniDorso = swapped ? r1 : r2;
     stF.ladosConfirmados = true;
-    _renderFilePillAudit20('dniArchivoSeleccionadoPill', stF.dni, 'Frente detectado');
+    _renderFilePillAudit20('dniArchivoSeleccionadoPill', stF.dni, ladosInfo.orden_manual ? 'Frente (manual)' : 'Frente detectado');
     _renderDorsoPillAudit20(stF.dniDorso);
     const inp = document.getElementById('fileInputDniAudit20');
     if (inp && typeof DataTransfer === 'function' && stF.dni) {
@@ -298,6 +299,17 @@
     }
     _actualizarPreviewDniAudit20('frente');
     return swapped;
+  }
+
+  async function intercambiarFrenteDorsoAudit20() {
+    const stF = global._auditoria20Files || {};
+    if (!stF.dni || !stF.dniDorso) {
+      if (typeof showToast === 'function') showToast('Cargá ambas fotos para poder intercambiar Frente y Dorso.');
+      return null;
+    }
+    global._dniClasifSeqAudit20 = (global._dniClasifSeqAudit20 || 0) + 1;
+    _aplicarOrdenLadosDniAudit20({ modo: 'frente_y_dorso', swap_aplicado: true, orden_manual: true }, stF.dni, stF.dniDorso);
+    return ejecutarValidacionDniAudit20(null, { forzarOrden: true });
   }
 
   async function _clasificarLadosRapidoAudit20() {
@@ -327,7 +339,7 @@
           imagen2Base64: p2.fileBase64,
           imagen2MimeType: p2.mimeType || 'image/jpeg',
         }),
-      }, 12000);
+      }, 4500);
       if (!resp.ok) return null;
       const info = await resp.json().catch(() => null);
       if (!info || seq !== global._dniClasifSeqAudit20) return null;
@@ -416,7 +428,7 @@
     if (!file) return null;
     establecerArchivoDniDorsoAudit20(file);
     if (global._auditoria20Files && global._auditoria20Files.dni) {
-      _clasificarLadosRapidoAudit20();
+      await _clasificarLadosRapidoAudit20();
       return ejecutarValidacionDniAudit20();
     }
     _mostrarAvisoEsperaSegundoLadoAudit20(false);
@@ -459,7 +471,7 @@
       if (typeof showToast === 'function') {
         showToast('🪪 Ambas caras adjuntadas. Detectando Frente/Dorso y auditando en conjunto...');
       }
-      _clasificarLadosRapidoAudit20();
+      await _clasificarLadosRapidoAudit20();
       return ejecutarValidacionDniAudit20();
     }
 
@@ -483,7 +495,7 @@
       if (typeof showToast === 'function') {
         showToast('🪪 2ª cara del DNI agregada. Auditando Frente y Dorso en conjunto...');
       }
-      _clasificarLadosRapidoAudit20();
+      await _clasificarLadosRapidoAudit20();
       return ejecutarValidacionDniAudit20();
     }
 
@@ -495,7 +507,7 @@
     establecerArchivoDniAudit20(unico);
 
     if (global._auditoria20Files.dniDorso) {
-      _clasificarLadosRapidoAudit20();
+      await _clasificarLadosRapidoAudit20();
       return ejecutarValidacionDniAudit20();
     }
 
@@ -970,7 +982,7 @@
     }
   }
 
-  async function ejecutarValidacionDniAudit20(fileOverride) {
+  async function ejecutarValidacionDniAudit20(fileOverride, opts = {}) {
     const inpFile = document.getElementById('fileInputDniAudit20');
     const file = fileOverride || (global._auditoria20Files && global._auditoria20Files.dni) || (inpFile && inpFile.files && inpFile.files[0]);
     if (!file) {
@@ -1024,14 +1036,15 @@
           ...basePayload,
           ...dorsoPayload,
           dniEsperado: dniEsp || null,
-          consultarRenaper: true
+          consultarRenaper: true,
+          forzarOrdenLados: Boolean(opts && opts.forzarOrden)
         })
       }, 90000);
       const data = await resp.json().catch(() => ({}));
       if (reqSeq !== global._dniAuditReqSeqAudit20) return;
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
 
-      if (data.lados_detectados) {
+      if (data.lados_detectados && !(opts && opts.forzarOrden)) {
         _aplicarOrdenLadosDniAudit20(data.lados_detectados, file, dorsoFile);
       }
 
@@ -1483,6 +1496,7 @@
   global.establecerArchivoDniDorsoAudit20 = establecerArchivoDniDorsoAudit20;
   global.manejarArchivoDniDorsoAudit20 = manejarArchivoDniDorsoAudit20;
   global.quitarArchivoDniDorsoAudit20 = quitarArchivoDniDorsoAudit20;
+  global.intercambiarFrenteDorsoAudit20 = intercambiarFrenteDorsoAudit20;
   global.establecerArchivoDomAudit20 = establecerArchivoDomAudit20;
   global.manejarArchivoDomAudit20 = manejarArchivoDomAudit20;
 })(window);

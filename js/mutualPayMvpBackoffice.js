@@ -60,6 +60,9 @@
       estado: 'TODAS',
       q: '',
     },
+    onboardingPanelAbierto: false,
+    onboardingConfig: null,
+    onboardingPlantillas: [],
   };
 
   function getApiBase() {
@@ -110,6 +113,26 @@
     } catch (_) {
       return d.toLocaleString('es-AR');
     }
+  }
+
+  function fmtFechaCortaAr(iso) {
+    if (!iso) return '—';
+    const s = String(iso).trim();
+    if (/^\d{2}\/\d{2}\/\d{4}/.test(s)) return s.slice(0, 10);
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m && s.length === 10) return `${m[3]}/${m[2]}/${m[1]}`;
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) {
+      try {
+        return new Intl.DateTimeFormat('es-AR', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        }).format(d);
+      } catch (_) {}
+    }
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
   }
 
   function toast(msg) {
@@ -603,6 +626,10 @@
             <span>Observaciones internas</span>
             <input type="text" id="inpMpMvpAsocNotas" value="${esc(a.observaciones || a.notas || '')}" placeholder="Observaciones opcionales..." />
           </label>
+          <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
+            <input type="checkbox" id="chkMpMvpAsocReqOnb" ${(isEdit ? Boolean(a.requiere_onboarding) : Boolean(state.onboardingConfig && state.onboardingConfig.activo_por_defecto)) ? 'checked' : ''} />
+            🛡️ Exigir validación de identidad y firma (Firmas AMMER) en primer ingreso
+          </label>
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">Cancelar</button>
             <button type="submit" class="mp-btn mp-btn-primary">${isEdit ? '💾 Guardar Cambios' : '✅ Crear Asociado'}</button>
@@ -738,6 +765,87 @@
     `;
   }
 
+  function renderConfigOnboardingPanel() {
+    if (!state.onboardingPanelAbierto) return '';
+    const cfg = state.onboardingConfig || {
+      activo_por_defecto: false,
+      exigir_tyc: true,
+      texto_tyc: '',
+      plantillas_ids: [],
+      validaciones_json: {
+        firma_olografa: true,
+        dni_frente_dorso: true,
+        selfie_liveness: true,
+        declaracion_uif: true,
+        requiere_pin_otp: false,
+        gps_obligatorio: false,
+      },
+      enviar_copia_email: true,
+    };
+    const vals = cfg.validaciones_json || {};
+    const selSet = new Set(Array.isArray(cfg.plantillas_ids) ? cfg.plantillas_ids.map(String) : []);
+    const tplsHtml = state.onboardingPlantillas.length === 0
+      ? '<span class="mpmvp-cell-sub">Sin plantillas PDF activas en Firmas AMMER (se usará modo Validación de Identidad + DNI + Selfie + DDJJ UIF).</span>'
+      : state.onboardingPlantillas.map((p) => `
+          <label class="mpmvp-check-pill" style="font-size:12px;">
+            <input type="checkbox" class="chk-mpmvp-onb-tpl" value="${esc(p.id)}" ${selSet.has(String(p.id)) ? 'checked' : ''} />
+            📄 ${esc(p.nombre)}
+          </label>
+        `).join('');
+
+    return `
+      <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
+        <div class="mpmvp-form-head">
+          <h4>🛡️ Configurar Primer Login · Validación de Identidad y Firmas AMMER</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp(false)">✖ Cerrar</button>
+        </div>
+        <p class="mpmvp-cell-sub" style="margin:0 0 0.75rem 0;">
+          Definí qué contratos, DDJJ UIF y validaciones biométricas debe completar el asociado al ingresar por primera vez a <strong>Alianzas y Beneficios</strong>. Todo se archiva automáticamente en <strong>Firmas AMMER</strong> y en la pestaña <strong>💳 Expedientes Mutual Pay</strong> de su <strong>Ficha 360°</strong>, enviando copia firmada a su email.
+        </p>
+        <form onsubmit="window.guardarConfigOnboardingMpMvp(event)" class="mpmvp-form-grid">
+          <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
+            <input type="checkbox" id="chkMpMvpOnbDefault" ${cfg.activo_por_defecto ? 'checked' : ''} />
+            <strong>Exigir onboarding con Firmas AMMER por defecto a cada nuevo asociado</strong>
+          </label>
+          <label class="mpmvp-check-pill" style="width:fit-content;">
+            <input type="checkbox" id="chkMpMvpOnbTyc" ${cfg.exigir_tyc !== false ? 'checked' : ''} />
+            Exigir aceptación de Términos y Condiciones
+          </label>
+          <label class="mpmvp-check-pill" style="width:fit-content;">
+            <input type="checkbox" id="chkMpMvpOnbEmail" ${cfg.enviar_copia_email !== false ? 'checked' : ''} />
+            📧 Enviar copia firmada automáticamente al email del asociado
+          </label>
+
+          <div class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Validaciones solicitadas en Firmas AMMER</span>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValFirma" ${vals.firma_olografa !== false ? 'checked' : ''} /> ✍️ Firma ológrafa</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValDni" ${vals.dni_frente_dorso !== false ? 'checked' : ''} /> 🪪 Fotos DNI frente/dorso</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValSelfie" ${vals.selfie_liveness !== false ? 'checked' : ''} /> 🤳 Selfie / Prueba de vida</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValUif" ${vals.declaracion_uif !== false ? 'checked' : ''} /> 📋 DDJJ UIF</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValOtp" ${vals.requiere_pin_otp ? 'checked' : ''} /> 🔐 PIN OTP extra</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValGps" ${vals.gps_obligatorio ? 'checked' : ''} /> 📍 GPS obligatorio</label>
+            </div>
+          </div>
+
+          <div class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Plantillas PDF de Firmas AMMER a firmar (Contratos, Adhesión, DDJJ)</span>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${tplsHtml}</div>
+          </div>
+
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Texto de Términos y Condiciones mostrado antes de firmar</span>
+            <textarea id="txtMpMvpOnbTyc" rows="3">${esc(cfg.texto_tyc || '')}</textarea>
+          </label>
+
+          <div class="mpmvp-form-actions">
+            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Configuración de Primer Login</button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
   function renderPanelAsociados() {
     const panel = document.getElementById('mpMvpPanel_asociados');
     if (!panel) return;
@@ -755,6 +863,11 @@
           const subTag = a.tipo_sublimite === 'PORCENTAJE'
             ? `${Number(a.pct_1_pago ?? 100)}% / ${Number(a.pct_cuotas ?? 100)}%`
             : 'Montos';
+          const onbBadge = a.requiere_onboarding
+            ? (a.onboarding_completado
+                ? `<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--ok" title="Adherido ${esc(a.onboarding_completado_fecha || '')}">🛡️ Adherido</span></div>`
+                : '<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--indigo">🛡️ Firma Pendiente</span></div>')
+            : '';
           return `
             <tr>
               <td><strong class="mpmvp-mono">${esc(a.dni)}</strong></td>
@@ -782,9 +895,11 @@
                 ${a.estado_mora === 'ADEUDA_CONSUMOS'
                   ? `<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--danger">⚠️ Adeuda Consumos${Number(a.saldo_adeudado || 0) > 0 ? ' · ' + esc(fmtArs(a.saldo_adeudado)) : ''}</span></div>`
                   : ''}
+                ${onbBadge}
               </td>
               <td class="mpmvp-actions-cell">
                 <button type="button" class="mpmvp-btn-sm" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
+                <button type="button" class="mpmvp-btn-sm" title="Solicitar o reiniciar validación con Firmas AMMER" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
               </td>
             </tr>
           `;
@@ -807,12 +922,14 @@
             </select>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosAsociadosMpMvp()">🔍 Filtrar</button>
           </div>
-          <div class="mpmvp-toolbar-actions">
+          <div class="mpmvp-toolbar-actions" style="flex-wrap:wrap;">
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp()">🛡️ Primer Login (Firmas AMMER)</button>
             <button type="button" class="mp-btn mp-btn-success" onclick="window.toggleImportadorLoteMpMvp()">📥 Importar Lote (CSV/Excel/Sheets)</button>
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevoAsociadoMpMvp()">➕ Nuevo Asociado</button>
           </div>
         </div>
 
+        ${renderConfigOnboardingPanel()}
         ${renderFormAsociado()}
         ${renderImportadorLote()}
 
@@ -848,6 +965,7 @@
     state.editingAsociado = null;
     state.formAsociadoAbierto = true;
     state.importPanelAbierto = false;
+    state.onboardingPanelAbierto = false;
     renderPanelAsociados();
   }
 
@@ -857,6 +975,7 @@
     state.editingAsociado = Object.assign({}, found);
     state.formAsociadoAbierto = true;
     state.importPanelAbierto = false;
+    state.onboardingPanelAbierto = false;
     renderPanelAsociados();
   }
 
@@ -864,6 +983,70 @@
     state.editingAsociado = null;
     state.formAsociadoAbierto = false;
     renderPanelAsociados();
+  }
+
+  async function toggleConfigOnboardingMpMvp(force) {
+    state.onboardingPanelAbierto = typeof force === 'boolean' ? force : !state.onboardingPanelAbierto;
+    if (state.onboardingPanelAbierto) {
+      state.formAsociadoAbierto = false;
+      state.importPanelAbierto = false;
+      try {
+        const res = await apiMvp('/admin/onboarding/config');
+        state.onboardingConfig = res.config || null;
+        state.onboardingPlantillas = res.plantillas_disponibles || [];
+      } catch (err) {
+        toast(`⚠️ ${err.message}`);
+      }
+    }
+    renderPanelAsociados();
+  }
+
+  async function guardarConfigOnboardingMpMvp(ev) {
+    ev.preventDefault();
+    const tpls = Array.from(document.querySelectorAll('.chk-mpmvp-onb-tpl:checked')).map((el) => el.value);
+    const payload = {
+      activo_por_defecto: Boolean(document.getElementById('chkMpMvpOnbDefault')?.checked),
+      exigir_tyc: Boolean(document.getElementById('chkMpMvpOnbTyc')?.checked),
+      enviar_copia_email: Boolean(document.getElementById('chkMpMvpOnbEmail')?.checked),
+      texto_tyc: (document.getElementById('txtMpMvpOnbTyc')?.value || '').trim(),
+      plantillas_ids: tpls,
+      validaciones_json: {
+        firma_olografa: Boolean(document.getElementById('chkMpMvpOnbValFirma')?.checked),
+        dni_frente_dorso: Boolean(document.getElementById('chkMpMvpOnbValDni')?.checked),
+        selfie_liveness: Boolean(document.getElementById('chkMpMvpOnbValSelfie')?.checked),
+        declaracion_uif: Boolean(document.getElementById('chkMpMvpOnbValUif')?.checked),
+        requiere_pin_otp: Boolean(document.getElementById('chkMpMvpOnbValOtp')?.checked),
+        gps_obligatorio: Boolean(document.getElementById('chkMpMvpOnbValGps')?.checked),
+      },
+    };
+    try {
+      const res = await apiMvp('/admin/onboarding/config', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      state.onboardingConfig = res.config || payload;
+      toast('✅ Configuración de Primer Login (Firmas AMMER) guardada.');
+      renderPanelAsociados();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function accionOnboardingAsociadoMpMvp(asociadoId, accion, nombre) {
+    const msg = accion === 'REVALIDAR'
+      ? `¿Reiniciar la validación de ${nombre} para pedirle nuevamente DNI, selfie y firma en Firmas AMMER en su próximo ingreso?`
+      : `¿Exigir a ${nombre} completar la validación de identidad y firma en Firmas AMMER antes de generar su QR?`;
+    if (!window.confirm(msg)) return;
+    try {
+      await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/onboarding`, {
+        method: 'POST',
+        body: JSON.stringify({ accion }),
+      });
+      toast(`✅ Validación de primer login actualizada para ${nombre}.`);
+      await cargarAsociados();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
   }
 
   async function guardarAsociadoMpMvp(ev) {
@@ -897,6 +1080,7 @@
       estado: document.getElementById('selMpMvpAsocEstado')?.value || 'ACTIVO',
       estado_mora: document.getElementById('selMpMvpAsocMora')?.value || 'AL_DIA',
       saldo_adeudado: Number(document.getElementById('inpMpMvpAsocSaldoDeuda')?.value || 0),
+      requiere_onboarding: Boolean(document.getElementById('chkMpMvpAsocReqOnb')?.checked),
       observaciones: (document.getElementById('inpMpMvpAsocNotas')?.value || '').trim(),
     };
 
@@ -1723,7 +1907,7 @@
                 <div class="mpmvp-cell-sub">CUIT ${esc(com.cuit || '—')} · ${esc(com.cbu_alias || 'Sin CBU/Alias')}</div>
               </td>
               <td>
-                <div class="mpmvp-cell-main">${esc(l.periodo_desde || '—')} a ${esc(l.periodo_hasta || '—')}</div>
+                <div class="mpmvp-cell-main">${esc(fmtFechaCortaAr(l.periodo_desde))} a ${esc(fmtFechaCortaAr(l.periodo_hasta))}</div>
                 <div class="mpmvp-cell-sub">${esc(l.cantidad_ventas || 0)} venta(s)</div>
               </td>
               <td>
@@ -2248,7 +2432,7 @@
       : p.detalle_filas.map((f) => {
           const apps = (f.aplicaciones || []).map((a) => `
             <div style="font-size:11px;color:#334155;">
-              • Cuota <strong>${esc(a.cuota_label)}</strong> (Vto ${esc(a.fecha_vencimiento)})
+              • Cuota <strong>${esc(a.cuota_label)}</strong> (Vto ${esc(fmtFechaCortaAr(a.fecha_vencimiento))})
               ${a.nro_orden_compra ? `· OC ${esc(a.nro_orden_compra)}` : (a.nro_comprobante ? `· ${esc(a.nro_comprobante)}` : '')}
               → <strong>${esc(fmtArs(a.imputado))}</strong>
               <span class="mpmvp-badge ${a.nuevo_estado === 'CONCILIADA' ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}" style="font-size:10px;padding:1px 6px;">${esc(a.nuevo_estado)}</span>
@@ -2398,8 +2582,8 @@
           return `
             <tr>
               <td>
-                <div class="mpmvp-cell-main mpmvp-mono">${esc(c.fecha_vencimiento || '—')}</div>
-                <div class="mpmvp-cell-sub">Cierre: ${esc(c.fecha_cierre || '—')}</div>
+                <div class="mpmvp-cell-main mpmvp-mono">${esc(c.fecha_vencimiento_ar || fmtFechaCortaAr(c.fecha_vencimiento))}</div>
+                <div class="mpmvp-cell-sub">Cierre: ${esc(c.fecha_cierre_ar || fmtFechaCortaAr(c.fecha_cierre))}</div>
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(c.asociado_nombre || '—')}</div>
@@ -2745,4 +2929,7 @@
   global.marcarMoraCtacteMpMvp = marcarMoraCtacteMpMvp;
   global.ejecutarConciliacionCtacteMpMvp = ejecutarConciliacionCtacteMpMvp;
   global.conciliarCuotaManualMpMvp = conciliarCuotaManualMpMvp;
+  global.toggleConfigOnboardingMpMvp = toggleConfigOnboardingMpMvp;
+  global.guardarConfigOnboardingMpMvp = guardarConfigOnboardingMpMvp;
+  global.accionOnboardingAsociadoMpMvp = accionOnboardingAsociadoMpMvp;
 })(window);

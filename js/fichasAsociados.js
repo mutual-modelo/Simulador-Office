@@ -662,10 +662,12 @@
     detEl.innerHTML = '<div style="padding:1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;">⏳ Cargando ficha 360° del asociado DNI ' + sanitizeHTML(dniClean) + '...</div>';
 
     try {
-      const [resp, respFirmas, respTimeline] = await Promise.all([
+      const mpHeaders = (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {};
+      const [resp, respFirmas, respTimeline, respMpExp] = await Promise.all([
         fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/ficha`, { method: 'GET' }, 25000),
         fetchConTimeout(`${RENDER_API_URL}/api/firmas/solicitudes?dni=${encodeURIComponent(dniClean)}`, { method: 'GET' }, 15000).catch(() => null),
         fetchConTimeout(`${RENDER_API_URL}/api/crm/timeline-360?dni=${encodeURIComponent(dniClean)}`, { method: 'GET' }, 15000).catch(() => null),
+        fetchConTimeout(`${RENDER_API_URL}/api/mp-mvp/admin/ficha360/${encodeURIComponent(dniClean)}/expedientes`, { method: 'GET', headers: mpHeaders }, 15000).catch(() => null),
       ]);
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
@@ -673,6 +675,7 @@
       const rawFirmas = Array.isArray(dataFirmas.solicitudes || dataFirmas.items) ? (dataFirmas.solicitudes || dataFirmas.items) : [];
       const dataTimeline = respTimeline && respTimeline.ok ? await respTimeline.json().catch(() => ({})) : {};
       const rawTimeline360 = Array.isArray(dataTimeline.eventos) ? dataTimeline.eventos : [];
+      const dataMpExp = respMpExp && respMpExp.ok ? await respMpExp.json().catch(() => ({})) : {};
 
       const expsLocales = _obtenerExpedientesLocalesPorDni(dniClean);
 
@@ -845,11 +848,13 @@
           '<button type="button" id="btnFvAccionNuevaDoc" class="audit20-btn audit20-btn--secondary" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">📤 Nueva Documentación</button>' +
         '</div>';
 
+      const mpOrdenesCount = Array.isArray(dataMpExp && dataMpExp.ordenes_compra) ? dataMpExp.ordenes_compra.length : 0;
       const tabAct = global._fichaTabActiva360 || 'completa';
       const innerTabsHtml =
         '<div class="fv-inner-tabs" role="tablist" aria-label="Secciones de la ficha del asociado">' +
           `<button type="button" role="tab" aria-selected="${tabAct === 'completa' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'completa' ? ' is-active' : ''}" data-fv-inner-tab="completa" onclick="cambiarTabFichaAsociado360('completa')">👤 Ficha Completa</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'ayudas' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ayudas' ? ' is-active' : ''}" data-fv-inner-tab="ayudas" onclick="cambiarTabFichaAsociado360('ayudas')">💼 Ayudas Económicas (${sols.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'mutualpay' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'mutualpay' ? ' is-active' : ''}" data-fv-inner-tab="mutualpay" onclick="cambiarTabFichaAsociado360('mutualpay')">💳 Expedientes Mutual Pay (${mpOrdenesCount})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'documentacion' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'documentacion' ? ' is-active' : ''}" data-fv-inner-tab="documentacion" onclick="cambiarTabFichaAsociado360('documentacion')">📄 Documentación y Auditoría (${docsLegajo.length})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'validaciones' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'validaciones' ? ' is-active' : ''}" data-fv-inner-tab="validaciones" onclick="cambiarTabFichaAsociado360('validaciones')">🛡️ Validaciones de Identidad (${firmasDni.length})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'timeline' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'timeline' ? ' is-active' : ''}" data-fv-inner-tab="timeline" onclick="cambiarTabFichaAsociado360('timeline')">🌐 Timeline 360°</button>` +
@@ -1208,6 +1213,140 @@
           '</div>' +
         '</div>';
 
+      // PANEL 4B: EXPEDIENTES MUTUAL PAY (ALIANZAS Y BENEFICIOS — ADHESIÓN FIRMAS AMMER + ÓRDENES DE COMPRA + CUOTAS)
+      const panelMutualPayHtml = (() => {
+        const enc = Boolean(dataMpExp && dataMpExp.encontrado && dataMpExp.asociado);
+        if (!enc) {
+          return `<div data-fv-inner-panel="mutualpay" style="display:${tabAct === 'mutualpay' ? 'block' : 'none'};">` +
+            '<div class="fv-info-block" style="text-align:center;padding:1.6rem;">' +
+              '<div style="font-weight:800;color:#0f2744;font-size:0.9rem;">💳 Este asociado aún no tiene cuenta activa en Mutual Modelo - Alianzas y Beneficios</div>' +
+              '<p style="font-size:0.78rem;color:#64748b;margin:6px 0 12px 0;">Podés darle de alta su disponible desde el módulo <strong>Mutual Pay → Asociados y Cupos</strong>.</p>' +
+              '<button type="button" class="audit20-btn audit20-btn--navy" onclick="cambiarVistaPrincipal(\'mutual-pay\')">💳 Ir a Alianzas y Beneficios</button>' +
+            '</div>' +
+          '</div>';
+        }
+        const mpAsoc = dataMpExp.asociado || {};
+        const mpOnb = dataMpExp.onboarding || {};
+        const mpFirmas = Array.isArray(dataMpExp.firmas_adhesion) ? dataMpExp.firmas_adhesion : [];
+        const mpOrdenes = Array.isArray(dataMpExp.ordenes_compra) ? dataMpExp.ordenes_compra : [];
+        const mpCuotasRes = dataMpExp.cuotas_resumen || { pendientes: 0, mora: 0, conciliadas: 0, saldo_pendiente: 0, saldo_mora: 0 };
+        const mpProxCuotas = Array.isArray(dataMpExp.proximas_cuotas) ? dataMpExp.proximas_cuotas : [];
+        const mpSolAum = Array.isArray(dataMpExp.solicitudes_aumento) ? dataMpExp.solicitudes_aumento : [];
+
+        const onbBadge = !mpOnb.requiere
+          ? '<span style="padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#f1f5f9;color:#475569;">No exigido</span>'
+          : (mpOnb.completado
+              ? `<span style="padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#dcfce7;color:#166534;">✅ Adherido · ${sanitizeHTML(mpOnb.completado_fecha || 'Firmado')}</span>`
+              : `<span style="padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#dbeafe;color:#1d4ed8;">🛡️ Firma Pendiente (${sanitizeHTML(mpOnb.firma_estado || 'PENDIENTE')})</span>`);
+
+        const firmasAdhRows = mpFirmas.length > 0
+          ? mpFirmas.map((f) => {
+              const fid = String(f.id || '').replace(/'/g, "\\'");
+              const estU = String(f.estado || 'PENDIENTE').toUpperCase();
+              const estCls = estU === 'FIRMADO' ? 'background:#dcfce7;color:#166534;' : 'background:#fef3c7;color:#92400e;';
+              return '<tr style="border-bottom:1px solid #f1f5f9;">' +
+                '<td style="padding:0.5rem 0.65rem;font-weight:700;color:#0f2744;">' + sanitizeHTML(f.plantilla_nombre || 'Adhesión') + (f.es_mutual_pay ? ' <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;">Alianzas</span>' : '') + '</td>' +
+                '<td style="padding:0.5rem 0.65rem;" class="tabular-nums">' + sanitizeHTML(f.expediente_id || '—') + '</td>' +
+                '<td style="padding:0.5rem 0.65rem;"><span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;' + estCls + '">' + sanitizeHTML(estU) + '</span></td>' +
+                '<td style="padding:0.5rem 0.65rem;color:#64748b;" class="tabular-nums">' + sanitizeHTML(f.fecha_ar || '—') + '</td>' +
+                '<td style="padding:0.5rem 0.65rem;text-align:right;white-space:nowrap;">' +
+                  (fid ? `<button type="button" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('firmas');}if(typeof window.abrirFichaSolicitudFirma==='function'){window.abrirFichaSolicitudFirma('${fid}');}})()" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">👁️ Abrir Legajo Firmado</button>` : '—') +
+                '</td>' +
+              '</tr>';
+            }).join('')
+          : '<tr><td colspan="5" style="padding:0.9rem;color:#64748b;text-align:center;font-size:0.77rem;">Sin sobres de adhesión/firma registrados aún.</td></tr>';
+
+        const ordenesRows = mpOrdenes.length > 0
+          ? mpOrdenes.map((o) => {
+              const vid = String(o.id || '').replace(/'/g, "\\'");
+              const nroEsc = String(o.nro_comprobante || '').replace(/'/g, '');
+              const estFed = String(o.estado_fedem || 'PENDIENTE').toUpperCase();
+              const fedStyle = estFed === 'CARGADO' ? 'background:#dcfce7;color:#166534;' : (estFed === 'OBSERVACION' ? 'background:#fee2e2;color:#b91c1c;' : 'background:#fef3c7;color:#92400e;');
+              return '<tr style="border-bottom:1px solid #f1f5f9;">' +
+                '<td style="padding:0.5rem 0.65rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(o.fecha_ar || '—') + '</td>' +
+                '<td style="padding:0.5rem 0.65rem;" class="tabular-nums"><strong>' + sanitizeHTML(o.nro_orden_compra ? ('OC ' + o.nro_orden_compra) : (o.nro_comprobante || '—')) + '</strong>' + (o.nro_orden_compra ? ('<div style="font-size:11px;color:#64748b;">' + sanitizeHTML(o.nro_comprobante) + '</div>') : '') + '</td>' +
+                '<td style="padding:0.5rem 0.65rem;font-weight:700;color:#0f2744;">' + sanitizeHTML(o.comercio || '—') + '</td>' +
+                '<td style="padding:0.5rem 0.65rem;" class="tabular-nums"><strong>' + sanitizeHTML(fmtPesosFicha(o.monto)) + '</strong><div style="font-size:11px;color:#64748b;">' + sanitizeHTML(o.cuotas) + ' cuota(s) de ' + sanitizeHTML(fmtPesosFicha(o.valor_cuota)) + '</div></td>' +
+                '<td style="padding:0.5rem 0.65rem;"><span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;' + fedStyle + '">' + sanitizeHTML(estFed) + '</span>' + (o.estado === 'ANULADA' ? ' <span style="padding:2px 6px;border-radius:999px;font-size:0.68rem;font-weight:700;background:#fee2e2;color:#b91c1c;">ANULADA</span>' : '') + '</td>' +
+                '<td style="padding:0.5rem 0.65rem;text-align:right;white-space:nowrap;">' +
+                  `<button type="button" onclick="window.verComprobanteMutualPayFicha360('${vid}','pdf','${sanitizeHTML(nroEsc)}')" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f2744;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:4px;">📄 PDF</button>` +
+                  `<button type="button" onclick="window.verComprobanteMutualPayFicha360('${vid}','png','${sanitizeHTML(nroEsc)}')" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f2744;font-size:0.72rem;font-weight:700;cursor:pointer;">🖼️ Imagen</button>` +
+                '</td>' +
+              '</tr>';
+            }).join('')
+          : '<tr><td colspan="6" style="padding:1rem;color:#64748b;text-align:center;font-size:0.78rem;">Este asociado todavía no registra órdenes de compra en Alianzas y Beneficios.</td></tr>';
+
+        const proxCuotasHtml = mpProxCuotas.length > 0
+          ? '<div style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px dashed #e2e8f0;">' +
+              '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:6px;">📅 Próximas Cuotas / Cuenta Corriente (Vencimientos DD/MM/AAAA)</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;">' +
+                mpProxCuotas.map((q) => {
+                  const isMora = q.estado === 'MORA';
+                  return '<div style="padding:8px 10px;border-radius:9px;border:1px solid ' + (isMora ? '#fecaca' : '#e2e8f0') + ';background:' + (isMora ? '#fef2f2' : '#f8fafc') + ';font-size:0.74rem;">' +
+                    '<div style="display:flex;justify-content:space-between;font-weight:800;color:#0f2744;"><span>Vto ' + sanitizeHTML(q.fecha_vencimiento_ar) + '</span><span class="tabular-nums">' + sanitizeHTML(fmtPesosFicha(q.saldo)) + '</span></div>' +
+                    '<div style="color:#475569;">' + sanitizeHTML(q.comercio) + ' · Cuota ' + sanitizeHTML(q.nro_cuota) + '/' + sanitizeHTML(q.total_cuotas) + ' · <strong>' + sanitizeHTML(q.estado) + '</strong></div>' +
+                  '</div>';
+                }).join('') +
+              '</div>' +
+            '</div>'
+          : '';
+
+        const solAumHtml = mpSolAum.length > 0
+          ? '<div style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px dashed #e2e8f0;">' +
+              '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:6px;">📈 Historial de Solicitudes de Aumento de Disponible</div>' +
+              mpSolAum.map((sa) => (
+                '<div style="font-size:0.75rem;color:#334155;padding:4px 0;border-bottom:1px solid #f1f5f9;">' +
+                  '<strong>' + sanitizeHTML(sa.fecha_ar) + '</strong> · ' + (sa.destino === 'USO_LIBRE' ? 'Uso Libre' : 'Comercios y Alianzas') +
+                  ' · Estado: <strong>' + sanitizeHTML(sa.estado) + '</strong>' +
+                  (sa.nuevo_limite_aprobado ? (' · Nuevo tope: <strong>' + sanitizeHTML(fmtPesosFicha(sa.nuevo_limite_aprobado)) + '</strong>') : '') +
+                  (sa.resuelto_por ? (' · 👤 ' + sanitizeHTML(sa.resuelto_por)) : '') +
+                '</div>'
+              )).join('') +
+            '</div>'
+          : '';
+
+        const mpAsocIdEsc = String(mpAsoc.id || '').replace(/'/g, "\\'");
+        return `<div data-fv-inner-panel="mutualpay" style="display:${tabAct === 'mutualpay' ? 'block' : 'none'};">` +
+          // Bloque 1: Resumen de cuenta + Legajo de Adhesión Firmas AMMER
+          '<div class="fv-info-block" style="margin-bottom:1rem;">' +
+            '<div class="fv-info-block-head">' +
+              '<h4 class="fv-info-block-title">🛡️ Legajo de Adhesión y Estado en Mutual Modelo - Alianzas y Beneficios</h4>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                `<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.73rem;" onclick="window.solicitarRevalidacionMutualPayFicha360('${mpAsocIdEsc}','${sanitizeHTML(dniClean)}')">🛡️ Pedir Re-validación / Firma</button>` +
+                '<button type="button" class="audit20-btn audit20-btn--navy" style="padding:4px 10px;font-size:0.73rem;" onclick="cambiarVistaPrincipal(\'mutual-pay\')">💳 Abrir Backoffice Alianzas</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="fv-info-grid" style="margin-bottom:0.8rem;">' +
+              _renderInfoItem('Disponible Global / Tope', '<strong>' + sanitizeHTML(fmtPesosFicha(mpAsoc.cupo_disponible)) + '</strong> / ' + sanitizeHTML(fmtPesosFicha(mpAsoc.limite_total)), true) +
+              _renderInfoItem('Situación Cuenta', mpAsoc.estado_mora === 'ADEUDA_CONSUMOS' ? '<span style="color:#b91c1c;font-weight:800;">⚠️ Adeuda Consumos (' + sanitizeHTML(fmtPesosFicha(mpAsoc.saldo_adeudado)) + ')</span>' : '<span style="color:#15803d;font-weight:800;">🟢 Al día (' + sanitizeHTML(mpAsoc.estado || 'ACTIVO') + ')</span>') +
+              _renderInfoItem('Adhesión Primer Login (Firmas AMMER)', onbBadge) +
+              _renderInfoItem('Cuenta Corriente (Cuotas)', sanitizeHTML(mpCuotasRes.pendientes) + ' pend. (' + sanitizeHTML(fmtPesosFicha(mpCuotasRes.saldo_pendiente)) + ') · ' + sanitizeHTML(mpCuotasRes.mora) + ' mora · ' + sanitizeHTML(mpCuotasRes.conciliadas) + ' pagas', true) +
+            '</div>' +
+            '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:5px;">📂 Contratos, DDJJ UIF, Fotos DNI, Selfie y Firmas Archivadas (Firmas AMMER)</div>' +
+            '<div style="overflow-x:auto;">' +
+              '<table style="width:100%;border-collapse:collapse;font-size:0.77rem;text-align:left;">' +
+                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;"><tr><th style="padding:0.45rem 0.65rem;">Documento / Adhesión</th><th style="padding:0.45rem 0.65rem;">Expediente</th><th style="padding:0.45rem 0.65rem;">Estado</th><th style="padding:0.45rem 0.65rem;">Fecha AR (DD/MM/AAAA)</th><th style="padding:0.45rem 0.65rem;text-align:right;">Archivo</th></tr></thead>' +
+                '<tbody>' + firmasAdhRows + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+          // Bloque 2: Expedientes de Órdenes de Compra + Cuotas
+          '<div class="fv-info-block">' +
+            '<div class="fv-info-block-head">' +
+              '<h4 class="fv-info-block-title">🧾 Expedientes de Órdenes de Compra (' + mpOrdenes.length + ')</h4>' +
+            '</div>' +
+            '<div style="overflow-x:auto;max-height:360px;overflow-y:auto;">' +
+              '<table style="width:100%;border-collapse:collapse;font-size:0.77rem;text-align:left;">' +
+                '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;position:sticky;top:0;"><tr><th style="padding:0.45rem 0.65rem;">Fecha AR</th><th style="padding:0.45rem 0.65rem;">N° OC / Comprobante</th><th style="padding:0.45rem 0.65rem;">Comercio</th><th style="padding:0.45rem 0.65rem;">Importe / Cuotas</th><th style="padding:0.45rem 0.65rem;">Fedem-Vikingo</th><th style="padding:0.45rem 0.65rem;text-align:right;">Comprobantes</th></tr></thead>' +
+                '<tbody>' + ordenesRows + '</tbody>' +
+              '</table>' +
+            '</div>' +
+            proxCuotasHtml +
+            solAumHtml +
+          '</div>' +
+        '</div>';
+      })();
+
       // PANEL 5: TIMELINE 360°
       const panelTimelineHtml =
         `<div data-fv-inner-panel="timeline" style="display:${tabAct === 'timeline' ? 'block' : 'none'};">` +
@@ -1220,7 +1359,7 @@
         '</div>';
 
       global._padronTimeline360Cache = { rawTimeline360, sols, hist, firmasDni };
-      detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelDocumentacionHtml + panelValidacionesHtml + panelTimelineHtml;
+      detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelMutualPayHtml + panelDocumentacionHtml + panelValidacionesHtml + panelTimelineHtml;
     } catch (err) {
       detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
     }
@@ -2079,6 +2218,47 @@
   global.confirmarVincularValidacionExpediente = confirmarVincularValidacionExpediente;
   global._extraerDatosAsociadoDesdeExpedientes = _extraerDatosAsociadoDesdeExpedientes;
   global._fusionarAsociadoConExpedientes = _fusionarAsociadoConExpedientes;
+  async function verComprobanteMutualPayFicha360(ventaId, tipo, nro) {
+    try {
+      const ext = tipo === 'png' ? 'png' : 'pdf';
+      const headers = (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {};
+      const resp = await fetchConTimeout(
+        `${RENDER_API_URL}/api/mp-mvp/ventas/${encodeURIComponent(ventaId)}/comprobante.${ext}`,
+        { method: 'GET', headers },
+        25000
+      );
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      const urlObj = URL.createObjectURL(blob);
+      window.open(urlObj, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(urlObj), 60000);
+    } catch (err) {
+      if (typeof showToast === 'function') showToast(`⚠️ No se pudo abrir el comprobante ${nro || ''}: ${err.message}`);
+    }
+  }
+
+  async function solicitarRevalidacionMutualPayFicha360(asociadoId, dni) {
+    if (!asociadoId) return;
+    if (!window.confirm('¿Solicitar al asociado que vuelva a completar la validación de identidad y firma (Firmas AMMER) en su próximo ingreso a Alianzas y Beneficios?')) return;
+    try {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {});
+      const resp = await fetchConTimeout(
+        `${RENDER_API_URL}/api/mp-mvp/admin/asociados/${encodeURIComponent(asociadoId)}/onboarding`,
+        { method: 'POST', headers, body: JSON.stringify({ accion: 'REVALIDAR' }) },
+        20000
+      );
+      const j = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(j.detail || `HTTP ${resp.status}`);
+      if (typeof showToast === 'function') showToast('✅ Re-validación con Firmas AMMER activada para el próximo login.');
+      global._fichaTabActiva360 = 'mutualpay';
+      if (dni) await cargarFichaDetalleAsociado(dni);
+    } catch (err) {
+      if (typeof showToast === 'function') showToast(`⚠️ ${err.message}`);
+    }
+  }
+
   global.sincronizarAsociadosDesdeExpedientes = sincronizarAsociadosDesdeExpedientes;
+  global.verComprobanteMutualPayFicha360 = verComprobanteMutualPayFicha360;
+  global.solicitarRevalidacionMutualPayFicha360 = solicitarRevalidacionMutualPayFicha360;
 })(window);
 

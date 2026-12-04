@@ -160,35 +160,23 @@
       const body = document.getElementById('fichaModalBody'); if (!body) return;
       const isObservado = (s.estado === 'Observado');
 
-      // 1. BARRA SUPERIOR CON IDENTIFICADORES, CONTROL DIRECTO DE ESTADO Y DERIVACIÓN (MUTUAL / ADMIN)
+      // 1. BARRA SUPERIOR ESTRUCTURADA EN 2 FILAS (.ficha-header-card)
+      const esAdminOAnalistaEstricto = Boolean(session && (rolLow.includes('admin') || rolLow.includes('analista')));
       const analistaActualLabel = sanitizeHTML(s.analistaAsignado || s.Analista_Asignado || 'Sin Asignar');
-      let estadoSelectorHtml = '';
-      if (isAnalistaOAdmin) {
-        const listaEstados = ['Pendiente', 'En Análisis', 'Observado', 'Propuesta Enviada', 'Aprobado', 'Transferencia Pendiente', 'Liquidado', 'Rechazado'];
-        estadoSelectorHtml = '<div style="display:flex;align-items:center;gap:0.4rem;background:#eff6ff;padding:4px 8px;border-radius:8px;border:1px solid #bfdbfe;">' +
-          '<label style="font-size:0.72rem;font-weight:700;color:var(--color-brand-blue);white-space:nowrap;">Estado del Expediente:</label>' +
-          '<select id="cboFichaEstadoDirecto" class="input-text" style="padding:2px 8px;font-size:0.72rem;font-weight:700;width:auto;">' +
-            listaEstados.map(st => '<option value="' + st + '" ' + (s.estado === st ? 'selected' : '') + '>' + st + '</option>').join('') +
-          '</select>' +
-          '<button type="button" class="btn-primary-action" style="width:auto;padding:3px 10px;font-size:0.7rem;white-space:nowrap;" onclick="actualizarEstadoDirectoFicha(\'' + s.id + '\')">Actualizar Estado ⚡</button>' +
-        '</div>' +
-        '<div class="ficha-asignacion-bar">' +
-          '<span class="badge-analista-asignado">👤 Analista Asignado: <strong>' + analistaActualLabel + '</strong></span>' +
-          '<button type="button" class="btn-derivar-caso" onclick="abrirModalDerivarCaso(\'' + s.id + '\')">🔄 Derivar / Reasignar Caso</button>' +
-        '</div>';
-      } else {
-        estadoSelectorHtml = '<div style="display:flex;align-items:center;gap:0.4rem;">' +
-          '<span style="font-size:0.72rem;color:var(--text-muted);font-weight:600;">Estado:</span>' +
-          '<span class="badge-status badge-' + (window.normalizarEstadoCanonico_ ? window.normalizarEstadoCanonico_(s.estado) : String(s.estado || 'Pendiente')).replace(/\s/g, '') + '" style="font-size:.8rem;padding:.25rem .65rem;">' + (window.normalizarEstadoCanonico_ ? window.normalizarEstadoCanonico_(s.estado) : (s.estado || 'Pendiente')) + '</span>' +
-        '</div>';
-      }
+      const estadoCanonico = window.normalizarEstadoCanonico_
+        ? window.normalizarEstadoCanonico_(s.estado)
+        : String(s.estado || 'Pendiente');
+      const estadoBadgeClass = 'badge-status badge-' + estadoCanonico.replace(/\s/g, '');
+      const fechaHeaderTxt = s.fecha ? formatearFechaHoraChat(s.fecha) : 'Sin fecha';
+      const asesorHeaderTxt = sanitizeHTML(s.comercializador || s.nombreAsesor || 'Sede Central');
+      const orgHeaderTxt = sanitizeHTML(s.nombre_organizacion || s.nombreOrganizacion || 'Paraná Centro');
 
       const dniSocioFicha = String((s.solicitante && s.solicitante.dni) || s.dni || s.DNI || '').replace(/\D/g, '').trim();
       const btnFichaHistHtml = (dniSocioFicha.length >= 7 && typeof tieneAccesoPadronFichas === 'function' && tieneAccesoPadronFichas())
-        ? '<button type="button" onclick="cerrarModal(\'modalFichaCompleta\');abrirFichaHistoricaAsociado(\'' + sanitizeHTML(dniSocioFicha) + '\')" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;border:1px solid #1e3a8a;background:#eef2ff;color:#1e3a8a;font-size:0.72rem;font-weight:700;cursor:pointer;">🗂️ Ver Ficha Histórica (Padrón)</button>'
+        ? '<button type="button" class="ficha-hdr-btn ficha-hdr-btn--hist" onclick="cerrarModal(\'modalFichaCompleta\');abrirFichaHistoricaAsociado(\'' + sanitizeHTML(dniSocioFicha) + '\')">🗂️ Ver Ficha Histórica</button>'
         : '';
 
-      const btnRespaldoExtHtml = '<button type="button" onclick="window.respaldarLegajoLocalExtension && window.respaldarLegajoLocalExtension(\'' + sanitizeHTML(String(s.id)) + '\', \'manual\')" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;border:1px solid #0284c7;background:#f0f9ff;color:#0369a1;font-size:0.72rem;font-weight:700;cursor:pointer;" title="Enviar adjuntos del legajo a la Extensión Chrome AMMER">📥 Respaldar Legajo Local</button>';
+      const btnRespaldoExtHtml = '<button type="button" class="ficha-hdr-btn ficha-hdr-btn--backup" onclick="window.respaldarLegajoLocalExtension && window.respaldarLegajoLocalExtension(\'' + sanitizeHTML(String(s.id)) + '\', \'manual\')" title="Enviar adjuntos del legajo a la Extensión Chrome AMMER">📥 Respaldar Legajo</button>';
 
       try {
         window.postMessage(
@@ -209,16 +197,40 @@
         );
       } catch (_) {}
 
-      let html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem;background:#f8fafc;padding:.75rem;border-radius:8px;border:1px solid var(--border-color);">' +
-        '<div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">' +
-          estadoSelectorHtml +
-          btnFichaHistHtml +
-          btnRespaldoExtHtml +
-          (isObservado ? '<span style="font-size:0.7rem;color:#b45309;font-weight:700;background:#fffbeb;padding:2px 6px;border-radius:4px;border:1px solid #fef3c7;">⚠️ Observado por Auditoría</span>' : '') +
+      let controlsRowHtml = '';
+      if (isAnalistaOAdmin) {
+        const listaEstados = ['Pendiente', 'En Análisis', 'Observado', 'Propuesta Enviada', 'Aprobado', 'Transferencia Pendiente', 'Liquidado', 'Rechazado'];
+        controlsRowHtml = '<div class="ficha-header-controls">' +
+          '<div class="ficha-header-estado-box">' +
+            '<label class="ficha-header-ctrl-label" for="cboFichaEstadoDirecto">Estado del Expediente:</label>' +
+            '<select id="cboFichaEstadoDirecto" class="input-text ficha-header-estado-select">' +
+              listaEstados.map(st => '<option value="' + st + '" ' + (s.estado === st ? 'selected' : '') + '>' + st + '</option>').join('') +
+            '</select>' +
+            '<button type="button" class="btn-primary-action ficha-header-btn-estado" onclick="actualizarEstadoDirectoFicha(\'' + s.id + '\')">Actualizar Estado ⚡</button>' +
+          '</div>' +
+          '<div class="ficha-asignacion-bar">' +
+            '<span class="badge-analista-asignado">👤 Analista: <strong>' + analistaActualLabel + '</strong></span>' +
+            '<button type="button" class="btn-derivar-caso" onclick="abrirModalDerivarCaso(\'' + s.id + '\')">🔄 Derivar / Reasignar Caso</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      let html = '<div class="ficha-header-card">' +
+        '<div class="ficha-header-top">' +
+          '<div class="ficha-header-meta">' +
+            '<span class="' + estadoBadgeClass + ' ficha-hdr-estado-badge">' + sanitizeHTML(estadoCanonico) + '</span>' +
+            '<span class="ficha-meta-pill"><span class="ficha-meta-lbl">Asesor:</span> <strong>' + asesorHeaderTxt + '</strong></span>' +
+            '<span class="ficha-meta-pill"><span class="ficha-meta-lbl">Organización:</span> <strong>' + orgHeaderTxt + '</strong></span>' +
+            (!isAnalistaOAdmin ? ('<span class="ficha-meta-pill"><span class="ficha-meta-lbl">Analista:</span> <strong>' + analistaActualLabel + '</strong></span>') : '') +
+            '<span class="ficha-meta-pill"><span class="ficha-meta-lbl">Fecha:</span> <strong>' + fechaHeaderTxt + '</strong></span>' +
+            (isObservado ? '<span class="ficha-meta-pill ficha-meta-pill--warn">⚠️ Observado</span>' : '') +
+          '</div>' +
+          '<div class="ficha-header-actions">' +
+            btnFichaHistHtml +
+            btnRespaldoExtHtml +
+          '</div>' +
         '</div>' +
-        '<div style="font-size:.72rem;color:var(--text-muted);">' +
-          'Fecha: <strong>' + (s.fecha ? formatearFechaHoraChat(s.fecha) : '') + '</strong> | Asesor: <strong>' + s.comercializador + '</strong> | Org: <strong>' + (s.nombre_organizacion || 'Paraná Centro') + '</strong>' +
-        '</div>' +
+        controlsRowHtml +
       '</div>';
 
       // 2. IDENTIFICACIÓN OFICIAL DEL EXPEDIENTE (DISEÑO PREMIUM MUTUAL MODELO)
@@ -283,11 +295,18 @@
       if (!window._fichaTabActivaState || String(window._fichaTabActivaState.id || '') !== String(s.id)) {
         window._fichaTabActivaState = { id: String(s.id), tab: 'resumen' };
       }
-      const tabFichaAct = window._fichaTabActivaState.tab || 'resumen';
+      let tabFichaAct = window._fichaTabActivaState.tab || 'resumen';
+      if (tabFichaAct === 'analisis' && !esAdminOAnalistaEstricto) {
+        tabFichaAct = 'resumen';
+        window._fichaTabActivaState.tab = 'resumen';
+      }
       html += '<div class="ficha-tabs-bar" role="tablist" aria-label="Secciones de la ficha del expediente">' +
         '<button type="button" role="tab" class="ficha-tab-btn' + (tabFichaAct === 'resumen' ? ' is-active' : '') + '" data-ficha-tab="resumen" aria-selected="' + (tabFichaAct === 'resumen') + '" onclick="cambiarTabFichaCompleta(\'resumen\')">📋 Resumen y Oferta</button>' +
         '<button type="button" role="tab" class="ficha-tab-btn' + (tabFichaAct === 'solicitante' ? ' is-active' : '') + '" data-ficha-tab="solicitante" aria-selected="' + (tabFichaAct === 'solicitante') + '" onclick="cambiarTabFichaCompleta(\'solicitante\')">👤 Solicitante</button>' +
         '<button type="button" role="tab" class="ficha-tab-btn' + (tabFichaAct === 'legajo' ? ' is-active' : '') + '" data-ficha-tab="legajo" aria-selected="' + (tabFichaAct === 'legajo') + '" onclick="cambiarTabFichaCompleta(\'legajo\')">📁 Legajo (' + docsCountFicha + ')</button>' +
+        (esAdminOAnalistaEstricto
+          ? '<button type="button" role="tab" class="ficha-tab-btn' + (tabFichaAct === 'analisis' ? ' is-active' : '') + '" data-ficha-tab="analisis" aria-selected="' + (tabFichaAct === 'analisis') + '" onclick="cambiarTabFichaCompleta(\'analisis\')">🔬 Análisis</button>'
+          : '') +
         '<button type="button" role="tab" class="ficha-tab-btn' + (tabFichaAct === 'bitacora' ? ' is-active' : '') + (function () { try { const map = JSON.parse(localStorage.getItem('AMMER_BITACORA_LEIDA_V1') || '{}'); return bitacoraPreviewCount > Number(map[String(s.id)] || 0) ? ' has-unread' : ''; } catch (_) { return bitacoraPreviewCount > 0 ? ' has-unread' : ''; } })() + '" data-ficha-tab="bitacora" aria-selected="' + (tabFichaAct === 'bitacora') + '" onclick="try{const m=JSON.parse(localStorage.getItem(\'AMMER_BITACORA_LEIDA_V1\')||\'{}\');m[\'' + String(s.id).replace(/'/g, '') + '\']=' + bitacoraPreviewCount + ';localStorage.setItem(\'AMMER_BITACORA_LEIDA_V1\',JSON.stringify(m));this.classList.remove(\'has-unread\');}catch(_){}cambiarTabFichaCompleta(\'bitacora\')">💬 Bitácora (' + bitacoraPreviewCount + ')</button>' +
       '</div>';
 
@@ -391,12 +410,27 @@
               '<div class="form-group"><label class="form-label">Teléfono Pareja</label><input type="text" id="editParejaTelefono" class="input-text" value="' + sanitizeHTML(s.solicitante?.parejaTelefono || '') + '"/></div>' +
             '</div>' +
           '</div>' +
+          '<div id="missingFields-formEditSolicitante" class="missing-fields-banner" role="status" aria-live="polite" style="margin-top:0.8rem;"></div>' +
         '</form>';
 
       // 4. SECCIÓN 2: CONDICIONES DESEADAS VS. PROPUESTA OFICIAL DE LA MUTUAL
       const prop = s.propuestaMutual || {};
       const tieneRefinanciacion = !!(prop.esRefinanciacion && prop.refinanciacion);
       const historial = s.historialPropuestas || [];
+      const esPropuestaAceptada = /aceptada/i.test(String(prop.estadoPropuesta || ''));
+      const badgePropEstadoClass = esPropuestaAceptada ? 'badge-status badge-Aprobado' : 'badge-status badge-EnAnalisis';
+      const bannerPropAceptadaHtml = esPropuestaAceptada
+        ? ('<div class="offer-accepted-banner">' +
+            '<span class="offer-accepted-icon">✅</span>' +
+            '<div class="offer-accepted-text">' +
+              '<strong>Propuesta Aceptada por el Comercializador / Asociado</strong>' +
+              '<span>' +
+                (prop.respondidaPor ? ('Confirmada por <strong>' + sanitizeHTML(prop.respondidaPor) + '</strong>') : 'Confirmación registrada') +
+                (prop.fechaRespuesta ? (' · ' + sanitizeHTML(formatearFechaHoraChat(prop.fechaRespuesta))) : '') +
+              '</span>' +
+            '</div>' +
+          '</div>')
+        : '';
 
       // Normalización con fallback tolerante para el Monto Deseado del solicitante (Evita $ 0,00)
       const montoDeseadoSocio = limpiarNumero(
@@ -451,11 +485,12 @@
           '</div>' +
 
           '<!-- Tarjeta 2: Oferta Oficial de la Mutual -->' +
-          '<div class="offer-card offer-card-mutual">' +
+          '<div class="offer-card offer-card-mutual' + (esPropuestaAceptada ? ' is-accepted' : '') + '">' +
             '<div class="offer-card-title">' +
-              '<span style="color:var(--color-brand-blue);display:flex;align-items:center;gap:6px;">🏢 Propuesta Oficial ' + (prop.version ? ('<span class="badge-status" style="background:#1d4ed8;color:#fff;font-size:0.65rem;">v' + prop.version + '</span>') : '') + '</span>' +
-              '<span class="badge-status badge-EnAnalisis">' + (prop.estadoPropuesta || 'En Evaluación') + '</span>' +
-            '</div>';
+              '<span style="color:' + (esPropuestaAceptada ? '#15803d' : 'var(--color-brand-blue)') + ';display:flex;align-items:center;gap:6px;">🏢 Propuesta Oficial ' + (prop.version ? ('<span class="badge-status" style="background:' + (esPropuestaAceptada ? '#15803d' : '#1d4ed8') + ';color:#fff;font-size:0.65rem;">v' + prop.version + '</span>') : '') + '</span>' +
+              '<span class="' + badgePropEstadoClass + '">' + sanitizeHTML(prop.estadoPropuesta || 'En Evaluación') + '</span>' +
+            '</div>' +
+            bannerPropAceptadaHtml;
 
       if (isAnalistaOAdmin) {
         const lineaActual = prop.linea || s.prestamo?.linea || 'fedem';
@@ -601,7 +636,6 @@
             '<div class="prop-actions-bar">' +
               '<div class="prop-actions-secondary">' +
                 '<button type="button" class="btn-copy" onclick="copiarPropuestaWhatsApp(\'' + s.id + '\')">📋 Copiar Oferta</button>' +
-                (tieneAccesoBotWhatsapp() ? ('<button type="button" class="btn-copy" style="border-color:#15803d;color:#15803d;background:#f0fdf4;font-weight:700;" onclick="enviarPropuestaWhatsAppPorBot(\'' + s.id + '\')">🤖 Enviar por Bot</button>') : '') +
               '</div>' +
               '<button type="submit" class="btn-primary-action">Actualizar / Registrar Nueva Propuesta 💼</button>' +
             '</div>' +
@@ -640,7 +674,6 @@
               '<button type="button" class="btn-copy" style="font-size:0.7rem;padding:4px 8px;border-color:#93c5fd;background:#eff6ff;color:#1d4ed8;font-weight:700;" onclick="var bx=document.getElementById(\'boxContrapropuestaComercial\');if(bx){bx.style.display=bx.style.display===\'none\'?\'block\':\'none\';}">💬 Contrapropuesta</button>' +
               '<button type="button" class="btn-copy" style="font-size:0.7rem;padding:4px 8px;border-color:#fecaca;background:#fef2f2;color:#b91c1c;font-weight:700;" onclick="window.responderPropuestaComercializador(\'' + s.id + '\', \'RECHAZAR\')">⛔ Rechazar</button>' +
               '<button type="button" class="btn-copy" style="font-size:0.7rem;padding:4px 8px;" onclick="copiarPropuestaWhatsApp(\'' + s.id + '\')">📲 Copiar Propuesta para WhatsApp</button>' +
-              (tieneAccesoBotWhatsapp() ? ('<button type="button" class="btn-copy" style="font-size:0.7rem;padding:4px 8px;border-color:#15803d;color:#15803d;background:#f0fdf4;font-weight:700;" onclick="enviarPropuestaWhatsAppPorBot(\'' + s.id + '\')">🤖 Enviar por Bot</button>') : '') +
             '</div>' +
             '<form id="boxContrapropuestaComercial" onsubmit="window.enviarContrapropuestaComercializador(event, \'' + s.id + '\')" style="display:none;margin-top:8px;padding:8px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;">' +
               '<div style="font-size:0.72rem;font-weight:800;color:#1e3a8a;margin-bottom:6px;">💬 Enviar Contrapropuesta a la Mutual</div>' +
@@ -742,10 +775,7 @@
         html += '</div></details>';
       }
 
-      // APARTADO EJECUTIVO EN LA FICHA DE LA MUTUAL (EXCLUSIVO ANALISTAS Y ADMIN)
-      if (isAnalistaOAdmin) {
-        html += renderApartadoEjecutivoAuditoriaFicha(s);
-      }
+      // Nota: El apartado ejecutivo de Auditoría Documental y Crediticia se muestra en la pestaña "🔬 Análisis" (solo Admin y Analista).
 
       // 5. SECCIÓN 3: GESTOR Y VISOR DOCUMENTAL ONLINE (VER, DESCARGAR, REEMPLAZAR, OBSERVAR)
       html += '</div><div class="ficha-tab-panel' + (tabFichaAct === 'legajo' ? ' is-active' : '') + '" data-ficha-panel="legajo">' +
@@ -959,99 +989,175 @@
         '<p id="lblArchivoComplementarioEstado" style="font-size:0.68rem;color:#475569;margin-top:0.5rem;margin-bottom:0;">Seleccione el tipo de comprobante o arrastre un lote de archivos para archivarlo automáticamente en el Legajo Digital Seguro con formato <code>' + sanitizeHTML(prefijoOficialFicha) + ' [TIPO].PDF</code>.</p>' +
       '</div>';
 
-      // 6. SECCIÓN 4: CHAT DE AUDITORÍA Y LÍNEA DE TIEMPO (TÍTULO EXACTO)
+      // 5.B. PESTAÑA "🔬 ANÁLISIS" (EXCLUSIVO ADMIN Y ANALISTA)
+      if (esAdminOAnalistaEstricto) {
+        const resAudAnalisis = (s.auditoriaIA && s.auditoriaIA.resultado && typeof normalizarResultadoAuditoriaIA === 'function')
+          ? normalizarResultadoAuditoriaIA(s.auditoriaIA.resultado, { usarEstadoAlmacenado: true })
+          : ((s.auditoriaIA && s.auditoriaIA.resultado) || null);
+        const scAn = (resAudAnalisis && resAudAnalisis.scoringCrediticio) || {};
+        const recAn = (resAudAnalisis && resAudAnalisis.reciboSueldo) || {};
+        const amAn = (resAudAnalisis && resAudAnalisis.analisisMargen) || {};
+        const cruceAn = (resAudAnalisis && resAudAnalisis.cruceIdentidad) || {};
+        const puntajeAn = (typeof scAn.puntajeTotal === 'number') ? scAn.puntajeTotal : null;
+        const puntajeTone = puntajeAn === null ? 'neutral' : (puntajeAn >= 80 ? 'ok' : (puntajeAn >= 60 ? 'warn' : 'bad'));
+        const listaDocsAnalisis = normalizarListaArchivos(s);
+        const fmtPesosAn = (v) => {
+          const n = Number(v);
+          if (!isFinite(n)) return '—';
+          return (typeof formatPesosMargen === 'function') ? formatPesosMargen(n) : formatMoney(n);
+        };
+
+        const docsValidacionHtml = listaDocsAnalisis.length === 0
+          ? '<div class="ficha-analisis-empty">No hay archivos subidos en este expediente todavía. Cargá documentos en la pestaña <strong>📁 Legajo</strong> para evaluarlos.</div>'
+          : ('<div class="ficha-analisis-docs-list">' +
+              listaDocsAnalisis.map((doc) => {
+                const tipoUp = String(doc.tipo || doc.categoria || 'DOCUMENTO').toUpperCase();
+                const nombreDoc = sanitizeHTML(doc.nombre || doc.nombreArchivo || doc.name || 'Documento sin nombre');
+                const tieneDrive = Boolean(doc.urlDrive || doc.url || doc.webViewLink || doc.fileId);
+                const obsDoc = String(doc.observacion || doc.motivoObservacion || '').trim();
+                const estadoDocUp = String(doc.estado || '').toUpperCase();
+
+                let estadoPillHtml = tieneDrive
+                  ? '<span class="analisis-doc-pill is-ok">☁️ Archivado en Drive</span>'
+                  : '<span class="analisis-doc-pill is-warn">⏳ Pendiente de sincronizar Drive</span>';
+                if (estadoDocUp.includes('OBSERV') || obsDoc) {
+                  estadoPillHtml = '<span class="analisis-doc-pill is-warn">⚠️ Observado</span>';
+                }
+
+                const checksDoc = [];
+                if (tipoUp.includes('DNI')) {
+                  if (resAudAnalisis) {
+                    const estCotejo = cruceAn.estadoCotejo || ((cruceAn.coincideDni && cruceAn.coincideNombre) ? 'COINCIDE' : '');
+                    const okId = estCotejo === 'COINCIDE' || String(estCotejo).startsWith('VERIFICADO');
+                    checksDoc.push(estCotejo
+                      ? (okId ? ('✅ Cotejo de identidad: ' + sanitizeHTML(estCotejo)) : ('🔴 Discrepancia en cotejo: ' + sanitizeHTML(estCotejo)))
+                      : 'ℹ️ Pendiente de cotejo de identidad en dictamen IA');
+                  } else {
+                    checksDoc.push('ℹ️ Ejecutá la Auditoría IA para cotejar DNI contra carátula y recibo.');
+                  }
+                } else if (tipoUp.includes('RECIBO')) {
+                  if (resAudAnalisis) {
+                    const vigTxt = (!recAn.reciboVencido && recAn.estadoPeriodo === 'VIGENTE')
+                      ? ('🟢 Vigente (' + sanitizeHTML(recAn.periodo || 'Período validado') + ')')
+                      : ('⚠️ ' + sanitizeHTML(recAn.estadoPeriodo || 'Verificar vigencia') + (recAn.periodo ? (' · ' + sanitizeHTML(recAn.periodo)) : ''));
+                    const dispVal = amAn.disponibleRecibo ?? amAn.margenDisponible ?? (resAudAnalisis.resumenDecision && resAudAnalisis.resumenDecision.disponibleRecibo);
+                    checksDoc.push('Vigencia: ' + vigTxt);
+                    if (dispVal !== undefined && dispVal !== null) {
+                      checksDoc.push('Margen disponible detectado: <strong>' + sanitizeHTML(fmtPesosAn(dispVal)) + '</strong>');
+                    }
+                  } else {
+                    checksDoc.push('ℹ️ Pendiente de lectura automática de vigencia y margen afectable.');
+                  }
+                } else {
+                  checksDoc.push(tieneDrive ? '✅ Comprobante digital disponible en el legajo online.' : '⚠️ Archivo cargado localmente, pendiente de respaldo en Drive.');
+                }
+                if (obsDoc) {
+                  checksDoc.push('📝 Obs.: ' + sanitizeHTML(obsDoc));
+                }
+
+                return '<div class="ficha-analisis-doc-row">' +
+                  '<div class="ficha-analisis-doc-main">' +
+                    '<div class="ficha-analisis-doc-head">' +
+                      '<span class="analisis-doc-type">' + sanitizeHTML(tipoUp) + '</span>' +
+                      '<strong class="analisis-doc-name">' + nombreDoc + '</strong>' +
+                    '</div>' +
+                    '<div class="ficha-analisis-doc-checks">' + checksDoc.map(c => '<div>' + c + '</div>').join('') + '</div>' +
+                  '</div>' +
+                  '<div class="ficha-analisis-doc-status">' + estadoPillHtml + '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>');
+
+        const capIdExp = s.capturasIdentidad || (s.Metadata_Extra_JSON && parseJSONCampoSeguro(s.Metadata_Extra_JSON, {}).capturasIdentidad) || null;
+        let capturasIdentidadExpHtml = '';
+        if (capIdExp && (capIdExp.recorte_foto_dni_b64 || capIdExp.recorte_firma_dni_b64 || capIdExp.recorte_firma_dni_original_b64 || capIdExp.dni_frente_b64)) {
+          const toDataUriExp = (b64, mime) => !b64 ? '' : (String(b64).startsWith('data:') ? b64 : ('data:' + mime + ';base64,' + b64));
+          const fotoOrigUri = toDataUriExp(capIdExp.recorte_foto_dni_b64, 'image/jpeg');
+          const fotoEnhUri = toDataUriExp(capIdExp.recorte_foto_dni_mejorada_b64, 'image/jpeg');
+          const firmaAislUri = toDataUriExp(capIdExp.recorte_firma_dni_b64, 'image/png');
+          const firmaOrigUri = toDataUriExp(capIdExp.recorte_firma_dni_original_b64 || capIdExp.dni_frente_b64, 'image/jpeg');
+          capturasIdentidadExpHtml = '<div class="ficha-analisis-section">' +
+            '<div class="ficha-analisis-subtitle">🪪 Capturas de Identidad Guardadas en el Expediente (Foto y Firma del DNI)</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;">' +
+              (fotoOrigUri ? ('<div data-audit20-foto-card="1" data-src-orig="' + sanitizeHTML(fotoOrigUri) + '" data-src-enh="' + sanitizeHTML(fotoEnhUri) + '" class="ficha-analisis-crop-card">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                  '<strong style="font-size:0.76rem;">🪪 Foto del Titular (DNI)</strong>' +
+                  (fotoEnhUri ? ('<div style="display:flex;gap:4px;">' +
+                    '<button type="button" data-audit20-foto-mode="original" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'original\');}" style="padding:2px 7px;border-radius:6px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:10px;font-weight:700;cursor:pointer;">📷 Original</button>' +
+                    '<button type="button" data-audit20-foto-mode="mejorada" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'mejorada\');}" style="padding:2px 7px;border-radius:6px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10px;font-weight:700;cursor:pointer;">✨ Mejorada</button>' +
+                  '</div>') : '') +
+                '</div>' +
+                '<div class="ficha-analisis-crop-img-wrap"><img data-audit20-foto-img="1" src="' + fotoOrigUri + '" alt="Foto DNI" style="max-width:100%;max-height:140px;object-fit:contain;border-radius:6px;"/></div>' +
+              '</div>') : '') +
+              ((firmaAislUri || firmaOrigUri) ? ('<div data-audit20-firma-card="1" data-src-orig="' + sanitizeHTML(firmaOrigUri) + '" data-src-aislada="' + sanitizeHTML(firmaAislUri) + '" class="ficha-analisis-crop-card">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                  '<strong style="font-size:0.76rem;">✒️ Firma del DNI</strong>' +
+                  ((firmaAislUri && firmaOrigUri) ? ('<div style="display:flex;gap:4px;">' +
+                    '<button type="button" data-audit20-firma-mode="original" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'original\');}" style="padding:2px 7px;border-radius:6px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10px;font-weight:700;cursor:pointer;">📷 Original</button>' +
+                    '<button type="button" data-audit20-firma-mode="aislada" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'aislada\');}" style="padding:2px 7px;border-radius:6px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:10px;font-weight:700;cursor:pointer;">✒️ Aislada</button>' +
+                  '</div>') : '') +
+                '</div>' +
+                '<div class="ficha-analisis-crop-img-wrap"><img data-audit20-firma-img="1" src="' + (firmaAislUri || firmaOrigUri) + '" alt="Firma DNI" style="max-width:100%;max-height:140px;object-fit:contain;border-radius:6px;"/></div>' +
+              '</div>') : '') +
+            '</div>' +
+          '</div>';
+        }
+
+        html += '</div><div class="ficha-tab-panel' + (tabFichaAct === 'analisis' ? ' is-active' : '') + '" data-ficha-panel="analisis">' +
+          '<div class="ficha-analisis-header">' +
+            '<div class="ficha-analisis-score-wrap">' +
+              '<div class="ficha-analisis-score-badge is-' + puntajeTone + '">' +
+                '<span class="ficha-analisis-score-num">' + (puntajeAn !== null ? puntajeAn : '—') + '</span>' +
+                '<span class="ficha-analisis-score-sub">/ 100</span>' +
+              '</div>' +
+              '<div>' +
+                '<div class="ficha-analisis-title">🔬 Análisis Integral y Auditoría IA del Legajo</div>' +
+                '<div class="ficha-analisis-meta">' +
+                  (resAudAnalisis
+                    ? ('Dictamen: <strong>' + sanitizeHTML(scAn.dictamen || 'INFORMATIVO') + '</strong>' + (recAn.periodo ? (' · Período: <strong>' + sanitizeHTML(recAn.periodo) + '</strong>') : ''))
+                    : 'Aún no se ejecutó una auditoría automática sobre este legajo.') +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" class="btn-primary-action ficha-analisis-run-btn" onclick="abrirAuditoriaModalExpediente(\'' + sanitizeHTML(s.id) + '\')">' +
+              (resAudAnalisis ? '🔄 Re-analizar Legajo con IA' : '🔍 Analizar Legajo con IA') +
+            '</button>' +
+          '</div>' +
+          '<div class="ficha-analisis-section">' +
+            '<div class="ficha-analisis-subtitle">📄 Validaciones Automáticas por Documento Subido (' + listaDocsAnalisis.length + ')</div>' +
+            docsValidacionHtml +
+          '</div>' +
+          capturasIdentidadExpHtml +
+          renderApartadoEjecutivoAuditoriaFicha(s);
+      }
+
+      // 6. SECCIÓN 4: BITÁCORA Y TIMELINE 360° UNIFICADOS (LÍNEA DE TIEMPO CRONOLÓGICA ÚNICA)
       const listaBitacora = normalizarBitacoraComentarios(s);
       s.observaciones = listaBitacora;
       s.historialComentarios = listaBitacora;
       s.comentarios = listaBitacora;
 
       html += '</div><div class="ficha-tab-panel' + (tabFichaAct === 'bitacora' ? ' is-active' : '') + '" data-ficha-panel="bitacora">' +
-        '<details class="ui-accordion" id="fichaTimeline360Details" open style="margin-bottom:0.75rem;">' +
-          '<summary>🕒 Timeline Unificado 360° (Expediente · Firmas · eKYC · WhatsApp)</summary>' +
-          '<div class="ui-accordion-body" id="fichaTimeline360Body">' +
-            '<div style="font-size:0.74rem;color:#64748b;">⏳ Sincronizando eventos del expediente, Firmas AMMER, eKYC y WhatsApp...</div>' +
-          '</div>' +
-        '</details>' +
-        '<div class="section-title-divider">Chat de Auditoría y Línea de Tiempo (' + listaBitacora.length + ')</div>' +
-        '<div class="chat-container" id="fichaChatContainer">';
-
-      if (listaBitacora.length === 0) {
-        html += '<div style="font-size:0.74rem;color:var(--text-muted);text-align:center;padding:1.5rem 1rem;">Sin movimientos ni observaciones registradas aún en la bitácora de auditoría.</div>';
-      } else {
-        const ahoraMs = Date.now();
-        listaBitacora.forEach(o => {
-          const msgTs = Number(o.timestamp || 0) || (o.fecha ? parsearFechaATimestampCliente(o.fecha) : 0);
-          const transcurridoMs = msgTs ? (ahoraMs - msgTs) : Infinity;
-          const dentroDe5Min = transcurridoMs >= 0 && transcurridoMs <= 300000;
-          const esMio = Boolean(session && (
-            o.autor === session.nombre ||
-            o.usuarioOperador === session.nombre ||
-            (session.nombre && o.autor && String(o.autor).includes(session.nombre))
-          ));
-          const esMutual = (o.rol && (o.rol.includes('Analista') || o.rol.includes('Mutual') || o.rol.includes('Admin') || o.rol.includes('Automático')));
-          const bubbleClass = esMio ? 'chat-bubble-mio' : 'chat-bubble-otro';
-          const tagClass = esMio ? 'chat-tag-mio' : 'chat-tag-otro';
-          const tagText = esMio ? (session.rol || 'Mi Mensaje') : (esMutual ? 'Mutual Créditos' : 'Comercializador');
-
-          const esAuditoriaInmutable = (
-            o.tipo === 'AUDITORIA_INICIAL' ||
-            o.tipo === 'AUDITORIA_IA_DOCUMENTAL' ||
-            (o.autor && String(o.autor).includes('[Auditoría IA]'))
-          );
-
-          const puedeAccionar = esMio && dentroDe5Min && !o.eliminado && !esAuditoriaInmutable;
-
-          let contenidoHtml = '';
-          if (o.eliminado) {
-            contenidoHtml = '<div style="display:flex;align-items:center;gap:5px;font-style:italic;color:#94a3b8;font-size:0.73rem;">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>' +
-              '<span>Este mensaje fue eliminado</span>' +
-            '</div>';
-          } else {
-            contenidoHtml = '<div style="margin-top:2px;word-break:break-word;">' + sanitizeHTML(o.texto || o.contenido || '') + '</div>';
-          }
-
-          let estampaEditado = '';
-          if (o.editado && !o.eliminado) {
-            estampaEditado = ' <span class="chat-editado-tag" style="font-size:0.62rem;opacity:0.8;font-style:italic;margin-left:4px;">(editado)</span>';
-          }
-
-          let accionesBarHtml = '';
-          if (puedeAccionar) {
-            const minutosRestantes = Math.max(1, Math.ceil((300000 - transcurridoMs) / 60000));
-            accionesBarHtml = '<div class="chat-actions-hover-bar">' +
-              '<button type="button" class="btn-chat-bubble-action" title="Editar mensaje (' + minutosRestantes + 'm restantes)" onclick="iniciarEdicionComentario(\'' + sanitizeHTML(s.id) + '\', \'' + sanitizeHTML(o.id) + '\')">' +
-                '✏️' +
-              '</button>' +
-              '<button type="button" class="btn-chat-bubble-action" title="Eliminar mensaje para todos" onclick="confirmarEliminarComentario(\'' + sanitizeHTML(s.id) + '\', \'' + sanitizeHTML(o.id) + '\')">' +
-                '🗑️' +
-              '</button>' +
-            '</div>';
-          }
-
-          html += '<div class="chat-bubble ' + bubbleClass + '" data-msg-id="' + sanitizeHTML(o.id) + '">' +
-            accionesBarHtml +
-            '<div class="chat-meta">' +
-              '<span><strong>' + sanitizeHTML(o.autor || 'Sistema') + '</strong> <span class="chat-tag ' + tagClass + '">' + tagText + '</span></span>' +
-              '<span class="chat-timestamp">' + formatearFechaHoraChat(o.fecha) + estampaEditado + '</span>' +
+        '<div class="bitacora-unificada-shell" id="fichaTimeline360Details">' +
+          '<div class="bitacora-unificada-header">' +
+            '<div>' +
+              '<div class="bitacora-unificada-title">🕒 Bitácora y Timeline 360° Unificado</div>' +
+              '<div class="bitacora-unificada-sub">Chat operativo y eventos de Expediente · Firmas · eKYC · WhatsApp en una sola línea cronológica</div>' +
             '</div>' +
-            contenidoHtml +
-          '</div>';
-        });
-      }
-
-      html += '</div>';
-
-      // Caja de envío rápida del chat (SIN checkbox de subsanación)
-      html += '<div style="margin-top:.6rem;background:#f8fafc;padding:.65rem;border-radius:8px;border:1px solid var(--border-color);">' +
-        '<label class="form-label">Escribir una aclaración, nota o resolución:</label>' +
-        '<div style="display:flex;gap:0.4rem;align-items:center;">' +
-          '<input type="text" id="txtFichaComentario" class="input-text" placeholder="Escriba su mensaje aquí..." style="font-size:.75rem;" onkeydown="if(event.key===\'Enter\'){enviarComentarioComercializador(\'' + s.id + '\');}"/>' +
-          '<button type="button" id="btnEnviarComentario" class="btn-primary-action" style="width:auto;padding:.45rem 1rem;font-size:.75rem;white-space:nowrap;" onclick="enviarComentarioComercializador(\'' + s.id + '\')">Enviar 💬</button>' +
+          '</div>' +
+          '<div id="fichaTimeline360Body">' +
+            '<div style="font-size:0.74rem;color:var(--text-muted);padding:0.75rem;">⏳ Sincronizando línea de tiempo 360° y mensajes de bitácora...</div>' +
+          '</div>' +
+          '<div class="bitacora-composer-box">' +
+            '<label class="form-label" for="txtFichaComentario">Escribir una aclaración, nota o resolución:</label>' +
+            '<div class="bitacora-composer-row">' +
+              '<input type="text" id="txtFichaComentario" class="input-text" placeholder="Escriba su mensaje aquí..." style="font-size:.78rem;" onkeydown="if(event.key===\'Enter\'){enviarComentarioComercializador(\'' + s.id + '\');}"/>' +
+              '<button type="button" id="btnEnviarComentario" class="btn-primary-action" style="width:auto;padding:.45rem 1rem;font-size:.75rem;white-space:nowrap;" onclick="enviarComentarioComercializador(\'' + s.id + '\')">Enviar 💬</button>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>';
 
-      html += '</div>';
       body.innerHTML = html;
       if (window.__loteExpedienteState && window.__loteExpedienteState.ficha) {
         if (String(window.__loteExpedienteState.ficha.id || '') !== String(s.id)) {
@@ -1082,23 +1188,41 @@
         );
       }
       handleOrganismoChange(s.solicitante?.organismo || 'Provincial', 'editLegajo');
+      if (typeof window.vincularLeyendaCamposFaltantes === 'function') {
+        window.vincularLeyendaCamposFaltantes('formEditSolicitante');
+      }
       abrirModal('modalFichaCompleta');
       cargarTimeline360Expediente(s);
 
-      // Scroll abajo chat
+      // Scroll abajo bitácora unificada
       setTimeout(() => {
         const ch = document.getElementById('fichaChatContainer');
         if (ch) ch.scrollTop = ch.scrollHeight;
-      }, 50);
+      }, 60);
     }
 
-    let _timeline360State = { id: '', cat: 'todos', eventos: [] };
+    let _timeline360State = { id: '', solicitudId: '', cat: 'todos', eventos: [] };
 
     function _badgeCategoriaTimeline(cat) {
-      if (cat === 'firmas') return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#dbeafe;color:#1e40af;">✍️ Firmas</span>';
-      if (cat === 'ekyc') return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#dcfce7;color:#166534;">🛡️ eKYC</span>';
-      if (cat === 'whatsapp') return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#dcfce7;color:#15803d;">💬 WhatsApp</span>';
-      return '<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#ede9fe;color:#5b21b6;">📁 Expediente</span>';
+      if (cat === 'chat') return '<span class="tl-cat-badge is-chat">💬 Chat</span>';
+      if (cat === 'firmas') return '<span class="tl-cat-badge is-firmas">✍️ Firmas</span>';
+      if (cat === 'ekyc') return '<span class="tl-cat-badge is-ekyc">🛡️ eKYC</span>';
+      if (cat === 'whatsapp') return '<span class="tl-cat-badge is-whatsapp">💬 WhatsApp</span>';
+      return '<span class="tl-cat-badge is-expediente">📁 Expediente</span>';
+    }
+
+    function _tsEventoTimeline(ev) {
+      if (!ev) return 0;
+      if (typeof ev.tsMs === 'number' && isFinite(ev.tsMs) && ev.tsMs > 0) return ev.tsMs;
+      if (ev.timestamp && Number(ev.timestamp) > 0) return Number(ev.timestamp);
+      const raw = ev.fecha || '';
+      if (!raw) return 0;
+      if (typeof parsearFechaATimestampCliente === 'function') {
+        const parsed = parsearFechaATimestampCliente(raw);
+        if (parsed && isFinite(parsed)) return parsed;
+      }
+      const dt = Date.parse(raw);
+      return isNaN(dt) ? 0 : dt;
     }
 
     function renderTimeline360Expediente() {
@@ -1107,9 +1231,12 @@
       const evs = _timeline360State.eventos || [];
       const cat = _timeline360State.cat || 'todos';
       const filtrados = cat === 'todos' ? evs : evs.filter(e => e.categoria === cat);
+      const session = (typeof getSession === 'function') ? getSession() : null;
+      const solIdAct = _timeline360State.solicitudId || _timeline360State.id || '';
 
       const counts = {
         todos: evs.length,
+        chat: evs.filter(e => e.categoria === 'chat').length,
         expediente: evs.filter(e => e.categoria === 'expediente').length,
         firmas: evs.filter(e => e.categoria === 'firmas').length,
         ekyc: evs.filter(e => e.categoria === 'ekyc').length,
@@ -1117,6 +1244,7 @@
       };
       const pills = [
         { k: 'todos', lbl: `Todos (${counts.todos})` },
+        { k: 'chat', lbl: `💬 Chat (${counts.chat})` },
         { k: 'expediente', lbl: `📁 Expediente (${counts.expediente})` },
         { k: 'firmas', lbl: `✍️ Firmas (${counts.firmas})` },
         { k: 'ekyc', lbl: `🛡️ eKYC (${counts.ekyc})` },
@@ -1130,24 +1258,84 @@
       '</div>';
 
       if (filtrados.length === 0) {
-        box.innerHTML = toolbarHtml + '<div style="font-size:0.74rem;color:#64748b;padding:0.65rem;text-align:center;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">Sin eventos registrados en esta categoría.</div>';
+        box.innerHTML = toolbarHtml +
+          '<div class="chat-container bitacora-unificada-feed" id="fichaChatContainer">' +
+            '<div style="font-size:0.74rem;color:var(--text-muted);padding:1.25rem;text-align:center;">Sin eventos ni mensajes registrados en esta categoría.</div>' +
+          '</div>';
         return;
       }
 
-      const itemsHtml = '<div style="max-height:250px;overflow-y:auto;padding-right:4px;">' +
-        filtrados.slice(0, 40).map(ev => {
+      const ahoraMs = Date.now();
+      const itemsHtml = '<div class="chat-container bitacora-unificada-feed" id="fichaChatContainer">' +
+        filtrados.map((ev) => {
+          if (ev.esChat && ev.rawMsg) {
+            const o = ev.rawMsg;
+            const msgTs = Number(o.timestamp || 0) || (o.fecha ? parsearFechaATimestampCliente(o.fecha) : 0);
+            const transcurridoMs = msgTs ? (ahoraMs - msgTs) : Infinity;
+            const dentroDe5Min = transcurridoMs >= 0 && transcurridoMs <= 300000;
+            const esMio = Boolean(session && (
+              o.autor === session.nombre ||
+              o.usuarioOperador === session.nombre ||
+              (session.nombre && o.autor && String(o.autor).includes(session.nombre))
+            ));
+            const esMutual = (o.rol && (o.rol.includes('Analista') || o.rol.includes('Mutual') || o.rol.includes('Admin') || o.rol.includes('Automático')));
+            const bubbleClass = esMio ? 'chat-bubble-mio' : 'chat-bubble-otro';
+            const tagClass = esMio ? 'chat-tag-mio' : 'chat-tag-otro';
+            const tagText = esMio ? (session.rol || 'Mi Mensaje') : (esMutual ? 'Mutual Créditos' : 'Comercializador');
+            const esAuditoriaInmutable = (
+              o.tipo === 'AUDITORIA_INICIAL' ||
+              o.tipo === 'AUDITORIA_IA_DOCUMENTAL' ||
+              (o.autor && String(o.autor).includes('[Auditoría IA]'))
+            );
+            const puedeAccionar = esMio && dentroDe5Min && !o.eliminado && !esAuditoriaInmutable;
+
+            let contenidoHtml = '';
+            if (o.eliminado) {
+              contenidoHtml = '<div style="display:flex;align-items:center;gap:5px;font-style:italic;color:#94a3b8;font-size:0.73rem;">' +
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>' +
+                '<span>Este mensaje fue eliminado</span>' +
+              '</div>';
+            } else {
+              contenidoHtml = '<div style="margin-top:2px;word-break:break-word;">' + sanitizeHTML(o.texto || o.contenido || '') + '</div>';
+            }
+
+            const estampaEditado = (o.editado && !o.eliminado)
+              ? ' <span class="chat-editado-tag" style="font-size:0.62rem;opacity:0.8;font-style:italic;margin-left:4px;">(editado)</span>'
+              : '';
+
+            let accionesBarHtml = '';
+            if (puedeAccionar) {
+              const minutosRestantes = Math.max(1, Math.ceil((300000 - transcurridoMs) / 60000));
+              accionesBarHtml = '<div class="chat-actions-hover-bar">' +
+                '<button type="button" class="btn-chat-bubble-action" title="Editar mensaje (' + minutosRestantes + 'm restantes)" onclick="iniciarEdicionComentario(\'' + sanitizeHTML(solIdAct) + '\', \'' + sanitizeHTML(o.id) + '\')">✏️</button>' +
+                '<button type="button" class="btn-chat-bubble-action" title="Eliminar mensaje para todos" onclick="confirmarEliminarComentario(\'' + sanitizeHTML(solIdAct) + '\', \'' + sanitizeHTML(o.id) + '\')">🗑️</button>' +
+              '</div>';
+            }
+
+            return '<div class="chat-bubble ' + bubbleClass + '" data-msg-id="' + sanitizeHTML(o.id) + '">' +
+              accionesBarHtml +
+              '<div class="chat-meta">' +
+                '<span><strong>' + sanitizeHTML(o.autor || 'Sistema') + '</strong> <span class="chat-tag ' + tagClass + '">' + sanitizeHTML(tagText) + '</span></span>' +
+                '<span class="chat-timestamp">' + formatearFechaHoraChat(o.fecha) + estampaEditado + '</span>' +
+              '</div>' +
+              contenidoHtml +
+            '</div>';
+          }
+
           const fechaTxt = ev.fecha ? (typeof formatearFechaHoraChat === 'function' ? formatearFechaHoraChat(ev.fecha) : String(ev.fecha).slice(0, 16).replace('T', ' ')) : '—';
-          return `<div class="timeline-360-item" data-cat="${sanitizeHTML(ev.categoria || 'expediente')}">` +
-            '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.35rem;">' +
-              `<div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">${_badgeCategoriaTimeline(ev.categoria)}<strong style="font-size:0.76rem;color:#0f172a;">${sanitizeHTML(ev.titulo || 'Evento')}</strong></div>` +
-              `<span style="font-size:0.68rem;color:#64748b;">${sanitizeHTML(fechaTxt)}${ev.autor ? (' · ' + sanitizeHTML(ev.autor)) : ''}</span>` +
+          return `<div class="bitacora-sys-event timeline-360-item" data-cat="${sanitizeHTML(ev.categoria || 'expediente')}">` +
+            '<div class="bitacora-sys-event-head">' +
+              `<div class="bitacora-sys-event-title">${_badgeCategoriaTimeline(ev.categoria)}<strong>${sanitizeHTML(ev.titulo || 'Evento del sistema')}</strong></div>` +
+              `<span class="bitacora-sys-event-meta">${sanitizeHTML(fechaTxt)}${ev.autor ? (' · ' + sanitizeHTML(ev.autor)) : ''}</span>` +
             '</div>' +
-            (ev.detalle ? `<div style="font-size:0.73rem;color:#334155;margin-top:3px;line-height:1.35;">${sanitizeHTML(ev.detalle)}</div>` : '') +
+            (ev.detalle ? `<div class="bitacora-sys-event-body">${sanitizeHTML(ev.detalle)}</div>` : '') +
           '</div>';
         }).join('') +
       '</div>';
 
       box.innerHTML = toolbarHtml + itemsHtml;
+      const ch = document.getElementById('fichaChatContainer');
+      if (ch) ch.scrollTop = ch.scrollHeight;
     }
 
     function filtrarTimeline360Expediente(cat) {
@@ -1158,34 +1346,73 @@
 
     async function cargarTimeline360Expediente(s) {
       if (!s) return;
+      const solIdAct = String(s.id || s.idSolicitud || '').trim();
       const expId = String(s.id_definitivo || s.id_provisorio || s.id || '').trim();
       const dni = String((s.solicitante && s.solicitante.dni) || s.dni || '').replace(/\D/g, '').trim();
       const tel = String((s.solicitante && (s.solicitante.telefono || s.solicitante.celular)) || s.telefono || '').replace(/\D/g, '').trim();
 
       const locales = [];
-      (Array.isArray(s.observaciones) ? s.observaciones : []).forEach((o, idx) => {
-        if (!o || o.eliminado) return;
-        locales.push({
-          id: `exp_obs_${o.id || idx}`,
-          categoria: 'expediente',
-          titulo: o.tipo === 'AUDITORIA_IA_DOCUMENTAL' ? 'Auditoría IA Documental' : (o.autor ? `Bitácora · ${o.autor}` : 'Movimiento en Bitácora'),
-          detalle: String(o.texto || o.contenido || '').slice(0, 220),
-          fecha: o.fecha || (o.timestamp ? new Date(o.timestamp).toISOString() : ''),
-          autor: o.autor || 'Sistema',
-        });
+      const listaChat = normalizarBitacoraComentarios(s);
+      listaChat.forEach((o, idx) => {
+        if (!o) return;
+        const esAudIa = (
+          o.tipo === 'AUDITORIA_INICIAL' ||
+          o.tipo === 'AUDITORIA_IA_DOCUMENTAL' ||
+          (o.autor && String(o.autor).includes('[Auditoría IA]'))
+        );
+        const esSistemaPuro = !esAudIa && (
+          String(o.rol || '').toLowerCase() === 'sistema' ||
+          String(o.autor || '').toLowerCase() === 'sistema'
+        );
+        const tsVal = _tsEventoTimeline({ timestamp: o.timestamp, fecha: o.fecha });
+        if (esAudIa || esSistemaPuro) {
+          locales.push({
+            id: `exp_sys_${o.id || idx}`,
+            categoria: 'expediente',
+            esChat: false,
+            titulo: esAudIa ? '🔬 Auditoría IA Documental' : (o.autor ? `Expediente · ${o.autor}` : 'Movimiento del Expediente'),
+            detalle: String(o.texto || o.contenido || ''),
+            fecha: o.fecha || (o.timestamp ? new Date(o.timestamp).toISOString() : ''),
+            autor: o.autor || 'Sistema',
+            tsMs: tsVal
+          });
+        } else {
+          locales.push({
+            id: `chat_msg_${o.id || idx}`,
+            categoria: 'chat',
+            esChat: true,
+            rawMsg: o,
+            titulo: o.autor || 'Mensaje',
+            detalle: String(o.texto || o.contenido || ''),
+            fecha: o.fecha || (o.timestamp ? new Date(o.timestamp).toISOString() : ''),
+            autor: o.autor || 'Operador',
+            tsMs: tsVal
+          });
+        }
       });
+
       (Array.isArray(s.historialPropuestas) ? s.historialPropuestas : []).forEach((p, idx) => {
+        const fechaP = p.fecha || p.created_at || '';
         locales.push({
           id: `exp_prop_${p.version || idx}`,
           categoria: 'expediente',
-          titulo: `Propuesta Mutual v${p.version || (idx + 1)} (${p.estado || 'Emitida'})`,
-          detalle: `$${Number(p.monto || 0).toLocaleString('es-AR')} en ${p.cuotas || '-'} cuotas`,
-          fecha: p.fecha || p.created_at || '',
+          esChat: false,
+          titulo: `Propuesta Mutual v${p.version || (idx + 1)} (${p.estadoPropuesta || p.estado || 'Emitida'})`,
+          detalle: `$${Number(p.monto || 0).toLocaleString('es-AR')} en ${p.cuotas || '-'} cuotas` + (p.respondidaPor ? ` · Respondida por ${p.respondidaPor}` : ''),
+          fecha: fechaP,
           autor: p.analista || 'Mutual',
+          tsMs: _tsEventoTimeline({ fecha: fechaP })
         });
       });
 
-      _timeline360State = { id: expId, cat: 'todos', eventos: locales.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''))) };
+      const ordenarAsc = (arr) => arr.slice().sort((a, b) => {
+        const ta = _tsEventoTimeline(a);
+        const tb = _tsEventoTimeline(b);
+        if (ta !== tb) return ta - tb;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+
+      _timeline360State = { id: expId, solicitudId: solIdAct, cat: 'todos', eventos: ordenarAsc(locales) };
       renderTimeline360Expediente();
 
       if (typeof RENDER_API_URL !== 'string' || !RENDER_API_URL || (!dni && !expId && !tel)) return;
@@ -1203,11 +1430,10 @@
         data.eventos.forEach(ev => {
           if (ev && !seen.has(ev.id)) {
             seen.add(ev.id);
-            merged.push(ev);
+            merged.push(Object.assign({}, ev, { esChat: false, tsMs: _tsEventoTimeline(ev) }));
           }
         });
-        merged.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
-        _timeline360State.eventos = merged;
+        _timeline360State.eventos = ordenarAsc(merged);
         renderTimeline360Expediente();
       } catch (_e) {}
     }

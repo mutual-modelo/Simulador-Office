@@ -481,6 +481,9 @@
         if (titleSpan) titleSpan.textContent = '📝 Nueva Solicitud de Ayuda Económica';
       }
       abrirModal('modalAltaSolicitud');
+      if (typeof window.vincularLeyendaCamposFaltantes === 'function') {
+        window.vincularLeyendaCamposFaltantes('formAltaSolicitud');
+      }
     }
 
     function ajustarPlazosModalAlta(linea) {
@@ -1215,12 +1218,166 @@
         };
       }
 
-      if (typeof mostrarCargando === 'function') {
-        mostrarCargando('Guardando Solicitud...', 'Registrando expediente ' + provId + ' en Supabase y encolando réplica...');
+      const capturasIdentidadNueva = (() => {
+        try {
+          const dniAud = window._auditoria20Estado && window._auditoria20Estado.dni;
+          if (!dniAud) return null;
+          const dniAudClean = String((dniAud.validacion_determinista && dniAud.validacion_determinista.dni_extraido) || (dniAud.datos_extraidos && dniAud.datos_extraidos.dni) || '').replace(/\D/g, '');
+          const dniSolClean = String(dniVal || '').replace(/\D/g, '');
+          if (dniAudClean && dniSolClean && dniAudClean !== dniSolClean) return null;
+          const cap = {
+            recorte_foto_dni_b64: dniAud.recorte_foto_dni_b64 || null,
+            recorte_foto_dni_mejorada_b64: dniAud.recorte_foto_dni_mejorada_b64 || null,
+            recorte_foto_meta: (dniAud.capturas_recortes && dniAud.capturas_recortes.foto_meta) || dniAud.recorte_foto_meta || {},
+            recorte_firma_dni_b64: dniAud.recorte_firma_dni_b64 || null,
+            recorte_firma_dni_original_b64: dniAud.recorte_firma_dni_original_b64 || null,
+            dni_frente_b64: dniAud.dni_frente_b64 || null
+          };
+          return (cap.recorte_foto_dni_b64 || cap.recorte_firma_dni_b64 || cap.recorte_firma_dni_original_b64) ? cap : null;
+        } catch (_) {
+          return null;
+        }
+      })();
+      if (capturasIdentidadNueva) {
+        nueva.capturasIdentidad = capturasIdentidadNueva;
       }
 
-      let resData = null;
+      if (typeof mostrarCargando === 'function') {
+        mostrarCargando('Guardando Solicitud...', 'Creando carpeta en Google Drive, subiendo legajo digital y registrando expediente ' + provId + '...');
+      }
+
+      // 6.A. Persistencia primaria en Google Apps Script + Google Drive (27+ columnas y archivos binarios reales)
+      let gasOk = false;
+      let gasData = null;
+      let adjuntosDriveFinales = null;
+      let carpetaDriveFinal = '';
+
+      const normalizarAdjuntoRespuestaDrive = (arr) => {
+        if (!Array.isArray(arr)) return [];
+        return arr.map((a) => {
+          if (!a || typeof a !== 'object') return null;
+          const copia = Object.assign({}, a);
+          if (copia.urlDrive || copia.url || copia.fileId) {
+            delete copia.base64;
+            delete copia.dataUrl;
+          }
+          return copia;
+        }).filter(Boolean);
+      };
+
       try {
+        const resGas = await callApi(payloadParaBackend, { silent: true });
+        if (resGas && resGas.ok && resGas.data && resGas.data.ok !== false) {
+          gasOk = true;
+          gasData = resGas.data;
+        } else if (adjuntosBase64.length > 0) {
+          // Fallback automático por tamaño de payload: crear primero la solicitud sin binarios y luego subir cada archivo 1 a 1
+          console.warn('callApi(crearSolicitud) con binarios no respondió OK; reintentando con fallback secuencial por archivo...');
+          const payloadSinBinarios = Object.assign({}, payloadParaBackend, {
+            Archivos_Adjuntos_JSON: '[]',
+            archivosBase64: [],
+            archivos: [],
+            adjuntos: [],
+            adjuntosBase64: [],
+            solicitud: Object.assign({}, nueva, { adjuntos: [], archivosAdjuntos: [], archivos: [] })
+          });
+          const resGasBase = await callApi(payloadSinBinarios, { silent: true });
+          if (resGasBase && resGasBase.ok && resGasBase.data && resGasBase.data.ok !== false) {
+            gasOk = true;
+            gasData = resGasBase.data;
+            const idSubida = String(gasData.id || gasData.idSolicitud || rawRand).trim();
+            let subidosAcum = [];
+            for (let idxAdj = 0; idxAdj < adjuntosBase64.length; idxAdj++) {
+              const adj = adjuntosBase64[idxAdj];
+              if (!adj || !adj.base64) continue;
+              try {
+                if (typeof mostrarCargando === 'function') {
+                  mostrarCargando('Subiendo documentación a Drive...', `Archivo ${idxAdj + 1} de ${adjuntosBase64.length}: ${adj.tipo || adj.nombre || 'Documento'}`);
+                }
+                const resUp = await callApi({
+                  action: 'subirAdjuntoAdicional',
+                  idSolicitud: idSubida,
+                  id: idSubida,
+                  tipo: adj.tipo || 'OTROS DOCUMENTOS',
+                  nombre: adj.nombre || adj.nombreArchivo || adj.name || 'DOCUMENTO.PDF',
+                  tipoMime: adj.tipoMime || adj.mimeType || 'application/pdf',
+                  base64: adj.base64,
+                  usuarioOperador: operadorActualSol,
+                  cargadoPor: operadorActualSol,
+                  usuarioActivo: session
+                }, { silent: true });
+                if (resUp && resUp.ok && resUp.data && resUp.data.ok !== false) {
+                  if (resUp.data.carpetaDriveUrl) carpetaDriveFinal = resUp.data.carpetaDriveUrl;
+                  if (Array.isArray(resUp.data.archivosLegajo) && resUp.data.archivosLegajo.length) {
+                    subidosAcum = resUp.data.archivosLegajo;
+                  } else if (Array.isArray(resUp.data.archivos) && resUp.data.archivos.length) {
+                    subidosAcum = resUp.data.archivos;
+                  } else if (resUp.data.archivo) {
+                    subidosAcum.push(resUp.data.archivo);
+                  }
+                }
+              } catch (errSub) {
+                console.warn('Error subiendo adjunto individual en fallback:', adj.nombre, errSub);
+              }
+            }
+            if (subidosAcum.length > 0) {
+              adjuntosDriveFinales = normalizarAdjuntoRespuestaDrive(subidosAcum);
+            }
+          }
+        }
+      } catch (errGas) {
+        console.warn('Error llamando a Apps Script en guardarNuevaSolicitud:', errGas);
+      }
+
+      if (gasData) {
+        if (!carpetaDriveFinal && gasData.carpetaDriveUrl) {
+          carpetaDriveFinal = String(gasData.carpetaDriveUrl).trim();
+        }
+        if (!adjuntosDriveFinales) {
+          const listaDriveResp = gasData.archivosLegajo || gasData.archivos || gasData.adjuntos;
+          if (Array.isArray(listaDriveResp) && listaDriveResp.length > 0) {
+            adjuntosDriveFinales = normalizarAdjuntoRespuestaDrive(listaDriveResp);
+          }
+        }
+      }
+
+      if (carpetaDriveFinal) {
+        nueva.carpetaDriveUrl = carpetaDriveFinal;
+        nueva.Carpeta_Drive_URL = carpetaDriveFinal;
+      }
+      if (Array.isArray(adjuntosDriveFinales) && adjuntosDriveFinales.length > 0) {
+        nueva.adjuntos = adjuntosDriveFinales;
+        nueva.archivosAdjuntos = adjuntosDriveFinales;
+        nueva.archivosLegajo = adjuntosDriveFinales;
+        nueva.archivos = adjuntosDriveFinales;
+      }
+
+      // 6.B. Persistencia espejo completa en Supabase / Render (con Drive URL, adjuntos reales, observaciones y capturas de identidad)
+      renderSolicitudPayload.carpeta_drive_url = nueva.carpetaDriveUrl || null;
+      renderSolicitudPayload.archivos_adjuntos = Array.isArray(nueva.adjuntos)
+        ? nueva.adjuntos.map((a) => ({
+            tipo: a.tipo || 'OTROS DOCUMENTOS',
+            nombre: a.nombre || a.nombreArchivo || a.name || 'DOCUMENTO',
+            nombreArchivo: a.nombreArchivo || a.nombre || a.name || 'DOCUMENTO',
+            tipoMime: a.tipoMime || a.mimeType || 'application/pdf',
+            tamanio: a.tamanio || a.size || 0,
+            fileId: a.fileId || null,
+            urlDrive: a.urlDrive || a.url || a.webViewLink || null,
+            cargadoPor: a.cargadoPor || operadorActualSol,
+            fecha: a.fecha || nowStr
+          }))
+        : [];
+      renderSolicitudPayload.observaciones = Array.isArray(nueva.observaciones) ? nueva.observaciones : [];
+      renderSolicitudPayload.capturas_identidad = capturasIdentidadNueva || null;
+      // Si Apps Script ya creó la fila con adjuntos, evitar que el BackgroundTask de Render duplique la fila en Sheets
+      renderSolicitudPayload.omitir_replica_sheets = Boolean(gasOk);
+
+      let resData = null;
+      let renderOk = false;
+      try {
+        if (typeof mostrarCargando === 'function') {
+          mostrarCargando('Sincronizando con Supabase...', 'Registrando expediente ' + provId + ' en base SQL central...');
+        }
         const resp = await fetchConTimeout(`${RENDER_API_URL}/api/solicitudes`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1228,38 +1385,59 @@
         }, 45000);
 
         resData = await resp.json().catch(() => ({}));
-        if (!resp.ok) {
+        if (resp.ok) {
+          renderOk = true;
+        } else {
           console.error('Detalle error /api/solicitudes:', resp.status, resData);
-          const errMsg = resData.detail || resData.error || ('Error HTTP ' + resp.status);
-          showToast('⚠️ Error al guardar solicitud: ' + errMsg);
-          mostrarNotificacionToast('Error al guardar solicitud: ' + errMsg, 'error');
-          return;
+          if (!gasOk) {
+            const errMsg = resData.detail || resData.error || ('Error HTTP ' + resp.status);
+            showToast('⚠️ Error al guardar solicitud: ' + errMsg);
+            mostrarNotificacionToast('Error al guardar solicitud: ' + errMsg, 'error');
+            return;
+          }
         }
       } catch (errPost) {
         console.error('Error enviando solicitud a Render:', errPost);
-        showToast('⚠️ Error de conexión con el servidor al guardar la solicitud.');
-        mostrarNotificacionToast('Error de conexión con el servidor al guardar la solicitud.', 'error');
-        return;
+        if (!gasOk) {
+          showToast('⚠️ Error de conexión con el servidor al guardar la solicitud.');
+          mostrarNotificacionToast('Error de conexión con el servidor al guardar la solicitud.', 'error');
+          return;
+        }
       } finally {
         if (typeof ocultarCargando === 'function') ocultarCargando();
       }
 
-      const idConfirmado = (resData && (resData.id_provisorio || resData.solicitud_id)) || provId;
+      if (!gasOk && !renderOk) {
+        showToast('⚠️ No se pudo confirmar el guardado de la solicitud en la nube.');
+        mostrarNotificacionToast('No se pudo confirmar el guardado de la solicitud en la nube.', 'error');
+        return;
+      }
+
+      const idConfirmado = (resData && (resData.id_provisorio || resData.solicitud_id)) || (gasData && gasData.id_provisorio) || provId;
       if (resData && resData.solicitud_id) {
         nueva.supabase_id = resData.solicitud_id;
       }
+      nueva._localPendingSync = !gasOk;
+      nueva._createdAtMs = Date.now();
 
       // Agregar inmediatamente al inicio de la tabla visible local
       const actuales = getStoredSolicitudes();
       actuales.unshift(nueva);
       saveStoredSolicitudes(actuales);
 
-      window.stateArchivosAdjuntos = {};
+      // Limpiar archivos adjuntos de solicitud solo tras confirmar el guardado
+      const solFileKeys = ['fileDni', 'fileRecibo', 'fileMovimientos', 'fileSage', 'fileContrato', 'fileNotaUniversidad', 'fileServicio', 'fileCbu', 'fileOtros'];
+      if (window.stateArchivosAdjuntos) {
+        solFileKeys.forEach((k) => { delete window.stateArchivosAdjuntos[k]; });
+      }
       if (window.state && window.state.archivosAdjuntos) {
-        window.state.archivosAdjuntos = {};
+        solFileKeys.forEach((k) => { delete window.state.archivosAdjuntos[k]; });
       }
 
       document.getElementById('formAltaSolicitud')?.reset();
+      if (typeof window.actualizarLeyendaCamposFaltantes === 'function') {
+        window.actualizarLeyendaCamposFaltantes('formAltaSolicitud');
+      }
       cerrarModal('modalAltaSolicitud');
 
       if (typeof renderModuloComercializador === 'function') renderModuloComercializador();
@@ -1267,8 +1445,13 @@
       if (typeof renderModuloMutual === 'function') renderModuloMutual();
       actualizarCentroNotificaciones();
 
-      showToast('✅ Solicitud guardada exitosamente (' + idConfirmado + ')');
-      mostrarNotificacionToast('Solicitud guardada exitosamente (' + idConfirmado + ')', 'success');
+      const msgExito = gasOk && renderOk
+        ? ('✅ Solicitud guardada en Drive, Sheets y Supabase (' + idConfirmado + ')')
+        : (gasOk
+          ? ('✅ Solicitud guardada en Google Drive y Sheets (' + idConfirmado + ')')
+          : ('✅ Solicitud guardada en Supabase (' + idConfirmado + ')'));
+      showToast(msgExito);
+      mostrarNotificacionToast(msgExito.replace(/^✅\s*/, ''), 'success');
 
       // Disparo automático e inteligente de Auditoría IA en segundo plano solo si no venía ya auditada
       if (!dictamenAAsentar) {
@@ -1277,7 +1460,7 @@
       window._dictamenAuditoriaParaNuevaSolicitud = null;
       window._dictamenAuditoriaTexto = null;
 
-      // Cambiar a la pestaña de destino sin disparar la sincronización inmediata en frío (evita pisar localStorage antes de que el BackgroundTask de Render termine en Google Sheets)
+      // Cambiar a la pestaña de destino sin disparar la sincronización inmediata en frío (evita pisar localStorage antes de que termine la persistencia remota)
       if (isSedeCentral) {
         cambiarPestana('view-mutual-propias', { skipCloudSync: true });
       } else {
@@ -1542,6 +1725,7 @@
       if (badgePad && asoc) badgePad.style.display = 'inline-flex';
       if (typeof recalcularValidacionesEdadYCuotas === 'function') recalcularValidacionesEdadYCuotas();
       if (typeof evaluarDocumentacionRequerida === 'function') evaluarDocumentacionRequerida();
+      if (typeof window.actualizarLeyendaCamposFaltantes === 'function') window.actualizarLeyendaCamposFaltantes('formAltaSolicitud');
 
       const bannerAud = document.getElementById('bannerResumenAuditoriaModalAlta');
       if (bannerAud) {

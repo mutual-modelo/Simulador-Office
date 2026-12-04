@@ -8628,6 +8628,575 @@ details.ui-accordion > .ui-accordion-body {
   color: #EAE6DF !important;
 }
 
+/* ============================================================================
+   FICHA EXPEDIENTE: ENCABEZADO 2 FILAS, OFERTA ACEPTADA, FALTANTES, ANÁLISIS Y BITÁCORA UNIFICADA
+   ============================================================================ */
+.ficha-header-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: var(--bg-elevated, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.ficha-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.ficha-header-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.ficha-hdr-estado-badge {
+  font-size: 0.78rem !important;
+  padding: 0.24rem 0.7rem !important;
+  font-weight: 800 !important;
+}
+.ficha-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.72rem;
+  color: #334155;
+  line-height: 1.3;
+}
+.ficha-meta-pill .ficha-meta-lbl {
+  color: #64748b;
+  font-weight: 600;
+}
+.ficha-meta-pill strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+.ficha-meta-pill--warn {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+  font-weight: 700;
+}
+.ficha-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-left: auto;
+}
+.ficha-hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.34rem 0.72rem;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.ficha-hdr-btn--hist {
+  border: 1px solid #1e3a8a;
+  background: #eef2ff;
+  color: #1e3a8a;
+}
+.ficha-hdr-btn--hist:hover {
+  background: #e0e7ff;
+}
+.ficha-hdr-btn--backup {
+  border: 1px solid #0284c7;
+  background: #f0f9ff;
+  color: #0369a1;
+}
+.ficha-hdr-btn--backup:hover {
+  background: #e0f2fe;
+}
+.ficha-header-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--border-color, #e2e8f0);
+}
+.ficha-header-estado-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 0.35rem 0.65rem;
+  border-radius: 9px;
+}
+.ficha-header-ctrl-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-brand-blue, #1d4ed8);
+  white-space: nowrap;
+}
+.ficha-header-estado-select {
+  padding: 3px 8px !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  width: auto !important;
+}
+.ficha-header-btn-estado {
+  width: auto !important;
+  padding: 4px 11px !important;
+  font-size: 0.71rem !important;
+  white-space: nowrap;
+}
+
+/* Distinción visual en verde cuando la propuesta es aceptada */
+.offer-card-mutual.is-accepted {
+  border: 1.5px solid #15803d !important;
+  background: #f0fdf4 !important;
+  box-shadow: 0 4px 14px rgba(21, 128, 61, 0.14) !important;
+}
+.offer-accepted-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.7rem;
+  border-radius: 9px;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #14532d;
+  font-size: 0.73rem;
+  line-height: 1.35;
+}
+.offer-accepted-icon {
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.offer-accepted-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.offer-accepted-text strong {
+  color: #14532d;
+  font-weight: 800;
+}
+
+/* Leyenda dinámica de campos faltantes */
+.missing-fields-banner {
+  padding: 0.58rem 0.95rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.missing-fields-banner.is-missing {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.missing-fields-banner.is-complete {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+#formEditSolicitante .missing-fields-banner {
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+}
+#formEditSolicitante .missing-fields-banner.is-missing {
+  border-color: #fcd34d;
+}
+#formEditSolicitante .missing-fields-banner.is-complete {
+  border-color: #86efac;
+}
+
+/* Bitácora y Timeline 360° unificados */
+.bitacora-unificada-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background: var(--bg-elevated, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 0.85rem;
+}
+.bitacora-unificada-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.bitacora-unificada-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--color-primary, #0f2744);
+}
+.bitacora-unificada-sub {
+  font-size: 0.71rem;
+  color: var(--text-muted, #64748b);
+}
+.bitacora-unificada-feed {
+  max-height: 390px;
+  min-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.bitacora-sys-event {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #6366f1;
+  border-radius: 9px;
+  padding: 0.55rem 0.75rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.bitacora-sys-event[data-cat="firmas"] {
+  border-left-color: #2563eb;
+}
+.bitacora-sys-event[data-cat="ekyc"] {
+  border-left-color: #16a34a;
+}
+.bitacora-sys-event[data-cat="whatsapp"] {
+  border-left-color: #15803d;
+}
+.bitacora-sys-event-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem;
+}
+.bitacora-sys-event-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: #0f172a;
+}
+.bitacora-sys-event-meta {
+  font-size: 0.67rem;
+  color: #64748b;
+}
+.bitacora-sys-event-body {
+  font-size: 0.73rem;
+  color: #334155;
+  margin-top: 4px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.tl-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.tl-cat-badge.is-chat { background: #e0f2fe; color: #0369a1; }
+.tl-cat-badge.is-expediente { background: #ede9fe; color: #5b21b6; }
+.tl-cat-badge.is-firmas { background: #dbeafe; color: #1e40af; }
+.tl-cat-badge.is-ekyc { background: #dcfce7; color: #166534; }
+.tl-cat-badge.is-whatsapp { background: #dcfce7; color: #15803d; }
+.bitacora-composer-box {
+  background: #f8fafc;
+  padding: 0.65rem 0.75rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+.bitacora-composer-row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+/* Pestaña Análisis en Ficha de Expediente (Admin y Analista) */
+.ficha-analisis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.9rem;
+  border-radius: 12px;
+  background: var(--bg-elevated, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+.ficha-analisis-score-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.ficha-analisis-score-badge {
+  min-width: 64px;
+  height: 54px;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  padding: 0.25rem 0.5rem;
+}
+.ficha-analisis-score-badge.is-ok {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #15803d;
+}
+.ficha-analisis-score-badge.is-warn {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+.ficha-analisis-score-badge.is-bad {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+.ficha-analisis-score-num {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.ficha-analisis-score-sub {
+  font-size: 0.62rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.ficha-analisis-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--color-primary, #0f2744);
+}
+.ficha-analisis-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted, #64748b);
+  margin-top: 2px;
+}
+.ficha-analisis-run-btn {
+  width: auto !important;
+  padding: 0.45rem 0.95rem !important;
+  font-size: 0.75rem !important;
+  white-space: nowrap;
+}
+.ficha-analisis-section {
+  margin-bottom: 0.95rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: var(--bg-elevated, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+.ficha-analisis-subtitle {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--color-primary, #0f2744);
+  margin-bottom: 0.6rem;
+}
+.ficha-analisis-empty {
+  padding: 0.85rem;
+  border-radius: 9px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  font-size: 0.75rem;
+  color: #64748b;
+  text-align: center;
+}
+.ficha-analisis-docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.ficha-analisis-doc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.ficha-analisis-doc-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.analisis-doc-type {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #1e3a8a;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+.analisis-doc-name {
+  font-size: 0.76rem;
+  color: #0f172a;
+}
+.ficha-analisis-doc-checks {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: #475569;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.analisis-doc-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.analisis-doc-pill.is-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+.analisis-doc-pill.is-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+.ficha-analisis-crop-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.ficha-analisis-crop-img-wrap {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 130px;
+}
+
+/* Variantes Dark Mode ([data-theme="dark"]) */
+[data-theme="dark"] .ficha-header-card,
+[data-theme="dark"] .bitacora-unificada-shell,
+[data-theme="dark"] .ficha-analisis-header,
+[data-theme="dark"] .ficha-analisis-section {
+  background: #252422 !important;
+  border-color: #3d3b37 !important;
+  color: #eae6df !important;
+}
+[data-theme="dark"] .ficha-meta-pill {
+  background: #302e2b !important;
+  border-color: #46433f !important;
+  color: #d6d1c9 !important;
+}
+[data-theme="dark"] .ficha-meta-pill .ficha-meta-lbl {
+  color: #9e9a93 !important;
+}
+[data-theme="dark"] .ficha-meta-pill strong {
+  color: #f5f2ec !important;
+}
+[data-theme="dark"] .ficha-meta-pill--warn {
+  background: #3b2e13 !important;
+  border-color: #b45309 !important;
+  color: #fcd34d !important;
+}
+[data-theme="dark"] .ficha-hdr-btn--hist {
+  background: #1e2a45 !important;
+  border-color: #4d8fd6 !important;
+  color: #bfdbfe !important;
+}
+[data-theme="dark"] .ficha-hdr-btn--backup {
+  background: #162e3d !important;
+  border-color: #38bdf8 !important;
+  color: #bae6fd !important;
+}
+[data-theme="dark"] .ficha-header-controls {
+  border-top-color: #3d3b37 !important;
+}
+[data-theme="dark"] .ficha-header-estado-box {
+  background: #1d283a !important;
+  border-color: #355078 !important;
+}
+[data-theme="dark"] .ficha-header-ctrl-label {
+  color: #93c5fd !important;
+}
+[data-theme="dark"] .offer-card-mutual.is-accepted {
+  border: 1.5px solid #22c55e !important;
+  background: #12261b !important;
+  box-shadow: 0 4px 16px rgba(34, 197, 94, 0.16) !important;
+}
+[data-theme="dark"] .offer-accepted-banner {
+  background: #143624 !important;
+  border-color: #22c55e !important;
+  color: #bbf7d0 !important;
+}
+[data-theme="dark"] .offer-accepted-text strong {
+  color: #dcfce7 !important;
+}
+[data-theme="dark"] .missing-fields-banner.is-missing {
+  background: #332712 !important;
+  border-color: #92400e !important;
+  color: #fde68a !important;
+}
+[data-theme="dark"] .missing-fields-banner.is-complete {
+  background: #132b1e !important;
+  border-color: #15803d !important;
+  color: #bbf7d0 !important;
+}
+[data-theme="dark"] .bitacora-unificada-title,
+[data-theme="dark"] .ficha-analisis-title,
+[data-theme="dark"] .ficha-analisis-subtitle {
+  color: #f3efe8 !important;
+}
+[data-theme="dark"] .bitacora-unificada-feed,
+[data-theme="dark"] .bitacora-composer-box,
+[data-theme="dark"] .ficha-analisis-doc-row,
+[data-theme="dark"] .ficha-analisis-empty,
+[data-theme="dark"] .ficha-analisis-crop-card {
+  background: #1d1c1a !important;
+  border-color: #3d3b37 !important;
+  color: #eae6df !important;
+}
+[data-theme="dark"] .bitacora-sys-event {
+  background: #2b2926 !important;
+  border-color: #44413c !important;
+}
+[data-theme="dark"] .bitacora-sys-event-title,
+[data-theme="dark"] .analisis-doc-name {
+  color: #f3efe8 !important;
+}
+[data-theme="dark"] .bitacora-sys-event-body,
+[data-theme="dark"] .ficha-analisis-doc-checks {
+  color: #ccc7be !important;
+}
+[data-theme="dark"] .bitacora-sys-event-meta {
+  color: #9e9a93 !important;
+}
+
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
 .firmas-signature-light-box,
 [data-theme="dark"] .firmas-signature-light-box,

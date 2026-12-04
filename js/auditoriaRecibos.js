@@ -6229,6 +6229,9 @@
       if (typeof sincronizarEstadoBotonSubmitAlta === 'function') sincronizarEstadoBotonSubmitAlta();
 
       abrirModal('modalAltaSolicitud');
+      if (typeof window.vincularLeyendaCamposFaltantes === 'function') {
+        window.vincularLeyendaCamposFaltantes('formAltaSolicitud');
+      }
       if (!puedeOfrecerCuotas && !dictamen.montoSugerido) {
         const msgSinDisp = '⚠️ Recibo en estado SIN Disponible (' + formatPesosMargen(disponibleRecibo) + '). Simulación automática bloqueada.';
         mostrarNotificacionToast(msgSinDisp, 'error');

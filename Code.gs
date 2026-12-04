@@ -1151,8 +1151,32 @@ function registrarNuevoAsociado(payload) {
       adjuntosGuardados = guardarArchivosEnDrive_(folder, archivosRaw, dni, asoc.creadoPor || 'Mutual');
     }
 
-    const row = new Array(totalCols).fill('');
-    const set = (colName, val) => { if (map[colName] !== undefined) row[map[colName]] = val; };
+    let rowIdx = -1;
+    let existingRow = new Array(totalCols).fill('');
+    if (dni && map['DNI'] !== undefined) {
+      const vals = sheet.getDataRange().getValues();
+      const dniClean = dni.replace(/\D/g, '');
+      for (let i = 1; i < vals.length; i++) {
+        const cur = String(vals[i][map['DNI']] || '').replace(/\D/g, '').trim();
+        if (cur && cur === dniClean) {
+          rowIdx = i + 1;
+          existingRow = vals[i].slice(0, totalCols);
+          break;
+        }
+      }
+    }
+
+    const row = existingRow.slice(0, totalCols);
+    while (row.length < totalCols) row.push('');
+    const set = (colName, val) => {
+      if (map[colName] === undefined) return;
+      const cleaned = (val !== undefined && val !== null && String(val).trim() !== '') ? val : '';
+      if (cleaned !== '' || rowIdx === -1) {
+        row[map[colName]] = cleaned !== '' ? cleaned : (row[map[colName]] || '');
+      }
+    };
+    const tarjTitularVal = payload.Tarjeta_Sidecreer_Titular || payload.tarjetaSidecreerTitular || asoc.tarjetaSidecreerTitular || '';
+
     set('DNI', dni);
     set('Apellido_Nombre', nombre);
     set('CUIL', payload.CUIL || payload.cuil || asoc.cuil || '');
@@ -1181,30 +1205,53 @@ function registrarNuevoAsociado(payload) {
     set('Tarjeta_Sidecreer_Numero', payload.Tarjeta_Sidecreer_Numero || payload.tarjetaSidecreerNumero || asoc.tarjetaSidecreerNumero || '');
     set('Tarjeta_Sidecreer_Vencimiento', payload.Tarjeta_Sidecreer_Vencimiento || payload.tarjetaSidecreerVencimiento || asoc.tarjetaSidecreerVencimiento || '');
     set('Tarjeta_Sidecreer_CVV', payload.Tarjeta_Sidecreer_CVV || payload.tarjetaSidecreerCvv || asoc.tarjetaSidecreerCvv || '');
-    set('Datos_Contacto_JSON', JSON.stringify({
-      cuil: payload.CUIL || payload.cuil || asoc.cuil || '',
-      fechaNac: payload.Fecha_Nacimiento || payload.fechaNacimiento || asoc.fechaNacimiento || asoc.fechaNac || '',
-      sexo: payload.Sexo || payload.sexo || asoc.sexo || '',
-      estadoCivil: payload.Estado_Civil || payload.estadoCivil || asoc.estadoCivil || '',
-      celular: payload.Celular || asoc.celular || '',
-      email: payload.Email || asoc.email || '',
-      domicilio: payload.Domicilio || asoc.domicilio || '',
-      localidad: payload.Localidad || payload.localidad || asoc.localidad || '',
-      banco: payload.Banco || payload.banco || asoc.banco || '',
-      tipoCuenta: payload.Tipo_Cuenta || payload.tipoCuenta || asoc.tipoCuenta || '',
-      nroCuenta: payload.Nro_Cuenta || payload.nroCuenta || asoc.nroCuenta || '',
-      cbu: payload.CBU || payload.cbu || asoc.cbu || '',
-      alias: payload.Alias || payload.alias || asoc.alias || '',
-      tarjetaSidecreerNumero: payload.Tarjeta_Sidecreer_Numero || payload.tarjetaSidecreerNumero || asoc.tarjetaSidecreerNumero || '',
-      tarjetaSidecreerVencimiento: payload.Tarjeta_Sidecreer_Vencimiento || payload.tarjetaSidecreerVencimiento || asoc.tarjetaSidecreerVencimiento || '',
-      tarjetaSidecreerCvv: payload.Tarjeta_Sidecreer_CVV || payload.tarjetaSidecreerCvv || asoc.tarjetaSidecreerCvv || ''
-    }));
-    set('Carpeta_Drive_URL', carpetaUrl);
-    set('Archivos_Adjuntos_JSON', JSON.stringify(adjuntosGuardados));
+    set('Tarjeta_Sidecreer_Titular', tarjTitularVal);
 
-    sheet.appendRow(row);
+    const prevContacto = (rowIdx !== -1 && map['Datos_Contacto_JSON'] !== undefined)
+      ? parseJSONSafe_(row[map['Datos_Contacto_JSON']], {})
+      : {};
+    const nuevoContacto = Object.assign({}, prevContacto, {
+      cuil: payload.CUIL || payload.cuil || asoc.cuil || prevContacto.cuil || '',
+      fechaNac: payload.Fecha_Nacimiento || payload.fechaNacimiento || asoc.fechaNacimiento || asoc.fechaNac || prevContacto.fechaNac || '',
+      sexo: payload.Sexo || payload.sexo || asoc.sexo || prevContacto.sexo || '',
+      estadoCivil: payload.Estado_Civil || payload.estadoCivil || asoc.estadoCivil || prevContacto.estadoCivil || '',
+      celular: payload.Celular || asoc.celular || prevContacto.celular || '',
+      email: payload.Email || asoc.email || prevContacto.email || '',
+      domicilio: payload.Domicilio || asoc.domicilio || prevContacto.domicilio || '',
+      localidad: payload.Localidad || payload.localidad || asoc.localidad || prevContacto.localidad || '',
+      banco: payload.Banco || payload.banco || asoc.banco || prevContacto.banco || '',
+      tipoCuenta: payload.Tipo_Cuenta || payload.tipoCuenta || asoc.tipoCuenta || prevContacto.tipoCuenta || '',
+      nroCuenta: payload.Nro_Cuenta || payload.nroCuenta || asoc.nroCuenta || prevContacto.nroCuenta || '',
+      cbu: payload.CBU || payload.cbu || asoc.cbu || prevContacto.cbu || '',
+      alias: payload.Alias || payload.alias || asoc.alias || prevContacto.alias || '',
+      tarjetaSidecreerNumero: payload.Tarjeta_Sidecreer_Numero || payload.tarjetaSidecreerNumero || asoc.tarjetaSidecreerNumero || prevContacto.tarjetaSidecreerNumero || '',
+      tarjetaSidecreerVencimiento: payload.Tarjeta_Sidecreer_Vencimiento || payload.tarjetaSidecreerVencimiento || asoc.tarjetaSidecreerVencimiento || prevContacto.tarjetaSidecreerVencimiento || '',
+      tarjetaSidecreerCvv: payload.Tarjeta_Sidecreer_CVV || payload.tarjetaSidecreerCvv || asoc.tarjetaSidecreerCvv || prevContacto.tarjetaSidecreerCvv || '',
+      tarjetaSidecreerTitular: tarjTitularVal || prevContacto.tarjetaSidecreerTitular || ''
+    });
+    if (map['Datos_Contacto_JSON'] !== undefined) {
+      row[map['Datos_Contacto_JSON']] = JSON.stringify(nuevoContacto);
+    }
+    if (carpetaUrl) set('Carpeta_Drive_URL', carpetaUrl);
+
+    if (map['Archivos_Adjuntos_JSON'] !== undefined) {
+      const prevArch = rowIdx !== -1 ? parseJSONSafe_(row[map['Archivos_Adjuntos_JSON']], []) : [];
+      const mergedArch = Array.isArray(prevArch) ? prevArch.slice() : [];
+      adjuntosGuardados.forEach(a => {
+        if (!a) return;
+        const dup = mergedArch.some(m => (a.fileId && m.fileId === a.fileId) || (a.nombre && m.nombre === a.nombre));
+        if (!dup) mergedArch.push(a);
+      });
+      row[map['Archivos_Adjuntos_JSON']] = JSON.stringify(mergedArch);
+    }
+
+    if (rowIdx !== -1) {
+      sheet.getRange(rowIdx, 1, 1, totalCols).setValues([row]);
+    } else {
+      sheet.appendRow(row);
+    }
     SpreadsheetApp.flush();
-    return { ok: true, dni: dni, carpetaDriveUrl: carpetaUrl, archivos: adjuntosGuardados, archivosLegajo: adjuntosGuardados };
+    return { ok: true, dni: dni, actualizado: rowIdx !== -1, carpetaDriveUrl: carpetaUrl, archivos: adjuntosGuardados, archivosLegajo: adjuntosGuardados };
   } finally {
     lock.releaseLock();
   }
@@ -1296,6 +1343,7 @@ function registrarNuevaSolicitud(payload) {
       tarjetaSidecreerNumero: solicitante.tarjetaSidecreerNumero || solContacto.tarjetaSidecreerNumero || sol.tarjetaSidecreerNumero || contactoExtra.tarjetaSidecreerNumero || '',
       tarjetaSidecreerVencimiento: solicitante.tarjetaSidecreerVencimiento || solContacto.tarjetaSidecreerVencimiento || sol.tarjetaSidecreerVencimiento || contactoExtra.tarjetaSidecreerVencimiento || '',
       tarjetaSidecreerCvv: solicitante.tarjetaSidecreerCvv || solContacto.tarjetaSidecreerCvv || sol.tarjetaSidecreerCvv || contactoExtra.tarjetaSidecreerCvv || '',
+      tarjetaSidecreerTitular: solicitante.tarjetaSidecreerTitular || solContacto.tarjetaSidecreerTitular || sol.tarjetaSidecreerTitular || contactoExtra.tarjetaSidecreerTitular || payload.Tarjeta_Sidecreer_Titular || payload.tarjetaSidecreerTitular || '',
       parejaNombre: solicitante.parejaNombre || solContacto.parejaNombre || contactoExtra.parejaNombre || '',
       parejaDni: solicitante.parejaDni || solContacto.parejaDni || contactoExtra.parejaDni || '',
       parejaEmail: solicitante.parejaEmail || solContacto.parejaEmail || contactoExtra.parejaEmail || '',
@@ -1312,7 +1360,8 @@ function registrarNuevaSolicitud(payload) {
       fechaIngresoLaboral: fechaIngresoLab,
       Fecha_Ingreso_Laboral: fechaIngresoLab,
       antiguedad: solicitante.antiguedad || solLaborales.antiguedad || sol.antiguedad || payload.Antiguedad || payload.antiguedad || laboralesExtra.antiguedad || '',
-      legajo: legajo
+      legajo: legajo,
+      categoriaMunicipal: solicitante.categoriaMunicipal || solLaborales.categoriaMunicipal || sol.categoriaMunicipal || payload.Categoria_Municipal || payload.categoriaMunicipal || laboralesExtra.categoriaMunicipal || ''
     };
 
     const parseNumSafe = (v, defVal) => {
@@ -1390,13 +1439,63 @@ function registrarNuevaSolicitud(payload) {
       lineaKey: lineaKey,
       prestamoDetalle: prestamoDetalleIn || null,
       requerimientosDocumentales: Array.isArray(sol.requerimientosDocumentales) ? sol.requerimientosDocumentales : [],
-      ultimaDerivacion: sol.ultimaDerivacion || null
+      ultimaDerivacion: sol.ultimaDerivacion || null,
+      capturasIdentidad: sol.capturasIdentidad || payload.capturasIdentidad || null
     };
 
-    const row = new Array(totalCols).fill('');
-    const set = (colName, val) => { if (map[colName] !== undefined) row[map[colName]] = val; };
+    // Idempotencia: evitar filas duplicadas si Render y Frontend sincronizan el mismo ID_Solicitud / id_provisorio
+    let existingRowNum = encontrarFilaPorId_(sheet, map, idSolicitud);
+    if (existingRowNum === -1 && idProvisorio && idProvisorio !== idSolicitud) {
+      existingRowNum = encontrarFilaPorId_(sheet, map, idProvisorio);
+    }
 
-    set('ID_Solicitud', idSolicitud);
+    let row = new Array(totalCols).fill('');
+    let prevArchivosMerged = adjuntosDrive;
+    if (existingRowNum !== -1) {
+      row = sheet.getRange(existingRowNum, 1, 1, totalCols).getValues()[0].slice(0, totalCols);
+      while (row.length < totalCols) row.push('');
+      const prevContacto = map['Datos_Contacto_JSON'] !== undefined ? parseJSONSafe_(row[map['Datos_Contacto_JSON']], {}) : {};
+      Object.keys(prevContacto || {}).forEach((k) => {
+        if ((!datosContacto[k] || String(datosContacto[k]).trim() === '') && prevContacto[k]) {
+          datosContacto[k] = prevContacto[k];
+        }
+      });
+      const prevLaborales = map['Datos_Laborales_JSON'] !== undefined ? parseJSONSafe_(row[map['Datos_Laborales_JSON']], {}) : {};
+      Object.keys(prevLaborales || {}).forEach((k) => {
+        if ((!datosLaborales[k] || String(datosLaborales[k]).trim() === '') && prevLaborales[k]) {
+          datosLaborales[k] = prevLaborales[k];
+        }
+      });
+      const prevAdj = map['Archivos_Adjuntos_JSON'] !== undefined ? parseJSONSafe_(row[map['Archivos_Adjuntos_JSON']], []) : [];
+      if (Array.isArray(prevAdj) && prevAdj.length > 0) {
+        const merged = prevAdj.slice();
+        (Array.isArray(adjuntosDrive) ? adjuntosDrive : []).forEach((a) => {
+          if (!a) return;
+          const dup = merged.some((m) => (a.fileId && m.fileId === a.fileId) || (a.nombre && m.nombre === a.nombre));
+          if (!dup) merged.push(a);
+        });
+        prevArchivosMerged = merged;
+      }
+      if (map['Historial_Comentarios_JSON'] !== undefined && (!historialComentarios || !historialComentarios.length)) {
+        const prevObs = parseJSONSafe_(row[map['Historial_Comentarios_JSON']], []);
+        if (Array.isArray(prevObs) && prevObs.length) {
+          prevObs.forEach((o) => historialComentarios.push(o));
+        }
+      }
+    }
+
+    const set = (colName, val) => {
+      if (map[colName] === undefined) return;
+      if (existingRowNum !== -1) {
+        const prev = row[map[colName]];
+        if ((val === '' || val === null || val === undefined) && prev !== '' && prev !== null && prev !== undefined) {
+          return;
+        }
+      }
+      row[map[colName]] = val;
+    };
+
+    set('ID_Solicitud', existingRowNum !== -1 && map['ID_Solicitud'] !== undefined && row[map['ID_Solicitud']] ? row[map['ID_Solicitud']] : idSolicitud);
     set('Fecha_Registro', fechaRegistro);
     set('ID_Usuario_Asesor', asesorId);
     set('Nombre_Asesor', asesorNombre);
@@ -1416,7 +1515,7 @@ function registrarNuevaSolicitud(payload) {
     set('Total_A_Devolver', totalADevolver);
     set('Estado_Tramite', estadoTramite);
     set('Carpeta_Drive_URL', carpetaDriveUrl);
-    set('Archivos_Adjuntos_JSON', JSON.stringify(adjuntosDrive));
+    set('Archivos_Adjuntos_JSON', JSON.stringify(prevArchivosMerged));
     set('Historial_Comentarios_JSON', JSON.stringify(historialComentarios));
     set('Nro_Definitivo', idDefinitivo);
     set('ID_Definitivo_Expediente', idDefinitivo);
@@ -1427,7 +1526,11 @@ function registrarNuevaSolicitud(payload) {
     set('Ultima_Actualizacion', nowStr);
     set('Metadata_Extra_JSON', JSON.stringify(metadataExtra));
 
-    sheet.appendRow(row);
+    if (existingRowNum !== -1) {
+      sheet.getRange(existingRowNum, 1, 1, totalCols).setValues([row]);
+    } else {
+      sheet.appendRow(row);
+    }
     SpreadsheetApp.flush();
 
     sincronizarAsociadoEnPadron_({
@@ -1451,7 +1554,7 @@ function registrarNuevaSolicitud(payload) {
       antiguedad: datosLaborales.antiguedad,
       creadoPor: asesorNombre,
       carpetaDriveUrl: carpetaDriveUrl,
-      archivos: adjuntosDrive
+      archivos: prevArchivosMerged
     });
 
     return {
@@ -1459,9 +1562,10 @@ function registrarNuevaSolicitud(payload) {
       id: idSolicitud,
       idSolicitud: idSolicitud,
       id_provisorio: idProvisorio,
+      actualizado: existingRowNum !== -1,
       carpetaDriveUrl: carpetaDriveUrl,
-      archivos: adjuntosDrive,
-      archivosLegajo: adjuntosDrive,
+      archivos: prevArchivosMerged,
+      archivosLegajo: prevArchivosMerged,
       mensaje: 'Expediente ' + idProvisorio + ' registrado en Google Sheets, Padrón de Asociados y Google Drive.'
     };
   } finally {

@@ -632,12 +632,41 @@
     });
   }
 
+  function alternarModoFirmaDniAudit20(btn, modo) {
+    if (!btn) return;
+    const card = btn.closest('[data-audit20-firma-card]');
+    if (!card) return;
+    const img = card.querySelector('img[data-audit20-firma-img]');
+    const zoomBtn = card.querySelector('button[data-audit20-zoom-btn]');
+    const srcOrig = card.getAttribute('data-src-orig') || '';
+    const srcAisl = card.getAttribute('data-src-aislada') || '';
+    const usarOrig = (modo === 'original' && Boolean(srcOrig)) || !srcAisl;
+    const nextSrc = usarOrig ? srcOrig : srcAisl;
+    const nextTitle = usarOrig ? '✒️ Firma del DNI (📷 Modo Original)' : '✒️ Firma del DNI (✒️ Modo Firma Aislada)';
+    if (img && nextSrc) {
+      img.src = nextSrc;
+      img.setAttribute('data-audit20-zoom-title', nextTitle);
+    }
+    if (zoomBtn) {
+      zoomBtn.setAttribute('data-audit20-zoom-title', nextTitle);
+      if (nextSrc) zoomBtn.setAttribute('data-audit20-zoom-src', nextSrc);
+    }
+    card.querySelectorAll('button[data-audit20-firma-mode]').forEach((b) => {
+      const m = b.getAttribute('data-audit20-firma-mode');
+      const active = (usarOrig && m === 'original') || (!usarOrig && m === 'aislada');
+      b.style.background = active ? '#0f2744' : '#f1f5f9';
+      b.style.color = active ? '#ffffff' : '#334155';
+      b.style.borderColor = active ? '#0f2744' : '#cbd5e1';
+    });
+  }
+
   function _renderCapturasRecortesDniAudit20(data) {
     if (!data) return '';
     const fotoB64 = data.recorte_foto_dni_b64 || '';
     const fotoEnhB64 = data.recorte_foto_dni_mejorada_b64 || '';
     const fotoMeta = (data.capturas_recortes && data.capturas_recortes.foto_meta) || {};
     const firmaB64 = data.recorte_firma_dni_b64 || '';
+    const firmaOrigB64 = data.recorte_firma_dni_original_b64 || data.dni_frente_b64 || '';
     const condLuz = String(fotoMeta.condicion_luz || '').toLowerCase();
 
     const fotoCardHtml = (() => {
@@ -674,27 +703,46 @@
     })();
 
     const firmaCardHtml = (function () {
-      const titulo = '✒️ Firma Aislada del DNI';
-      if (!firmaB64) {
+      const titulo = '✒️ Firma del DNI';
+      if (!firmaB64 && !firmaOrigB64) {
         return '<div style="background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem;text-align:center;">' +
           '<div style="font-size:0.76rem;font-weight:800;color:#334155;margin-bottom:0.25rem;">' + sanitizeHTML(titulo) + '</div>' +
           '<div style="font-size:0.72rem;color:#94a3b8;padding:0.85rem 0;">Firma no detectada automáticamente (puede estar oculta por reflejo o formato)</div>' +
         '</div>';
       }
-      const src = String(firmaB64).startsWith('data:') ? firmaB64 : ('data:image/png;base64,' + firmaB64);
-      return '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:0.7rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px rgba(15,23,42,0.04);">' +
+      const srcAisl = firmaB64 ? (String(firmaB64).startsWith('data:') ? firmaB64 : ('data:image/png;base64,' + firmaB64)) : '';
+      const srcOrig = firmaOrigB64 ? (String(firmaOrigB64).startsWith('data:') ? firmaOrigB64 : ('data:image/jpeg;base64,' + firmaOrigB64)) : '';
+      const defAislada = Boolean(srcAisl);
+      const srcInicial = defAislada ? srcAisl : srcOrig;
+      const tituloInicial = defAislada ? '✒️ Firma del DNI (✒️ Modo Firma Aislada)' : '✒️ Firma del DNI (📷 Modo Original)';
+      const btnOrigStyle = !defAislada
+        ? 'padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;'
+        : 'padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;';
+      const btnAislStyle = defAislada
+        ? 'padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;'
+        : 'padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;';
+
+      const toggleFirmaHtml = (srcOrig || srcAisl)
+        ? ('<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
+            (srcOrig ? ('<button type="button" data-audit20-firma-mode="original" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'original\');}" style="' + btnOrigStyle + '">📷 Modo Original</button>') : '') +
+            (srcAisl ? ('<button type="button" data-audit20-firma-mode="aislada" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'aislada\');}" style="' + btnAislStyle + '">✒️ Modo Firma Aislada</button>') : '') +
+          '</div>')
+        : '';
+
+      return '<div data-audit20-firma-card="1" data-src-orig="' + sanitizeHTML(srcOrig) + '" data-src-aislada="' + sanitizeHTML(srcAisl) + '" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:0.7rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px rgba(15,23,42,0.04);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
           '<span style="font-size:0.76rem;font-weight:800;color:#0f2744;">' + sanitizeHTML(titulo) + '</span>' +
-          '<button type="button" data-audit20-zoom-title="' + sanitizeHTML(titulo) + '" onclick="var img=this.closest(\'div\').parentElement.querySelector(\'img\');if(img&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(img.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
+          '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-src="' + sanitizeHTML(srcInicial) + '" data-audit20-zoom-title="' + sanitizeHTML(tituloInicial) + '" onclick="var card=this.closest(\'[data-audit20-firma-card]\');var img=card&&card.querySelector(\'img[data-audit20-firma-img]\');var src=(img&&img.src)||this.getAttribute(\'data-audit20-zoom-src\');if(src&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
         '</div>' +
+        toggleFirmaHtml +
         '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:145px;">' +
-          '<img src="' + src + '" alt="' + sanitizeHTML(titulo) + '" data-audit20-zoom-title="' + sanitizeHTML(titulo) + '" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" />' +
+          '<img data-audit20-firma-img="1" src="' + srcInicial + '" alt="' + sanitizeHTML(titulo) + '" data-audit20-zoom-title="' + sanitizeHTML(tituloInicial) + '" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,this.getAttribute(\'data-audit20-zoom-title\'));}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" />' +
         '</div>' +
       '</div>';
     })();
 
     return '<div style="margin-top:0.85rem;">' +
-      '<div style="font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.45rem;">🖼️ Capturas aisladas del DNI (Foto Original/Mejorada y Firma · clic para ampliar)</div>' +
+      '<div style="font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.45rem;">🖼️ Capturas aisladas del DNI (Foto Original/Mejorada y Firma Original/Aislada · clic para ampliar)</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.65rem;">' +
         fotoCardHtml +
         firmaCardHtml +
@@ -1115,7 +1163,46 @@
         data.validacion_ejemplar_manual = prevManualEj;
       }
 
+      // Conservar respaldo del frente del DNI en data.dni_frente_b64 para el fallback de "Modo Original" en Firma del DNI
+      if (!data.dni_frente_b64) {
+        const swapApl = Boolean(data.lados_detectados && data.lados_detectados.swap_aplicado);
+        const frenteB64Respaldo = (swapApl && dorsoPayload.dorsoBase64)
+          ? dorsoPayload.dorsoBase64
+          : (!esFrentePdf ? basePayload.fileBase64 : '');
+        if (frenteB64Respaldo) {
+          data.dni_frente_b64 = frenteB64Respaldo;
+        }
+      }
+
       global._auditoria20Estado.dni = data;
+
+      // Persistir validación de DNI + recortes duales (foto original/mejorada y firma original/aislada) online en Ficha 360 (Supabase)
+      try {
+        const dniGuardarFicha = nuevoDniNum || dniEsp;
+        if (dniGuardarFicha && dniGuardarFicha.length >= 7 && typeof RENDER_API_URL === 'string' && RENDER_API_URL) {
+          const sessAct = (typeof getSession === 'function') ? getSession() : null;
+          const headersFicha = Object.assign(
+            { 'Content-Type': 'application/json' },
+            (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {})
+          );
+          const resultadoOnline = Object.assign({}, data);
+          // Evitar guardar el frente crudo completo si ya tenemos el recorte original de firma (mantiene liviano el JSONB en SQL)
+          if (resultadoOnline.recorte_firma_dni_original_b64) {
+            delete resultadoOnline.dni_frente_b64;
+          }
+          fetch(`${RENDER_API_URL}/api/fichas-asociados/${encodeURIComponent(dniGuardarFicha)}/validaciones`, {
+            method: 'POST',
+            headers: headersFicha,
+            body: JSON.stringify({
+              tipo_validacion: 'DNI',
+              resultado: resultadoOnline,
+              archivo_nombre: (file && file.name) || 'DNI_FRENTE.JPG',
+              analista_usuario: (sessAct && (sessAct.usuario || sessAct.id)) || null,
+              analista_nombre: (sessAct && sessAct.nombre) || null
+            })
+          }).catch(() => {});
+        }
+      } catch (_) {}
       const ext = data.datos_extraidos || {};
       const det = data.validacion_determinista || {};
       const mrz = det.mrz || {};
@@ -1543,6 +1630,7 @@
   global.consultarEjemplarRenaperAutoAudit20 = consultarEjemplarRenaperAutoAudit20;
   global.abrirZoomCapturaDniAudit20 = abrirZoomCapturaDniAudit20;
   global.alternarModoFotoDniAudit20 = alternarModoFotoDniAudit20;
+  global.alternarModoFirmaDniAudit20 = alternarModoFirmaDniAudit20;
   global.abrirConsultaDatuarAudit20 = abrirConsultaDatuarAudit20;
   global.ejecutarValidacionDomicilioAudit20 = ejecutarValidacionDomicilioAudit20;
   global.inspeccionarSoloForenseAudit20 = inspeccionarSoloForenseAudit20;

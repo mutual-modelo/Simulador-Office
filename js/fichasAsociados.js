@@ -1135,8 +1135,65 @@
           }).join('')
         : '<tr><td colspan="5" style="padding:1.15rem;color:#64748b;text-align:center;font-size:0.79rem;">No hay validaciones de identidad / Firmas AMMER para este DNI.</td></tr>';
 
+      const idCaps360 = (data && data.identidad_capturas && typeof data.identidad_capturas === 'object') ? data.identidad_capturas : {};
+      const toDataUri360 = (b64, mime) => !b64 ? '' : (String(b64).startsWith('data:') ? b64 : ('data:' + mime + ';base64,' + b64));
+      const fotoOrig360 = toDataUri360(idCaps360.recorte_foto_dni_b64, 'image/jpeg');
+      const fotoEnh360 = toDataUri360(idCaps360.recorte_foto_dni_mejorada_b64, 'image/jpeg');
+      const firmaAisl360 = toDataUri360(idCaps360.recorte_firma_dni_b64, 'image/png');
+      const firmaOrig360 = toDataUri360(idCaps360.recorte_firma_dni_original_b64 || idCaps360.dni_frente_b64, 'image/jpeg');
+      const tieneCaps360 = Boolean(fotoOrig360 || firmaAisl360 || firmaOrig360);
+
+      const capturasIdentidad360Html = tieneCaps360
+        ? ('<div class="fv-info-block" style="margin-bottom:1rem;">' +
+            '<div class="fv-info-block-head">' +
+              '<h4 class="fv-info-block-title">🪪 Capturas Biométricas del DNI Guardadas Online (Foto y Firma · 2 Modos)</h4>' +
+              (idCaps360.origen ? ('<span style="font-size:0.7rem;color:#64748b;">Origen: <strong>' + sanitizeHTML(idCaps360.origen) + '</strong>' + (idCaps360.actualizado_en ? (' · ' + sanitizeHTML(formatearFechaHoraAR(idCaps360.actualizado_en))) : '') + '</span>') : '') +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.75rem;">' +
+              (fotoOrig360
+                ? ('<div data-audit20-foto-card="1" data-src-orig="' + sanitizeHTML(fotoOrig360) + '" data-src-enh="' + sanitizeHTML(fotoEnh360) + '" style="background:var(--bg-elevated,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                      '<span style="font-size:0.77rem;font-weight:800;color:var(--color-primary,#0f2744);">🪪 Foto del Titular (DNI)</span>' +
+                      '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-title="🪪 Foto del Titular (DNI · Original)" onclick="var img=this.closest(\'[data-audit20-foto-card]\').querySelector(\'img[data-audit20-foto-img]\');if(img&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(img.src,this.getAttribute(\'data-audit20-zoom-title\'));}else if(img){window.open(img.src,\'_blank\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
+                    '</div>' +
+                    (fotoEnh360
+                      ? ('<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
+                          '<button type="button" data-audit20-foto-mode="original" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'original\');}else{var c=this.closest(\'[data-audit20-foto-card]\');var im=c&&c.querySelector(\'img[data-audit20-foto-img]\');if(im)im.src=c.getAttribute(\'data-src-orig\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:10.5px;font-weight:700;cursor:pointer;">📷 Original</button>' +
+                          '<button type="button" data-audit20-foto-mode="mejorada" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'mejorada\');}else{var c=this.closest(\'[data-audit20-foto-card]\');var im=c&&c.querySelector(\'img[data-audit20-foto-img]\');if(im)im.src=c.getAttribute(\'data-src-enh\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;">✨ Mejorada</button>' +
+                        '</div>')
+                      : '') +
+                    '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:155px;">' +
+                      '<img data-audit20-foto-img="1" src="' + fotoOrig360 + '" alt="Foto DNI" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,\'🪪 Foto del Titular (DNI)\');}"/>' +
+                    '</div>' +
+                  '</div>')
+                : '') +
+              ((firmaAisl360 || firmaOrig360)
+                ? ((() => {
+                    const defAisl = Boolean(firmaAisl360);
+                    const srcInit = defAisl ? firmaAisl360 : firmaOrig360;
+                    const titInit = defAisl ? '✒️ Firma del DNI (✒️ Modo Firma Aislada)' : '✒️ Firma del DNI (📷 Modo Original)';
+                    return '<div data-audit20-firma-card="1" data-src-orig="' + sanitizeHTML(firmaOrig360) + '" data-src-aislada="' + sanitizeHTML(firmaAisl360) + '" style="background:var(--bg-elevated,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;">' +
+                      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                        '<span style="font-size:0.77rem;font-weight:800;color:var(--color-primary,#0f2744);">✒️ Firma del DNI</span>' +
+                        '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-src="' + sanitizeHTML(srcInit) + '" data-audit20-zoom-title="' + sanitizeHTML(titInit) + '" onclick="var c=this.closest(\'[data-audit20-firma-card]\');var img=c&&c.querySelector(\'img[data-audit20-firma-img]\');var src=(img&&img.src)||this.getAttribute(\'data-audit20-zoom-src\');if(src&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(src,this.getAttribute(\'data-audit20-zoom-title\'));}else if(src){window.open(src,\'_blank\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
+                      '</div>' +
+                      '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
+                        (firmaOrig360 ? ('<button type="button" data-audit20-firma-mode="original" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'original\');}else{var c=this.closest(\'[data-audit20-firma-card]\');var im=c&&c.querySelector(\'img[data-audit20-firma-img]\');if(im)im.src=c.getAttribute(\'data-src-orig\');}" style="padding:2px 8px;border-radius:7px;border:1px solid ' + (!defAisl ? '#0f2744' : '#cbd5e1') + ';background:' + (!defAisl ? '#0f2744' : '#f1f5f9') + ';color:' + (!defAisl ? '#fff' : '#334155') + ';font-size:10.5px;font-weight:700;cursor:pointer;">📷 Modo Original</button>') : '') +
+                        (firmaAisl360 ? ('<button type="button" data-audit20-firma-mode="aislada" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'aislada\');}else{var c=this.closest(\'[data-audit20-firma-card]\');var im=c&&c.querySelector(\'img[data-audit20-firma-img]\');if(im)im.src=c.getAttribute(\'data-src-aislada\');}" style="padding:2px 8px;border-radius:7px;border:1px solid ' + (defAisl ? '#0f2744' : '#cbd5e1') + ';background:' + (defAisl ? '#0f2744' : '#f1f5f9') + ';color:' + (defAisl ? '#fff' : '#334155') + ';font-size:10.5px;font-weight:700;cursor:pointer;">✒️ Modo Firma Aislada</button>') : '') +
+                      '</div>' +
+                      '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:155px;">' +
+                        '<img data-audit20-firma-img="1" src="' + srcInit + '" alt="Firma DNI" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,\'✒️ Firma del DNI\');}"/>' +
+                      '</div>' +
+                    '</div>';
+                  })())
+                : '') +
+            '</div>' +
+          '</div>')
+        : '';
+
       const panelValidacionesHtml =
         `<div data-fv-inner-panel="validaciones" style="display:${tabAct === 'validaciones' ? 'block' : 'none'};">` +
+          capturasIdentidad360Html +
           '<div class="fv-info-block">' +
             '<div class="fv-info-block-head">' +
               '<h4 class="fv-info-block-title">🛡️ Validaciones de Identidad y Firmas AMMER (' + firmasDni.length + ')</h4>' +

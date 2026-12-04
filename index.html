@@ -4070,6 +4070,8 @@
           </div>
 
         </div>
+        <!-- LEYENDA DINÁMICA DE CAMPOS OBLIGATORIOS FALTANTES -->
+        <div id="missingFields-formAltaAsociado" class="missing-fields-banner" role="status" aria-live="polite"></div>
         <!-- FOOTER FIJO DE ACCIONES -->
         <div class="modal-form-footer">
           <button type="button" class="btn-modal-cancel" onclick="cerrarModal('modalAltaAsociado')">Cancelar</button>
@@ -4997,6 +4999,8 @@
           </div>
 
         </div>
+        <!-- LEYENDA DINÁMICA DE CAMPOS OBLIGATORIOS FALTANTES -->
+        <div id="missingFields-formAltaSolicitud" class="missing-fields-banner" role="status" aria-live="polite"></div>
         <!-- Footer de acciones fijo al pie del modal -->
         <div class="shrink-0 flex items-center justify-end gap-3 px-6 py-4 bg-slate-50 border-t border-slate-200 rounded-b-2xl">
           <button type="button" onclick="cerrarModal('modalAltaSolicitud')" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 text-xs font-semibold tracking-wide transition-all duration-150 cursor-pointer bg-white">
@@ -8346,8 +8350,18 @@
     window.addEventListener('scroll', cerrarMenusAccionesFila, true);
 
     window._fichaTabActivaState = { id: null, tab: 'resumen' };
+    function _esRolAdminOAnalistaEstricto(sessObj) {
+      const s = sessObj || (typeof getSession === 'function' ? getSession() : null);
+      const rolLow = String((s && (s.rol || s.role)) || '').trim().toLowerCase();
+      return Boolean(s && (rolLow.includes('admin') || rolLow.includes('analista')));
+    }
+    window._esRolAdminOAnalistaEstricto = _esRolAdminOAnalistaEstricto;
+
     function cambiarTabFichaCompleta(tabKey) {
-      const valid = ['resumen', 'solicitante', 'legajo', 'bitacora'].includes(tabKey) ? tabKey : 'resumen';
+      const allowedTabs = _esRolAdminOAnalistaEstricto()
+        ? ['resumen', 'solicitante', 'legajo', 'analisis', 'bitacora']
+        : ['resumen', 'solicitante', 'legajo', 'bitacora'];
+      const valid = allowedTabs.includes(tabKey) ? tabKey : 'resumen';
       window._fichaTabActivaState.tab = valid;
       document.querySelectorAll('#fichaModalBody .ficha-tab-btn').forEach((btn) => {
         const active = btn.getAttribute('data-ficha-tab') === valid;
@@ -8358,13 +8372,118 @@
         pnl.classList.toggle('is-active', pnl.getAttribute('data-ficha-panel') === valid);
       });
       if (valid === 'bitacora') {
-        const ch = document.getElementById('fichaChatContainer');
+        const ch = document.getElementById('fichaChatContainer') || document.getElementById('fichaTimeline360List');
         if (ch) ch.scrollTop = ch.scrollHeight;
       }
     }
     window.cerrarMenusAccionesFila = cerrarMenusAccionesFila;
     window.toggleMenuAccionesFila = toggleMenuAccionesFila;
     window.cambiarTabFichaCompleta = cambiarTabFichaCompleta;
+
+    function _extraerEtiquetaCampoFormulario(form, el) {
+      if (!el) return '';
+      const id = el.id || '';
+      let lblTxt = '';
+      if (id) {
+        const lbl = form.querySelector('label[for="' + id.replace(/"/g, '\\"') + '"]');
+        if (lbl) lblTxt = lbl.textContent || '';
+      }
+      if (!lblTxt) {
+        const group = el.closest('.form-group, .ds-field, div');
+        const lblNear = group ? group.querySelector('label') : null;
+        if (lblNear) lblTxt = lblNear.textContent || '';
+      }
+      if (!lblTxt) {
+        lblTxt = el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || id;
+      }
+      return String(lblTxt || '')
+        .replace(/\*/g, '')
+        .replace(/\(obligatorio\)|\(opcional\)/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function actualizarLeyendaCamposFaltantes(formId) {
+      const form = document.getElementById(formId);
+      if (!form) return [];
+      const banner = document.getElementById('missingFields-' + formId) || form.querySelector('.missing-fields-banner');
+      if (!banner) return [];
+
+      const faltantes = [];
+      const vistos = new Set();
+      const agregarFaltante = (el, labelFallback) => {
+        const lbl = _extraerEtiquetaCampoFormulario(form, el) || labelFallback || 'Campo obligatorio';
+        const key = lbl.toLowerCase();
+        if (!vistos.has(key)) {
+          vistos.add(key);
+          faltantes.push(lbl);
+        }
+      };
+
+      const estaVacio = (el) => {
+        if (!el) return true;
+        if (el.type === 'checkbox' || el.type === 'radio') return !el.checked;
+        if (el.type === 'file') return !(el.files && el.files.length > 0);
+        return String(el.value || '').trim() === '';
+      };
+
+      const requiredControls = form.querySelectorAll('input[required], select[required], textarea[required]');
+      requiredControls.forEach((el) => {
+        if (el.disabled || el.type === 'hidden') return;
+        if (estaVacio(el)) {
+          agregarFaltante(el);
+        }
+      });
+
+      // Reglas condicionales para Organismo Municipal (Legajo Municipal y Categoría Municipal)
+      const orgMap = {
+        formAltaAsociado: { orgId: 'asocOrganismo', legajoId: 'asocLegajo', catId: null },
+        formAltaSolicitud: { orgId: 'solOrganismo', legajoId: 'solLegajo', catId: 'solicitud-categoria-municipal' },
+        formEditSolicitante: { orgId: 'editOrganismo', legajoId: 'editLegajo', catId: null }
+      };
+      const cfgOrg = orgMap[formId];
+      if (cfgOrg) {
+        const orgEl = document.getElementById(cfgOrg.orgId);
+        const esMuni = Boolean(orgEl && String(orgEl.value || '').toLowerCase().includes('municipal'));
+        if (esMuni) {
+          const legEl = cfgOrg.legajoId ? document.getElementById(cfgOrg.legajoId) : null;
+          if (legEl && !legEl.disabled && estaVacio(legEl)) {
+            agregarFaltante(legEl, 'Legajo Municipal');
+          }
+          const catEl = cfgOrg.catId ? document.getElementById(cfgOrg.catId) : null;
+          if (catEl && !catEl.disabled && estaVacio(catEl)) {
+            agregarFaltante(catEl, 'Categoría Municipal');
+          }
+        }
+      }
+
+      if (faltantes.length > 0) {
+        banner.classList.remove('is-complete');
+        banner.classList.add('is-missing');
+        banner.innerHTML = '<strong>⚠️ Faltan campos por completar (' + faltantes.length + '):</strong> ' +
+          '<span>' + faltantes.map((f) => sanitizeHTML(f)).join(', ') + '</span>';
+      } else {
+        banner.classList.remove('is-missing');
+        banner.classList.add('is-complete');
+        banner.innerHTML = '<strong>✅ Todos los campos obligatorios están completos.</strong>';
+      }
+      return faltantes;
+    }
+
+    function vincularLeyendaCamposFaltantes(formId) {
+      const form = document.getElementById(formId);
+      if (!form) return;
+      if (form.dataset.missingFieldsBound !== '1') {
+        form.dataset.missingFieldsBound = '1';
+        const onUpdate = () => actualizarLeyendaCamposFaltantes(formId);
+        form.addEventListener('input', onUpdate);
+        form.addEventListener('change', onUpdate);
+        form.addEventListener('reset', () => setTimeout(onUpdate, 10));
+      }
+      actualizarLeyendaCamposFaltantes(formId);
+    }
+    window.actualizarLeyendaCamposFaltantes = actualizarLeyendaCamposFaltantes;
+    window.vincularLeyendaCamposFaltantes = vincularLeyendaCamposFaltantes;
 
     function tieneAccesoPadronFichas(sessObj) {
       const s = sessObj || getSession();
@@ -8788,12 +8907,20 @@
 
       if (inp) {
         if (!esMunicipal) {
-          inp.value = '';
-          inp.disabled = true;
-          inp.required = false;
-          inp.style.opacity = '0.5';
-          inp.style.background = '#f1f5f9';
-          inp.style.cursor = 'not-allowed';
+          if (legajoInputId === 'asocLegajo') {
+            inp.disabled = false;
+            inp.required = false;
+            inp.style.opacity = '1';
+            inp.style.background = '#fff';
+            inp.style.cursor = 'text';
+          } else {
+            inp.value = '';
+            inp.disabled = true;
+            inp.required = false;
+            inp.style.opacity = '0.5';
+            inp.style.background = '#f1f5f9';
+            inp.style.cursor = 'not-allowed';
+          }
         } else {
           inp.disabled = false;
           inp.required = (legajoInputId === 'solLegajo');
@@ -8812,6 +8939,13 @@
           catMuniInp.disabled = false;
           catMuniInp.required = true;
         }
+      }
+
+      if (typeof window.actualizarLeyendaCamposFaltantes === 'function') {
+        const fId = legajoInputId === 'asocLegajo'
+          ? 'formAltaAsociado'
+          : (legajoInputId === 'editLegajo' ? 'formEditSolicitante' : 'formAltaSolicitud');
+        window.actualizarLeyendaCamposFaltantes(fId);
       }
     }
 
@@ -10576,6 +10710,9 @@
       handleOrganismoChange('Provincial', 'asocLegajo');
       resetDocumentRows('formAltaAsociado');
       abrirModal('modalAltaAsociado');
+      if (typeof window.vincularLeyendaCamposFaltantes === 'function') {
+        window.vincularLeyendaCamposFaltantes('formAltaAsociado');
+      }
     }
 
     window.switchModalFormTab = function switchModalFormTab(formId, tabKey) {
@@ -10592,14 +10729,26 @@
     async function guardarNuevoAsociado(e) {
       e.preventDefault();
       const session = getSession(); if (!session) return;
+      const formAsoc = document.getElementById('formAltaAsociado');
+      if (formAsoc && typeof window.actualizarLeyendaCamposFaltantes === 'function') {
+        const faltantes = window.actualizarLeyendaCamposFaltantes('formAltaAsociado');
+        if (Array.isArray(faltantes) && faltantes.length > 0) {
+          showToast('⚠️ Faltan campos obligatorios por completar: ' + faltantes.slice(0, 5).join(', ') + (faltantes.length > 5 ? '...' : ''));
+          return;
+        }
+      }
       const dniVal = (document.getElementById('asocDni')?.value || '').trim();
       if (!validarDni(dniVal)) {
         showToast('⚠️ Error: El DNI debe ser numérico y contener entre 7 y 8 dígitos.');
         return;
       }
       const nombreVal = (document.getElementById('asocNombre')?.value || '').trim();
+      if (!nombreVal) {
+        showToast('⚠️ Error: Debe completar el Apellido y Nombre del asociado.');
+        return;
+      }
       const cuilVal = (document.getElementById('asocCuil')?.value || '').trim();
-      const fechaNacVal = document.getElementById('asocFechaNac')?.value;
+      const fechaNacVal = document.getElementById('asocFechaNac')?.value || '';
       const sexoVal = document.getElementById('asocSexo')?.value || 'Masculino';
       const estadoCivilVal = document.getElementById('asocEstadoCivil')?.value || 'Soltero/a';
       const celularVal = (document.getElementById('asocCelular')?.value || '').trim();
@@ -10608,7 +10757,8 @@
       const localidadVal = (document.getElementById('asocLocalidad')?.value || '').trim();
       const condicionVal = document.getElementById('asocCondicion')?.value || 'Activo';
       const organismoVal = document.getElementById('asocOrganismo')?.value || 'Provincial';
-      const legajoVal = (organismoVal === 'Municipal') ? (document.getElementById('asocLegajo')?.value || '').trim() : '';
+      // Conservar asocLegajo si el operador lo cargó aunque el organismo no sea Municipal
+      const legajoVal = (document.getElementById('asocLegajo')?.value || '').trim();
       const dependenciaVal = (document.getElementById('asocDependencia')?.value || '').trim();
       const cargoVal = (document.getElementById('asocCargo')?.value || '').trim();
       const situacionRevistaVal = '';
@@ -10792,11 +10942,23 @@
         sub: 'Registrando asociado DNI ' + dniVal + ' en Servidor Central'
       });
 
-      cerrarModal('modalAltaAsociado');
-      if (res && res.ok) {
-        showToast('👤 Asociado ' + nombreVal + ' (DNI ' + dniVal + ') registrado con éxito en Padrón 🚀');
+      const guardadoOk = Boolean(res && res.ok && (!res.data || res.data.ok !== false));
+      if (guardadoOk) {
+        // Limpiar selectivamente solo las claves del modal Nuevo Asociado una vez confirmado el guardado
+        if (window.stateArchivosAdjuntos) {
+          fileInputs.forEach((item) => {
+            if (item.el && item.el.id) delete window.stateArchivosAdjuntos[item.el.id];
+          });
+        }
+        if (formAsoc) formAsoc.reset();
+        resetDocumentRows('formAltaAsociado');
+        if (typeof window.actualizarLeyendaCamposFaltantes === 'function') {
+          window.actualizarLeyendaCamposFaltantes('formAltaAsociado');
+        }
+        cerrarModal('modalAltaAsociado');
+        showToast('👤 Asociado ' + nombreVal + ' (DNI ' + dniVal + ') registrado con éxito en Padrón y Drive 🚀');
       } else {
-        showToast('👤 Asociado registrado localmente en la sesión actual');
+        showToast('⚠️ No se pudo confirmar el guardado del asociado en el servidor. Los adjuntos cargados se mantuvieron para reintentar.');
       }
     }
 
@@ -11506,6 +11668,21 @@
       const listaLocal = Array.isArray(locales) ? locales.map(normalizarSolicitud) : [];
       if (!listaLocal.length) return listaRemota;
 
+      const _mergeObjetoNoVacio = (dest, src) => {
+        if (!src || typeof src !== 'object') return dest;
+        const out = (dest && typeof dest === 'object') ? dest : {};
+        Object.keys(src).forEach((k) => {
+          const valLoc = src[k];
+          const valRem = out[k];
+          const remVacio = (valRem === undefined || valRem === null || String(valRem).trim() === '' || String(valRem).trim() === 'SIN_NOMBRE');
+          const locValido = (valLoc !== undefined && valLoc !== null && String(valLoc).trim() !== '' && String(valLoc).trim() !== 'SIN_NOMBRE');
+          if (remVacio && locValido) {
+            out[k] = valLoc;
+          }
+        });
+        return out;
+      };
+
       const ahora = Date.now();
       const pendientesRecientes = [];
 
@@ -11529,18 +11706,38 @@
 
         if (idxRemoto !== -1) {
           const rem = listaRemota[idxRemoto];
+          rem.solicitante = _mergeObjetoNoVacio(rem.solicitante || {}, loc.solicitante);
+          rem.datosContacto = _mergeObjetoNoVacio(rem.datosContacto || {}, loc.datosContacto);
+          rem.datosLaborales = _mergeObjetoNoVacio(rem.datosLaborales || {}, loc.datosLaborales);
+
+          if ((!rem.domicilio_historico || !String(rem.domicilio_historico).trim() || rem.domicilio_historico === 'Sin domicilio declarado') && loc.domicilio_historico) {
+            rem.domicilio_historico = loc.domicilio_historico;
+          }
+          if (!rem.carpetaDriveUrl && loc.carpetaDriveUrl) {
+            rem.carpetaDriveUrl = loc.carpetaDriveUrl;
+            rem.Carpeta_Drive_URL = loc.carpetaDriveUrl;
+          }
           if ((!rem.adjuntos || !rem.adjuntos.length) && Array.isArray(loc.adjuntos) && loc.adjuntos.length) {
             rem.adjuntos = loc.adjuntos;
             rem.archivosAdjuntos = loc.adjuntos;
             rem.archivosLegajo = loc.adjuntos;
             rem.archivos = loc.adjuntos;
           }
+          if ((!Array.isArray(rem.observaciones) || !rem.observaciones.length) && Array.isArray(loc.observaciones) && loc.observaciones.length) {
+            rem.observaciones = loc.observaciones;
+            rem.comentarios = loc.observaciones;
+            rem.historialComentarios = loc.observaciones;
+          }
           if (!rem.auditoriaIA && loc.auditoriaIA) {
             rem.auditoriaIA = loc.auditoriaIA;
+          }
+          if (!rem.capturasIdentidad && loc.capturasIdentidad) {
+            rem.capturasIdentidad = loc.capturasIdentidad;
           }
           if (loc.supabase_id && !rem.supabase_id) {
             rem.supabase_id = loc.supabase_id;
           }
+          normalizarSolicitud(rem);
         } else {
           const edadMs = loc._createdAtMs ? (ahora - Number(loc._createdAtMs)) : Infinity;
           if (loc._localPendingSync && edadMs < 180000) {
@@ -11572,6 +11769,62 @@
       const estado = (estadoRaw.toUpperCase() === 'INGRESADO') ? 'Pendiente' : estadoRaw;
       const asesorId = String(row.asesor_id || 'USR-001').trim();
 
+      const fechaNac = String(asoc.fecha_nacimiento || row.fecha_nacimiento || '');
+      const sexo = String(asoc.sexo || row.sexo || '');
+      const estadoCivil = String(asoc.estado_civil || row.estado_civil || '');
+      const domicilio = String(asoc.domicilio || row.domicilio || '');
+      const localidad = String(asoc.localidad || row.localidad || '');
+      const celular = String(asoc.celular || asoc.telefono || row.telefono || '');
+      const email = String(asoc.email || row.email || '');
+      const banco = String(asoc.banco || '');
+      const tipoCuenta = String(asoc.tipo_cuenta || '');
+      const nroCuenta = String(asoc.nro_cuenta || '');
+      const cbu = String(asoc.cbu || '');
+      const alias = String(asoc.alias || '');
+      const tarjNum = String(asoc.tarjeta_sidecreer_numero || '');
+      const tarjVto = String(asoc.tarjeta_sidecreer_vencimiento || '');
+      const tarjCvv = String(asoc.tarjeta_sidecreer_cvv || '');
+      const tarjTit = String(asoc.tarjeta_sidecreer_titular || '');
+      const cargo = String(asoc.cargo || row.cargo || '');
+      const condicion = String(asoc.condicion || row.condicion || 'Activo');
+      const fechaIngreso = String(asoc.fecha_ingreso_laboral || row.fecha_ingreso_laboral || '');
+      const antiguedadTxt = asoc.antiguedad || asoc.antiguedad_texto || (asoc.antiguedad_anios ? (asoc.antiguedad_anios + (Number(asoc.antiguedad_anios) === 1 ? ' año' : ' años') + (asoc.antiguedad_meses > 0 ? (' y ' + asoc.antiguedad_meses + (Number(asoc.antiguedad_meses) === 1 ? ' mes' : ' meses')) : '')) : '');
+
+      const archivosRaw = Array.isArray(row.archivos_adjuntos_json)
+        ? row.archivos_adjuntos_json
+        : (Array.isArray(row.archivos_adjuntos) ? row.archivos_adjuntos : parseJSONCampoSeguro(row.archivos_adjuntos_json || row.archivos_adjuntos, []));
+
+      const obsRaw = (() => {
+        if (Array.isArray(row.observaciones_json) && row.observaciones_json.length) return row.observaciones_json;
+        if (Array.isArray(row.observaciones) && row.observaciones.length) return row.observaciones;
+        const parsed = parseJSONCampoSeguro(row.observaciones_json || row.observaciones, null);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+        if (typeof row.observaciones === 'string' && row.observaciones.trim()) {
+          return row.observaciones.trim().split('\n').filter(Boolean).map((line, i) => ({
+            id: 'supa_obs_' + (row.id || idSol) + '_' + i,
+            autor: 'Sistema',
+            rol: 'Sistema',
+            fecha: row.updated_at || row.created_at || '',
+            texto: line
+          }));
+        }
+        return [];
+      })();
+
+      const auditoriaObj = (() => {
+        const aud = row.auditoria || row.auditoria_ia || row.dictamen_ia_json;
+        if (!aud) return undefined;
+        if (aud.resultado) return aud;
+        if (aud.raw_dictamen_json || aud.raw_dictamen) {
+          return {
+            estado: 'completado',
+            fechaFin: aud.created_at || row.updated_at || row.created_at || '',
+            resultado: aud.raw_dictamen_json || aud.raw_dictamen
+          };
+        }
+        return { estado: 'completado', resultado: aud };
+      })();
+
       return normalizarSolicitud({
         id: idSol,
         supabase_id: row.id,
@@ -11584,6 +11837,8 @@
         ID_Usuario_Asesor: asesorId,
         comercializador: row.asesor_nombre || 'Sede Central',
         nombreAsesor: row.asesor_nombre || 'Sede Central',
+        analistaAsignado: row.analista_asignado || 'Sin Asignar',
+        Analista_Asignado: row.analista_asignado || 'Sin Asignar',
         organizacion_id: row.org_id || 'MUTUAL-CENTRAL',
         idOrganizacion: row.org_id || 'MUTUAL-CENTRAL',
         nombre_organizacion: row.org_nombre || 'AMMER',
@@ -11591,17 +11846,70 @@
         origen_canal: row.origen_canal || 'Presencial Sede Central',
         DNI_Asociado: String(asoc.dni || ''),
         Apellido_Nombre: String(asoc.apellido_nombres || 'SIN_NOMBRE'),
+        domicilio_historico: domicilio,
+        carpetaDriveUrl: row.carpeta_drive_url || '',
+        Carpeta_Drive_URL: row.carpeta_drive_url || '',
+        capturasIdentidad: (row.capturas_identidad_json && typeof row.capturas_identidad_json === 'object') ? row.capturas_identidad_json : undefined,
         solicitante: {
           dni: String(asoc.dni || ''),
           cuil: String(asoc.cuil || ''),
           legajo: String(asoc.legajo || ''),
           nombre: String(asoc.apellido_nombres || 'SIN_NOMBRE'),
-          email: String(asoc.email || ''),
-          celular: String(asoc.telefono || ''),
+          fechaNac: fechaNac,
+          fechaNacimiento: fechaNac,
+          sexo: sexo,
+          estadoCivil: estadoCivil,
+          email: email,
+          celular: celular,
+          domicilio: domicilio,
+          localidad: localidad,
+          banco: banco,
+          tipoCuenta: tipoCuenta,
+          nroCuenta: nroCuenta,
+          cbu: cbu,
+          alias: alias,
+          tarjetaSidecreerNumero: tarjNum,
+          tarjetaSidecreerVencimiento: tarjVto,
+          tarjetaSidecreerCvv: tarjCvv,
+          tarjetaSidecreerTitular: tarjTit,
+          condicion: condicion,
           organismo: String(asoc.organismo || 'Provincial'),
-          dependencia: String(asoc.dependencia_laboral || ''),
+          dependencia: String(asoc.dependencia || asoc.dependencia_laboral || ''),
+          cargo: cargo,
           situacionRevista: String(asoc.situacion_revista || 'TITULAR'),
-          antiguedad: asoc.antiguedad_texto || (asoc.antiguedad_anios ? (asoc.antiguedad_anios + (Number(asoc.antiguedad_anios) === 1 ? ' año' : ' años') + (asoc.antiguedad_meses > 0 ? (' y ' + asoc.antiguedad_meses + (Number(asoc.antiguedad_meses) === 1 ? ' mes' : ' meses')) : '')) : '')
+          fechaIngresoLaboral: fechaIngreso,
+          Fecha_Ingreso_Laboral: fechaIngreso,
+          antiguedad: antiguedadTxt
+        },
+        datosContacto: {
+          cuil: String(asoc.cuil || ''),
+          fechaNac: fechaNac,
+          fechaNacimiento: fechaNac,
+          sexo: sexo,
+          estadoCivil: estadoCivil,
+          email: email,
+          celular: celular,
+          domicilio: domicilio,
+          localidad: localidad,
+          banco: banco,
+          tipoCuenta: tipoCuenta,
+          nroCuenta: nroCuenta,
+          cbu: cbu,
+          alias: alias,
+          tarjetaSidecreerNumero: tarjNum,
+          tarjetaSidecreerVencimiento: tarjVto,
+          tarjetaSidecreerCvv: tarjCvv,
+          tarjetaSidecreerTitular: tarjTit
+        },
+        datosLaborales: {
+          condicion: condicion,
+          organismo: String(asoc.organismo || 'Provincial'),
+          dependencia: String(asoc.dependencia || asoc.dependencia_laboral || ''),
+          cargo: cargo,
+          situacionRevista: String(asoc.situacion_revista || 'TITULAR'),
+          fechaIngresoLaboral: fechaIngreso,
+          antiguedad: antiguedadTxt,
+          legajo: String(asoc.legajo || '')
         },
         prestamo: Object.assign({
           linea: lineaKey,
@@ -11627,6 +11935,10 @@
         }, (row.prestamo_detalle_json && typeof row.prestamo_detalle_json === 'object') ? row.prestamo_detalle_json : {}),
         propuestaMutual: (row.propuesta_mutual_json && typeof row.propuesta_mutual_json === 'object') ? row.propuesta_mutual_json : undefined,
         historialPropuestas: Array.isArray(row.historial_propuestas_json) ? row.historial_propuestas_json : undefined,
+        adjuntos: Array.isArray(archivosRaw) ? archivosRaw : [],
+        archivosAdjuntos: Array.isArray(archivosRaw) ? archivosRaw : [],
+        observaciones: obsRaw,
+        auditoriaIA: auditoriaObj,
         estado: estado
       });
     }

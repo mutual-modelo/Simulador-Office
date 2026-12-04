@@ -110,32 +110,57 @@
   async function apiMvp(path, opts = {}) {
     const url = `${getApiBase()}/api/mp-mvp${path}`;
     const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+    const method = String(opts.method || 'GET').toUpperCase();
     const headers = getHeaders(opts.headers || {});
     if (opts.body && !isFormData && !headers['Content-Type']) {
       headers['Content-Type'] = 'application/json';
     }
     const reqOpts = Object.assign({}, opts, { headers });
-    const resp = typeof fetchConTimeout === 'function'
-      ? await fetchConTimeout(url, reqOpts, 45000)
-      : await fetch(url, reqOpts);
+    const maxAttempts = method === 'GET' ? 2 : 1;
+    let lastErr = null;
 
-    if (opts.rawResponse) {
-      if (!resp.ok) {
-        let msg = `Error HTTP ${resp.status}`;
-        try {
-          const j = await resp.json();
-          msg = j.detail || j.error || msg;
-        } catch (_) {}
-        throw new Error(msg);
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        const resp = typeof fetchConTimeout === 'function'
+          ? await fetchConTimeout(url, reqOpts, 45000)
+          : await fetch(url, reqOpts);
+
+        if (opts.rawResponse) {
+          if (!resp.ok) {
+            let msg = `Error HTTP ${resp.status}`;
+            try {
+              const j = await resp.json();
+              msg = j.detail || j.error || msg;
+            } catch (_) {}
+            if (resp.status >= 500 && attempt + 1 < maxAttempts) {
+              await new Promise((r) => setTimeout(r, 350));
+              continue;
+            }
+            throw new Error(msg);
+          }
+          return resp;
+        }
+
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const msg = data.detail || data.error || `Error HTTP ${resp.status}`;
+          if (resp.status >= 500 && attempt + 1 < maxAttempts) {
+            await new Promise((r) => setTimeout(r, 350));
+            continue;
+          }
+          throw new Error(msg);
+        }
+        return data;
+      } catch (err) {
+        lastErr = err;
+        if (attempt + 1 < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        throw lastErr;
       }
-      return resp;
     }
-
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      throw new Error(data.detail || data.error || `Error HTTP ${resp.status}`);
-    }
-    return data;
+    throw lastErr || new Error('Error de red en Mutual Pay MVP');
   }
 
   async function descargarConAuth(path, filenameFallback, openInTab = false) {
@@ -321,17 +346,30 @@
     if (!tienePermisoMvp()) return;
     state.loading = true;
     setBanner('');
+    const errores = [];
+    const pasos = [
+      ['Resumen', cargarResumen],
+      ['Asociados', cargarAsociados],
+      ['Comercios', cargarComercios],
+      ['Ventas', cargarVentas],
+      ['Liquidaciones', cargarLiquidaciones],
+    ];
     try {
-      await Promise.all([
-        cargarResumen(),
-        cargarAsociados(),
-        cargarComercios(),
-        cargarVentas(),
-        cargarLiquidaciones(),
-      ]);
-      if (notify) toast('✅ Datos de Mutual Pay MVP actualizados.');
-    } catch (err) {
-      setBanner(`⚠️ Error cargando Mutual Pay MVP: ${esc(err.message)}. Verificá que el SQL <code>supabase_mp_mvp_schema.sql</code> esté ejecutado en Supabase.`, 'err');
+      for (const [nombre, fn] of pasos) {
+        try {
+          await fn();
+        } catch (err) {
+          errores.push(`${nombre}: ${err && err.message ? err.message : 'Error de red'}`);
+        }
+      }
+      if (errores.length > 0) {
+        setBanner(
+          `⚠️ Algunas secciones no se pudieron cargar (${esc(errores.join(' · '))}). Tocá <strong>🔄 Actualizar Todo</strong> para reintentar.`,
+          'err'
+        );
+      } else if (notify) {
+        toast('✅ Datos de Mutual Pay MVP actualizados.');
+      }
     } finally {
       state.loading = false;
     }

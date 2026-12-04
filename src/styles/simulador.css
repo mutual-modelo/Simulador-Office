@@ -9197,6 +9197,475 @@ details.ui-accordion > .ui-accordion-body {
   color: #9e9a93 !important;
 }
 
+/* ========================================================================
+   BACKOFFICE MUTUAL PAY MVP (Tema Claro + Tema Oscuro [data-theme="dark"])
+   ======================================================================== */
+.mpmvp-mode-bar {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  background: #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 0.85rem;
+}
+.mpmvp-mode-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 700;
+  padding: 0.45rem 0.9rem;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.mpmvp-mode-btn.active {
+  background: #0f2744;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 39, 68, 0.22);
+}
+.mpmvp-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+.mpmvp-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  padding: 1.15rem 1.3rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0b3c75 0%, #135596 100%);
+  color: #ffffff;
+}
+.mpmvp-hero-left {
+  flex: 1;
+  min-width: 260px;
+}
+.mpmvp-hero-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+.mpmvp-hero-sub {
+  margin: 0.4rem 0 0 0;
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.88);
+}
+.mpmvp-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+}
+.mpmvp-pill--brand {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.mpmvp-pill--ok {
+  background: rgba(16, 185, 129, 0.25);
+  color: #d1fae5;
+}
+.mpmvp-banner {
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.mpmvp-banner--err {
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #9f1239;
+}
+.mpmvp-banner--info {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+.mpmvp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.75rem;
+}
+.mpmvp-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mpmvp-kpi-lbl {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.mpmvp-kpi-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.mpmvp-kpi-val small {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+}
+.mpmvp-kpi-sub {
+  font-size: 0.73rem;
+  color: #475569;
+}
+.mpmvp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+.mpmvp-tab-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.5rem 0.95rem;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.mpmvp-tab-btn.active {
+  background: #0b3c75;
+  color: #ffffff;
+}
+.mpmvp-panel {
+  display: none;
+}
+.mpmvp-panel.active {
+  display: block;
+}
+.mpmvp-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+}
+.mpmvp-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+}
+.mpmvp-filters,
+.mpmvp-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.mpmvp-filters input[type="text"],
+.mpmvp-filters input[type="month"],
+.mpmvp-filters select {
+  padding: 0.44rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.78rem;
+}
+.mpmvp-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.38rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mpmvp-form-card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.95rem 1.05rem;
+  margin-bottom: 1rem;
+}
+.mpmvp-import-card {
+  border-color: #93c5fd;
+  background: #f0f9ff;
+}
+.mpmvp-form-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.mpmvp-form-head h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.mpmvp-help {
+  margin: 0 0 0.7rem 0;
+  font-size: 0.77rem;
+  color: #475569;
+  line-height: 1.45;
+}
+.mpmvp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.7rem;
+}
+.mpmvp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #334155;
+}
+.mpmvp-field input,
+.mpmvp-field select,
+.mpmvp-field textarea {
+  padding: 0.46rem 0.68rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.mpmvp-checks-inline {
+  display: flex;
+  gap: 12px;
+  padding: 0.45rem 0;
+  font-weight: 600;
+}
+.mpmvp-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+.mpmvp-import-preview {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed #94a3b8;
+}
+.mpmvp-import-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 0.65rem;
+}
+.mpmvp-import-errors {
+  margin-bottom: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 9px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.75rem;
+}
+.mpmvp-import-errors ul {
+  margin: 0.35rem 0 0 1rem;
+  padding: 0;
+}
+.mpmvp-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+.mpmvp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+.mpmvp-table th {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.71rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.mpmvp-table td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+.mpmvp-cell-main {
+  font-weight: 700;
+  color: #0f172a;
+}
+.mpmvp-cell-sub {
+  font-size: 0.71rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+.mpmvp-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.mpmvp-bar {
+  margin-top: 4px;
+  width: 120px;
+  height: 5px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.mpmvp-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #0b3c75, #10b981);
+}
+.mpmvp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mpmvp-badge--ok { background: #dcfce7; color: #166534; }
+.mpmvp-badge--danger { background: #fee2e2; color: #991b1b; }
+.mpmvp-badge--warn { background: #fef3c7; color: #92400e; }
+.mpmvp-badge--info { background: #dbeafe; color: #1e40af; }
+.mpmvp-badge--indigo { background: #e0e7ff; color: #3730a3; }
+.mpmvp-badge--neutral { background: #f1f5f9; color: #475569; }
+.mpmvp-mode-toggle {
+  border: 1px solid #cbd5e1;
+  border-radius: 9999px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+.mpmvp-mode-toggle:hover { transform: scale(1.02); }
+.mpmvp-mode-toggle.is-fast { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+.mpmvp-mode-toggle.is-pin { background: #eef2ff; border-color: #a5b4fc; color: #3730a3; }
+.mpmvp-actions-cell {
+  white-space: nowrap;
+}
+.mpmvp-btn-ghost,
+.mpmvp-btn-sm {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 700;
+  padding: 0.34rem 0.62rem;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-right: 4px;
+}
+.mpmvp-btn-sm--ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+.mpmvp-btn-sm--danger { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
+.mpmvp-empty,
+.mpmvp-empty-cell {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+/* Variantes Dark Mode Mutual Pay MVP ([data-theme="dark"]) */
+[data-theme="dark"] .mpmvp-mode-bar,
+[data-theme="dark"] .mpmvp-tabs {
+  background: #2b2a27 !important;
+  border-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-mode-btn,
+[data-theme="dark"] .mpmvp-tab-btn {
+  color: #c7c2b8 !important;
+}
+[data-theme="dark"] .mpmvp-mode-btn.active,
+[data-theme="dark"] .mpmvp-tab-btn.active {
+  background: #135596 !important;
+  color: #ffffff !important;
+}
+[data-theme="dark"] .mpmvp-kpi-card,
+[data-theme="dark"] .mpmvp-card {
+  background: #252422 !important;
+  border-color: #3d3b37 !important;
+  color: #eae6df !important;
+}
+[data-theme="dark"] .mpmvp-form-card {
+  background: #1e1d1b !important;
+  border-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-import-card {
+  background: #1a2433 !important;
+  border-color: #355078 !important;
+}
+[data-theme="dark"] .mpmvp-kpi-val,
+[data-theme="dark"] .mpmvp-cell-main,
+[data-theme="dark"] .mpmvp-form-head h4 {
+  color: #f5f2ec !important;
+}
+[data-theme="dark"] .mpmvp-kpi-lbl,
+[data-theme="dark"] .mpmvp-kpi-sub,
+[data-theme="dark"] .mpmvp-cell-sub,
+[data-theme="dark"] .mpmvp-help,
+[data-theme="dark"] .mpmvp-field {
+  color: #b8b3aa !important;
+}
+[data-theme="dark"] .mpmvp-filters input,
+[data-theme="dark"] .mpmvp-filters select,
+[data-theme="dark"] .mpmvp-field input,
+[data-theme="dark"] .mpmvp-field select,
+[data-theme="dark"] .mpmvp-field textarea,
+[data-theme="dark"] .mpmvp-btn-ghost,
+[data-theme="dark"] .mpmvp-btn-sm,
+[data-theme="dark"] .mpmvp-check-pill {
+  background: #2e2d2a !important;
+  border-color: #4a4742 !important;
+  color: #f3efe8 !important;
+}
+[data-theme="dark"] .mpmvp-table-wrap {
+  border-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-table th {
+  background: #1f1e1c !important;
+  color: #b8b3aa !important;
+  border-bottom-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-table td {
+  border-bottom-color: #32302d !important;
+}
+
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
 .firmas-signature-light-box,
 [data-theme="dark"] .firmas-signature-light-box,

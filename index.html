@@ -3153,10 +3153,19 @@
         </div>
       </section>
 
-      <!-- VISTA EXCLUSIVA ADMIN: BACKOFFICE MUTUAL PAY & CRUCE AMMER -->
+      <!-- VISTA ADMIN / ANALISTA: BACKOFFICE MUTUAL PAY (MVP OPERATIVO + CONSOLA V1) -->
       <section id="view-mutual-pay" class="app-view">
         <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Mutual Pay Backoffice</strong></div>
-        <div class="main-panel mp-hub-shell">
+        <div class="mpmvp-mode-bar" role="tablist" aria-label="Versión Mutual Pay Backoffice">
+          <button type="button" id="btnMpModeSwitch_mvp" class="mpmvp-mode-btn active" onclick="window.cambiarModoMutualPayView && window.cambiarModoMutualPayView('mvp')">
+            🚀 Mutual Pay MVP (Operativo)
+          </button>
+          <button type="button" id="btnMpModeSwitch_v1" class="mpmvp-mode-btn" onclick="window.cambiarModoMutualPayView && window.cambiarModoMutualPayView('v1')">
+            🗂️ Consola Completa (v1)
+          </button>
+        </div>
+        <div id="mpMvpBackofficeRoot" class="main-panel"></div>
+        <div id="mpLegacyV1Shell" class="main-panel mp-hub-shell" style="display:none;">
           <!-- HERO -->
           <div class="mp-hub-hero">
             <div style="flex:1;min-width:260px;">
@@ -8094,12 +8103,14 @@
       }
       if (viewId === 'view-mutual-pay') {
         if (!tieneAccesoMutualPay(sess)) {
-          showToast('⛔ Acceso restringido: Mutual Pay solo está habilitado para rol Admin.');
+          showToast('⛔ Acceso restringido: Mutual Pay solo está habilitado para rol Admin o Analista.');
           cambiarPestana('view-simulador');
           return;
         }
         cargarModuloOnDemand('mutualPay').then(() => {
-          if (typeof window.initMutualPayBackoffice === 'function') {
+          if (typeof window.initMutualPayMvpBackoffice === 'function') {
+            window.initMutualPayMvpBackoffice();
+          } else if (typeof window.initMutualPayBackoffice === 'function') {
             window.initMutualPayBackoffice();
           }
         }).catch((err) => showToast('⚠️ No se pudo cargar Mutual Pay: ' + (err && err.message || 'Error de red')));
@@ -8182,7 +8193,11 @@
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
-      mutualPay: { src: 'js/mutualPayBackoffice.js?v=6', check: () => typeof window.initMutualPayBackoffice === 'function' }
+      mutualPay: {
+        src: 'js/mutualPayMvpBackoffice.js?v=1',
+        extraSrcs: ['js/mutualPayBackoffice.js?v=6'],
+        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.initMutualPayBackoffice === 'function'
+      }
     };
     const _modulosLazyPromesas = {};
 
@@ -8509,7 +8524,7 @@
     function tieneAccesoMutualPay(sessObj) {
       const s = sessObj || getSession();
       const rol = String((s && (s.rol || s.role)) || '').trim().toLowerCase();
-      return rol === 'admin' || rol === 'administrador';
+      return rol === 'admin' || rol === 'administrador' || rol === 'analista';
     }
     window.tieneAccesoMutualPay = tieneAccesoMutualPay;
 
@@ -8666,14 +8681,14 @@
             '<span class="sidebar-nav-icon">' + iconBoveda + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">3en1 Drive</span></a>';
           if (esAdminMenu) {
-            html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Pay" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
-              '<span class="sidebar-nav-icon" style="color:#60a5fa;">' + iconMutualPay + '</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Pay</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
             html += '<button type="button" id="btnNavWhatsappBot" class="sidebar-nav-item" data-view="view-whatsapp-bot" data-tooltip="Whatsapp Bot" onclick="cambiarPestana(\'view-whatsapp-bot\')">' +
               '<span class="sidebar-nav-icon" style="color:#4ade80;">' + iconWhatsappBot + '</span>' +
               '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Whatsapp Bot</span><span id="navWaBotStatusDot" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;align-items:center;justify-content:center;"></span></span></button>';
           }
           if (esAdminMenu || String(session.rol || '').trim().toLowerCase() === 'analista') {
+            html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Pay" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
+              '<span class="sidebar-nav-icon" style="color:#60a5fa;">' + iconMutualPay + '</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Pay</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
             html += '<button type="button" id="btnNavAnalisisCarteras" class="sidebar-nav-item" data-view="vistaAnalisisCarteras" data-tooltip="Análisis Carteras" onclick="cambiarPestana(\'vistaAnalisisCarteras\'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras();">' +
               '<span class="sidebar-nav-icon" style="color:#38bdf8;">📂</span>' +
               '<span class="sidebar-nav-label ' + textCls + '">Análisis Carteras</span></button>';

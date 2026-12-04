@@ -41,6 +41,11 @@
       modo: '',
     },
     filtroCom: '',
+    solicitudesAumento: [],
+    solicitudesPendientes: 0,
+    solicitudActiva: null,
+    filtroSolicitudes: 'TODAS',
+    notificaciones: [],
   };
 
   function getApiBase() {
@@ -234,7 +239,7 @@
         <div id="mpMvpBanner" style="display:none;"></div>
         <div id="mpMvpKpiStrip" class="mpmvp-kpi-grid"></div>
 
-        <div class="mpmvp-tabs" role="tablist" aria-label="Secciones Mutual Pay MVP">
+        <div class="mpmvp-tabs" role="tablist" aria-label="Secciones Alianzas y Beneficios">
           <button type="button" role="tab" id="btnMpMvpTab_asociados" class="mpmvp-tab-btn active" onclick="window.cambiarSubtabMpMvp('asociados')">
             👥 Asociados y Cupos
           </button>
@@ -244,6 +249,12 @@
           <button type="button" role="tab" id="btnMpMvpTab_ventas" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('ventas')">
             💳 Ventas y Gestión Manual
           </button>
+          <button type="button" role="tab" id="btnMpMvpTab_solicitudes" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('solicitudes')">
+            📈 Solicitudes de Disponibles <span id="badgeMpMvpSolPend" class="mpmvp-badge mpmvp-badge--warn" style="display:none;margin-left:4px;">0</span>
+          </button>
+          <button type="button" role="tab" id="btnMpMvpTab_notificaciones" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('notificaciones')">
+            🔔 Notificaciones
+          </button>
           <button type="button" role="tab" id="btnMpMvpTab_liquidaciones" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('liquidaciones')">
             📑 Liquidaciones
           </button>
@@ -252,6 +263,8 @@
         <div id="mpMvpPanel_asociados" class="mpmvp-panel active"></div>
         <div id="mpMvpPanel_comercios" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_ventas" class="mpmvp-panel"></div>
+        <div id="mpMvpPanel_solicitudes" class="mpmvp-panel"></div>
+        <div id="mpMvpPanel_notificaciones" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_liquidaciones" class="mpmvp-panel"></div>
       </div>
     `;
@@ -300,7 +313,7 @@
 
   function cambiarSubtabMpMvp(tab) {
     state.subtab = tab;
-    ['asociados', 'comercios', 'ventas', 'liquidaciones'].forEach((t) => {
+    ['asociados', 'comercios', 'ventas', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
       const btn = document.getElementById(`btnMpMvpTab_${t}`);
       const pan = document.getElementById(`mpMvpPanel_${t}`);
       if (btn) btn.classList.toggle('active', t === tab);
@@ -309,6 +322,8 @@
     if (tab === 'asociados') renderPanelAsociados();
     if (tab === 'comercios') renderPanelComercios();
     if (tab === 'ventas') renderPanelVentas();
+    if (tab === 'solicitudes') renderPanelSolicitudes();
+    if (tab === 'notificaciones') renderPanelNotificaciones();
     if (tab === 'liquidaciones') renderPanelLiquidaciones();
   }
 
@@ -352,6 +367,28 @@
     renderPanelVentas();
   }
 
+  async function cargarSolicitudesAumento() {
+    const qs = new URLSearchParams();
+    if (state.filtroSolicitudes && state.filtroSolicitudes !== 'TODAS') {
+      qs.set('estado', state.filtroSolicitudes);
+    }
+    const res = await apiMvp(`/admin/solicitudes-aumento?${qs.toString()}`);
+    state.solicitudesAumento = res.solicitudes || [];
+    state.solicitudesPendientes = Number(res.pendientes || 0);
+    const badge = document.getElementById('badgeMpMvpSolPend');
+    if (badge) {
+      badge.textContent = String(state.solicitudesPendientes);
+      badge.style.display = state.solicitudesPendientes > 0 ? 'inline-block' : 'none';
+    }
+    renderPanelSolicitudes();
+  }
+
+  async function cargarNotificaciones() {
+    const res = await apiMvp('/admin/notificaciones');
+    state.notificaciones = res.notificaciones || [];
+    renderPanelNotificaciones();
+  }
+
   async function cargarLiquidaciones() {
     const res = await apiMvp('/admin/liquidaciones');
     state.liquidaciones = res.liquidaciones || [];
@@ -368,6 +405,8 @@
       ['Asociados', cargarAsociados],
       ['Comercios', cargarComercios],
       ['Ventas', cargarVentas],
+      ['Solicitudes', cargarSolicitudesAumento],
+      ['Notificaciones', cargarNotificaciones],
       ['Liquidaciones', cargarLiquidaciones],
     ];
     try {
@@ -947,13 +986,14 @@
   }
 
   // ==========================================================================
-  // SUBTAB 2: COMERCIOS ADHERIDOS
+  // SUBTAB 2: COMERCIOS ADHERIDOS (LOGOS CURADOS, MAPA Y PROMOS DEL DÍA)
   // ==========================================================================
   function renderFormComercio() {
     if (!state.formComercioAbierto) return '';
     const c = state.editingComercio || {};
     const isEdit = Boolean(c.id);
     const estado = c.estado || 'ACTIVO';
+    const logoPreviewUrl = c.tiene_logo ? `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(c.id)}/logo?v=${Date.now()}` : '';
 
     return `
       <div class="mpmvp-form-card">
@@ -1005,6 +1045,60 @@
               <option value="SUSPENDIDO" ${estado === 'SUSPENDIDO' ? 'selected' : ''}>⛔ SUSPENDIDO</option>
             </select>
           </label>
+
+          <!-- Sección Logo Curado, Mapa y Promos del Día -->
+          <div style="grid-column:1/-1;padding:0.85rem;border-radius:10px;border:1px dashed #93c5fd;background:#f8fbff;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.7rem;">
+            <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <strong style="font-size:0.84rem;color:#0f2744;">🎨 Perfil Público en App (Logo Oficial, Promos del Día y Mapa)</strong>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.geocodificarComercioMpMvp()">📍 Buscar Coordenadas desde Dirección</button>
+            </div>
+            <label class="mpmvp-field">
+              <span>Logo / Imagen Oficial (PNG/JPG — auto 384×384)</span>
+              <input type="file" id="inpMpMvpComLogoFile" accept="image/png,image/jpeg,image/webp" />
+              ${logoPreviewUrl ? `<div style="margin-top:4px;display:flex;align-items:center;gap:8px;"><img src="${esc(logoPreviewUrl)}" alt="Logo" style="width:42px;height:42px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;background:#fff;padding:2px;" /><small class="mpmvp-cell-sub">Logo actual cargado</small></div>` : '<small class="mpmvp-cell-sub">Subido por la Mutual para mantener calidad uniforme</small>'}
+            </label>
+            <label class="mpmvp-field">
+              <span>Dirección (Calle y Altura)</span>
+              <input type="text" id="inpMpMvpComDir" value="${esc(c.direccion || '')}" placeholder="Ej: San Martín 850" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Localidad</span>
+              <input type="text" id="inpMpMvpComLoc" value="${esc(c.localidad || 'Paraná')}" placeholder="Paraná, Entre Ríos" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Latitud (Mapa)</span>
+              <input type="number" step="0.000001" id="inpMpMvpComLat" value="${esc(c.lat ?? '')}" placeholder="-31.732000" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Longitud (Mapa)</span>
+              <input type="number" step="0.000001" id="inpMpMvpComLng" value="${esc(c.lng ?? '')}" placeholder="-60.529000" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Horario de Atención</span>
+              <input type="text" id="inpMpMvpComHorario" value="${esc(c.horario_atencion || '')}" placeholder="Lun a Sáb 8:30 a 20:00" />
+            </label>
+            <label class="mpmvp-field">
+              <span>WhatsApp Público del Comercio</span>
+              <input type="text" id="inpMpMvpComWaPub" value="${esc(c.whatsapp_publico || '')}" placeholder="5493434..." />
+            </label>
+            <label class="mpmvp-field">
+              <span>Título Promo del Día / Beneficio</span>
+              <input type="text" id="inpMpMvpComPromoTit" value="${esc(c.promo_titulo || '')}" placeholder="Ej: 20% OFF Perfumería / 3 cuotas sin interés" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Días Vigentes de la Promo</span>
+              <input type="text" id="inpMpMvpComPromoDias" value="${esc(c.promo_dias || '')}" placeholder="Ej: Viernes y Sábados" />
+            </label>
+            <label class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Detalle / Condiciones de la Promo</span>
+              <input type="text" id="inpMpMvpComPromoDet" value="${esc(c.promo_detalle || '')}" placeholder="Tope de reintegro, rubros alcanzados, etc." />
+            </label>
+            <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
+              <input type="checkbox" id="chkMpMvpComPromoDest" ${c.promo_destacada ? 'checked' : ''} />
+              ⭐ Destacar en "Promos del Día" en la pantalla principal del Asociado
+            </label>
+          </div>
+
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormComercioMpMvp()">Cancelar</button>
             <button type="submit" class="mp-btn mp-btn-primary">${isEdit ? '💾 Guardar Comercio' : '✅ Crear Comercio'}</button>
@@ -1020,12 +1114,23 @@
 
     const rowsHtml = state.comercios.length === 0
       ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay comercios adheridos aún. Creá el primero para comenzar a cobrar con QR.</td></tr>`
-      : state.comercios.map((c) => `
+      : state.comercios.map((c) => {
+          const logoImg = c.tiene_logo
+            ? `<img src="${esc(getApiBase())}/api/mp-mvp/comercios/${esc(c.id)}/logo" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:contain;border:1px solid #e2e8f0;background:#fff;padding:2px;flex-shrink:0;" />`
+            : `<div style="width:36px;height:36px;border-radius:8px;background:#e8f1fa;color:#135596;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;">🏪</div>`;
+          const tieneCoords = c.lat != null && c.lng != null;
+          return `
           <tr>
             <td><strong class="mpmvp-mono">${esc(c.cuit)}</strong></td>
             <td>
-              <div class="mpmvp-cell-main">${esc(c.nombre_fantasia || c.razon_social)}</div>
-              <div class="mpmvp-cell-sub">${esc(c.razon_social)} · ${esc(c.rubro || 'Sin rubro')}</div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${logoImg}
+                <div>
+                  <div class="mpmvp-cell-main">${esc(c.nombre_fantasia || c.razon_social)}</div>
+                  <div class="mpmvp-cell-sub">${esc(c.rubro || 'Sin rubro')}${c.localidad ? ' · ' + esc(c.localidad) : ''}${tieneCoords ? ' · 📍 En Mapa' : ''}</div>
+                  ${c.promo_titulo ? `<div class="mpmvp-cell-sub" style="color:#135596;font-weight:700;">${c.promo_destacada ? '⭐ ' : '🏷️ '}${esc(c.promo_titulo)}</div>` : ''}
+                </div>
+              </div>
             </td>
             <td>
               <div class="mpmvp-cell-main">${esc(c.telefono || '—')}</div>
@@ -1035,19 +1140,20 @@
             <td><strong>${esc(Number(c.comision_pct || 0).toFixed(2))}%</strong></td>
             <td><span class="mpmvp-badge ${c.estado === 'ACTIVO' ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${esc(c.estado)}</span></td>
             <td class="mpmvp-actions-cell">
-              <button type="button" class="mpmvp-btn-sm" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Clave</button>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Logo / Promo</button>
               <button type="button" class="mpmvp-btn-sm" onclick="window.toggleEstadoComercioMpMvp('${esc(c.id)}', '${c.estado === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO'}')">
                 ${c.estado === 'ACTIVO' ? '⛔ Suspender' : '✅ Activar'}
               </button>
             </td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
 
     panel.innerHTML = `
       <div class="mpmvp-card">
         <div class="mpmvp-toolbar">
           <div class="mpmvp-filters">
-            <input type="text" id="inpMpMvpFiltroComQ" value="${esc(state.filtroCom)}" placeholder="Buscar CUIT, razón social o fantasía..." onkeydown="if(event.key==='Enter'){window.aplicarFiltroComerciosMpMvp();}" />
+            <input type="text" id="inpMpMvpFiltroComQ" value="${esc(state.filtroCom)}" placeholder="Buscar CUIT, fantasía, rubro o promo..." onkeydown="if(event.key==='Enter'){window.aplicarFiltroComerciosMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroComerciosMpMvp()">🔍 Filtrar</button>
           </div>
           <div class="mpmvp-toolbar-actions">
@@ -1060,7 +1166,7 @@
             <thead>
               <tr>
                 <th>CUIT</th>
-                <th>Comercio / Rubro</th>
+                <th>Comercio / Logo / Promo</th>
                 <th>Contacto</th>
                 <th>CBU / Alias</th>
                 <th>Comisión</th>
@@ -1073,6 +1179,31 @@
         </div>
       </div>
     `;
+  }
+
+  async function geocodificarComercioMpMvp() {
+    const dir = (document.getElementById('inpMpMvpComDir')?.value || '').trim();
+    const loc = (document.getElementById('inpMpMvpComLoc')?.value || 'Paraná').trim();
+    if (!dir) {
+      toast('⚠️ Escribí primero la Dirección del comercio para buscar las coordenadas.');
+      return;
+    }
+    try {
+      const q = encodeURIComponent(`${dir}, ${loc}, Entre Ríos, Argentina`);
+      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
+      const arr = await resp.json();
+      if (!Array.isArray(arr) || !arr.length) {
+        toast('⚠️ No se encontraron coordenadas exactas. Podés cargar Lat y Lng manualmente desde Google Maps.');
+        return;
+      }
+      const latEl = document.getElementById('inpMpMvpComLat');
+      const lngEl = document.getElementById('inpMpMvpComLng');
+      if (latEl) latEl.value = Number(arr[0].lat).toFixed(6);
+      if (lngEl) lngEl.value = Number(arr[0].lon).toFixed(6);
+      toast('📍 Coordenadas detectadas y cargadas para el mapa.');
+    } catch {
+      toast('⚠️ No se pudo consultar el servicio de mapa. Cargá Lat y Lng manualmente.');
+    }
   }
 
   function aplicarFiltroComerciosMpMvp() {
@@ -1104,6 +1235,8 @@
     ev.preventDefault();
     const isEdit = Boolean(state.editingComercio && state.editingComercio.id);
     const clave = (document.getElementById('inpMpMvpComClave')?.value || '').trim();
+    const latRaw = (document.getElementById('inpMpMvpComLat')?.value || '').trim();
+    const lngRaw = (document.getElementById('inpMpMvpComLng')?.value || '').trim();
     const payload = {
       razon_social: (document.getElementById('inpMpMvpComRazon')?.value || '').trim(),
       nombre_fantasia: (document.getElementById('inpMpMvpComFantasia')?.value || '').trim(),
@@ -1113,24 +1246,47 @@
       cbu_alias: (document.getElementById('inpMpMvpComCbu')?.value || '').trim(),
       comision_pct: Number(document.getElementById('inpMpMvpComComision')?.value || 0),
       estado: document.getElementById('selMpMvpComEstado')?.value || 'ACTIVO',
+      direccion: (document.getElementById('inpMpMvpComDir')?.value || '').trim(),
+      localidad: (document.getElementById('inpMpMvpComLoc')?.value || 'Paraná').trim(),
+      promo_titulo: (document.getElementById('inpMpMvpComPromoTit')?.value || '').trim(),
+      promo_detalle: (document.getElementById('inpMpMvpComPromoDet')?.value || '').trim(),
+      promo_dias: (document.getElementById('inpMpMvpComPromoDias')?.value || '').trim(),
+      promo_destacada: Boolean(document.getElementById('chkMpMvpComPromoDest')?.checked),
+      horario_atencion: (document.getElementById('inpMpMvpComHorario')?.value || '').trim(),
+      whatsapp_publico: (document.getElementById('inpMpMvpComWaPub')?.value || '').trim(),
     };
+    if (latRaw !== '') payload.lat = Number(latRaw);
+    if (lngRaw !== '') payload.lng = Number(lngRaw);
+
+    const logoFile = document.getElementById('inpMpMvpComLogoFile')?.files?.[0] || null;
     try {
+      let comercioId = state.editingComercio?.id || '';
       if (isEdit) {
         if (clave) payload.nueva_clave = clave;
-        await apiMvp(`/admin/comercios/${encodeURIComponent(state.editingComercio.id)}`, {
+        await apiMvp(`/admin/comercios/${encodeURIComponent(comercioId)}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        toast('✅ Comercio actualizado correctamente.');
       } else {
         payload.cuit = (document.getElementById('inpMpMvpComCuit')?.value || '').trim();
         payload.clave = clave;
-        await apiMvp('/admin/comercios', {
+        const created = await apiMvp('/admin/comercios', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        toast('✅ Comercio adherido creado correctamente.');
+        comercioId = created?.comercio?.id || '';
       }
+
+      if (logoFile && comercioId) {
+        const fd = new FormData();
+        fd.append('file', logoFile);
+        await apiMvp(`/admin/comercios/${encodeURIComponent(comercioId)}/logo`, {
+          method: 'POST',
+          body: fd,
+        });
+      }
+
+      toast(isEdit ? '✅ Comercio actualizado correctamente.' : '✅ Comercio adherido creado correctamente.');
       state.formComercioAbierto = false;
       state.editingComercio = null;
       await Promise.all([cargarComercios(), cargarResumen()]);
@@ -1642,6 +1798,354 @@
   }
 
   // ==========================================================================
+  // SUBTAB 5: SOLICITUDES DE DISPONIBLES (LISTADO + FICHA DETALLADA)
+  // ==========================================================================
+  function renderFichaSolicitudAumento() {
+    const s = state.solicitudActiva;
+    if (!s) return '';
+    const destTxt = s.destino === 'USO_LIBRE' ? '💰 Uso Libre' : '🛍️ Comercios y Alianzas';
+    return `
+      <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
+        <div class="mpmvp-form-head">
+          <h4>🔎 Ficha de Solicitud de Disponible · ${esc(s.asociado_nombre)} (DNI ${esc(s.asociado_dni)})</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAumentoMpMvp()">✖ Cerrar Ficha</button>
+        </div>
+
+        <div class="mpmvp-form-grid" style="margin-bottom:0.85rem;">
+          <div class="mpmvp-field">
+            <span>Límite Global / Cupo Actual</span>
+            <strong style="font-size:0.95rem;color:#0f2744;">${esc(fmtArs(s.asociado_cupo_disponible))} disp. / ${esc(fmtArs(s.asociado_limite_total))} tope</strong>
+            ${s.asociado_estado_mora === 'ADEUDA_CONSUMOS' ? '<span class="mpmvp-badge mpmvp-badge--danger" style="width:fit-content;margin-top:3px;">⚠️ Adeuda Consumos</span>' : '<span class="mpmvp-badge mpmvp-badge--ok" style="width:fit-content;margin-top:3px;">Al día</span>'}
+          </div>
+          <div class="mpmvp-field">
+            <span>Destino del Aumento</span>
+            <strong>${destTxt}</strong>
+            <small class="mpmvp-cell-sub">Monto deseado: ${s.monto_solicitado ? esc(fmtArs(s.monto_solicitado)) : 'A definir por Mutual'}</small>
+          </div>
+          <div class="mpmvp-field">
+            <span>Contacto y Fecha</span>
+            <strong>${esc(s.asociado_telefono || 'Sin tel')} · ${esc(s.asociado_email || 'Sin email')}</strong>
+            <small class="mpmvp-cell-sub">Enviada: ${esc(s.fecha)}${s.resuelto_por ? ` · Resuelta por ${esc(s.resuelto_por)} (${esc(s.resuelto_fecha)})` : ''}</small>
+          </div>
+          <div class="mpmvp-field">
+            <span>Documentación Adjunta</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${s.tiene_recibo
+                ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verArchivoSolicitudAumentoMpMvp('${esc(s.id)}', 'recibo', '${esc(s.recibo_nombre || 'recibo_sueldo')}')">📄 Ver Recibo de Sueldo</button>`
+                : '<span class="mpmvp-badge mpmvp-badge--warn">Sin recibo</span>'}
+              ${s.tiene_doc_adicional
+                ? `<button type="button" class="mpmvp-btn-sm" onclick="window.verArchivoSolicitudAumentoMpMvp('${esc(s.id)}', 'adicional', '${esc(s.doc_adicional_nombre || 'doc_adicional')}')">📎 Ver Doc. Adicional</button>`
+                : ''}
+            </div>
+          </div>
+          ${s.comentarios_asociado ? `
+            <div class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Comentario del Asociado</span>
+              <div style="padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;font-size:0.84rem;">${esc(s.comentarios_asociado)}</div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="mpmvp-form-grid" style="border-top:1px solid #cbd5e1;padding-top:0.85rem;">
+          <label class="mpmvp-field">
+            <span>Nuevo Límite Global a Asignar ($) (si aprobás)</span>
+            <input type="number" step="0.01" min="0" id="inpMpMvpSolNuevoLim" value="${esc(s.nuevo_limite_aprobado ?? s.monto_solicitado ?? s.asociado_limite_total)}" placeholder="Ej: 300000" />
+            <small class="mpmvp-cell-sub">Al aprobar, actualiza automáticamente el límite y suma el aumento al disponible.</small>
+          </label>
+          <label class="mpmvp-field">
+            <span>Respuesta visible para el Asociado (App + Campanita)</span>
+            <input type="text" id="inpMpMvpSolRespuesta" value="${esc(s.respuesta_asociado || '')}" placeholder="Ej: ¡Aprobado! Ya tenés tu nuevo disponible activo / Necesitamos recibo más nítido..." />
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Nota Interna de Gestión (solo analistas)</span>
+            <input type="text" id="inpMpMvpSolNotaInt" value="${esc(s.nota_interna || '')}" placeholder="Observaciones internas de análisis crediticio..." />
+          </label>
+          <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
+            <input type="checkbox" id="chkMpMvpSolWa" />
+            📲 Enviar aviso también por WhatsApp al resolver
+          </label>
+          <div class="mpmvp-form-actions" style="flex-wrap:wrap;">
+            <button type="button" class="mp-btn mp-btn-success" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'APROBAR')">✅ Aprobar Aumento</button>
+            <button type="button" class="mpmvp-btn-sm" style="padding:8px 12px;background:#fef3c7;color:#92400e;border-color:#fcd34d;font-weight:700;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'MAS_DOCUMENTACION')">📎 Pedir Más Documentación</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;font-weight:700;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'DENEGAR')">⛔ Denegar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'NOTA_INTERNA')">📝 Guardar Solo Nota</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPanelSolicitudes() {
+    const panel = document.getElementById('mpMvpPanel_solicitudes');
+    if (!panel) return;
+
+    const rowsHtml = state.solicitudesAumento.length === 0
+      ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay solicitudes de aumento de disponible con el filtro actual.</td></tr>`
+      : state.solicitudesAumento.map((s) => {
+          const estBadge = s.estado === 'APROBADA'
+            ? 'mpmvp-badge--ok'
+            : (s.estado === 'DENEGADA' ? 'mpmvp-badge--danger' : (s.estado === 'MAS_DOCUMENTACION' ? 'mpmvp-badge--indigo' : 'mpmvp-badge--warn'));
+          const estLbl = s.estado === 'EN_ANALISIS'
+            ? '🔍 En Análisis'
+            : (s.estado === 'MAS_DOCUMENTACION' ? '📎 Pide Doc.' : (s.estado === 'APROBADA' ? '✅ Aprobada' : '⛔ Denegada'));
+          return `
+            <tr>
+              <td><div class="mpmvp-cell-sub">${esc(s.fecha)}</div></td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(s.asociado_nombre)}</div>
+                <div class="mpmvp-cell-sub">DNI ${esc(s.asociado_dni)}</div>
+              </td>
+              <td>
+                <span class="mpmvp-badge mpmvp-badge--neutral">${s.destino === 'USO_LIBRE' ? '💰 Uso Libre' : '🛍️ Comercios/Alianzas'}</span>
+              </td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(fmtArs(s.asociado_limite_total))}</div>
+                <div class="mpmvp-cell-sub">Disp.: ${esc(fmtArs(s.asociado_cupo_disponible))}</div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-main">${s.monto_solicitado ? esc(fmtArs(s.monto_solicitado)) : 'A evaluar'}</div>
+                ${s.nuevo_limite_aprobado ? `<div class="mpmvp-cell-sub" style="color:#15803d;font-weight:700;">Aprob.: ${esc(fmtArs(s.nuevo_limite_aprobado))}</div>` : ''}
+              </td>
+              <td>
+                <span class="mpmvp-badge ${estBadge}">${estLbl}</span>
+                ${s.resuelto_por ? `<div class="mpmvp-cell-sub">👤 ${esc(s.resuelto_por)}</div>` : ''}
+              </td>
+              <td class="mpmvp-actions-cell">
+                <button type="button" class="mpmvp-btn-sm" style="font-weight:700;" onclick="window.abrirFichaSolicitudAumentoMpMvp('${esc(s.id)}')">🔎 Abrir Ficha</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    panel.innerHTML = `
+      <div class="mpmvp-card">
+        <div class="mpmvp-toolbar">
+          <div class="mpmvp-filters">
+            <select id="selMpMvpFiltroSolEst" onchange="window.aplicarFiltroSolicitudesMpMvp()">
+              <option value="TODAS" ${state.filtroSolicitudes === 'TODAS' ? 'selected' : ''}>Todas las solicitudes</option>
+              <option value="EN_ANALISIS" ${state.filtroSolicitudes === 'EN_ANALISIS' ? 'selected' : ''}>🔍 En Análisis</option>
+              <option value="MAS_DOCUMENTACION" ${state.filtroSolicitudes === 'MAS_DOCUMENTACION' ? 'selected' : ''}>📎 Más Documentación</option>
+              <option value="APROBADA" ${state.filtroSolicitudes === 'APROBADA' ? 'selected' : ''}>✅ Aprobadas</option>
+              <option value="DENEGADA" ${state.filtroSolicitudes === 'DENEGADA' ? 'selected' : ''}>⛔ Denegadas</option>
+            </select>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroSolicitudesMpMvp()">🔄 Actualizar</button>
+          </div>
+          <div class="mpmvp-toolbar-actions">
+            <span class="mpmvp-badge mpmvp-badge--warn">Pendientes: ${esc(state.solicitudesPendientes)}</span>
+          </div>
+        </div>
+
+        ${renderFichaSolicitudAumento()}
+
+        <div class="mpmvp-table-wrap">
+          <table class="mpmvp-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Asociado</th>
+                <th>Destino</th>
+                <th>Límite Actual</th>
+                <th>Solicitado / Aprob.</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function aplicarFiltroSolicitudesMpMvp() {
+    state.filtroSolicitudes = document.getElementById('selMpMvpFiltroSolEst')?.value || 'TODAS';
+    cargarSolicitudesAumento().catch((err) => toast(`⚠️ ${err.message}`));
+  }
+
+  function abrirFichaSolicitudAumentoMpMvp(solId) {
+    const found = state.solicitudesAumento.find((x) => x.id === solId);
+    if (!found) return;
+    state.solicitudActiva = Object.assign({}, found);
+    renderPanelSolicitudes();
+  }
+
+  function cerrarFichaSolicitudAumentoMpMvp() {
+    state.solicitudActiva = null;
+    renderPanelSolicitudes();
+  }
+
+  function verArchivoSolicitudAumentoMpMvp(solId, tipo, nombre) {
+    descargarConAuth(`/admin/solicitudes-aumento/${encodeURIComponent(solId)}/archivo?tipo=${encodeURIComponent(tipo || 'recibo')}`, nombre || 'documento', true);
+  }
+
+  async function resolverSolicitudAumentoMpMvp(solId, accion) {
+    const nuevoLimRaw = (document.getElementById('inpMpMvpSolNuevoLim')?.value || '').trim();
+    const respuesta = (document.getElementById('inpMpMvpSolRespuesta')?.value || '').trim();
+    const nota = (document.getElementById('inpMpMvpSolNotaInt')?.value || '').trim();
+    const notifWa = Boolean(document.getElementById('chkMpMvpSolWa')?.checked);
+
+    const payload = {
+      accion,
+      respuesta_asociado: respuesta,
+      nota_interna: nota,
+      notificar_whatsapp: notifWa,
+    };
+    if (accion === 'APROBAR' && nuevoLimRaw !== '') {
+      payload.nuevo_limite_total = Number(nuevoLimRaw);
+    }
+
+    try {
+      await apiMvp(`/admin/solicitudes-aumento/${encodeURIComponent(solId)}/resolver`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      toast(`✅ Solicitud actualizada (${accion}).`);
+      state.solicitudActiva = null;
+      await Promise.all([cargarSolicitudesAumento(), cargarAsociados(), cargarResumen(), cargarNotificaciones()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  // ==========================================================================
+  // SUBTAB 6: NOTIFICACIONES GLOBALES O ESPECÍFICAS (CAMPANITA ASOCIADOS)
+  // ==========================================================================
+  function renderPanelNotificaciones() {
+    const panel = document.getElementById('mpMvpPanel_notificaciones');
+    if (!panel) return;
+
+    const rowsHtml = state.notificaciones.length === 0
+      ? `<tr><td colspan="6" class="mpmvp-empty-cell">Todavía no se enviaron notificaciones desde Backoffice.</td></tr>`
+      : state.notificaciones.map((n) => `
+          <tr>
+            <td><div class="mpmvp-cell-sub">${esc(n.fecha)}</div></td>
+            <td>
+              ${n.alcance === 'GLOBAL'
+                ? '<span class="mpmvp-badge mpmvp-badge--indigo">🌐 Global (Todos)</span>'
+                : `<span class="mpmvp-badge mpmvp-badge--ok">👤 ${esc(n.asociado_nombre || 'Asociado')} (${esc(n.asociado_dni)})</span>`}
+            </td>
+            <td><span class="mpmvp-badge mpmvp-badge--neutral">${esc(n.categoria)}</span></td>
+            <td>
+              <div class="mpmvp-cell-main">${esc(n.titulo)}</div>
+              <div class="mpmvp-cell-sub">${esc(n.mensaje)}</div>
+            </td>
+            <td>
+              <div class="mpmvp-cell-sub">${esc(n.creado_por || 'Mutual')}</div>
+              ${n.enviada_whatsapp ? '<span class="mpmvp-badge mpmvp-badge--ok">📲 +WA</span>' : ''}
+            </td>
+            <td class="mpmvp-actions-cell">
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarNotificacionMpMvp('${esc(n.id)}')">🗑️ Borrar</button>
+            </td>
+          </tr>
+        `).join('');
+
+    panel.innerHTML = `
+      <div class="mpmvp-form-card">
+        <div class="mpmvp-form-head">
+          <h4>🔔 Enviar Notificación a la App (Global o Específica)</h4>
+        </div>
+        <form onsubmit="window.enviarNotificacionMpMvp(event)" class="mpmvp-form-grid">
+          <label class="mpmvp-field">
+            <span>Alcance *</span>
+            <select id="selMpMvpNotifAlcance" onchange="window.toggleAlcanceNotifMpMvp()">
+              <option value="GLOBAL">🌐 Global (todos los asociados)</option>
+              <option value="ESPECIFICA">👤 Específica (un asociado por DNI)</option>
+            </select>
+          </label>
+          <label class="mpmvp-field" id="wrapMpMvpNotifDni" style="display:none;">
+            <span>DNI del Asociado Destinatario *</span>
+            <input type="text" id="inpMpMvpNotifDni" placeholder="Ej: 30111222" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Categoría</span>
+            <select id="selMpMvpNotifCat">
+              <option value="NOVEDAD">📢 Novedad</option>
+              <option value="PROMO">🎁 Promo del Día</option>
+              <option value="DISPONIBLE">💳 Disponible / Cupo</option>
+              <option value="ALERTA">⚠️ Alerta / Aviso</option>
+            </select>
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Título *</span>
+            <input type="text" id="inpMpMvpNotifTitulo" required maxlength="140" placeholder="Ej: ¡Nuevas promos de fin de semana en Farmacias!" />
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Mensaje *</span>
+            <textarea id="txtMpMvpNotifMsg" rows="2" required maxlength="1200" placeholder="Escribí el aviso que verán los asociados en la campanita de la app..."></textarea>
+          </label>
+          <label class="mpmvp-check-pill" id="wrapMpMvpNotifWa" style="display:none;grid-column:1/-1;width:fit-content;">
+            <input type="checkbox" id="chkMpMvpNotifWa" />
+            📲 Enviar también copia por WhatsApp al asociado
+          </label>
+          <div class="mpmvp-form-actions">
+            <button type="submit" class="mp-btn mp-btn-primary">🚀 Publicar Notificación</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="mpmvp-card">
+        <div class="mpmvp-table-wrap">
+          <table class="mpmvp-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Destinatario</th>
+                <th>Categoría</th>
+                <th>Título / Mensaje</th>
+                <th>Enviada por</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function toggleAlcanceNotifMpMvp() {
+    const alc = document.getElementById('selMpMvpNotifAlcance')?.value || 'GLOBAL';
+    const wrapDni = document.getElementById('wrapMpMvpNotifDni');
+    const wrapWa = document.getElementById('wrapMpMvpNotifWa');
+    if (wrapDni) wrapDni.style.display = alc === 'ESPECIFICA' ? 'flex' : 'none';
+    if (wrapWa) wrapWa.style.display = alc === 'ESPECIFICA' ? 'inline-flex' : 'none';
+  }
+
+  async function enviarNotificacionMpMvp(ev) {
+    ev.preventDefault();
+    const alcance = document.getElementById('selMpMvpNotifAlcance')?.value || 'GLOBAL';
+    const payload = {
+      alcance,
+      dni: alcance === 'ESPECIFICA' ? (document.getElementById('inpMpMvpNotifDni')?.value || '').trim() : undefined,
+      categoria: document.getElementById('selMpMvpNotifCat')?.value || 'NOVEDAD',
+      titulo: (document.getElementById('inpMpMvpNotifTitulo')?.value || '').trim(),
+      mensaje: (document.getElementById('txtMpMvpNotifMsg')?.value || '').trim(),
+      enviar_whatsapp: alcance === 'ESPECIFICA' && Boolean(document.getElementById('chkMpMvpNotifWa')?.checked),
+    };
+    try {
+      await apiMvp('/admin/notificaciones', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      toast('✅ Notificación publicada en la app.');
+      await cargarNotificaciones();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function eliminarNotificacionMpMvp(id) {
+    if (!window.confirm('¿Eliminar esta notificación? Dejará de mostrarse en la app.')) return;
+    try {
+      await apiMvp(`/admin/notificaciones/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      toast('✅ Notificación eliminada.');
+      await cargarNotificaciones();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  // ==========================================================================
   // SWITCHER MVP vs V1 LEGACY EN #view-mutual-pay
   // ==========================================================================
   function cambiarModoMutualPayView(modo) {
@@ -1695,6 +2199,7 @@
   global.abrirEditarComercioMpMvp = abrirEditarComercioMpMvp;
   global.cerrarFormComercioMpMvp = cerrarFormComercioMpMvp;
   global.guardarComercioMpMvp = guardarComercioMpMvp;
+  global.geocodificarComercioMpMvp = geocodificarComercioMpMvp;
   global.toggleEstadoComercioMpMvp = toggleEstadoComercioMpMvp;
   global.aplicarFiltrosVentasMpMvp = aplicarFiltrosVentasMpMvp;
   global.toggleFormVentaManualMpMvp = toggleFormVentaManualMpMvp;
@@ -1711,4 +2216,12 @@
   global.generarLiquidacionMpMvp = generarLiquidacionMpMvp;
   global.descargarLiquidacionMpMvp = descargarLiquidacionMpMvp;
   global.marcarLiquidacionPagadaMpMvp = marcarLiquidacionPagadaMpMvp;
+  global.aplicarFiltroSolicitudesMpMvp = aplicarFiltroSolicitudesMpMvp;
+  global.abrirFichaSolicitudAumentoMpMvp = abrirFichaSolicitudAumentoMpMvp;
+  global.cerrarFichaSolicitudAumentoMpMvp = cerrarFichaSolicitudAumentoMpMvp;
+  global.verArchivoSolicitudAumentoMpMvp = verArchivoSolicitudAumentoMpMvp;
+  global.resolverSolicitudAumentoMpMvp = resolverSolicitudAumentoMpMvp;
+  global.toggleAlcanceNotifMpMvp = toggleAlcanceNotifMpMvp;
+  global.enviarNotificacionMpMvp = enviarNotificacionMpMvp;
+  global.eliminarNotificacionMpMvp = eliminarNotificacionMpMvp;
 })(window);

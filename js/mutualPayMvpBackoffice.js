@@ -46,6 +46,20 @@
     solicitudActiva: null,
     filtroSolicitudes: 'TODAS',
     notificaciones: [],
+    ctacteCuotas: [],
+    ctacteKpis: null,
+    ctacteConciliaciones: [],
+    ctacteCiclos: [],
+    ctacteProximoCierre: null,
+    ctactePanelCiclosAbierto: false,
+    ctactePanelConcAbierto: false,
+    ctacteConcPreview: null,
+    ctacteLastSource: null,
+    filtroCtacte: {
+      periodo_vencimiento: '',
+      estado: 'TODAS',
+      q: '',
+    },
   };
 
   function getApiBase() {
@@ -249,6 +263,9 @@
           <button type="button" role="tab" id="btnMpMvpTab_ventas" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('ventas')">
             💳 Ventas y Gestión Manual
           </button>
+          <button type="button" role="tab" id="btnMpMvpTab_ctacte" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('ctacte')">
+            📒 Cuentas Corrientes
+          </button>
           <button type="button" role="tab" id="btnMpMvpTab_solicitudes" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('solicitudes')">
             📈 Solicitudes de Disponibles <span id="badgeMpMvpSolPend" class="mpmvp-badge mpmvp-badge--warn" style="display:none;margin-left:4px;">0</span>
           </button>
@@ -263,6 +280,7 @@
         <div id="mpMvpPanel_asociados" class="mpmvp-panel active"></div>
         <div id="mpMvpPanel_comercios" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_ventas" class="mpmvp-panel"></div>
+        <div id="mpMvpPanel_ctacte" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_solicitudes" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_notificaciones" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_liquidaciones" class="mpmvp-panel"></div>
@@ -313,7 +331,7 @@
 
   function cambiarSubtabMpMvp(tab) {
     state.subtab = tab;
-    ['asociados', 'comercios', 'ventas', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
+    ['asociados', 'comercios', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
       const btn = document.getElementById(`btnMpMvpTab_${t}`);
       const pan = document.getElementById(`mpMvpPanel_${t}`);
       if (btn) btn.classList.toggle('active', t === tab);
@@ -322,6 +340,7 @@
     if (tab === 'asociados') renderPanelAsociados();
     if (tab === 'comercios') renderPanelComercios();
     if (tab === 'ventas') renderPanelVentas();
+    if (tab === 'ctacte') renderPanelCuentasCorrientes();
     if (tab === 'solicitudes') renderPanelSolicitudes();
     if (tab === 'notificaciones') renderPanelNotificaciones();
     if (tab === 'liquidaciones') renderPanelLiquidaciones();
@@ -367,6 +386,23 @@
     renderPanelVentas();
   }
 
+  async function cargarCuentasCorrientes() {
+    const qs = new URLSearchParams();
+    if (state.filtroCtacte.periodo_vencimiento) qs.set('periodo_vencimiento', state.filtroCtacte.periodo_vencimiento);
+    if (state.filtroCtacte.estado && state.filtroCtacte.estado !== 'TODAS') qs.set('estado', state.filtroCtacte.estado);
+    if (state.filtroCtacte.q) qs.set('q', state.filtroCtacte.q);
+    const [resLibro, resCiclos] = await Promise.all([
+      apiMvp(`/admin/cuentas-corrientes?${qs.toString()}`),
+      apiMvp('/admin/ciclos').catch(() => ({ ciclos: [], proximo_cierre: null })),
+    ]);
+    state.ctacteCuotas = resLibro.cuotas || [];
+    state.ctacteKpis = resLibro.kpis || null;
+    state.ctacteConciliaciones = resLibro.conciliaciones || [];
+    state.ctacteProximoCierre = resLibro.proximo_cierre || resCiclos.proximo_cierre || null;
+    state.ctacteCiclos = resCiclos.ciclos || [];
+    renderPanelCuentasCorrientes();
+  }
+
   async function cargarSolicitudesAumento() {
     const qs = new URLSearchParams();
     if (state.filtroSolicitudes && state.filtroSolicitudes !== 'TODAS') {
@@ -405,6 +441,7 @@
       ['Asociados', cargarAsociados],
       ['Comercios', cargarComercios],
       ['Ventas', cargarVentas],
+      ['Cuentas Corrientes', cargarCuentasCorrientes],
       ['Solicitudes', cargarSolicitudesAumento],
       ['Notificaciones', cargarNotificaciones],
       ['Liquidaciones', cargarLiquidaciones],
@@ -2146,6 +2183,480 @@
   }
 
   // ==========================================================================
+  // SUBTAB 7: CUENTAS CORRIENTES (LIBRO CONTABLE + CICLOS + CONCILIACIÓN FIFO)
+  // ==========================================================================
+  function renderPanelCiclosCtacte() {
+    if (!state.ctactePanelCiclosAbierto) return '';
+    const def = state.ctacteCiclos.find((c) => c.clave === 'DEFAULT') || { dia_cierre: 19, dia_vencimiento: 1 };
+    const listaHtml = state.ctacteCiclos.length === 0
+      ? '<span class="mpmvp-cell-sub">Usando regla por defecto: cierre día 19, vencimiento día 1 del mes siguiente.</span>'
+      : state.ctacteCiclos.map((c) => `
+          <span class="mpmvp-badge ${c.clave === 'DEFAULT' ? 'mpmvp-badge--indigo' : 'mpmvp-badge--neutral'}" style="margin-right:6px;margin-bottom:4px;">
+            ${esc(c.clave)}: cierre día ${esc(c.dia_cierre)} → vto día ${esc(c.dia_vencimiento)}${c.observaciones ? ` (${esc(c.observaciones)})` : ''}
+          </span>
+        `).join('');
+
+    return `
+      <div class="mpmvp-form-card" style="border-color:#cbd5e1;background:#f8fafc;">
+        <div class="mpmvp-form-head">
+          <h4>⚙️ Configurar Fechas de Cierre Mensual y Vencimiento</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelCiclosCtacteMpMvp(false)">✖ Cerrar</button>
+        </div>
+        <p class="mpmvp-cell-sub" style="margin:0 0 0.7rem 0;">
+          Definí la regla general (<code>DEFAULT</code>) o una excepción puntual para un mes específico (ej. <code>2026-12</code> si cae feriado). Las compras realizadas hasta el día de cierre vencen el día de vencimiento del mes siguiente.
+        </p>
+        <form onsubmit="window.guardarCicloCtacteMpMvp(event)" class="mpmvp-form-grid">
+          <label class="mpmvp-field">
+            <span>Regla / Mes (DEFAULT o YYYY-MM) *</span>
+            <input type="text" id="inpMpMvpCicloClave" value="DEFAULT" required placeholder="DEFAULT o 2026-12" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Día de Cierre (1–28) *</span>
+            <input type="number" id="inpMpMvpCicloCierre" min="1" max="28" required value="${esc(def.dia_cierre || 19)}" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Día de Vencimiento mes sig. (1–28) *</span>
+            <input type="number" id="inpMpMvpCicloVto" min="1" max="28" required value="${esc(def.dia_vencimiento || 1)}" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Observaciones</span>
+            <input type="text" id="inpMpMvpCicloObs" placeholder="Ej: Feriado trasladado" />
+          </label>
+          <div class="mpmvp-form-actions">
+            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Ciclo</button>
+          </div>
+        </form>
+        <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;gap:4px;">${listaHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderPreviewConciliacionFifo() {
+    const p = state.ctacteConcPreview;
+    if (!p) return '';
+    const errHtml = (p.errores && p.errores.length > 0)
+      ? `<div style="margin-top:0.65rem;padding:0.6rem 0.75rem;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.8rem;">
+           <strong>⚠️ Observaciones / Filas omitidas (${esc(p.errores.length)}):</strong>
+           <ul style="margin:4px 0 0 18px;padding:0;">
+             ${p.errores.slice(0, 12).map((e) => `<li>Fila ${esc(e.fila || '—')}${e.dni ? ` (DNI ${esc(e.dni)})` : ''}: ${esc(e.error || '')}</li>`).join('')}
+           </ul>
+         </div>`
+      : '';
+
+    const filasHtml = (!p.detalle_filas || p.detalle_filas.length === 0)
+      ? `<tr><td colspan="6" class="mpmvp-empty-cell">No se encontraron filas válidas para imputar.</td></tr>`
+      : p.detalle_filas.map((f) => {
+          const apps = (f.aplicaciones || []).map((a) => `
+            <div style="font-size:11px;color:#334155;">
+              • Cuota <strong>${esc(a.cuota_label)}</strong> (Vto ${esc(a.fecha_vencimiento)})
+              ${a.nro_orden_compra ? `· OC ${esc(a.nro_orden_compra)}` : (a.nro_comprobante ? `· ${esc(a.nro_comprobante)}` : '')}
+              → <strong>${esc(fmtArs(a.imputado))}</strong>
+              <span class="mpmvp-badge ${a.nuevo_estado === 'CONCILIADA' ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}" style="font-size:10px;padding:1px 6px;">${esc(a.nuevo_estado)}</span>
+            </div>
+          `).join('') || '<span class="mpmvp-cell-sub">Sin cuotas abiertas</span>';
+          return `
+            <tr>
+              <td class="mpmvp-mono">${esc(f.fila)}</td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(f.asociado_nombre || '—')}</div>
+                <div class="mpmvp-cell-sub mpmvp-mono">DNI ${esc(f.dni)}${f.periodo ? ` · Per. ${esc(f.periodo)}` : ''}</div>
+              </td>
+              <td class="mpmvp-mono">${esc(fmtArs(f.importe_archivo))}</td>
+              <td class="mpmvp-mono" style="color:#15803d;font-weight:700;">${esc(fmtArs(f.imputado))}</td>
+              <td class="mpmvp-mono" style="color:${Number(f.excedente || 0) > 0.01 ? '#b45309' : '#64748b'};">${esc(fmtArs(f.excedente))}</td>
+              <td>${apps}</td>
+            </tr>
+          `;
+        }).join('');
+
+    const asocUpdHtml = (p.asociados_updates && p.asociados_updates.length > 0)
+      ? `<div style="margin-top:0.75rem;">
+           <strong style="font-size:0.82rem;color:#0f2744;">💳 Liberación automática de cupo por asociado (${esc(p.asociados_updates.length)}):</strong>
+           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+             ${p.asociados_updates.slice(0, 15).map((u) => `
+               <span class="mpmvp-badge mpmvp-badge--ok" style="font-size:11px;">
+                 DNI ${esc(u.dni)}: +${esc(fmtArs(u.cupo_liberado_efectivo))} (Nuevo disp.: ${esc(fmtArs(u.cupo_nuevo))})${!u.quedan_mora ? ' · Al día' : ' · Queda mora'}
+               </span>
+             `).join('')}
+           </div>
+         </div>`
+      : '';
+
+    const puedeConfirmar = Number(p.monto_total_imputado || 0) > 0;
+
+    return `
+      <div style="margin-top:0.9rem;padding:0.85rem;border-radius:10px;background:#ffffff;border:1px solid #93c5fd;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0.65rem;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <strong style="font-size:0.88rem;color:#0f2744;">🔍 Previsualización FIFO (Dry Run)</strong>
+            <span class="mpmvp-badge mpmvp-badge--neutral">Filas: ${esc(p.filas_procesadas || 0)}</span>
+            <span class="mpmvp-badge mpmvp-badge--ok">Conciliadas: ${esc(p.cuotas_conciliadas || 0)}</span>
+            <span class="mpmvp-badge mpmvp-badge--warn">Parciales: ${esc(p.cuotas_parciales || 0)}</span>
+            <span class="mpmvp-badge mpmvp-badge--indigo">Imputado: ${esc(fmtArs(p.monto_total_imputado))}</span>
+            <span class="mpmvp-badge mpmvp-badge--ok">Cupo a liberar: ${esc(fmtArs(p.cupo_total_liberado))}</span>
+          </div>
+          ${puedeConfirmar
+            ? `<button type="button" class="mp-btn mp-btn-success" onclick="window.ejecutarConciliacionCtacteMpMvp(false)">✅ 2. Confirmar Conciliación y Liberar Cupo</button>`
+            : `<span class="mpmvp-badge mpmvp-badge--warn">Sin saldo imputable para confirmar</span>`}
+        </div>
+        ${errHtml}
+        ${asocUpdHtml}
+        <div class="mpmvp-table-wrap" style="margin-top:0.65rem;max-height:280px;overflow:auto;">
+          <table class="mpmvp-table">
+            <thead>
+              <tr>
+                <th>Fila</th>
+                <th>Asociado</th>
+                <th>Archivo</th>
+                <th>Imputado</th>
+                <th>Excedente</th>
+                <th>Imputación FIFO (más antigua → más nueva)</th>
+              </tr>
+            </thead>
+            <tbody>${filasHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPanelConciliacionFifo() {
+    if (!state.ctactePanelConcAbierto) return '';
+    const mesActual = new Date().toISOString().slice(0, 7);
+    const lotesHtml = state.ctacteConciliaciones.length === 0
+      ? ''
+      : `<div style="margin-top:0.85rem;border-top:1px solid #cbd5e1;padding-top:0.65rem;">
+           <strong style="font-size:0.8rem;color:#475569;">📜 Últimos lotes conciliados</strong>
+           <div style="display:flex;flex-direction:column;gap:4px;margin-top:5px;font-size:11.5px;color:#334155;">
+             ${state.ctacteConciliaciones.slice(0, 6).map((l) => `
+               <div>
+                 • <strong>${esc(l.fecha || '')}</strong> · ${esc(l.fuente || '')} (${esc(l.archivo_nombre || 'lote')})
+                 · Período <code>${esc(l.periodo || '—')}</code>
+                 · <strong>${esc(l.cuotas_conciliadas || 0)}</strong> conc. / <strong>${esc(l.cuotas_parciales || 0)}</strong> parc.
+                 · Cobrado <strong>${esc(fmtArs(l.monto_total_cobrado))}</strong>
+                 · Cupo liberado <strong style="color:#15803d;">${esc(fmtArs(l.cupo_total_liberado))}</strong>
+                 · 👤 ${esc(l.ejecutado_por || 'Mutual')}
+               </div>
+             `).join('')}
+           </div>
+         </div>`;
+
+    return `
+      <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
+        <div class="mpmvp-form-head">
+          <h4>📥 Conciliación Automática de Cobros FIFO (Excel / CSV / Google Sheets)</h4>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="mpmvp-btn-sm" onclick="window.descargarPlantillaConcCtacteMpMvp()">⬇️ Plantilla CSV</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelConcCtacteMpMvp(false)">✖ Cerrar</button>
+          </div>
+        </div>
+        <p class="mpmvp-cell-sub" style="margin:0 0 0.7rem 0;">
+          Subí tu planilla de cobranzas (Fedem-Vikingo / retención) con columnas <strong>DNI + Importe + Período</strong>. El motor imputa automáticamente de la cuota más antigua a la más nueva (FIFO), soporta <strong>pagos parciales</strong>, libera cupo proporcional en global y sublímite, regulariza mora y avisa por campanita al asociado.
+        </p>
+        <div class="mpmvp-form-grid">
+          <label class="mpmvp-field">
+            <span>1. Subir Archivo Excel (.xlsx) o CSV</span>
+            <input type="file" id="inpMpMvpConcFile" accept=".xlsx,.csv,.txt" />
+          </label>
+          <label class="mpmvp-field">
+            <span>2. O pegar Link de Google Sheets público</span>
+            <input type="url" id="inpMpMvpConcSheet" placeholder="https://docs.google.com/spreadsheets/d/..." />
+          </label>
+          <label class="mpmvp-field">
+            <span>Período de Cobranza (YYYY-MM)</span>
+            <input type="month" id="inpMpMvpConcPeriodo" value="${esc(mesActual)}" />
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>3. O pegar filas directo (DNI;Importe;Período)</span>
+            <textarea id="txtMpMvpConcRaw" rows="3" placeholder="30111222;15000.00;2026-12&#10;28444555;22500.00;2026-12"></textarea>
+          </label>
+          <div class="mpmvp-form-actions">
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.ejecutarConciliacionCtacteMpMvp(true)">🔍 1. Previsualizar Imputación FIFO</button>
+          </div>
+        </div>
+        ${renderPreviewConciliacionFifo()}
+        ${lotesHtml}
+      </div>
+    `;
+  }
+
+  function renderPanelCuentasCorrientes() {
+    const panel = document.getElementById('mpMvpPanel_ctacte');
+    if (!panel) return;
+
+    const k = state.ctacteKpis || { total_cuotas: 0, saldo_pendiente: 0, saldo_mora: 0, total_cobrado: 0 };
+    const prox = state.ctacteProximoCierre;
+
+    const rowsHtml = state.ctacteCuotas.length === 0
+      ? `<tr><td colspan="8" class="mpmvp-empty-cell">No hay cuotas registradas con el filtro actual. Si ya tenés ventas aprobadas anteriores a Fase 3, tocá <strong>🔄 Sincronizar Cuotas</strong> para generar el calendario automáticamente.</td></tr>`
+      : state.ctacteCuotas.map((c) => {
+          const est = c.estado || 'PENDIENTE';
+          const badgeCls = est === 'CONCILIADA'
+            ? 'mpmvp-badge--ok'
+            : (est === 'MORA' ? 'mpmvp-badge--danger' : (est === 'PARCIAL' ? 'mpmvp-badge--warn' : (est === 'ANULADA' ? 'mpmvp-badge--neutral' : 'mpmvp-badge--indigo')));
+          const abierta = est === 'PENDIENTE' || est === 'PARCIAL' || est === 'MORA';
+          return `
+            <tr>
+              <td>
+                <div class="mpmvp-cell-main mpmvp-mono">${esc(c.fecha_vencimiento || '—')}</div>
+                <div class="mpmvp-cell-sub">Cierre: ${esc(c.fecha_cierre || '—')}</div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(c.asociado_nombre || '—')}</div>
+                <div class="mpmvp-cell-sub mpmvp-mono">
+                  DNI ${esc(c.asociado_dni || '—')}
+                  ${c.asociado_estado_mora === 'ADEUDA_CONSUMOS' ? ' · <span style="color:#b91c1c;font-weight:700;">Adeuda</span>' : ''}
+                </div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-main mpmvp-mono">${c.nro_orden_compra ? `OC ${esc(c.nro_orden_compra)}` : esc(c.nro_comprobante || '—')}</div>
+                <div class="mpmvp-cell-sub mpmvp-mono">${c.nro_orden_compra ? esc(c.nro_comprobante || '') : 'Sin N° OC'}</div>
+              </td>
+              <td><div class="mpmvp-cell-main">${esc(c.comercio_nombre || '—')}</div></td>
+              <td><span class="mpmvp-badge mpmvp-badge--neutral">${esc(c.nro_cuota)} / ${esc(c.total_cuotas)}</span></td>
+              <td>
+                <div class="mpmvp-cell-main mpmvp-mono">${esc(fmtArs(c.importe))}</div>
+                <div class="mpmvp-cell-sub mpmvp-mono">
+                  Cob: ${esc(fmtArs(c.importe_cobrado))} · <strong style="color:${Number(c.saldo || 0) > 0.01 ? '#0f2744' : '#15803d'};">Saldo: ${esc(fmtArs(c.saldo))}</strong>
+                </div>
+              </td>
+              <td>
+                <span class="mpmvp-badge ${badgeCls}">${esc(est)}</span>
+                ${c.conciliada_por ? `<div class="mpmvp-cell-sub" style="font-size:10.5px;">👤 ${esc(c.conciliada_por)}${c.conciliada_fecha ? ` · ${esc(c.conciliada_fecha)}` : ''}</div>` : ''}
+              </td>
+              <td class="mpmvp-actions-cell">
+                ${abierta
+                  ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.conciliarCuotaManualMpMvp('${esc(c.id)}', ${Number(c.saldo || 0)}, '${esc(c.asociado_nombre || '')} (${esc(c.nro_cuota)}/${esc(c.total_cuotas)})')">✅ Cobro Manual</button>`
+                  : '<span class="mpmvp-cell-sub">—</span>'}
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    panel.innerHTML = `
+      <div class="mpmvp-kpi-grid" style="margin-bottom:0.85rem;">
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Saldo Pendiente a Cobrar</span>
+          <strong class="mpmvp-kpi-val">${esc(fmtArs(k.saldo_pendiente))}</strong>
+          <span class="mpmvp-kpi-sub">${esc(k.total_cuotas || 0)} cuotas en vista</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Saldo en Mora (QR bloqueado)</span>
+          <strong class="mpmvp-kpi-val" style="color:${Number(k.saldo_mora || 0) > 0 ? '#b91c1c' : '#0f2744'};">${esc(fmtArs(k.saldo_mora))}</strong>
+          <span class="mpmvp-kpi-sub">Cuotas vencidas impagas</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Total Cobrado / Conciliado</span>
+          <strong class="mpmvp-kpi-val" style="color:#15803d;">${esc(fmtArs(k.total_cobrado))}</strong>
+          <span class="mpmvp-kpi-sub">Cupo liberado proporcionalmente</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Próximo Cierre / Vencimiento</span>
+          <strong class="mpmvp-kpi-val" style="font-size:1.05rem;">${esc(prox ? prox.fecha_cierre_ar : 'Día 19')} → ${esc(prox ? prox.fecha_vencimiento_ar : 'Día 1')}</strong>
+          <span class="mpmvp-kpi-sub">Regla activa: cierre día ${esc(prox ? prox.dia_cierre : 19)} · vto día ${esc(prox ? prox.dia_vencimiento : 1)}</span>
+        </div>
+      </div>
+
+      <div class="mpmvp-card">
+        <div class="mpmvp-toolbar">
+          <div class="mpmvp-filters">
+            <input type="month" id="inpMpMvpCtactePeriodo" value="${esc(state.filtroCtacte.periodo_vencimiento)}" title="Filtrar por mes de vencimiento" onchange="window.aplicarFiltrosCtacteMpMvp()" />
+            <select id="selMpMvpCtacteEstado" onchange="window.aplicarFiltrosCtacteMpMvp()">
+              <option value="TODAS" ${state.filtroCtacte.estado === 'TODAS' ? 'selected' : ''}>Estado cuota: Todas</option>
+              <option value="PENDIENTE" ${state.filtroCtacte.estado === 'PENDIENTE' ? 'selected' : ''}>⏳ Pendientes</option>
+              <option value="PARCIAL" ${state.filtroCtacte.estado === 'PARCIAL' ? 'selected' : ''}>🌗 Parciales</option>
+              <option value="MORA" ${state.filtroCtacte.estado === 'MORA' ? 'selected' : ''}>🚨 En Mora</option>
+              <option value="CONCILIADA" ${state.filtroCtacte.estado === 'CONCILIADA' ? 'selected' : ''}>✅ Conciliadas</option>
+              <option value="ANULADA" ${state.filtroCtacte.estado === 'ANULADA' ? 'selected' : ''}>⛔ Anuladas</option>
+            </select>
+            <input type="text" id="inpMpMvpCtacteQ" value="${esc(state.filtroCtacte.q)}" placeholder="DNI, Asociado, N° OC, Comprobante..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosCtacteMpMvp();}" />
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosCtacteMpMvp()">🔍 Filtrar</button>
+          </div>
+          <div class="mpmvp-toolbar-actions" style="flex-wrap:wrap;">
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.togglePanelConcCtacteMpMvp()">📥 Conciliar Cobros (FIFO)</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelCiclosCtacteMpMvp()">⚙️ Ciclos (19 / 1)</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.sincronizarCuotasCtacteMpMvp()" title="Genera cuotas para ventas históricas aprobadas">🔄 Sincronizar</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.marcarMoraCtacteMpMvp()">⚠️ Marcar Mora</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.exportarLibroCtacteMpMvp()">⬇️ CSV</button>
+          </div>
+        </div>
+
+        ${renderPanelCiclosCtacte()}
+        ${renderPanelConciliacionFifo()}
+
+        <div class="mpmvp-table-wrap">
+          <table class="mpmvp-table">
+            <thead>
+              <tr>
+                <th>Vencimiento / Cierre</th>
+                <th>Asociado</th>
+                <th>N° OC / Comprobante</th>
+                <th>Comercio</th>
+                <th>Cuota</th>
+                <th>Importe / Cobrado / Saldo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function aplicarFiltrosCtacteMpMvp() {
+    state.filtroCtacte.periodo_vencimiento = document.getElementById('inpMpMvpCtactePeriodo')?.value || '';
+    state.filtroCtacte.estado = document.getElementById('selMpMvpCtacteEstado')?.value || 'TODAS';
+    state.filtroCtacte.q = (document.getElementById('inpMpMvpCtacteQ')?.value || '').trim();
+    cargarCuentasCorrientes().catch((err) => toast(`⚠️ ${err.message}`));
+  }
+
+  function togglePanelCiclosCtacteMpMvp(force) {
+    state.ctactePanelCiclosAbierto = typeof force === 'boolean' ? force : !state.ctactePanelCiclosAbierto;
+    if (state.ctactePanelCiclosAbierto) state.ctactePanelConcAbierto = false;
+    renderPanelCuentasCorrientes();
+  }
+
+  function togglePanelConcCtacteMpMvp(force) {
+    state.ctactePanelConcAbierto = typeof force === 'boolean' ? force : !state.ctactePanelConcAbierto;
+    if (state.ctactePanelConcAbierto) {
+      state.ctactePanelCiclosAbierto = false;
+    } else {
+      state.ctacteConcPreview = null;
+      state.ctacteLastSource = null;
+    }
+    renderPanelCuentasCorrientes();
+  }
+
+  async function guardarCicloCtacteMpMvp(ev) {
+    ev.preventDefault();
+    const payload = {
+      clave: (document.getElementById('inpMpMvpCicloClave')?.value || 'DEFAULT').trim().toUpperCase(),
+      dia_cierre: Number(document.getElementById('inpMpMvpCicloCierre')?.value || 19),
+      dia_vencimiento: Number(document.getElementById('inpMpMvpCicloVto')?.value || 1),
+      observaciones: (document.getElementById('inpMpMvpCicloObs')?.value || '').trim(),
+    };
+    try {
+      await apiMvp('/admin/ciclos', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      toast(`✅ Regla de ciclo ${payload.clave} guardada (cierre ${payload.dia_cierre} → vto ${payload.dia_vencimiento}).`);
+      await cargarCuentasCorrientes();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  function descargarPlantillaConcCtacteMpMvp() {
+    descargarConAuth('/admin/cuentas-corrientes/plantilla', 'plantilla_conciliacion_cobros.csv', false);
+  }
+
+  function exportarLibroCtacteMpMvp() {
+    const qs = new URLSearchParams();
+    if (state.filtroCtacte.periodo_vencimiento) qs.set('periodo_vencimiento', state.filtroCtacte.periodo_vencimiento);
+    if (state.filtroCtacte.estado && state.filtroCtacte.estado !== 'TODAS') qs.set('estado', state.filtroCtacte.estado);
+    if (state.filtroCtacte.q) qs.set('q', state.filtroCtacte.q);
+    descargarConAuth(`/admin/cuentas-corrientes/export.csv?${qs.toString()}`, 'cuentas_corrientes_alianzas.csv', false);
+  }
+
+  async function sincronizarCuotasCtacteMpMvp() {
+    try {
+      const res = await apiMvp('/admin/cuentas-corrientes/sincronizar', { method: 'POST' });
+      toast(`✅ Sincronización completada: ${res.cuotas_aseguradas || 0} cuota(s) aseguradas sobre ${res.ventas_procesadas || 0} ventas.`);
+      await cargarCuentasCorrientes();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function marcarMoraCtacteMpMvp() {
+    if (!window.confirm('¿Detectar cuotas vencidas impagas, marcarlas en MORA y bloquear la generación de QR de los asociados deudores?')) return;
+    try {
+      const res = await apiMvp('/admin/cuentas-corrientes/marcar-mora', { method: 'POST' });
+      toast(`⚠️ Mora actualizada: ${res.cuotas_marcadas_mora || 0} cuota(s) vencidas · ${res.asociados_en_mora || 0} asociado(s) con deuda.`);
+      await Promise.all([cargarCuentasCorrientes(), cargarAsociados(), cargarResumen()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function ejecutarConciliacionCtacteMpMvp(soloValidar) {
+    let source = null;
+    if (soloValidar) {
+      const fileInput = document.getElementById('inpMpMvpConcFile');
+      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      const sheetUrl = (document.getElementById('inpMpMvpConcSheet')?.value || '').trim();
+      const rawText = (document.getElementById('txtMpMvpConcRaw')?.value || '').trim();
+      const periodo = (document.getElementById('inpMpMvpConcPeriodo')?.value || '').trim();
+      if (!file && !sheetUrl && !rawText) {
+        toast('⚠️ Subí un archivo Excel/CSV, pegá un link de Google Sheets o ingresá filas DNI;Importe;Período.');
+        return;
+      }
+      source = { file, sheetUrl, rawText, periodo };
+      state.ctacteLastSource = source;
+    } else {
+      source = state.ctacteLastSource;
+      if (!source) {
+        toast('⚠️ Primero ejecutá la previsualización FIFO.');
+        return;
+      }
+      if (!window.confirm('¿Confirmar la conciliación FIFO, actualizar las cuotas y liberar el cupo automáticamente a los asociados?')) return;
+    }
+
+    const fd = new FormData();
+    if (source.file) fd.append('file', source.file);
+    if (source.sheetUrl) fd.append('google_sheet_url', source.sheetUrl);
+    if (source.rawText) fd.append('raw_text', source.rawText);
+    fd.append('periodo', source.periodo || '');
+    fd.append('solo_validar', soloValidar ? 'true' : 'false');
+
+    try {
+      const res = await apiMvp('/admin/cuentas-corrientes/conciliar', {
+        method: 'POST',
+        body: fd,
+      });
+      if (soloValidar) {
+        state.ctacteConcPreview = res;
+        toast(`🔍 Simulación FIFO lista: ${res.cuotas_conciliadas || 0} conciliada(s), ${res.cuotas_parciales || 0} parcial(es), cupo a liberar ${fmtArs(res.cupo_total_liberado)}.`);
+        renderPanelCuentasCorrientes();
+      } else {
+        state.ctacteConcPreview = null;
+        state.ctacteLastSource = null;
+        toast(`✅ Conciliación aplicada: ${res.cuotas_conciliadas || 0} cuotas conciliadas y ${fmtArs(res.cupo_total_liberado)} de cupo liberado.`);
+        await Promise.all([cargarCuentasCorrientes(), cargarAsociados(), cargarResumen(), cargarNotificaciones()]);
+      }
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function conciliarCuotaManualMpMvp(cuotaId, saldoActual, label) {
+    const raw = window.prompt(
+      `Registrar cobro manual para ${label}\nIngresá el importe cobrado (puede ser parcial; dejá el saldo completo para cancelar la cuota):`,
+      String(Number(saldoActual || 0).toFixed(2))
+    );
+    if (raw === null) return;
+    const monto = Number(String(raw).replace(',', '.'));
+    if (!Number.isFinite(monto) || monto <= 0) {
+      toast('⚠️ Ingresá un importe mayor a cero.');
+      return;
+    }
+    const obs = window.prompt('Observación / Referencia de caja (opcional):', 'Cobro en ventanilla Mutual') || '';
+    try {
+      const res = await apiMvp(`/admin/cuentas-corrientes/cuotas/${encodeURIComponent(cuotaId)}/conciliar-manual`, {
+        method: 'POST',
+        body: JSON.stringify({ importe: monto, observacion: obs }),
+      });
+      toast(`✅ Cobro registrado (${fmtArs(monto)}). Cupo liberado: ${fmtArs(res.cupo_liberado || 0)}.`);
+      await Promise.all([cargarCuentasCorrientes(), cargarAsociados(), cargarResumen(), cargarNotificaciones()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  // ==========================================================================
   // SWITCHER MVP vs V1 LEGACY EN #view-mutual-pay
   // ==========================================================================
   function cambiarModoMutualPayView(modo) {
@@ -2224,4 +2735,14 @@
   global.toggleAlcanceNotifMpMvp = toggleAlcanceNotifMpMvp;
   global.enviarNotificacionMpMvp = enviarNotificacionMpMvp;
   global.eliminarNotificacionMpMvp = eliminarNotificacionMpMvp;
+  global.aplicarFiltrosCtacteMpMvp = aplicarFiltrosCtacteMpMvp;
+  global.togglePanelCiclosCtacteMpMvp = togglePanelCiclosCtacteMpMvp;
+  global.togglePanelConcCtacteMpMvp = togglePanelConcCtacteMpMvp;
+  global.guardarCicloCtacteMpMvp = guardarCicloCtacteMpMvp;
+  global.descargarPlantillaConcCtacteMpMvp = descargarPlantillaConcCtacteMpMvp;
+  global.exportarLibroCtacteMpMvp = exportarLibroCtacteMpMvp;
+  global.sincronizarCuotasCtacteMpMvp = sincronizarCuotasCtacteMpMvp;
+  global.marcarMoraCtacteMpMvp = marcarMoraCtacteMpMvp;
+  global.ejecutarConciliacionCtacteMpMvp = ejecutarConciliacionCtacteMpMvp;
+  global.conciliarCuotaManualMpMvp = conciliarCuotaManualMpMvp;
 })(window);

@@ -3560,7 +3560,8 @@
       idExpedienteAuditadoActivo = id ? String(id) : null;
     }
 
-    function abrirAuditoriaModalExpediente(id) {
+    async function abrirAuditoriaModalExpediente(id) {
+      cerrarModal('modalFichaCompleta');
       cerrarModal('modalVerFichaCompleta');
       cambiarVistaPrincipal('auditoria-ia');
       idExpedienteAuditadoActivo = String(id);
@@ -3568,26 +3569,106 @@
       _auditCuotaFutura2 = 0;
       resetearParametrosRefinanciacionAuditoria();
 
-      const s = getStoredSolicitudes().find(x => String(x.id) === String(id));
-      if (s && s.adjuntos && s.adjuntos.length > 0) {
-        const conBase = s.adjuntos.filter(a => a.base64 || a.dataUrl);
-        if (conBase.length > 0) {
-          archivosAuditoriaCola = conBase.map(a => ({
-            nombre: a.nombre,
-            mimeType: a.mimeType || a.tipoMime || (String(a.nombre || '').toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
-            base64: limpiarBase64ParaAPI(a.base64 || a.dataUrl),
-            textoExtraido: ''
-          }));
-          renderListaArchivosAuditoriaPills();
-          ejecutarAuditoriaDocumentalIA();
-        } else {
-          showToast('Subí el recibo del expediente para iniciar la auditoría automática.');
-        }
-      }
-
       const wrap = document.getElementById('vistaAuditoriaIA') || document.getElementById('wrapperMutualAuditoria');
       if (wrap && typeof wrap.scrollIntoView === 'function') {
         wrap.scrollIntoView({ behavior: 'smooth' });
+      }
+
+      const s = getStoredSolicitudes().find(x => String(x.id) === String(id));
+      const listaRaw = s
+        ? ((typeof normalizarListaArchivos === 'function') ? normalizarListaArchivos(s) : (s.adjuntos || s.archivosAdjuntos || []))
+        : [];
+
+      const extraerIdDriveArchivo = (a) => {
+        if (!a || typeof a !== 'object') return '';
+        const directo = String(a.fileId || a.idDrive || a.driveFileId || '').trim();
+        if (/^[a-zA-Z0-9_-]{10,120}$/.test(directo)) return directo;
+        const u = String(a.urlDrive || a.url || a.webViewLink || '').trim();
+        if (!u) return '';
+        const m1 = u.match(/\/d\/([a-zA-Z0-9_-]{10,120})/);
+        if (m1) return m1[1];
+        const m2 = u.match(/[?&]id=([a-zA-Z0-9_-]{10,120})/);
+        return m2 ? m2[1] : '';
+      };
+
+      // Deduplicar por fileId o nombre normalizado y priorizar Recibo de Sueldo y DNI primero
+      const vistos = new Set();
+      const listaUnica = [];
+      for (const a of listaRaw) {
+        if (!a) continue;
+        const fid = extraerIdDriveArchivo(a);
+        const nomKey = String(a.nombre || a.nombreArchivo || a.name || '').trim().toUpperCase();
+        const dedupKey = fid || nomKey;
+        if (dedupKey && vistos.has(dedupKey)) continue;
+        if (dedupKey) vistos.add(dedupKey);
+        listaUnica.push(a);
+      }
+
+      const prioridadDoc = (a) => {
+        const t = (String(a.tipo || '') + ' ' + String(a.nombre || a.nombreArchivo || '')).toUpperCase();
+        if (t.includes('RECIBO')) return 0;
+        if (t.includes('DNI')) return 1;
+        if (t.includes('SERVICIO') || t.includes('DOMICILIO')) return 2;
+        if (t.includes('CBU') || t.includes('MOVIMIENTO')) return 3;
+        return 4;
+      };
+      listaUnica.sort((a, b) => prioridadDoc(a) - prioridadDoc(b));
+
+      if (listaUnica.length > 0) {
+        const colaFinal = [];
+        const paraDescargarDrive = [];
+
+        for (const a of listaUnica.slice(0, 6)) {
+          if (a.base64 || a.dataUrl) {
+            colaFinal.push({
+              nombre: a.nombre || a.nombreArchivo || a.name || 'DOCUMENTO.PDF',
+              mimeType: a.mimeType || a.tipoMime || (String(a.nombre || '').toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+              base64: limpiarBase64ParaAPI(a.base64 || a.dataUrl),
+              textoExtraido: ''
+            });
+          } else {
+            const fid = extraerIdDriveArchivo(a);
+            if (fid) paraDescargarDrive.push({ adj: a, fileId: fid });
+          }
+        }
+
+        if (paraDescargarDrive.length > 0 && typeof callApi === 'function') {
+          if (typeof mostrarCargando === 'function') {
+            mostrarCargando('Preparando Auditoría IA...', 'Descargando ' + paraDescargarDrive.length + ' archivo(s) del legajo desde Google Drive...');
+          }
+          try {
+            for (let i = 0; i < paraDescargarDrive.length; i++) {
+              const item = paraDescargarDrive[i];
+              try {
+                const resDrv = await callApi({ action: 'descargarArchivoDrive', fileId: item.fileId }, { silent: true });
+                const payloadDrv = (resDrv && resDrv.data) ? resDrv.data : resDrv;
+                if (resDrv && resDrv.ok && payloadDrv && payloadDrv.ok !== false && payloadDrv.base64) {
+                  const nom = item.adj.nombre || item.adj.nombreArchivo || payloadDrv.fileName || 'DOCUMENTO.PDF';
+                  colaFinal.push({
+                    nombre: nom,
+                    mimeType: payloadDrv.contentType || item.adj.mimeType || item.adj.tipoMime || (String(nom).toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+                    base64: limpiarBase64ParaAPI(payloadDrv.base64),
+                    textoExtraido: ''
+                  });
+                }
+              } catch (errDl) {
+                console.warn('No se pudo descargar adjunto de Drive para auditoría:', item.fileId, errDl);
+              }
+            }
+          } finally {
+            if (typeof ocultarCargando === 'function') ocultarCargando();
+          }
+        }
+
+        if (colaFinal.length > 0) {
+          archivosAuditoriaCola = colaFinal;
+          renderListaArchivosAuditoriaPills();
+          ejecutarAuditoriaDocumentalIA();
+        } else {
+          showToast('⚠️ No se pudieron descargar los adjuntos del legajo desde Drive. Podés subir el recibo manualmente para auditar.');
+        }
+      } else {
+        showToast('Este expediente aún no tiene archivos adjuntos. Subí el recibo para iniciar la auditoría.');
       }
     }
 

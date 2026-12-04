@@ -398,6 +398,16 @@
     const cuotas = Array.isArray(a.cuotas_habilitadas) ? a.cuotas_habilitadas : [1, 2, 3];
     const modo = a.modo_acceso || 'RAPIDO';
     const estado = a.estado || 'ACTIVO';
+    const tipoSub = a.tipo_sublimite === 'PORCENTAJE' ? 'PORCENTAJE' : 'MONTO';
+    const limDefault = a.limite_total ?? 150000;
+    const pct1 = a.pct_1_pago ?? 100;
+    const pctC = a.pct_cuotas ?? 60;
+    const lim1 = isEdit ? (a.limite_1_pago ?? limDefault) : '';
+    const cupo1 = isEdit ? (a.cupo_1_pago ?? a.cupo_disponible ?? 0) : '';
+    const limC = isEdit ? (a.limite_cuotas ?? limDefault) : '';
+    const cupoC = isEdit ? (a.cupo_cuotas ?? a.cupo_disponible ?? 0) : '';
+    const prev1 = fmtArs(Number(limDefault || 0) * (Number(pct1) / 100));
+    const prevC = fmtArs(Number(limDefault || 0) * (Number(pctC) / 100));
 
     return `
       <div class="mpmvp-form-card">
@@ -415,7 +425,7 @@
             <input type="text" id="inpMpMvpAsocNombre" required value="${esc(a.apellido_nombre || '')}" placeholder="Ej: Pérez Juan Carlos" />
           </label>
           <label class="mpmvp-field">
-            <span>Teléfono WhatsApp (recibe PDF y PIN)</span>
+            <span>Teléfono WhatsApp (recibe Comprobante y PIN)</span>
             <input type="text" id="inpMpMvpAsocTel" value="${esc(a.telefono || '')}" placeholder="Ej: 5493434123456" />
           </label>
           <label class="mpmvp-field">
@@ -423,12 +433,19 @@
             <input type="email" id="inpMpMvpAsocEmail" value="${esc(a.email || '')}" placeholder="correo@ejemplo.com" />
           </label>
           <label class="mpmvp-field">
-            <span>Límite Total ($) *</span>
-            <input type="number" step="0.01" min="0" id="inpMpMvpAsocLimite" required value="${esc(a.limite_total ?? 150000)}" />
+            <span>Límite Global Total ($) *</span>
+            <input type="number" step="0.01" min="0" id="inpMpMvpAsocLimite" required value="${esc(limDefault)}" oninput="window.actualizarPreviewSublimitesMpMvp()" />
           </label>
           <label class="mpmvp-field">
-            <span>Cupo Disponible ($)</span>
-            <input type="number" step="0.01" min="0" id="inpMpMvpAsocCupo" value="${esc(isEdit ? (a.cupo_disponible ?? 0) : '')}" placeholder="Si queda vacío = Límite Total" />
+            <span>Cupo Global Disponible ($)</span>
+            <input type="number" step="0.01" min="0" id="inpMpMvpAsocCupo" value="${esc(isEdit ? (a.cupo_disponible ?? 0) : '')}" placeholder="Si queda vacío = Límite Global" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Tipo de Sublímites (1 Pago vs Cuotas) *</span>
+            <select id="selMpMvpAsocTipoSub" onchange="window.toggleTipoSublimiteFormMpMvp()">
+              <option value="MONTO" ${tipoSub === 'MONTO' ? 'selected' : ''}>💵 Montos manuales ($)</option>
+              <option value="PORCENTAJE" ${tipoSub === 'PORCENTAJE' ? 'selected' : ''}>📊 Porcentaje sobre Límite Global (%)</option>
+            </select>
           </label>
           <label class="mpmvp-field">
             <span>Modo de Acceso en App *</span>
@@ -437,6 +454,44 @@
               <option value="PIN_WHATSAPP" ${modo === 'PIN_WHATSAPP' ? 'selected' : ''}>🔐 PIN automático por WhatsApp</option>
             </select>
           </label>
+
+          <!-- Sublímites por MONTO manual -->
+          <div id="boxMpMvpSubMonto" style="grid-column:1/-1;display:${tipoSub === 'MONTO' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.7rem;padding:0.7rem;border-radius:10px;border:1px dashed #94a3b8;">
+            <label class="mpmvp-field">
+              <span>Límite en 1 Pago ($)</span>
+              <input type="number" step="0.01" min="0" id="inpMpMvpAsocLim1" value="${esc(lim1)}" placeholder="Vacío = Límite Global" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Disponible en 1 Pago ($)</span>
+              <input type="number" step="0.01" min="0" id="inpMpMvpAsocCupo1" value="${esc(cupo1)}" placeholder="Vacío = Límite 1 Pago" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Límite en Cuotas 2 y 3 ($)</span>
+              <input type="number" step="0.01" min="0" id="inpMpMvpAsocLimC" value="${esc(limC)}" placeholder="Vacío = Límite Global" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Disponible en Cuotas ($)</span>
+              <input type="number" step="0.01" min="0" id="inpMpMvpAsocCupoC" value="${esc(cupoC)}" placeholder="Vacío = Límite Cuotas" />
+            </label>
+          </div>
+
+          <!-- Sublímites por PORCENTAJE -->
+          <div id="boxMpMvpSubPct" style="grid-column:1/-1;display:${tipoSub === 'PORCENTAJE' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.7rem;padding:0.7rem;border-radius:10px;border:1px dashed #60a5fa;">
+            <label class="mpmvp-field">
+              <span>% Límite en 1 Pago (0 a 100%)</span>
+              <input type="number" step="1" min="0" max="100" id="inpMpMvpAsocPct1" value="${esc(pct1)}" oninput="window.actualizarPreviewSublimitesMpMvp()" />
+              <small id="lblMpMvpPrev1" class="mpmvp-cell-sub">Tope 1 Pago: <strong>${esc(prev1)}</strong></small>
+            </label>
+            <label class="mpmvp-field">
+              <span>% Límite en Cuotas 2 y 3 (0 a 100%)</span>
+              <input type="number" step="1" min="0" max="100" id="inpMpMvpAsocPctC" value="${esc(pctC)}" oninput="window.actualizarPreviewSublimitesMpMvp()" />
+              <small id="lblMpMvpPrevC" class="mpmvp-cell-sub">Tope Cuotas: <strong>${esc(prevC)}</strong></small>
+            </label>
+            <div class="mpmvp-field" style="justify-content:center;">
+              <small class="mpmvp-cell-sub">🔗 Ambos disponibles quedan vinculados al Tope Global: ningún consumo combinado puede superarlo.</small>
+            </div>
+          </div>
+
           <label class="mpmvp-field">
             <span>Estado *</span>
             <select id="selMpMvpAsocEstado">
@@ -453,8 +508,8 @@
             </div>
           </div>
           <label class="mpmvp-field">
-            <span>Notas internas</span>
-            <input type="text" id="inpMpMvpAsocNotas" value="${esc(a.notas || '')}" placeholder="Observaciones opcionales..." />
+            <span>Observaciones internas</span>
+            <input type="text" id="inpMpMvpAsocNotas" value="${esc(a.observaciones || a.notas || '')}" placeholder="Observaciones opcionales..." />
           </label>
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">Cancelar</button>
@@ -463,6 +518,25 @@
         </form>
       </div>
     `;
+  }
+
+  function toggleTipoSublimiteFormMpMvp() {
+    const tipo = document.getElementById('selMpMvpAsocTipoSub')?.value || 'MONTO';
+    const bM = document.getElementById('boxMpMvpSubMonto');
+    const bP = document.getElementById('boxMpMvpSubPct');
+    if (bM) bM.style.display = tipo === 'MONTO' ? 'grid' : 'none';
+    if (bP) bP.style.display = tipo === 'PORCENTAJE' ? 'grid' : 'none';
+    actualizarPreviewSublimitesMpMvp();
+  }
+
+  function actualizarPreviewSublimitesMpMvp() {
+    const lim = Number(document.getElementById('inpMpMvpAsocLimite')?.value || 0);
+    const p1 = Math.max(0, Math.min(100, Number(document.getElementById('inpMpMvpAsocPct1')?.value || 0)));
+    const pc = Math.max(0, Math.min(100, Number(document.getElementById('inpMpMvpAsocPctC')?.value || 0)));
+    const el1 = document.getElementById('lblMpMvpPrev1');
+    const elC = document.getElementById('lblMpMvpPrevC');
+    if (el1) el1.innerHTML = `Tope 1 Pago: <strong>${esc(fmtArs(lim * (p1 / 100)))}</strong>`;
+    if (elC) elC.innerHTML = `Tope Cuotas: <strong>${esc(fmtArs(lim * (pc / 100)))}</strong>`;
   }
 
   function renderImportadorLote() {
@@ -474,10 +548,10 @@
         <tr>
           <td><strong>${esc(r.dni)}</strong></td>
           <td>${esc(r.apellido_nombre)}</td>
-          <td>${esc(r.telefono || '—')}</td>
           <td>${esc(fmtArs(r.limite_total))}</td>
-          <td>${esc(fmtArs(r.cupo_disponible))}</td>
-          <td>${esc((r.cuotas_habilitadas || []).join(', '))}</td>
+          <td>${esc(fmtArs(r.limite_1_pago ?? r.limite_total))}</td>
+          <td>${esc(fmtArs(r.limite_cuotas ?? r.limite_total))}</td>
+          <td><span class="mpmvp-badge mpmvp-badge--neutral">${esc(r.tipo_sublimite || 'MONTO')}</span></td>
           <td><span class="mpmvp-badge ${r.modo_acceso === 'PIN_WHATSAPP' ? 'mpmvp-badge--indigo' : 'mpmvp-badge--ok'}">${r.modo_acceso === 'PIN_WHATSAPP' ? '🔐 PIN WA' : '⚡ Rápido'}</span></td>
         </tr>
       `).join('');
@@ -489,19 +563,22 @@
           </div>`
         : '';
 
+      const validCount = prev.validos ?? prev.total_validos ?? 0;
+      const errCount = prev.errores_count ?? (prev.errores ? prev.errores.length : 0);
+
       prevHtml = `
         <div class="mpmvp-import-preview">
           <div class="mpmvp-import-summary">
             <span class="mpmvp-badge mpmvp-badge--ok">🆕 Nuevos: ${esc(prev.nuevos ?? 0)}</span>
             <span class="mpmvp-badge mpmvp-badge--info">🔄 A actualizar: ${esc(prev.actualizaciones ?? 0)}</span>
-            <span class="mpmvp-badge ${(prev.errores_count || 0) > 0 ? 'mpmvp-badge--warn' : 'mpmvp-badge--neutral'}">⚠️ Errores: ${esc(prev.errores_count ?? 0)}</span>
-            ${prev.validos > 0 ? `<button type="button" class="mp-btn mp-btn-success" onclick="window.ejecutarImportacionLoteMpMvp(false)">✅ 2. Confirmar e Importar (${esc(prev.validos)} asociados)</button>` : ''}
+            <span class="mpmvp-badge ${errCount > 0 ? 'mpmvp-badge--warn' : 'mpmvp-badge--neutral'}">⚠️ Errores: ${esc(errCount)}</span>
+            ${validCount > 0 ? `<button type="button" class="mp-btn mp-btn-success" onclick="window.ejecutarImportacionLoteMpMvp(false)">✅ 2. Confirmar e Importar (${esc(validCount)} asociados)</button>` : ''}
           </div>
           ${errHtml}
           ${filasPrev ? `
             <div class="mpmvp-table-wrap" style="max-height:240px;">
               <table class="mpmvp-table">
-                <thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Teléfono</th><th>Límite</th><th>Cupo Disp.</th><th>Cuotas</th><th>Acceso</th></tr></thead>
+                <thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Límite Global</th><th>Tope 1 Pago</th><th>Tope Cuotas</th><th>Tipo</th><th>Acceso</th></tr></thead>
                 <tbody>${filasPrev}</tbody>
               </table>
             </div>
@@ -520,7 +597,7 @@
           </div>
         </div>
         <p class="mpmvp-help">
-          Elegí <strong>una</strong> de las 3 fuentes: subir archivo <code>.csv</code> / <code>.xlsx</code>, pegar enlace público de <strong>Google Sheets</strong>, o copiar y pegar filas desde Excel/Sheets. Los DNIs existentes se actualizan sin duplicarse.
+          Elegí <strong>una</strong> de las 3 fuentes: subir archivo <code>.csv</code> / <code>.xlsx</code>, pegar enlace público de <strong>Google Sheets</strong>, o copiar y pegar filas desde Excel/Sheets. Podés definir sublímites por fila (<code>tipo_sublimite</code>, <code>limite_1_pago</code>, <code>limite_cuotas</code>, <code>pct_1_pago</code>, <code>pct_cuotas</code>) o aplicar la regla por defecto abajo.
         </p>
         <div class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -532,7 +609,7 @@
             <input type="url" id="inpMpMvpLoteSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." />
           </label>
           <label class="mpmvp-field">
-            <span>Modo de acceso por defecto (si no viene en la columna)</span>
+            <span>Modo de acceso por defecto</span>
             <select id="selMpMvpLoteModoDefault">
               <option value="RAPIDO">⚡ Acceso Rápido (solo DNI)</option>
               <option value="PIN_WHATSAPP">🔐 PIN automático por WhatsApp</option>
@@ -542,10 +619,24 @@
             <span>Cuotas habilitadas por defecto</span>
             <input type="text" id="inpMpMvpLoteCuotasDefault" value="1,2,3" placeholder="1,2,3" />
           </label>
+          <label class="mpmvp-field">
+            <span>Sublímites por defecto (si no vienen en planilla)</span>
+            <select id="selMpMvpLoteTipoSubDefault">
+              <option value="MONTO">💵 100% del Límite Global (Montos)</option>
+              <option value="PORCENTAJE">📊 Calcular por Porcentaje (%)</option>
+            </select>
+          </label>
+          <label class="mpmvp-field">
+            <span>% por defecto 1 Pago / Cuotas</span>
+            <div style="display:flex;gap:6px;">
+              <input type="number" id="inpMpMvpLotePct1" min="0" max="100" value="100" title="% 1 Pago" style="width:50%;" placeholder="% 1 Pago" />
+              <input type="number" id="inpMpMvpLotePctC" min="0" max="100" value="60" title="% Cuotas" style="width:50%;" placeholder="% Cuotas" />
+            </div>
+          </label>
         </div>
         <label class="mpmvp-field" style="margin-top:0.65rem;">
-          <span>Opción C — Copiar y pegar tabla directa (con encabezados: DNI, Apellido y Nombre, Telefono, Limite Total, Modo Acceso...)</span>
-          <textarea id="txtMpMvpLoteTexto" rows="4" placeholder="dni;apellido_nombre;telefono;email;limite_total;cupo_disponible;cuotas_habilitadas;modo_acceso&#10;30111222;Perez Juan;5493434123456;juan@mail.com;150000;150000;1,2,3;RAPIDO"></textarea>
+          <span>Opción C — Copiar y pegar tabla directa</span>
+          <textarea id="txtMpMvpLoteTexto" rows="4" placeholder="dni;apellido_nombre;telefono;limite_total;tipo_sublimite;limite_1_pago;limite_cuotas;pct_1_pago;pct_cuotas;modo_acceso&#10;30111222;Perez Juan;3434123456;200000;MONTO;150000;120000;;;RAPIDO&#10;27444555;Gomez Laura;3435987654;180000;PORCENTAJE;;;100;60;PIN_WHATSAPP"></textarea>
         </label>
         <div class="mpmvp-form-actions" style="margin-top:0.75rem;">
           <button type="button" class="mp-btn mp-btn-primary" onclick="window.ejecutarImportacionLoteMpMvp(true)">🔍 1. Validar y Ver Vista Previa</button>
@@ -564,23 +655,28 @@
       : state.asociados.map((a) => {
           const lim = Number(a.limite_total || 0);
           const disp = Number(a.cupo_disponible || 0);
+          const disp1 = Number(a.disponible_1_pago ?? Math.min(disp, Number(a.cupo_1_pago ?? disp)));
+          const dispC = Number(a.disponible_cuotas ?? Math.min(disp, Number(a.cupo_cuotas ?? disp)));
           const pct = lim > 0 ? Math.max(0, Math.min(100, Math.round((disp / lim) * 100))) : 0;
           const esPin = a.modo_acceso === 'PIN_WHATSAPP';
           const cuotasStr = (Array.isArray(a.cuotas_habilitadas) ? a.cuotas_habilitadas : [1, 2, 3]).join(', ');
+          const subTag = a.tipo_sublimite === 'PORCENTAJE'
+            ? `${Number(a.pct_1_pago ?? 100)}% / ${Number(a.pct_cuotas ?? 100)}%`
+            : 'Montos';
           return `
             <tr>
               <td><strong class="mpmvp-mono">${esc(a.dni)}</strong></td>
               <td>
                 <div class="mpmvp-cell-main">${esc(a.apellido_nombre)}</div>
-                ${a.notas ? `<div class="mpmvp-cell-sub">${esc(a.notas)}</div>` : ''}
+                ${(a.observaciones || a.notas) ? `<div class="mpmvp-cell-sub">${esc(a.observaciones || a.notas)}</div>` : ''}
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(a.telefono || 'Sin WhatsApp')}</div>
                 <div class="mpmvp-cell-sub">${esc(a.email || '—')}</div>
               </td>
               <td>
-                <div class="mpmvp-cell-main">${esc(fmtArs(disp))}</div>
-                <div class="mpmvp-cell-sub">Límite: ${esc(fmtArs(lim))} (${pct}% libre)</div>
+                <div class="mpmvp-cell-main">Global: ${esc(fmtArs(disp))} <small style="font-weight:500;color:#64748b;">/ ${esc(fmtArs(lim))}</small></div>
+                <div class="mpmvp-cell-sub">1 Pago: <strong>${esc(fmtArs(disp1))}</strong> · Cuotas: <strong>${esc(fmtArs(dispC))}</strong> <span class="mpmvp-badge mpmvp-badge--neutral" style="margin-left:4px;">${esc(subTag)}</span></div>
                 <div class="mpmvp-bar"><span style="width:${pct}%"></span></div>
               </td>
               <td><span class="mpmvp-badge mpmvp-badge--neutral">${esc(cuotasStr)} cuota(s)</span></td>
@@ -632,7 +728,7 @@
                 <th>DNI</th>
                 <th>Asociado</th>
                 <th>Contacto</th>
-                <th>Cupo Disponible / Límite</th>
+                <th>Disponibles Vinculados (Global / 1 Pago / Cuotas)</th>
                 <th>Cuotas</th>
                 <th>Acceso App (Click para alternar)</th>
                 <th>Estado</th>
@@ -686,20 +782,36 @@
       return;
     }
 
+    const optNum = (elId) => {
+      const raw = document.getElementById(elId)?.value;
+      return raw !== '' && raw != null ? Number(raw) : undefined;
+    };
+
     const limVal = Number(document.getElementById('inpMpMvpAsocLimite')?.value || 0);
-    const cupoRaw = document.getElementById('inpMpMvpAsocCupo')?.value;
+    const tipoSub = document.getElementById('selMpMvpAsocTipoSub')?.value || 'MONTO';
     const payload = {
       dni: (document.getElementById('inpMpMvpAsocDni')?.value || '').trim(),
       apellido_nombre: (document.getElementById('inpMpMvpAsocNombre')?.value || '').trim(),
       telefono: (document.getElementById('inpMpMvpAsocTel')?.value || '').trim(),
       email: (document.getElementById('inpMpMvpAsocEmail')?.value || '').trim(),
       limite_total: limVal,
-      cupo_disponible: cupoRaw !== '' && cupoRaw != null ? Number(cupoRaw) : undefined,
+      cupo_disponible: optNum('inpMpMvpAsocCupo'),
+      tipo_sublimite: tipoSub,
       cuotas_habilitadas: cuotas,
       modo_acceso: document.getElementById('selMpMvpAsocModo')?.value || 'RAPIDO',
       estado: document.getElementById('selMpMvpAsocEstado')?.value || 'ACTIVO',
-      notas: (document.getElementById('inpMpMvpAsocNotas')?.value || '').trim(),
+      observaciones: (document.getElementById('inpMpMvpAsocNotas')?.value || '').trim(),
     };
+
+    if (tipoSub === 'PORCENTAJE') {
+      payload.pct_1_pago = Number(document.getElementById('inpMpMvpAsocPct1')?.value ?? 100);
+      payload.pct_cuotas = Number(document.getElementById('inpMpMvpAsocPctC')?.value ?? 60);
+    } else {
+      payload.limite_1_pago = optNum('inpMpMvpAsocLim1');
+      payload.cupo_1_pago = optNum('inpMpMvpAsocCupo1');
+      payload.limite_cuotas = optNum('inpMpMvpAsocLimC');
+      payload.cupo_cuotas = optNum('inpMpMvpAsocCupoC');
+    }
 
     try {
       if (state.editingAsociado && state.editingAsociado.id) {
@@ -718,7 +830,8 @@
       }
       state.formAsociadoAbierto = false;
       state.editingAsociado = null;
-      await Promise.all([cargarAsociados(), cargarResumen()]);
+      await cargarAsociados();
+      await cargarResumen();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -731,7 +844,8 @@
         body: JSON.stringify({ modo_acceso: nuevoModo }),
       });
       toast(`✅ Modo de acceso actualizado a ${nuevoModo === 'PIN_WHATSAPP' ? '🔐 PIN por WhatsApp' : '⚡ Acceso Rápido'}.`);
-      await Promise.all([cargarAsociados(), cargarResumen()]);
+      await cargarAsociados();
+      await cargarResumen();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -762,12 +876,15 @@
         const texto = (document.getElementById('txtMpMvpLoteTexto')?.value || '').trim();
         const modoDef = document.getElementById('selMpMvpLoteModoDefault')?.value || 'RAPIDO';
         const cuotasDef = (document.getElementById('inpMpMvpLoteCuotasDefault')?.value || '1,2,3').trim();
+        const tipoSubDef = document.getElementById('selMpMvpLoteTipoSubDefault')?.value || 'MONTO';
+        const pct1Def = String(document.getElementById('inpMpMvpLotePct1')?.value ?? 100);
+        const pctCDef = String(document.getElementById('inpMpMvpLotePctC')?.value ?? 60);
 
         if (!fileObj && !sheetUrl && !texto) {
           toast('⚠️ Cargá un archivo CSV/Excel, pegá una URL de Google Sheets o pegá filas en el cuadro de texto.');
           return;
         }
-        state.importLastSource = { fileObj, sheetUrl, texto, modoDef, cuotasDef };
+        state.importLastSource = { fileObj, sheetUrl, texto, modoDef, cuotasDef, tipoSubDef, pct1Def, pctCDef };
       }
 
       const src = state.importLastSource;
@@ -781,6 +898,9 @@
       if (src.texto) fd.append('texto_plano', src.texto);
       fd.append('modo_acceso_default', src.modoDef);
       fd.append('cuotas_default', src.cuotasDef);
+      fd.append('tipo_sublimite_default', src.tipoSubDef || 'MONTO');
+      fd.append('pct_1_pago_default', src.pct1Def || '100');
+      fd.append('pct_cuotas_default', src.pctCDef || '100');
       fd.append('solo_validar', soloValidar ? 'true' : 'false');
 
       const res = await apiMvp('/admin/asociados/importar-lote', {
@@ -793,11 +913,12 @@
         renderPanelAsociados();
         toast(`🔍 Validación lista: ${res.nuevos || 0} nuevos, ${res.actualizaciones || 0} a actualizar, ${res.errores_count || 0} errores.`);
       } else {
-        toast(`✅ Importación completada: ${res.creados || 0} creados y ${res.actualizados || 0} actualizados.`);
+        toast(`✅ Importación completada: ${res.creados ?? res.nuevos ?? 0} creados y ${res.actualizados ?? res.actualizaciones ?? 0} actualizados.`);
         state.importPreview = null;
         state.importLastSource = null;
         state.importPanelAbierto = false;
-        await Promise.all([cargarAsociados(), cargarResumen()]);
+        await cargarAsociados();
+        await cargarResumen();
       }
     } catch (err) {
       toast(`⚠️ Error en importación por lote: ${err.message}`);
@@ -1078,6 +1199,12 @@
       : state.ventas.map((v) => {
           const asoc = v.mp_mvp_asociados || {};
           const com = v.mp_mvp_comercios || {};
+          const asocNombre = v.asociado_nombre || asoc.apellido_nombre || '—';
+          const asocDni = v.asociado_dni || asoc.dni || '—';
+          const asocTel = v.asociado_telefono || asoc.telefono || 'sin tel';
+          const comNombre = v.comercio_nombre || com.nombre_fantasia || com.razon_social || '—';
+          const comCuit = v.comercio_cuit || com.cuit || '—';
+          const tieneFact = Boolean(v.tiene_factura || v.factura_comercio_path);
           const badgeEst = v.estado === 'APROBADA'
             ? 'mpmvp-badge--ok'
             : (v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn');
@@ -1090,12 +1217,12 @@
                 <div class="mpmvp-cell-sub">${esc(fmtFechaAr(v.created_at))} · ${esc(v.origen || 'QR')}</div>
               </td>
               <td>
-                <div class="mpmvp-cell-main">${esc(asoc.apellido_nombre || '—')}</div>
-                <div class="mpmvp-cell-sub">DNI ${esc(asoc.dni || '—')} · ${esc(asoc.telefono || 'sin tel')}</div>
+                <div class="mpmvp-cell-main">${esc(asocNombre)}</div>
+                <div class="mpmvp-cell-sub">DNI ${esc(asocDni)} · ${esc(asocTel)}</div>
               </td>
               <td>
-                <div class="mpmvp-cell-main">${esc(com.nombre_fantasia || com.razon_social || '—')}</div>
-                <div class="mpmvp-cell-sub">CUIT ${esc(com.cuit || '—')}</div>
+                <div class="mpmvp-cell-main">${esc(comNombre)}</div>
+                <div class="mpmvp-cell-sub">CUIT ${esc(comCuit)}</div>
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(fmtArs(v.monto))}</div>
@@ -1108,11 +1235,12 @@
                 ${v.motivo_anulacion ? `<div class="mpmvp-cell-sub">Anul.: ${esc(v.motivo_anulacion)}</div>` : ''}
               </td>
               <td>
-                ${v.factura_comercio_path
+                ${tieneFact
                   ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Ver Factura</button>`
                   : '<span class="mpmvp-badge mpmvp-badge--warn">Sin factura</span>'}
               </td>
               <td class="mpmvp-actions-cell">
+                <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobanteImgMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">🖼️ Img</button>
                 <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobantePdfMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">📄 PDF</button>
                 ${v.estado === 'PENDIENTE_AUTORIZACION' ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.autorizarVentaMpMvp('${esc(v.id)}')">✅ Autorizar</button>` : ''}
                 ${v.estado === 'APROBADA' && !v.liquidacion_id ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">⛔ Anular</button>` : ''}
@@ -1423,6 +1551,10 @@
     cargarTodoMutualPayMvp(false);
   }
 
+  function verComprobanteImgMpMvp(ventaId, nro) {
+    descargarConAuth(`/ventas/${encodeURIComponent(ventaId)}/comprobante.png`, `Comprobante_${nro || ventaId}.png`, true);
+  }
+
   // Exports globales
   global.initMutualPayMvpBackoffice = initMutualPayMvpBackoffice;
   global.cambiarModoMutualPayView = cambiarModoMutualPayView;
@@ -1432,6 +1564,8 @@
   global.abrirNuevoAsociadoMpMvp = abrirNuevoAsociadoMpMvp;
   global.abrirEditarAsociadoMpMvp = abrirEditarAsociadoMpMvp;
   global.cerrarFormAsociadoMpMvp = cerrarFormAsociadoMpMvp;
+  global.toggleTipoSublimiteFormMpMvp = toggleTipoSublimiteFormMpMvp;
+  global.actualizarPreviewSublimitesMpMvp = actualizarPreviewSublimitesMpMvp;
   global.guardarAsociadoMpMvp = guardarAsociadoMpMvp;
   global.toggleModoAccesoAsociadoMpMvp = toggleModoAccesoAsociadoMpMvp;
   global.toggleImportadorLoteMpMvp = toggleImportadorLoteMpMvp;
@@ -1446,6 +1580,7 @@
   global.aplicarFiltrosVentasMpMvp = aplicarFiltrosVentasMpMvp;
   global.toggleFormVentaManualMpMvp = toggleFormVentaManualMpMvp;
   global.guardarVentaManualMpMvp = guardarVentaManualMpMvp;
+  global.verComprobanteImgMpMvp = verComprobanteImgMpMvp;
   global.verComprobantePdfMpMvp = verComprobantePdfMpMvp;
   global.verFacturaVentaMpMvp = verFacturaVentaMpMvp;
   global.autorizarVentaMpMvp = autorizarVentaMpMvp;

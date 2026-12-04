@@ -26,10 +26,12 @@
     editingComercio: null,
     formComercioAbierto: false,
     formVentaManualAbierto: false,
+    editingFedemVenta: null,
     filtroVentas: {
       comercio_id: '',
       mes: '',
       estado: 'TODAS',
+      estado_fedem: 'TODOS',
       sin_factura: false,
       q: '',
     },
@@ -214,12 +216,12 @@
         <div class="mpmvp-hero">
           <div class="mpmvp-hero-left">
             <div class="mpmvp-hero-title">
-              <span>💳 Mutual Pay MVP — Backoffice Operativo</span>
+              <span>💳 Mutual Modelo · Alianzas y Beneficios — Backoffice</span>
               <span class="mpmvp-pill mpmvp-pill--brand">Admin / Analista</span>
               <span class="mpmvp-pill mpmvp-pill--ok">Aprobación Automática c/ Cupo</span>
             </div>
             <p class="mpmvp-hero-sub">
-              Gestioná el padrón de asociados (alta individual o por lote CSV/Excel/Google Sheets), definí acceso rápido o PIN por WhatsApp, administrá comercios adheridos, auditá ventas con comprobantes/facturas y emití liquidaciones.
+              Gestioná el padrón de asociados (alta individual o por lote CSV/Excel/Google Sheets), definí acceso rápido o PIN por WhatsApp, administrá comercios adheridos, auditá ventas con estado Fedem-Vikingo / N° de Orden de Compra y emití liquidaciones.
             </p>
           </div>
           <div class="mpmvp-hero-actions">
@@ -342,6 +344,7 @@
     if (state.filtroVentas.comercio_id) qs.set('comercio_id', state.filtroVentas.comercio_id);
     if (state.filtroVentas.mes) qs.set('mes', state.filtroVentas.mes);
     if (state.filtroVentas.estado && state.filtroVentas.estado !== 'TODAS') qs.set('estado', state.filtroVentas.estado);
+    if (state.filtroVentas.estado_fedem && state.filtroVentas.estado_fedem !== 'TODOS') qs.set('estado_fedem', state.filtroVentas.estado_fedem);
     if (state.filtroVentas.sin_factura) qs.set('sin_factura', 'true');
     if (state.filtroVentas.q) qs.set('q', state.filtroVentas.q);
     const res = await apiMvp(`/admin/ventas?${qs.toString()}`);
@@ -398,6 +401,8 @@
     const cuotas = Array.isArray(a.cuotas_habilitadas) ? a.cuotas_habilitadas : [1, 2, 3];
     const modo = a.modo_acceso || 'RAPIDO';
     const estado = a.estado || 'ACTIVO';
+    const estadoMora = a.estado_mora === 'ADEUDA_CONSUMOS' ? 'ADEUDA_CONSUMOS' : 'AL_DIA';
+    const saldoAdeudado = a.saldo_adeudado ?? 0;
     const tipoSub = a.tipo_sublimite === 'PORCENTAJE' ? 'PORCENTAJE' : 'MONTO';
     const limDefault = a.limite_total ?? 150000;
     const pct1 = a.pct_1_pago ?? 100;
@@ -498,6 +503,17 @@
               <option value="ACTIVO" ${estado === 'ACTIVO' ? 'selected' : ''}>✅ ACTIVO</option>
               <option value="BLOQUEADO" ${estado === 'BLOQUEADO' ? 'selected' : ''}>⛔ BLOQUEADO</option>
             </select>
+          </label>
+          <label class="mpmvp-field">
+            <span>Situación de Consumos (Bloquea QR)</span>
+            <select id="selMpMvpAsocMora">
+              <option value="AL_DIA" ${estadoMora === 'AL_DIA' ? 'selected' : ''}>🟢 Al día (Habilitado)</option>
+              <option value="ADEUDA_CONSUMOS" ${estadoMora === 'ADEUDA_CONSUMOS' ? 'selected' : ''}>🔴 Asociado Adeuda Consumos (Bloquea QR)</option>
+            </select>
+          </label>
+          <label class="mpmvp-field">
+            <span>Saldo Adeudado ($)</span>
+            <input type="number" step="0.01" min="0" id="inpMpMvpAsocSaldoDeuda" value="${esc(saldoAdeudado)}" placeholder="0" />
           </label>
           <div class="mpmvp-field">
             <span>Cuotas Habilitadas *</span>
@@ -687,6 +703,9 @@
               </td>
               <td>
                 <span class="mpmvp-badge ${a.estado === 'ACTIVO' ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${esc(a.estado)}</span>
+                ${a.estado_mora === 'ADEUDA_CONSUMOS'
+                  ? `<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--danger">⚠️ Adeuda Consumos${Number(a.saldo_adeudado || 0) > 0 ? ' · ' + esc(fmtArs(a.saldo_adeudado)) : ''}</span></div>`
+                  : ''}
               </td>
               <td class="mpmvp-actions-cell">
                 <button type="button" class="mpmvp-btn-sm" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
@@ -800,6 +819,8 @@
       cuotas_habilitadas: cuotas,
       modo_acceso: document.getElementById('selMpMvpAsocModo')?.value || 'RAPIDO',
       estado: document.getElementById('selMpMvpAsocEstado')?.value || 'ACTIVO',
+      estado_mora: document.getElementById('selMpMvpAsocMora')?.value || 'AL_DIA',
+      saldo_adeudado: Number(document.getElementById('inpMpMvpAsocSaldoDeuda')?.value || 0),
       observaciones: (document.getElementById('inpMpMvpAsocNotas')?.value || '').trim(),
     };
 
@@ -1171,9 +1192,13 @@
           <label class="mpmvp-field">
             <span>Estado inicial</span>
             <select id="selMpMvpVmEstado">
-              <option value="APROBADA">✅ APROBADA (descuenta cupo y envía PDF)</option>
+              <option value="APROBADA">✅ APROBADA (descuenta cupo y envía WhatsApp + Email PDF)</option>
               <option value="PENDIENTE_AUTORIZACION">⏳ PENDIENTE_AUTORIZACION (autorizar luego)</option>
             </select>
+          </label>
+          <label class="mpmvp-field">
+            <span>N° de Orden de Compra (opcional)</span>
+            <input type="text" id="inpMpMvpVmNroOc" maxlength="80" placeholder="Ej: OC-2026-0045" />
           </label>
           <label class="mpmvp-field">
             <span>Observaciones</span>
@@ -1188,6 +1213,47 @@
     `;
   }
 
+  function renderFormGestionFedem() {
+    const v = state.editingFedemVenta;
+    if (!v) return '';
+    const estFed = v.estado_fedem || 'PENDIENTE';
+    return `
+      <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
+        <div class="mpmvp-form-head">
+          <h4>📝 Gestión Fedem-Vikingo / N° Orden de Compra · <span class="mpmvp-mono">${esc(v.nro_comprobante)}</span> (${esc(v.asociado_nombre || '')})</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">✖ Cerrar</button>
+        </div>
+        <form onsubmit="window.guardarGestionFedemMpMvp(event)" class="mpmvp-form-grid">
+          <label class="mpmvp-field">
+            <span>Estado Fedem-Vikingo *</span>
+            <select id="selMpMvpFedemEstado" required>
+              <option value="PENDIENTE" ${estFed === 'PENDIENTE' ? 'selected' : ''}>⏳ Pendiente</option>
+              <option value="CARGADO" ${estFed === 'CARGADO' ? 'selected' : ''}>✅ Cargado</option>
+              <option value="OBSERVACION" ${estFed === 'OBSERVACION' ? 'selected' : ''}>⚠️ Observación</option>
+            </select>
+          </label>
+          <label class="mpmvp-field">
+            <span>N° de Orden de Compra</span>
+            <input type="text" id="inpMpMvpFedemNroOc" maxlength="80" value="${esc(v.nro_orden_compra || '')}" placeholder="Ej: OC-12345" />
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Comentario / Observación Fedem-Vikingo</span>
+            <input type="text" id="inpMpMvpFedemComentario" maxlength="500" value="${esc(v.comentario_fedem || '')}" placeholder="Escribí un comentario o detalle de la carga en Fedem/Vikingo..." />
+          </label>
+          ${v.fedem_actualizado_por ? `
+            <div class="mpmvp-field" style="grid-column:1/-1;">
+              <small class="mpmvp-cell-sub">Última actualización: <strong>${esc(v.fedem_actualizado_por)}</strong> · ${esc(v.fedem_actualizado_fecha || fmtFechaAr(v.fedem_actualizado_en))}</small>
+            </div>
+          ` : ''}
+          <div class="mpmvp-form-actions">
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">Cancelar</button>
+            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión Fedem / N° OC</button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
   function renderPanelVentas() {
     const panel = document.getElementById('mpMvpPanel_ventas');
     if (!panel) return;
@@ -1195,56 +1261,65 @@
     const comOpts = state.comercios.map((c) => `<option value="${esc(c.id)}" ${state.filtroVentas.comercio_id === c.id ? 'selected' : ''}>${esc(c.nombre_fantasia || c.razon_social)}</option>`).join('');
 
     const rowsHtml = state.ventas.length === 0
-      ? `<tr><td colspan="7" class="mpmvp-empty-cell">No se encontraron ventas con los filtros seleccionados.</td></tr>`
+      ? `<tr><td colspan="6" class="mpmvp-empty-cell">No se encontraron ventas con los filtros seleccionados.</td></tr>`
       : state.ventas.map((v) => {
           const asoc = v.mp_mvp_asociados || {};
           const com = v.mp_mvp_comercios || {};
           const asocNombre = v.asociado_nombre || asoc.apellido_nombre || '—';
           const asocDni = v.asociado_dni || asoc.dni || '—';
-          const asocTel = v.asociado_telefono || asoc.telefono || 'sin tel';
           const comNombre = v.comercio_nombre || com.nombre_fantasia || com.razon_social || '—';
-          const comCuit = v.comercio_cuit || com.cuit || '—';
           const tieneFact = Boolean(v.tiene_factura || v.factura_comercio_path);
-          const badgeEst = v.estado === 'APROBADA'
+          const estFed = v.estado_fedem || 'PENDIENTE';
+          const fedBadge = estFed === 'CARGADO'
             ? 'mpmvp-badge--ok'
-            : (v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn');
-          const waStatus = v.whatsapp_estado || 'PENDIENTE';
-          const waBadge = waStatus === 'ENVIADO' ? 'mpmvp-badge--ok' : (waStatus === 'ERROR' ? 'mpmvp-badge--danger' : 'mpmvp-badge--neutral');
+            : (estFed === 'OBSERVACION' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn');
+          const fedLabel = estFed === 'CARGADO' ? '✅ Cargado' : (estFed === 'OBSERVACION' ? '⚠️ Observación' : '⏳ Pendiente');
+          const fedFecha = v.fedem_actualizado_fecha || (v.fedem_actualizado_en ? fmtFechaAr(v.fedem_actualizado_en) : '');
+          const nroOc = (v.nro_orden_compra || '').trim();
           return `
             <tr>
               <td>
                 <div class="mpmvp-cell-main mpmvp-mono">${esc(v.nro_comprobante)}</div>
-                <div class="mpmvp-cell-sub">${esc(fmtFechaAr(v.created_at))} · ${esc(v.origen || 'QR')}</div>
+                <div class="mpmvp-cell-sub">${esc(v.fecha || fmtFechaAr(v.created_at))}</div>
+                <div style="margin-top:3px;">
+                  ${nroOc
+                    ? `<span class="mpmvp-badge mpmvp-badge--indigo">OC: ${esc(nroOc)}</span>`
+                    : `<span class="mpmvp-cell-sub" style="opacity:0.75;">Sin N° OC</span>`}
+                </div>
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(asocNombre)}</div>
-                <div class="mpmvp-cell-sub">DNI ${esc(asocDni)} · ${esc(asocTel)}</div>
+                <div class="mpmvp-cell-sub">DNI ${esc(asocDni)}</div>
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(comNombre)}</div>
-                <div class="mpmvp-cell-sub">CUIT ${esc(comCuit)}</div>
+                <div class="mpmvp-cell-sub">
+                  ${tieneFact
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="padding:2px 7px;font-size:11px;" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Factura</button>`
+                    : 'Sin factura'}
+                </div>
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(fmtArs(v.monto))}</div>
                 <div class="mpmvp-cell-sub">${esc(v.cuotas)} cuota(s) de ${esc(fmtArs(v.valor_cuota))}</div>
+                ${v.estado !== 'APROBADA'
+                  ? `<div style="margin-top:3px;"><span class="mpmvp-badge ${v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn'}">${esc(v.estado)}</span></div>`
+                  : ''}
               </td>
               <td>
-                <span class="mpmvp-badge ${badgeEst}">${esc(v.estado)}</span>
-                <span class="mpmvp-badge ${waBadge}" title="${esc(v.whatsapp_detalle || '')}">WA: ${esc(waStatus)}</span>
-                ${v.liquidacion_id ? '<span class="mpmvp-badge mpmvp-badge--indigo">Liquidada</span>' : ''}
-                ${v.motivo_anulacion ? `<div class="mpmvp-cell-sub">Anul.: ${esc(v.motivo_anulacion)}</div>` : ''}
-              </td>
-              <td>
-                ${tieneFact
-                  ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Ver Factura</button>`
-                  : '<span class="mpmvp-badge mpmvp-badge--warn">Sin factura</span>'}
+                <span class="mpmvp-badge ${fedBadge}">${fedLabel}</span>
+                ${v.comentario_fedem ? `<div class="mpmvp-cell-sub" style="margin-top:3px;color:#334155;">💬 ${esc(v.comentario_fedem)}</div>` : ''}
+                ${v.fedem_actualizado_por
+                  ? `<div class="mpmvp-cell-sub" style="margin-top:2px;font-size:11px;">👤 ${esc(v.fedem_actualizado_por)}${fedFecha ? ' · ' + esc(fedFecha) : ''}</div>`
+                  : ''}
               </td>
               <td class="mpmvp-actions-cell">
-                <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobanteImgMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">🖼️ Img</button>
-                <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobantePdfMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">📄 PDF</button>
+                <button type="button" class="mpmvp-btn-sm" style="font-weight:700;" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')">📝 Fedem / N° OC</button>
+                <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobanteImgMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Ver imagen oficial">🖼️</button>
+                <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobantePdfMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Ver PDF oficial">📄</button>
                 ${v.estado === 'PENDIENTE_AUTORIZACION' ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.autorizarVentaMpMvp('${esc(v.id)}')">✅ Autorizar</button>` : ''}
-                ${v.estado === 'APROBADA' && !v.liquidacion_id ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">⛔ Anular</button>` : ''}
-                ${v.estado === 'APROBADA' ? `<button type="button" class="mpmvp-btn-sm" onclick="window.reenviarWhatsappVentaMpMvp('${esc(v.id)}')">📲 Reenviar WA</button>` : ''}
+                ${v.estado === 'APROBADA' && !v.liquidacion_id ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Anular venta">⛔</button>` : ''}
+                ${v.estado === 'APROBADA' ? `<button type="button" class="mpmvp-btn-sm" onclick="window.reenviarWhatsappVentaMpMvp('${esc(v.id)}')" title="Reenviar WhatsApp y Email PDF">📲</button>` : ''}
               </td>
             </tr>
           `;
@@ -1260,16 +1335,22 @@
             </select>
             <input type="month" id="inpMpMvpFiltroVenMes" value="${esc(state.filtroVentas.mes)}" onchange="window.aplicarFiltrosVentasMpMvp()" />
             <select id="selMpMvpFiltroVenEstado" onchange="window.aplicarFiltrosVentasMpMvp()">
-              <option value="TODAS" ${state.filtroVentas.estado === 'TODAS' ? 'selected' : ''}>Todos los estados</option>
+              <option value="TODAS" ${state.filtroVentas.estado === 'TODAS' ? 'selected' : ''}>Estado venta: Todas</option>
               <option value="APROBADA" ${state.filtroVentas.estado === 'APROBADA' ? 'selected' : ''}>Aprobadas</option>
-              <option value="PENDIENTE_AUTORIZACION" ${state.filtroVentas.estado === 'PENDIENTE_AUTORIZACION' ? 'selected' : ''}>Pendientes autorización</option>
+              <option value="PENDIENTE_AUTORIZACION" ${state.filtroVentas.estado === 'PENDIENTE_AUTORIZACION' ? 'selected' : ''}>Pend. autorización</option>
               <option value="ANULADA" ${state.filtroVentas.estado === 'ANULADA' ? 'selected' : ''}>Anuladas</option>
+            </select>
+            <select id="selMpMvpFiltroVenFedem" onchange="window.aplicarFiltrosVentasMpMvp()">
+              <option value="TODOS" ${state.filtroVentas.estado_fedem === 'TODOS' ? 'selected' : ''}>Fedem-Vikingo: Todos</option>
+              <option value="PENDIENTE" ${state.filtroVentas.estado_fedem === 'PENDIENTE' ? 'selected' : ''}>⏳ Pendiente</option>
+              <option value="CARGADO" ${state.filtroVentas.estado_fedem === 'CARGADO' ? 'selected' : ''}>✅ Cargado</option>
+              <option value="OBSERVACION" ${state.filtroVentas.estado_fedem === 'OBSERVACION' ? 'selected' : ''}>⚠️ Observación</option>
             </select>
             <label class="mpmvp-check-pill">
               <input type="checkbox" id="chkMpMvpFiltroSinFact" ${state.filtroVentas.sin_factura ? 'checked' : ''} onchange="window.aplicarFiltrosVentasMpMvp()" />
-              Solo sin factura
+              Sin factura
             </label>
-            <input type="text" id="inpMpMvpFiltroVenQ" value="${esc(state.filtroVentas.q)}" placeholder="Comprobante, DNI, nombre..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosVentasMpMvp();}" />
+            <input type="text" id="inpMpMvpFiltroVenQ" value="${esc(state.filtroVentas.q)}" placeholder="Comprobante, N° OC, DNI..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosVentasMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosVentasMpMvp()">🔍 Filtrar</button>
           </div>
           <div class="mpmvp-toolbar-actions">
@@ -1278,17 +1359,17 @@
         </div>
 
         ${renderFormVentaManual()}
+        ${renderFormGestionFedem()}
 
         <div class="mpmvp-table-wrap">
           <table class="mpmvp-table">
             <thead>
               <tr>
-                <th>Comprobante / Fecha</th>
+                <th>Comprobante / N° OC</th>
                 <th>Asociado</th>
                 <th>Comercio</th>
                 <th>Importe / Cuotas</th>
-                <th>Estado / WhatsApp</th>
-                <th>Ticket / Factura</th>
+                <th>Estado / Fedem-Vikingo</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -1303,6 +1384,7 @@
     state.filtroVentas.comercio_id = document.getElementById('selMpMvpFiltroVenCom')?.value || '';
     state.filtroVentas.mes = document.getElementById('inpMpMvpFiltroVenMes')?.value || '';
     state.filtroVentas.estado = document.getElementById('selMpMvpFiltroVenEstado')?.value || 'TODAS';
+    state.filtroVentas.estado_fedem = document.getElementById('selMpMvpFiltroVenFedem')?.value || 'TODOS';
     state.filtroVentas.sin_factura = Boolean(document.getElementById('chkMpMvpFiltroSinFact')?.checked);
     state.filtroVentas.q = (document.getElementById('inpMpMvpFiltroVenQ')?.value || '').trim();
     cargarVentas().catch((err) => toast(`⚠️ ${err.message}`));
@@ -1310,7 +1392,43 @@
 
   function toggleFormVentaManualMpMvp(force) {
     state.formVentaManualAbierto = typeof force === 'boolean' ? force : !state.formVentaManualAbierto;
+    if (state.formVentaManualAbierto) state.editingFedemVenta = null;
     renderPanelVentas();
+  }
+
+  function abrirGestionFedemMpMvp(ventaId) {
+    const found = state.ventas.find((x) => x.id === ventaId);
+    if (!found) return;
+    state.editingFedemVenta = Object.assign({}, found);
+    state.formVentaManualAbierto = false;
+    renderPanelVentas();
+  }
+
+  function cerrarGestionFedemMpMvp() {
+    state.editingFedemVenta = null;
+    renderPanelVentas();
+  }
+
+  async function guardarGestionFedemMpMvp(ev) {
+    ev.preventDefault();
+    const v = state.editingFedemVenta;
+    if (!v || !v.id) return;
+    const payload = {
+      estado_fedem: document.getElementById('selMpMvpFedemEstado')?.value || 'PENDIENTE',
+      nro_orden_compra: (document.getElementById('inpMpMvpFedemNroOc')?.value || '').trim(),
+      comentario_fedem: (document.getElementById('inpMpMvpFedemComentario')?.value || '').trim(),
+    };
+    try {
+      await apiMvp(`/admin/ventas/${encodeURIComponent(v.id)}/gestion`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      toast(`✅ Estado Fedem-Vikingo / N° OC actualizado para ${v.nro_comprobante}.`);
+      state.editingFedemVenta = null;
+      await cargarVentas();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
   }
 
   async function guardarVentaManualMpMvp(ev) {
@@ -1321,6 +1439,7 @@
       monto: Number(document.getElementById('inpMpMvpVmMonto')?.value || 0),
       cuotas: Number(document.getElementById('selMpMvpVmCuotas')?.value || 1),
       estado_inicial: document.getElementById('selMpMvpVmEstado')?.value || 'APROBADA',
+      nro_orden_compra: (document.getElementById('inpMpMvpVmNroOc')?.value || '').trim(),
       observaciones: (document.getElementById('inpMpMvpVmObs')?.value || '').trim(),
     };
     try {
@@ -1579,6 +1698,9 @@
   global.toggleEstadoComercioMpMvp = toggleEstadoComercioMpMvp;
   global.aplicarFiltrosVentasMpMvp = aplicarFiltrosVentasMpMvp;
   global.toggleFormVentaManualMpMvp = toggleFormVentaManualMpMvp;
+  global.abrirGestionFedemMpMvp = abrirGestionFedemMpMvp;
+  global.cerrarGestionFedemMpMvp = cerrarGestionFedemMpMvp;
+  global.guardarGestionFedemMpMvp = guardarGestionFedemMpMvp;
   global.guardarVentaManualMpMvp = guardarVentaManualMpMvp;
   global.verComprobanteImgMpMvp = verComprobanteImgMpMvp;
   global.verComprobantePdfMpMvp = verComprobantePdfMpMvp;

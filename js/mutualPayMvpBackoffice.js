@@ -258,27 +258,40 @@
   function renderKpis() {
     const box = document.getElementById('mpMvpKpiStrip');
     if (!box) return;
-    const r = state.resumen || {};
+    const r = (state.resumen && state.resumen.kpis) ? state.resumen.kpis : (state.resumen || {});
+    const asocTotal = r.asociados_total ?? state.asociados.length ?? 0;
+    const asocActivos = r.asociados_activos ?? 0;
+    const asocPin = r.asociados_pin_whatsapp ?? r.asociados_pin_wa ?? 0;
+    const asocRapido = r.asociados_acceso_rapido ?? Math.max(0, asocTotal - asocPin);
+    const cupoDisp = r.cupo_disponible_total ?? 0;
+    const limTotal = r.limite_total_asignado ?? state.asociados.reduce((acc, a) => acc + (a.estado === 'ACTIVO' ? Number(a.limite_total || 0) : 0), 0);
+    const comActivos = r.comercios_activos ?? 0;
+    const comTotal = r.comercios_total ?? Math.max(comActivos, state.comercios.length || 0);
+    const venCant = r.ventas_aprobadas ?? r.ventas_aprobadas_cant ?? 0;
+    const venMonto = r.monto_ventas_aprobadas ?? r.ventas_aprobadas_monto ?? 0;
+    const pendLiq = r.pendiente_liquidar ?? r.ventas_pendientes_liquidar ?? 0;
+    const sinFact = r.ventas_sin_factura ?? 0;
+
     box.innerHTML = `
       <div class="mpmvp-kpi-card">
         <span class="mpmvp-kpi-lbl">Asociados Activos</span>
-        <strong class="mpmvp-kpi-val">${esc(r.asociados_activos ?? 0)} <small>/ ${esc(r.asociados_total ?? 0)}</small></strong>
-        <span class="mpmvp-kpi-sub">⚡ ${esc(r.asociados_acceso_rapido ?? 0)} Rápido · 🔐 ${esc(r.asociados_pin_whatsapp ?? 0)} PIN WA</span>
+        <strong class="mpmvp-kpi-val">${esc(asocActivos)} <small>/ ${esc(asocTotal)}</small></strong>
+        <span class="mpmvp-kpi-sub">⚡ ${esc(asocRapido)} Rápido · 🔐 ${esc(asocPin)} PIN WA</span>
       </div>
       <div class="mpmvp-kpi-card">
         <span class="mpmvp-kpi-lbl">Cupo Disponible Global</span>
-        <strong class="mpmvp-kpi-val">${esc(fmtArs(r.cupo_disponible_total || 0))}</strong>
-        <span class="mpmvp-kpi-sub">Límite total: ${esc(fmtArs(r.limite_total_asignado || 0))}</span>
+        <strong class="mpmvp-kpi-val">${esc(fmtArs(cupoDisp))}</strong>
+        <span class="mpmvp-kpi-sub">Límite total: ${esc(fmtArs(limTotal))}</span>
       </div>
       <div class="mpmvp-kpi-card">
         <span class="mpmvp-kpi-lbl">Comercios Adheridos</span>
-        <strong class="mpmvp-kpi-val">${esc(r.comercios_activos ?? 0)} <small>/ ${esc(r.comercios_total ?? 0)}</small></strong>
+        <strong class="mpmvp-kpi-val">${esc(comActivos)} <small>/ ${esc(comTotal)}</small></strong>
         <span class="mpmvp-kpi-sub">Habilitados para cobrar QR</span>
       </div>
       <div class="mpmvp-kpi-card">
         <span class="mpmvp-kpi-lbl">Ventas Aprobadas</span>
-        <strong class="mpmvp-kpi-val">${esc(fmtArs(r.monto_ventas_aprobadas || 0))}</strong>
-        <span class="mpmvp-kpi-sub">${esc(r.ventas_aprobadas ?? 0)} ops · Pend. liquidar: ${esc(fmtArs(r.pendiente_liquidar || 0))} · Sin fact.: ${esc(r.ventas_sin_factura ?? 0)}</span>
+        <strong class="mpmvp-kpi-val">${esc(fmtArs(venMonto))}</strong>
+        <span class="mpmvp-kpi-sub">${esc(venCant)} ops · Pend. liquidar: ${esc(fmtArs(pendLiq))} · Sin fact.: ${esc(sinFact)}</span>
       </div>
     `;
   }

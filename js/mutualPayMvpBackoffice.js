@@ -817,14 +817,17 @@
           </label>
 
           <div class="mpmvp-field" style="grid-column:1/-1;">
-            <span>Validaciones solicitadas en Firmas AMMER</span>
+            <span>Personalizar validaciones de seguridad (PDF, UIF, DNI, Selfie, Voz, Firma, GPS, PIN)</span>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValFirma" ${vals.firma_olografa !== false ? 'checked' : ''} /> ✍️ Firma ológrafa</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValDni" ${vals.dni_frente_dorso !== false ? 'checked' : ''} /> 🪪 Fotos DNI frente/dorso</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValSelfie" ${vals.selfie_liveness !== false ? 'checked' : ''} /> 🤳 Selfie / Prueba de vida</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPdf" ${(vals.requiere_pdf !== undefined ? vals.requiere_pdf : selSet.size > 0) ? 'checked' : ''} /> 📄 Con documento PDF</label>
               <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValUif" ${vals.declaracion_uif !== false ? 'checked' : ''} /> 📋 DDJJ UIF</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValOtp" ${vals.requiere_pin_otp ? 'checked' : ''} /> 🔐 PIN OTP extra</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValGps" ${vals.gps_obligatorio ? 'checked' : ''} /> 📍 GPS obligatorio</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValDni" ${vals.dni_frente_dorso !== false ? 'checked' : ''} /> 🪪 Fotos DNI (Frente/Dorso)</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValSelfie" ${vals.selfie_liveness !== false ? 'checked' : ''} /> 🤳 Video Selfie Liveness</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValVoz" ${vals.selfie_voz_consentimiento ? 'checked' : ''} onchange="if(this.checked){var s=document.getElementById('chkMpMvpOnbValSelfie');if(s)s.checked=true;}" /> 🎙️ Validación Extra Voz + Frase</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValFirma" ${vals.firma_olografa !== false ? 'checked' : ''} /> ✍️ Firma Ológrafa</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValGps" ${vals.gps_obligatorio ? 'checked' : ''} /> 📍 GPS</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPinWa" ${(vals.requiere_pin_whatsapp || (vals.requiere_pin_otp && !vals.requiere_pin_email)) ? 'checked' : ''} /> 🔐 PIN 2FA (WhatsApp)</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPinEmail" ${vals.requiere_pin_email ? 'checked' : ''} /> 📧 Confirmar con PIN por Email (Domicilio Electrónico)</label>
             </div>
           </div>
 
@@ -1004,6 +1007,9 @@
   async function guardarConfigOnboardingMpMvp(ev) {
     ev.preventDefault();
     const tpls = Array.from(document.querySelectorAll('.chk-mpmvp-onb-tpl:checked')).map((el) => el.value);
+    const reqVoz = Boolean(document.getElementById('chkMpMvpOnbValVoz')?.checked);
+    const reqPinWa = Boolean(document.getElementById('chkMpMvpOnbValPinWa')?.checked);
+    const reqPinEm = Boolean(document.getElementById('chkMpMvpOnbValPinEmail')?.checked);
     const payload = {
       activo_por_defecto: Boolean(document.getElementById('chkMpMvpOnbDefault')?.checked),
       exigir_tyc: Boolean(document.getElementById('chkMpMvpOnbTyc')?.checked),
@@ -1011,12 +1017,16 @@
       texto_tyc: (document.getElementById('txtMpMvpOnbTyc')?.value || '').trim(),
       plantillas_ids: tpls,
       validaciones_json: {
-        firma_olografa: Boolean(document.getElementById('chkMpMvpOnbValFirma')?.checked),
-        dni_frente_dorso: Boolean(document.getElementById('chkMpMvpOnbValDni')?.checked),
-        selfie_liveness: Boolean(document.getElementById('chkMpMvpOnbValSelfie')?.checked),
+        requiere_pdf: Boolean(document.getElementById('chkMpMvpOnbValPdf')?.checked),
         declaracion_uif: Boolean(document.getElementById('chkMpMvpOnbValUif')?.checked),
-        requiere_pin_otp: Boolean(document.getElementById('chkMpMvpOnbValOtp')?.checked),
+        dni_frente_dorso: Boolean(document.getElementById('chkMpMvpOnbValDni')?.checked),
+        selfie_liveness: Boolean(document.getElementById('chkMpMvpOnbValSelfie')?.checked) || reqVoz,
+        selfie_voz_consentimiento: reqVoz,
+        firma_olografa: Boolean(document.getElementById('chkMpMvpOnbValFirma')?.checked),
         gps_obligatorio: Boolean(document.getElementById('chkMpMvpOnbValGps')?.checked),
+        requiere_pin_whatsapp: reqPinWa,
+        requiere_pin_email: reqPinEm,
+        requiere_pin_otp: reqPinWa || reqPinEm,
       },
     };
     try {

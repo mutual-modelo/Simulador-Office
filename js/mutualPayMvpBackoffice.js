@@ -19,6 +19,7 @@
     promocionesKpis: null,
     formPromoAbierto: false,
     editingPromo: null,
+    promoTycModal: null,
     filtroPromo: { q: '', estado: 'TODAS' },
     ventas: [],
     liquidaciones: [],
@@ -637,6 +638,7 @@
   }
 
   async function cargarPromociones() {
+    if (!esAdminMvp()) return;
     const res = await apiMvp('/admin/promociones');
     state.promociones = res.promociones || [];
     state.promocionesKpis = res.kpis || null;
@@ -657,6 +659,7 @@
   }
 
   async function cargarCuentasCorrientes() {
+    if (!esAdminMvp()) return;
     const qs = new URLSearchParams();
     if (state.filtroCtacte.periodo_vencimiento) qs.set('periodo_vencimiento', state.filtroCtacte.periodo_vencimiento);
     if (state.filtroCtacte.estado && state.filtroCtacte.estado !== 'TODAS') qs.set('estado', state.filtroCtacte.estado);
@@ -691,12 +694,14 @@
   }
 
   async function cargarNotificaciones() {
+    if (!esAdminMvp()) return;
     const res = await apiMvp('/admin/notificaciones');
     state.notificaciones = res.notificaciones || [];
     renderPanelNotificaciones();
   }
 
   async function cargarLiquidaciones() {
+    if (!esAdminMvp()) return;
     const res = await apiMvp('/admin/liquidaciones');
     state.liquidaciones = res.liquidaciones || [];
     state.pendientesCargadasCount = Number(res.pendientes_cargadas_count || 0);
@@ -1867,7 +1872,7 @@
     if (!v) return '';
     const estFed = v.estado_fedem || 'PENDIENTE';
     const yaLiquidada = Boolean(v.liquidacion_id);
-    const puedeAutoLiq = v.estado === 'APROBADA' && !yaLiquidada;
+    const puedeAutoLiq = esAdminMvp() && v.estado === 'APROBADA' && !yaLiquidada;
     return `
       <div class="mpmvp-detail-card">
         <div class="mpmvp-form-head">
@@ -1877,7 +1882,9 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:0.75rem;">
           <span class="mpmvp-badge ${v.estado === 'APROBADA' ? 'mpmvp-badge--ok' : (v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn')}">Venta: ${esc(v.estado)}</span>
           ${yaLiquidada
-            ? `<button type="button" class="mpmvp-link-badge ${v.liquidacion_estado === 'PAGADA' ? 'mpmvp-link-badge--pagada' : 'mpmvp-link-badge--emitida'}" onclick="window.irADetalleLiquidacionMpMvp('${esc(v.liquidacion_id)}')">📑 Liquidada en ${esc(v.liquidacion_nro || 'LIQ')} (${esc(v.liquidacion_estado || 'EMITIDA')}) · Ver detalle →</button>`
+            ? (esAdminMvp()
+              ? `<button type="button" class="mpmvp-link-badge ${v.liquidacion_estado === 'PAGADA' ? 'mpmvp-link-badge--pagada' : 'mpmvp-link-badge--emitida'}" onclick="window.irADetalleLiquidacionMpMvp('${esc(v.liquidacion_id)}')">📑 Liquidada en ${esc(v.liquidacion_nro || 'LIQ')} (${esc(v.liquidacion_estado || 'EMITIDA')}) · Ver detalle →</button>`
+              : `<span class="mpmvp-badge ${v.liquidacion_estado === 'PAGADA' ? 'mpmvp-badge--ok' : 'mpmvp-badge--indigo'}">📑 Liquidada en ${esc(v.liquidacion_nro || 'LIQ')} (${esc(v.liquidacion_estado || 'EMITIDA')})</span>`)
             : (v.estado === 'APROBADA'
               ? `<span class="mpmvp-badge mpmvp-badge--warn">⏳ Pendiente de liquidación</span>`
               : '')}
@@ -1945,7 +1952,9 @@
           const liqEst = v.liquidacion_estado || 'EMITIDA';
           const liqNro = v.liquidacion_nro || 'Liquidada';
           const liqBadgeHtml = yaLiq
-            ? `<button type="button" class="mpmvp-link-badge ${liqEst === 'PAGADA' ? 'mpmvp-link-badge--pagada' : 'mpmvp-link-badge--emitida'}" title="Ver detalle de esta liquidación" onclick="window.irADetalleLiquidacionMpMvp('${esc(v.liquidacion_id)}')">${liqEst === 'PAGADA' ? '✅' : '📑'} ${esc(liqNro)} · ${esc(liqEst === 'PAGADA' ? 'Pagada' : 'Emitida')}</button>`
+            ? (esAdminMvp()
+              ? `<button type="button" class="mpmvp-link-badge ${liqEst === 'PAGADA' ? 'mpmvp-link-badge--pagada' : 'mpmvp-link-badge--emitida'}" title="Ver detalle de esta liquidación" onclick="window.irADetalleLiquidacionMpMvp('${esc(v.liquidacion_id)}')">${liqEst === 'PAGADA' ? '✅' : '📑'} ${esc(liqNro)} · ${esc(liqEst === 'PAGADA' ? 'Pagada' : 'Emitida')}</button>`
+              : `<span class="mpmvp-badge ${liqEst === 'PAGADA' ? 'mpmvp-badge--ok' : 'mpmvp-badge--indigo'}">${liqEst === 'PAGADA' ? '✅' : '📑'} ${esc(liqNro)} · ${esc(liqEst === 'PAGADA' ? 'Pagada' : 'Emitida')}</span>`)
             : (v.estado === 'APROBADA'
               ? `<span class="mpmvp-badge mpmvp-badge--neutral">⏳ Sin liquidar</span>`
               : '');
@@ -2108,7 +2117,7 @@
       estado_fedem: document.getElementById('selMpMvpFedemEstado')?.value || 'PENDIENTE',
       nro_orden_compra: (document.getElementById('inpMpMvpFedemNroOc')?.value || '').trim(),
       comentario_fedem: (document.getElementById('inpMpMvpFedemComentario')?.value || '').trim(),
-      auto_liquidar: chkAuto ? Boolean(chkAuto.checked) : true,
+      auto_liquidar: esAdminMvp() ? (chkAuto ? Boolean(chkAuto.checked) : true) : false,
     };
     try {
       const res = await apiMvp(`/admin/ventas/${encodeURIComponent(v.id)}/gestion`, {
@@ -2140,7 +2149,7 @@
   }
 
   async function irADetalleLiquidacionMpMvp(liqId) {
-    if (!liqId) return;
+    if (!esAdminMvp() || !liqId) return;
     cambiarSubtabMpMvp('liquidaciones');
     await abrirDetalleLiquidacionMpMvp(liqId);
   }
@@ -3546,7 +3555,7 @@
     const btnV1 = document.getElementById('btnMpModeSwitch_v1');
     const modeBar = document.querySelector('#view-mutual-pay .mpmvp-mode-bar');
 
-    if (modeBar) modeBar.style.display = isAdmin ? '' : 'none';
+    if (modeBar) modeBar.style.display = 'none';
     if (mvpWrap) mvpWrap.style.display = isMvp ? 'block' : 'none';
     if (v1Wrap) v1Wrap.style.display = isMvp ? 'none' : 'flex';
     if (btnMvp) btnMvp.classList.toggle('active', isMvp);
@@ -4097,8 +4106,46 @@
           </tbody>
         </table>
         </div>
+        ${renderModalTycPromo()}
       </div>
     `;
+  }
+
+  function renderModalTycPromo() {
+    const p = state.promoTycModal;
+    if (!p) return '';
+    const titulo = p.badge_corto || p.titulo || 'Promoción';
+    const textoLegal = (p.terminos_condiciones || '').trim() || 'Sin términos y condiciones registrados para esta promoción.';
+    return `
+      <div class="mpmvp-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="mpMvpTycModalTitle" onclick="if (event.target === this) window.cerrarLetraChicaPromoMpMvp()">
+        <div class="mpmvp-modal-card">
+          <div class="mpmvp-modal-head">
+            <div>
+              <h4 id="mpMvpTycModalTitle" class="mpmvp-modal-title">⚖️ Términos y Condiciones — ${esc(titulo)}</h4>
+              <div class="mpmvp-modal-sub">
+                ${p.alcance_label ? `<span class="mpmvp-badge mpmvp-badge--indigo">${esc(p.alcance_label)}</span>` : ''}
+                ${p.dias_texto ? `<span class="mpmvp-badge mpmvp-badge--neutral">📅 ${esc(p.dias_texto)}</span>` : ''}
+                ${p.vigencia_texto ? `<span class="mpmvp-badge mpmvp-badge--neutral">${esc(p.vigencia_texto)}</span>` : ''}
+              </div>
+            </div>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()" aria-label="Cerrar modal">✖</button>
+          </div>
+          <div class="mpmvp-modal-body">
+            <div class="mpmvp-modal-legal">${esc(textoLegal)}</div>
+          </div>
+          <div class="mpmvp-modal-foot">
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()">✖ Cerrar</button>
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.copiarLetraChicaPromoMpMvp()">📋 Copiar texto legal</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function _onPromoTycEsc(ev) {
+    if (ev && ev.key === 'Escape' && state.promoTycModal) {
+      cerrarLetraChicaPromoMpMvp();
+    }
   }
 
   function aplicarFiltroPromosMpMvp() {
@@ -4199,7 +4246,27 @@
   function verLetraChicaPromoMpMvp(promoId) {
     const p = (state.promociones || []).find((x) => String(x.id) === String(promoId));
     if (!p) return;
-    window.alert(`TÉRMINOS Y CONDICIONES — ${p.badge_corto || p.titulo} (${p.alcance_label})\n\n${p.terminos_condiciones || ''}`);
+    state.promoTycModal = Object.assign({}, p);
+    document.removeEventListener('keydown', _onPromoTycEsc);
+    document.addEventListener('keydown', _onPromoTycEsc);
+    renderPanelPromociones();
+  }
+
+  function cerrarLetraChicaPromoMpMvp() {
+    state.promoTycModal = null;
+    document.removeEventListener('keydown', _onPromoTycEsc);
+    renderPanelPromociones();
+  }
+
+  function copiarLetraChicaPromoMpMvp() {
+    const p = state.promoTycModal;
+    if (!p) return;
+    const texto = (p.terminos_condiciones || '').trim();
+    if (!texto) {
+      toast('⚠️ Esta promoción no tiene texto legal para copiar.');
+      return;
+    }
+    copiarTextoMpMvp(texto, 'Texto legal copiado al portapapeles');
   }
 
   global.initMutualPayMvpBackoffice = initMutualPayMvpBackoffice;
@@ -4234,6 +4301,8 @@
   global.toggleActivaPromoMpMvp = toggleActivaPromoMpMvp;
   global.eliminarPromoMpMvp = eliminarPromoMpMvp;
   global.verLetraChicaPromoMpMvp = verLetraChicaPromoMpMvp;
+  global.cerrarLetraChicaPromoMpMvp = cerrarLetraChicaPromoMpMvp;
+  global.copiarLetraChicaPromoMpMvp = copiarLetraChicaPromoMpMvp;
   global.aplicarFiltrosVentasMpMvp = aplicarFiltrosVentasMpMvp;
   global.toggleFormVentaManualMpMvp = toggleFormVentaManualMpMvp;
   global.abrirGestionFedemMpMvp = abrirGestionFedemMpMvp;

@@ -71,6 +71,10 @@
     liqDetalleLoading: false,
     liqPagoActiva: null,
     formLiqManualAbierto: false,
+    modoOperacionQr: 'AMBOS',
+    configOperacionQrMeta: null,
+    panelOperacionQrAbierto: false,
+    guardandoOperacionQr: false,
   };
 
   function getApiBase() {
@@ -290,13 +294,17 @@
               Gestioná el padrón de asociados (alta individual o por lote CSV/Excel/Google Sheets), definí acceso rápido o PIN por WhatsApp, administrá comercios adheridos, auditá ventas con estado Fedem-Vikingo / N° de Orden de Compra y emití liquidaciones.
             </p>
           </div>
-          <div class="mpmvp-hero-actions">
+          <div class="mpmvp-hero-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+            <button type="button" id="btnMpMvpOperacionQr" class="mp-btn mp-btn-secondary" onclick="window.togglePanelOperacionQrMpMvp()">
+              ⚙️ Operatoria QR: Ambos
+            </button>
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.cargarTodoMutualPayMvp(true)">
               🔄 Actualizar Todo
             </button>
           </div>
         </div>
 
+        <div id="mpMvpOperacionQrBox"></div>
         <div id="mpMvpBanner" style="display:none;"></div>
         <div id="mpMvpKpiStrip" class="mpmvp-kpi-grid"></div>
 
@@ -333,6 +341,143 @@
         <div id="mpMvpPanel_liquidaciones" class="mpmvp-panel"></div>
       </div>
     `;
+    actualizarBotonOperacionQr();
+  }
+
+  function etiquetaModoOperacionQr(modo) {
+    const m = String(modo || 'AMBOS').toUpperCase();
+    if (m === 'QR_COMERCIO') return 'Solo QR Comercio';
+    if (m === 'QR_ASOCIADO') return 'Solo QR Asociado';
+    return 'Ambos Modos';
+  }
+
+  function actualizarBotonOperacionQr() {
+    const btn = document.getElementById('btnMpMvpOperacionQr');
+    if (!btn) return;
+    btn.textContent = `⚙️ Operatoria QR: ${etiquetaModoOperacionQr(state.modoOperacionQr)}`;
+  }
+
+  function renderPanelConfigOperacionQr() {
+    const box = document.getElementById('mpMvpOperacionQrBox');
+    if (!box) return;
+    if (!state.panelOperacionQrAbierto) {
+      box.innerHTML = '';
+      return;
+    }
+    const modoActual = String(state.modoOperacionQr || 'AMBOS').toUpperCase();
+    const meta = state.configOperacionQrMeta || {};
+    const opciones = [
+      {
+        id: 'AMBOS',
+        titulo: 'Ambos Modos Habilitados',
+        badge: 'Recomendado',
+        descComercio: 'El comercio elige entre "Generar QR de Cobro" (Modo B) o "Escanear QR del Asociado" (Modo A).',
+        descAsociado: 'El asociado ve "Pagar con QR" (escanea el del comercio) y "Mostrar mi QR" en su pantalla principal.',
+      },
+      {
+        id: 'QR_COMERCIO',
+        titulo: 'Solo QR de Cobro del Comercio (Modo B)',
+        badge: 'Estilo Billetera',
+        descComercio: 'El comercio carga importe y cuotas, genera un QR de cobro y espera la confirmación del cliente.',
+        descAsociado: 'El asociado toca "Pagar con QR", escanea el QR del comercio, revisa monto/cuotas y acepta la compra.',
+      },
+      {
+        id: 'QR_ASOCIADO',
+        titulo: 'Solo QR Único del Asociado (Modo A)',
+        badge: 'Clásico',
+        descComercio: 'El comercio carga importe y cuotas y escanea el QR que le muestra el asociado (o código MP-XXXX).',
+        descAsociado: 'El asociado toca "Mostrar mi QR" para que el comercio realice el cobro.',
+      },
+    ];
+
+    box.innerHTML = `
+      <div class="mpmvp-form-card" style="margin-bottom:1rem;border:1.5px solid #bfdbfe;">
+        <div class="mpmvp-form-head">
+          <div>
+            <h4 style="margin:0;">⚙️ Configuración de Operatoria QR (PWA Asociados y Comercios)</h4>
+            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">
+              Elegí cómo operan las compras con QR en la app. El cambio impacta inmediatamente sin necesidad de actualizar la PWA.
+              ${meta.updated_by ? `<br/>Última modificación: <strong>${esc(meta.updated_by)}</strong>${meta.updated_at ? ` (${esc(meta.updated_at)})` : ''}` : ''}
+            </p>
+          </div>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelOperacionQrMpMvp()">✖ Cerrar</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0.75rem;margin-top:0.85rem;">
+          ${opciones
+            .map((op) => {
+              const sel = modoActual === op.id;
+              return `
+                <label style="display:flex;flex-direction:column;gap:0.4rem;padding:0.9rem;border-radius:12px;border:2px solid ${sel ? '#135596' : '#cbd5e1'};background:${sel ? '#eff6ff' : 'var(--bg-card, #fff)'};cursor:pointer;transition:border-color 0.15s;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                    <span style="display:flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.9rem;color:#0f2744;">
+                      <input type="radio" name="radMpMvpOperacionQr" value="${op.id}" ${sel ? 'checked' : ''} onchange="window.seleccionarModoOperacionQrMpMvp('${op.id}')" />
+                      ${esc(op.titulo)}
+                    </span>
+                    <span class="mpmvp-pill ${sel ? 'mpmvp-pill--brand' : ''}" style="font-size:0.7rem;">${esc(op.badge)}</span>
+                  </div>
+                  <div style="font-size:0.78rem;color:#475569;line-height:1.45;">
+                    <div><strong>🏪 Comercio:</strong> ${esc(op.descComercio)}</div>
+                    <div style="margin-top:0.25rem;"><strong>👤 Asociado:</strong> ${esc(op.descAsociado)}</div>
+                  </div>
+                </label>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:0.95rem;padding-top:0.75rem;border-top:1px solid #e2e8f0;">
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelOperacionQrMpMvp()">Cancelar</button>
+          <button type="button" class="mp-btn mp-btn-primary" ${state.guardandoOperacionQr ? 'disabled' : ''} onclick="window.guardarConfigOperacionQrMpMvp()">
+            ${state.guardandoOperacionQr ? 'Guardando...' : '💾 Guardar Operatoria QR'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  async function togglePanelOperacionQrMpMvp() {
+    state.panelOperacionQrAbierto = !state.panelOperacionQrAbierto;
+    if (state.panelOperacionQrAbierto) {
+      try {
+        const res = await apiMvp('/admin/config/operacion');
+        if (res && res.modo_operacion_qr) {
+          state.modoOperacionQr = res.modo_operacion_qr;
+          state.configOperacionQrMeta = res;
+          actualizarBotonOperacionQr();
+        }
+      } catch (_) {}
+    }
+    renderPanelConfigOperacionQr();
+  }
+
+  function seleccionarModoOperacionQrMpMvp(modo) {
+    state.modoOperacionQr = String(modo || 'AMBOS').toUpperCase();
+    renderPanelConfigOperacionQr();
+  }
+
+  async function guardarConfigOperacionQrMpMvp() {
+    const checked = document.querySelector('input[name="radMpMvpOperacionQr"]:checked');
+    const modo = checked ? checked.value : state.modoOperacionQr || 'AMBOS';
+    state.guardandoOperacionQr = true;
+    renderPanelConfigOperacionQr();
+    try {
+      const res = await apiMvp('/admin/config/operacion', {
+        method: 'PUT',
+        body: JSON.stringify({ modo_operacion_qr: modo }),
+      });
+      state.modoOperacionQr = res.modo_operacion_qr || modo;
+      state.configOperacionQrMeta = res;
+      state.panelOperacionQrAbierto = false;
+      actualizarBotonOperacionQr();
+      renderPanelConfigOperacionQr();
+      toast(`✅ Operatoria QR actualizada: ${etiquetaModoOperacionQr(state.modoOperacionQr)}.`);
+    } catch (err) {
+      toast(`⚠️ No se pudo guardar la operatoria QR: ${err.message}`);
+    } finally {
+      state.guardandoOperacionQr = false;
+      renderPanelConfigOperacionQr();
+    }
   }
 
   function renderKpis() {
@@ -399,6 +544,14 @@
   async function cargarResumen() {
     const res = await apiMvp('/admin/resumen');
     state.resumen = res;
+    if (res && res.modo_operacion_qr) {
+      state.modoOperacionQr = res.modo_operacion_qr;
+      if (res.config_operacion_qr) {
+        state.configOperacionQrMeta = res.config_operacion_qr;
+      }
+      actualizarBotonOperacionQr();
+      if (state.panelOperacionQrAbierto) renderPanelConfigOperacionQr();
+    }
     renderKpis();
   }
 
@@ -3415,4 +3568,7 @@
   global.toggleConfigOnboardingMpMvp = toggleConfigOnboardingMpMvp;
   global.guardarConfigOnboardingMpMvp = guardarConfigOnboardingMpMvp;
   global.accionOnboardingAsociadoMpMvp = accionOnboardingAsociadoMpMvp;
+  global.togglePanelOperacionQrMpMvp = togglePanelOperacionQrMpMvp;
+  global.seleccionarModoOperacionQrMpMvp = seleccionarModoOperacionQrMpMvp;
+  global.guardarConfigOperacionQrMpMvp = guardarConfigOperacionQrMpMvp;
 })(window);

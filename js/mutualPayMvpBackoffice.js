@@ -63,6 +63,14 @@
     onboardingPanelAbierto: false,
     onboardingConfig: null,
     onboardingPlantillas: [],
+    pendientesCargadasCount: 0,
+    pendientesAprobadasCount: 0,
+    filtroLiqEstado: 'TODAS',
+    filtroLiqQ: '',
+    liqDetalle: null,
+    liqDetalleLoading: false,
+    liqPagoActiva: null,
+    formLiqManualAbierto: false,
   };
 
   function getApiBase() {
@@ -133,6 +141,22 @@
       } catch (_) {}
     }
     return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+  }
+
+  function fechaHoyArIso() {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(new Date());
+      const y = parts.find((p) => p.type === 'year')?.value;
+      const mo = parts.find((p) => p.type === 'month')?.value;
+      const da = parts.find((p) => p.type === 'day')?.value;
+      if (y && mo && da) return `${y}-${mo}-${da}`;
+    } catch (_) {}
+    return new Date().toISOString().slice(0, 10);
   }
 
   function toast(msg) {
@@ -451,6 +475,16 @@
   async function cargarLiquidaciones() {
     const res = await apiMvp('/admin/liquidaciones');
     state.liquidaciones = res.liquidaciones || [];
+    state.pendientesCargadasCount = Number(res.pendientes_cargadas_count || 0);
+    state.pendientesAprobadasCount = Number(res.pendientes_aprobadas_count || 0);
+    if (state.liqDetalle && state.liqDetalle.liquidacion && state.liqDetalle.liquidacion.id) {
+      const updated = state.liquidaciones.find((x) => x.id === state.liqDetalle.liquidacion.id);
+      if (updated) {
+        state.liqDetalle.liquidacion = Object.assign({}, state.liqDetalle.liquidacion, updated);
+      } else {
+        state.liqDetalle = null;
+      }
+    }
     renderPanelLiquidaciones();
   }
 
@@ -901,8 +935,10 @@
                 ${onbBadge}
               </td>
               <td class="mpmvp-actions-cell">
-                <button type="button" class="mpmvp-btn-sm" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
-                <button type="button" class="mpmvp-btn-sm" title="Solicitar o reiniciar validación con Firmas AMMER" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
+                <div class="mpmvp-action-group">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" title="Solicitar o reiniciar validación con Firmas AMMER" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
+                </div>
               </td>
             </tr>
           `;
@@ -1373,10 +1409,12 @@
             <td><strong>${esc(Number(c.comision_pct || 0).toFixed(2))}%</strong></td>
             <td><span class="mpmvp-badge ${c.estado === 'ACTIVO' ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${esc(c.estado)}</span></td>
             <td class="mpmvp-actions-cell">
-              <button type="button" class="mpmvp-btn-sm" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Logo / Promo</button>
-              <button type="button" class="mpmvp-btn-sm" onclick="window.toggleEstadoComercioMpMvp('${esc(c.id)}', '${c.estado === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO'}')">
-                ${c.estado === 'ACTIVO' ? '⛔ Suspender' : '✅ Activar'}
-              </button>
+              <div class="mpmvp-action-group">
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Logo / Promo</button>
+                <button type="button" class="mpmvp-btn-sm ${c.estado === 'ACTIVO' ? 'mpmvp-btn-sm--danger' : 'mpmvp-btn-sm--ok'}" onclick="window.toggleEstadoComercioMpMvp('${esc(c.id)}', '${c.estado === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO'}')">
+                  ${c.estado === 'ACTIVO' ? '⛔ Suspender' : '✅ Activar'}
+                </button>
+              </div>
             </td>
           </tr>
         `;
@@ -1606,11 +1644,21 @@
     const v = state.editingFedemVenta;
     if (!v) return '';
     const estFed = v.estado_fedem || 'PENDIENTE';
+    const yaLiquidada = Boolean(v.liquidacion_id);
+    const puedeAutoLiq = v.estado === 'APROBADA' && !yaLiquidada;
     return `
-      <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
+      <div class="mpmvp-detail-card">
         <div class="mpmvp-form-head">
-          <h4>📝 Gestión Fedem-Vikingo / N° Orden de Compra · <span class="mpmvp-mono">${esc(v.nro_comprobante)}</span> (${esc(v.asociado_nombre || '')})</h4>
+          <h4>⚙️ Gestionar Venta · <span class="mpmvp-mono">${esc(v.nro_comprobante)}</span> (${esc(v.asociado_nombre || '')} · ${esc(fmtArs(v.monto))})</h4>
           <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">✖ Cerrar</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:0.75rem;">
+          <span class="mpmvp-badge ${v.estado === 'APROBADA' ? 'mpmvp-badge--ok' : (v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn')}">Venta: ${esc(v.estado)}</span>
+          ${yaLiquidada
+            ? `<button type="button" class="mpmvp-link-badge ${v.liquidacion_estado === 'PAGADA' ? 'mpmvp-link-badge--pagada' : 'mpmvp-link-badge--emitida'}" onclick="window.irADetalleLiquidacionMpMvp('${esc(v.liquidacion_id)}')">📑 Liquidada en ${esc(v.liquidacion_nro || 'LIQ')} (${esc(v.liquidacion_estado || 'EMITIDA')}) · Ver detalle →</button>`
+            : (v.estado === 'APROBADA'
+              ? `<span class="mpmvp-badge mpmvp-badge--warn">⏳ Pendiente de liquidación</span>`
+              : '')}
         </div>
         <form onsubmit="window.guardarGestionFedemMpMvp(event)" class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -1629,6 +1677,12 @@
             <span>Comentario / Observación Fedem-Vikingo</span>
             <input type="text" id="inpMpMvpFedemComentario" maxlength="500" value="${esc(v.comentario_fedem || '')}" placeholder="Escribí un comentario o detalle de la carga en Fedem/Vikingo..." />
           </label>
+          ${puedeAutoLiq ? `
+            <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
+              <input type="checkbox" id="chkMpMvpFedemAutoLiq" checked />
+              📑 Al guardar en estado <strong>Cargado</strong>, incorporar automáticamente a Liquidaciones del comercio (estado Emitida)
+            </label>
+          ` : ''}
           ${v.fedem_actualizado_por ? `
             <div class="mpmvp-field" style="grid-column:1/-1;">
               <small class="mpmvp-cell-sub">Última actualización: <strong>${esc(v.fedem_actualizado_por)}</strong> · ${esc(v.fedem_actualizado_fecha || fmtFechaAr(v.fedem_actualizado_en))}</small>
@@ -1636,7 +1690,7 @@
           ` : ''}
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">Cancelar</button>
-            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión Fedem / N° OC</button>
+            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión</button>
           </div>
         </form>
       </div>
@@ -1665,12 +1719,21 @@
           const fedLabel = estFed === 'CARGADO' ? '✅ Cargado' : (estFed === 'OBSERVACION' ? '⚠️ Observación' : '⏳ Pendiente');
           const fedFecha = v.fedem_actualizado_fecha || (v.fedem_actualizado_en ? fmtFechaAr(v.fedem_actualizado_en) : '');
           const nroOc = (v.nro_orden_compra || '').trim();
+          const yaLiq = Boolean(v.liquidacion_id);
+          const liqEst = v.liquidacion_estado || 'EMITIDA';
+          const liqNro = v.liquidacion_nro || 'Liquidada';
+          const liqBadgeHtml = yaLiq
+            ? `<button type="button" class="mpmvp-link-badge ${liqEst === 'PAGADA' ? 'mpmvp-link-badge--pagada' : 'mpmvp-link-badge--emitida'}" title="Ver detalle de esta liquidación" onclick="window.irADetalleLiquidacionMpMvp('${esc(v.liquidacion_id)}')">${liqEst === 'PAGADA' ? '✅' : '📑'} ${esc(liqNro)} · ${esc(liqEst === 'PAGADA' ? 'Pagada' : 'Emitida')}</button>`
+            : (v.estado === 'APROBADA'
+              ? `<span class="mpmvp-badge mpmvp-badge--neutral">⏳ Sin liquidar</span>`
+              : '');
+
           return `
             <tr>
               <td>
                 <div class="mpmvp-cell-main mpmvp-mono">${esc(v.nro_comprobante)}</div>
                 <div class="mpmvp-cell-sub">${esc(v.fecha || fmtFechaAr(v.created_at))}</div>
-                <div style="margin-top:3px;">
+                <div style="margin-top:4px;">
                   ${nroOc
                     ? `<span class="mpmvp-badge mpmvp-badge--indigo">OC: ${esc(nroOc)}</span>`
                     : `<span class="mpmvp-cell-sub" style="opacity:0.75;">Sin N° OC</span>`}
@@ -1682,33 +1745,47 @@
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(comNombre)}</div>
-                <div class="mpmvp-cell-sub">
+                <div class="mpmvp-cell-sub" style="margin-top:3px;">
                   ${tieneFact
-                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="padding:2px 7px;font-size:11px;" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Factura</button>`
-                    : 'Sin factura'}
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:24px;padding:2px 8px;font-size:11px;" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Ver Factura</button>`
+                    : 'Sin factura adjunta'}
                 </div>
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(fmtArs(v.monto))}</div>
                 <div class="mpmvp-cell-sub">${esc(v.cuotas)} cuota(s) de ${esc(fmtArs(v.valor_cuota))}</div>
                 ${v.estado !== 'APROBADA'
-                  ? `<div style="margin-top:3px;"><span class="mpmvp-badge ${v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn'}">${esc(v.estado)}</span></div>`
+                  ? `<div style="margin-top:4px;"><span class="mpmvp-badge ${v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn'}">${esc(v.estado)}</span></div>`
                   : ''}
               </td>
               <td>
-                <span class="mpmvp-badge ${fedBadge}">${fedLabel}</span>
-                ${v.comentario_fedem ? `<div class="mpmvp-cell-sub" style="margin-top:3px;color:#334155;">💬 ${esc(v.comentario_fedem)}</div>` : ''}
+                <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+                  <span class="mpmvp-badge ${fedBadge}">${fedLabel}</span>
+                  ${liqBadgeHtml}
+                </div>
+                ${v.comentario_fedem ? `<div class="mpmvp-cell-sub" style="margin-top:4px;color:#334155;">💬 ${esc(v.comentario_fedem)}</div>` : ''}
                 ${v.fedem_actualizado_por
                   ? `<div class="mpmvp-cell-sub" style="margin-top:2px;font-size:11px;">👤 ${esc(v.fedem_actualizado_por)}${fedFecha ? ' · ' + esc(fedFecha) : ''}</div>`
                   : ''}
               </td>
               <td class="mpmvp-actions-cell">
-                <button type="button" class="mpmvp-btn-sm" style="font-weight:700;" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')">📝 Fedem / N° OC</button>
-                <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobanteImgMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Ver imagen oficial">🖼️</button>
-                <button type="button" class="mpmvp-btn-sm" onclick="window.verComprobantePdfMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Ver PDF oficial">📄</button>
-                ${v.estado === 'PENDIENTE_AUTORIZACION' ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.autorizarVentaMpMvp('${esc(v.id)}')">✅ Autorizar</button>` : ''}
-                ${v.estado === 'APROBADA' && !v.liquidacion_id ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Anular venta">⛔</button>` : ''}
-                ${v.estado === 'APROBADA' ? `<button type="button" class="mpmvp-btn-sm" onclick="window.reenviarWhatsappVentaMpMvp('${esc(v.id)}')" title="Reenviar WhatsApp y Email PDF">📲</button>` : ''}
+                <div class="mpmvp-action-group">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')" title="Gestionar estado Fedem-Vikingo, N° Orden de Compra y liquidación">⚙️ Gestionar</button>
+                  ${v.estado === 'APROBADA' && !yaLiq
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.liquidarVentaIndividualMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Incorporar esta venta a Liquidaciones del comercio">📑 Liquidar</button>`
+                    : ''}
+                  ${v.estado === 'PENDIENTE_AUTORIZACION'
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.autorizarVentaMpMvp('${esc(v.id)}')">✅ Autorizar</button>`
+                    : ''}
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.verComprobantePdfMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Abrir comprobante oficial en PDF">📄 PDF</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.verComprobanteImgMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Abrir comprobante oficial en imagen PNG">🖼️ Imagen</button>
+                  ${v.estado === 'APROBADA'
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.reenviarWhatsappVentaMpMvp('${esc(v.id)}')" title="Reenviar comprobante por WhatsApp y Email al asociado">📲 Reenviar</button>`
+                    : ''}
+                  ${v.estado === 'APROBADA' && !yaLiq
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Anular venta y reintegrar el cupo al asociado">⛔ Anular</button>`
+                    : ''}
+                </div>
               </td>
             </tr>
           `;
@@ -1739,7 +1816,7 @@
               <input type="checkbox" id="chkMpMvpFiltroSinFact" ${state.filtroVentas.sin_factura ? 'checked' : ''} onchange="window.aplicarFiltrosVentasMpMvp()" />
               Sin factura
             </label>
-            <input type="text" id="inpMpMvpFiltroVenQ" value="${esc(state.filtroVentas.q)}" placeholder="Comprobante, N° OC, DNI..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosVentasMpMvp();}" />
+            <input type="text" id="inpMpMvpFiltroVenQ" value="${esc(state.filtroVentas.q)}" placeholder="Comprobante, N° OC, DNI, LIQ..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosVentasMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosVentasMpMvp()">🔍 Filtrar</button>
           </div>
           <div class="mpmvp-toolbar-actions">
@@ -1758,7 +1835,7 @@
                 <th>Asociado</th>
                 <th>Comercio</th>
                 <th>Importe / Cuotas</th>
-                <th>Estado / Fedem-Vikingo</th>
+                <th>Estado / Liquidación</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -1802,22 +1879,46 @@
     ev.preventDefault();
     const v = state.editingFedemVenta;
     if (!v || !v.id) return;
+    const chkAuto = document.getElementById('chkMpMvpFedemAutoLiq');
     const payload = {
       estado_fedem: document.getElementById('selMpMvpFedemEstado')?.value || 'PENDIENTE',
       nro_orden_compra: (document.getElementById('inpMpMvpFedemNroOc')?.value || '').trim(),
       comentario_fedem: (document.getElementById('inpMpMvpFedemComentario')?.value || '').trim(),
+      auto_liquidar: chkAuto ? Boolean(chkAuto.checked) : true,
     };
     try {
-      await apiMvp(`/admin/ventas/${encodeURIComponent(v.id)}/gestion`, {
+      const res = await apiMvp(`/admin/ventas/${encodeURIComponent(v.id)}/gestion`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
-      toast(`✅ Estado Fedem-Vikingo / N° OC actualizado para ${v.nro_comprobante}.`);
+      if (res && res.liquidacion_auto && res.liquidacion_auto.nro_liquidacion) {
+        toast(`✅ ${v.nro_comprobante} guardada e incorporada automáticamente a ${res.liquidacion_auto.nro_liquidacion} (Emitida).`);
+      } else {
+        toast(`✅ Gestión actualizada para ${v.nro_comprobante}.`);
+      }
       state.editingFedemVenta = null;
-      await cargarVentas();
+      await Promise.all([cargarVentas(), cargarLiquidaciones(), cargarResumen(), cargarCuentasCorrientes()]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
+  }
+
+  async function liquidarVentaIndividualMpMvp(ventaId, nro) {
+    try {
+      const res = await apiMvp(`/admin/ventas/${encodeURIComponent(ventaId)}/liquidar`, {
+        method: 'POST',
+      });
+      toast(`✅ Venta ${nro || ''} incorporada a ${res.nro_liquidacion || 'liquidación'} (${res.estado || 'EMITIDA'}).`);
+      await Promise.all([cargarVentas(), cargarLiquidaciones(), cargarResumen()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function irADetalleLiquidacionMpMvp(liqId) {
+    if (!liqId) return;
+    cambiarSubtabMpMvp('liquidaciones');
+    await abrirDetalleLiquidacionMpMvp(liqId);
   }
 
   async function guardarVentaManualMpMvp(ev) {
@@ -1838,7 +1939,7 @@
       });
       toast(`✅ Venta manual ${res.nro_comprobante || ''} registrada.`);
       state.formVentaManualAbierto = false;
-      await Promise.all([cargarVentas(), cargarAsociados(), cargarResumen()]);
+      await Promise.all([cargarVentas(), cargarAsociados(), cargarResumen(), cargarLiquidaciones(), cargarCuentasCorrientes()]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -1857,7 +1958,7 @@
     try {
       await apiMvp(`/admin/ventas/${encodeURIComponent(ventaId)}/autorizar`, { method: 'POST' });
       toast('✅ Venta autorizada y comprobante enviado por WhatsApp.');
-      await Promise.all([cargarVentas(), cargarAsociados(), cargarResumen()]);
+      await Promise.all([cargarVentas(), cargarAsociados(), cargarResumen(), cargarLiquidaciones(), cargarCuentasCorrientes()]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -1872,7 +1973,7 @@
         body: JSON.stringify({ motivo }),
       });
       toast(`✅ Venta ${nro} anulada y cupo reintegrado.`);
-      await Promise.all([cargarVentas(), cargarAsociados(), cargarResumen()]);
+      await Promise.all([cargarVentas(), cargarAsociados(), cargarResumen(), cargarLiquidaciones(), cargarCuentasCorrientes()]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -1882,7 +1983,7 @@
     try {
       const res = await apiMvp(`/admin/ventas/${encodeURIComponent(ventaId)}/reenviar-whatsapp`, { method: 'POST' });
       if (res.whatsapp_estado === 'ENVIADO') {
-        toast('✅ Comprobante PDF reenviado al WhatsApp del asociado.');
+        toast('✅ Comprobante PDF reenviado al WhatsApp y Email del asociado.');
       } else {
         toast(`⚠️ Estado WhatsApp: ${res.whatsapp_estado} (${res.whatsapp_detalle || ''})`);
       }
@@ -1893,26 +1994,217 @@
   }
 
   // ==========================================================================
-  // SUBTAB 4: LIQUIDACIONES A COMERCIOS
+  // SUBTAB 4: LIQUIDACIONES A COMERCIOS (DETALLE INLINE + PAGO + COMPROBANTE)
   // ==========================================================================
+  function renderDetalleLiquidacion() {
+    if (state.liqDetalleLoading) {
+      return `
+        <div class="mpmvp-detail-card">
+          <div class="mpmvp-form-head">
+            <h4>👁️ Cargando detalle de ventas de la liquidación...</h4>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleLiquidacionMpMvp()">✖ Cerrar</button>
+          </div>
+        </div>
+      `;
+    }
+    const det = state.liqDetalle;
+    if (!det || !det.liquidacion) return '';
+    const l = det.liquidacion;
+    const com = l.mp_mvp_comercios || {};
+    const ventas = Array.isArray(det.ventas) ? det.ventas : [];
+    const pagada = l.estado === 'PAGADA';
+    const cbu = (com.cbu_alias || '').trim();
+
+    const ventasRows = ventas.length === 0
+      ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay ventas vinculadas a esta liquidación.</td></tr>`
+      : ventas.map((v) => {
+          const estFed = v.estado_fedem || 'PENDIENTE';
+          const fedCls = estFed === 'CARGADO' ? 'mpmvp-badge--ok' : (estFed === 'OBSERVACION' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn');
+          const fedLbl = estFed === 'CARGADO' ? '✅ Cargado' : (estFed === 'OBSERVACION' ? '⚠️ Observación' : '⏳ Pendiente');
+          return `
+            <tr>
+              <td>
+                <div class="mpmvp-cell-main mpmvp-mono">${esc(v.nro_comprobante)}</div>
+                ${v.nro_orden_compra ? `<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-top:3px;">OC: ${esc(v.nro_orden_compra)}</span>` : '<div class="mpmvp-cell-sub">Sin N° OC</div>'}
+              </td>
+              <td><div class="mpmvp-cell-sub">${esc(v.fecha || fmtFechaAr(v.created_at))}</div></td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(v.asociado_nombre || '—')}</div>
+                <div class="mpmvp-cell-sub">DNI ${esc(v.asociado_dni || '—')}</div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(fmtArs(v.monto))}</div>
+                <div class="mpmvp-cell-sub">${esc(v.cuotas)} cuota(s) de ${esc(fmtArs(v.valor_cuota))}</div>
+              </td>
+              <td><span class="mpmvp-badge ${fedCls}">${fedLbl}</span></td>
+              <td>
+                ${v.tiene_factura
+                  ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Factura</button>`
+                  : '<span class="mpmvp-cell-sub">Sin factura</span>'}
+              </td>
+              <td class="mpmvp-actions-cell">
+                <div class="mpmvp-action-group">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.verComprobantePdfMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">📄 PDF</button>
+                  ${!pagada
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" title="Quitar esta venta de la liquidación Emitida (vuelve a Pendiente de liquidar)" onclick="window.quitarVentaDeLiquidacionMpMvp('${esc(l.id)}', '${esc(v.id)}', '${esc(v.nro_comprobante)}')">↩️ Quitar</button>`
+                    : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    return `
+      <div class="mpmvp-detail-card">
+        <div class="mpmvp-form-head" style="flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h4 style="margin:0;">👁️ Detalle de Liquidación · <span class="mpmvp-mono">${esc(l.nro_liquidacion)}</span></h4>
+            <span class="mpmvp-badge ${pagada ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${pagada ? '✅ PAGADA' : '⏳ EMITIDA'}</span>
+          </div>
+          <div class="mpmvp-action-group">
+            <button type="button" class="mpmvp-btn-sm ${pagada ? 'mpmvp-btn-sm--muted' : 'mpmvp-btn-sm--ok'}" onclick="window.abrirPagoLiquidacionMpMvp('${esc(l.id)}')">${pagada ? '⚙️ Editar Pago / Comprobante' : '💸 Registrar Pago y Comprobante'}</button>
+            ${l.tiene_comprobante_pago
+              ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.verComprobantePagoLiqMpMvp('${esc(l.id)}', '${esc(l.comprobante_pago_nombre || 'transferencia.pdf')}')">📎 Ver Transferencia</button>`
+              : ''}
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'pdf')">📄 PDF</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'csv')">📊 Excel</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleLiquidacionMpMvp()">✖ Cerrar</button>
+          </div>
+        </div>
+
+        <div class="mpmvp-stat-strip">
+          <div class="mpmvp-stat-box">
+            <span>Comercio</span>
+            <strong>${esc(com.nombre_fantasia || com.razon_social || '—')}</strong>
+            <small class="mpmvp-cell-sub">CUIT ${esc(com.cuit || '—')}</small>
+          </div>
+          <div class="mpmvp-stat-box">
+            <span>CBU / Alias Destino</span>
+            <strong class="mpmvp-mono" style="font-size:0.8rem;word-break:break-all;">${esc(cbu || 'Sin CBU/Alias')}</strong>
+            ${cbu ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="margin-top:4px;min-height:24px;padding:2px 8px;font-size:11px;" onclick="window.copiarTextoMpMvp('${esc(cbu)}', 'CBU/Alias copiado')">📋 Copiar CBU</button>` : ''}
+          </div>
+          <div class="mpmvp-stat-box">
+            <span>Bruto (${esc(ventas.length)} ventas)</span>
+            <strong>${esc(fmtArs(l.monto_bruto))}</strong>
+            <small class="mpmvp-cell-sub">Comisión ${esc(Number(l.comision_pct || 0).toFixed(2))}% (-${esc(fmtArs(l.comision_monto))})</small>
+          </div>
+          <div class="mpmvp-stat-box">
+            <span>Neto a Transferir</span>
+            <strong style="color:#15803d;">${esc(fmtArs(l.monto_neto))}</strong>
+            <small class="mpmvp-cell-sub">${esc(fmtFechaCortaAr(l.periodo_desde))} a ${esc(fmtFechaCortaAr(l.periodo_hasta))}</small>
+          </div>
+        </div>
+
+        ${(l.referencia_pago || l.observaciones || l.pagada_fecha_ar) ? `
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:0.75rem;font-size:0.76rem;color:#334155;">
+            ${l.referencia_pago ? `<span>🏦 <strong>Ref. bancaria:</strong> ${esc(l.referencia_pago)}</span>` : ''}
+            ${l.pagada_fecha_ar ? `<span>📅 <strong>Pagada el:</strong> ${esc(l.pagada_fecha_ar)}</span>` : ''}
+            ${l.observaciones ? `<span>💬 <strong>Obs.:</strong> ${esc(l.observaciones)}</span>` : ''}
+          </div>
+        ` : ''}
+
+        <div class="mpmvp-table-wrap" style="background:#fff;">
+          <table class="mpmvp-table">
+            <thead>
+              <tr>
+                <th>Comprobante / N° OC</th>
+                <th>Fecha (AR)</th>
+                <th>Asociado</th>
+                <th>Importe / Cuotas</th>
+                <th>Fedem-Vikingo</th>
+                <th>Factura Comercio</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>${ventasRows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderFormPagoLiquidacion() {
+    const l = state.liqPagoActiva;
+    if (!l) return '';
+    const com = l.mp_mvp_comercios || {};
+    const pagada = l.estado === 'PAGADA';
+    const cbu = (com.cbu_alias || '').trim();
+    return `
+      <div class="mpmvp-detail-card" style="border-left-color:#15803d;">
+        <div class="mpmvp-form-head">
+          <h4>💸 Pago y Comprobante de Transferencia · <span class="mpmvp-mono">${esc(l.nro_liquidacion)}</span> (${esc(com.nombre_fantasia || com.razon_social || '')})</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarPagoLiquidacionMpMvp()">✖ Cerrar</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:0.75rem;font-size:0.8rem;">
+          <span><strong>Neto a transferir:</strong> <span style="color:#15803d;font-weight:800;">${esc(fmtArs(l.monto_neto))}</span></span>
+          <span><strong>CBU / Alias:</strong> <span class="mpmvp-mono">${esc(cbu || 'Sin CBU/Alias')}</span></span>
+          ${cbu ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="min-height:24px;padding:2px 8px;font-size:11px;" onclick="window.copiarTextoMpMvp('${esc(cbu)}', 'CBU/Alias copiado')">📋 Copiar</button>` : ''}
+        </div>
+        <form onsubmit="window.guardarPagoLiquidacionMpMvp(event)" class="mpmvp-form-grid">
+          <label class="mpmvp-field">
+            <span>Estado de la Liquidación *</span>
+            <select id="selMpMvpLiqPagoEstado" required>
+              <option value="PAGADA" selected>✅ PAGADA (Transferida al comercio)</option>
+              <option value="EMITIDA" ${!pagada ? '' : ''}>⏳ EMITIDA (Pendiente de transferencia)</option>
+            </select>
+          </label>
+          <label class="mpmvp-field">
+            <span>Referencia Bancaria / N° de Transferencia</span>
+            <input type="text" id="inpMpMvpLiqPagoRef" maxlength="120" value="${esc(l.referencia_pago || '')}" placeholder="Ej: TRF-00489122 / COELSA..." />
+          </label>
+          <label class="mpmvp-field">
+            <span>Comprobante de Transferencia (PDF, JPG, PNG, WebP)</span>
+            <input type="file" id="inpMpMvpLiqPagoFile" accept="application/pdf,image/png,image/jpeg,image/webp" />
+            ${l.tiene_comprobante_pago
+              ? `<small class="mpmvp-cell-sub">Actual: <strong>${esc(l.comprobante_pago_nombre || 'comprobante_transferencia')}</strong> · <button type="button" class="mpmvp-link-badge mpmvp-link-badge--emitida" onclick="window.verComprobantePagoLiqMpMvp('${esc(l.id)}', '${esc(l.comprobante_pago_nombre || 'transferencia.pdf')}')">👁️ Ver actual</button></small>`
+              : '<small class="mpmvp-cell-sub">Adjuntá el comprobante bancario de la Mutual al comercio (hasta 10 MB)</small>'}
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Observaciones</span>
+            <input type="text" id="inpMpMvpLiqPagoObs" maxlength="300" value="${esc(l.observaciones || '')}" placeholder="Ej: Transferencia realizada desde Banco Macro..." />
+          </label>
+          <div class="mpmvp-form-actions">
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarPagoLiquidacionMpMvp()">Cancelar</button>
+            <button type="submit" class="mp-btn mp-btn-success">💾 Guardar Pago y Comprobante</button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
   function renderPanelLiquidaciones() {
     const panel = document.getElementById('mpMvpPanel_liquidaciones');
     if (!panel) return;
 
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = fechaHoyArIso();
     const inicioMes = `${hoy.slice(0, 8)}01`;
     const comOpts = state.comercios.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre_fantasia || c.razon_social)} (${esc(c.cuit)})</option>`).join('');
 
-    const rowsHtml = state.liquidaciones.length === 0
-      ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay liquidaciones emitidas todavía. Generá la primera seleccionando un comercio y rango de fechas arriba.</td></tr>`
-      : state.liquidaciones.map((l) => {
+    const qLow = (state.filtroLiqQ || '').trim().toLowerCase();
+    const estFiltro = state.filtroLiqEstado || 'TODAS';
+    const filtradas = state.liquidaciones.filter((l) => {
+      if (estFiltro !== 'TODAS' && l.estado !== estFiltro) return false;
+      if (qLow) {
+        const com = l.mp_mvp_comercios || {};
+        const hay = `${l.nro_liquidacion || ''} ${com.nombre_fantasia || ''} ${com.razon_social || ''} ${com.cuit || ''} ${l.referencia_pago || ''}`.toLowerCase();
+        if (!hay.includes(qLow)) return false;
+      }
+      return true;
+    });
+
+    const rowsHtml = filtradas.length === 0
+      ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay liquidaciones con el filtro actual. Cuando marcás una venta como <strong>Cargado</strong> en Ventas, se incorpora automáticamente acá en estado <strong>Emitida</strong>.</td></tr>`
+      : filtradas.map((l) => {
           const com = l.mp_mvp_comercios || {};
           const pagada = l.estado === 'PAGADA';
+          const esActiva = Boolean(state.liqDetalle && state.liqDetalle.liquidacion && state.liqDetalle.liquidacion.id === l.id);
           return `
-            <tr>
+            <tr style="${esActiva ? 'background:#eff6ff;' : ''}">
               <td>
-                <div class="mpmvp-cell-main mpmvp-mono">${esc(l.nro_liquidacion)}</div>
-                <div class="mpmvp-cell-sub">${esc(fmtFechaAr(l.created_at))}</div>
+                <div class="mpmvp-cell-main mpmvp-mono">
+                  <button type="button" class="mpmvp-link-badge ${pagada ? 'mpmvp-link-badge--pagada' : 'mpmvp-link-badge--emitida'}" onclick="window.abrirDetalleLiquidacionMpMvp('${esc(l.id)}')">${esc(l.nro_liquidacion)}</button>
+                </div>
+                <div class="mpmvp-cell-sub">${esc(l.created_fecha_ar || fmtFechaAr(l.created_at))}</div>
               </td>
               <td>
                 <div class="mpmvp-cell-main">${esc(com.nombre_fantasia || com.razon_social || '—')}</div>
@@ -1928,58 +2220,110 @@
               </td>
               <td><strong style="font-size:0.9rem;">${esc(fmtArs(l.monto_neto))}</strong></td>
               <td>
-                <span class="mpmvp-badge ${pagada ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${esc(l.estado)}</span>
-                ${l.referencia_pago ? `<div class="mpmvp-cell-sub">Ref: ${esc(l.referencia_pago)}</div>` : ''}
+                <span class="mpmvp-badge ${pagada ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${pagada ? '✅ PAGADA' : '⏳ EMITIDA'}</span>
+                ${l.referencia_pago ? `<div class="mpmvp-cell-sub">🏦 Ref: ${esc(l.referencia_pago)}</div>` : ''}
+                ${l.pagada_fecha_ar ? `<div class="mpmvp-cell-sub">📅 ${esc(l.pagada_fecha_ar)}</div>` : ''}
+                ${l.tiene_comprobante_pago ? `<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--info">📎 Transferencia adjunta</span></div>` : ''}
               </td>
               <td class="mpmvp-actions-cell">
-                <button type="button" class="mpmvp-btn-sm" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'pdf')">📄 PDF</button>
-                <button type="button" class="mpmvp-btn-sm" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'csv')">📊 Excel/CSV</button>
-                ${!pagada ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.marcarLiquidacionPagadaMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}')">💰 Marcar Pagada</button>` : ''}
+                <div class="mpmvp-action-group">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirDetalleLiquidacionMpMvp('${esc(l.id)}')">👁️ Ver Detalle</button>
+                  <button type="button" class="mpmvp-btn-sm ${pagada ? 'mpmvp-btn-sm--muted' : 'mpmvp-btn-sm--ok'}" onclick="window.abrirPagoLiquidacionMpMvp('${esc(l.id)}')">${pagada ? '⚙️ Editar Pago' : '💸 Registrar Pago'}</button>
+                  ${l.tiene_comprobante_pago
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.verComprobantePagoLiqMpMvp('${esc(l.id)}', '${esc(l.comprobante_pago_nombre || 'transferencia.pdf')}')">📎 Transferencia</button>`
+                    : ''}
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'pdf')">📄 PDF</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'csv')">📊 Excel</button>
+                </div>
               </td>
             </tr>
           `;
         }).join('');
 
-    panel.innerHTML = `
-      <div class="mpmvp-card" style="margin-bottom:1rem;">
-        <h4 style="margin:0 0 0.65rem 0;font-size:0.9rem;">📊 Generar Nueva Liquidación a Comercio</h4>
-        <form onsubmit="window.generarLiquidacionMpMvp(event)" class="mpmvp-form-grid">
-          <label class="mpmvp-field">
-            <span>Comercio *</span>
-            <select id="selMpMvpLiqComercio" required>
-              <option value="">Seleccioná comercio...</option>
-              ${comOpts}
-            </select>
-          </label>
-          <label class="mpmvp-field">
-            <span>Desde</span>
-            <input type="date" id="inpMpMvpLiqDesde" value="${inicioMes}" />
-          </label>
-          <label class="mpmvp-field">
-            <span>Hasta</span>
-            <input type="date" id="inpMpMvpLiqHasta" value="${hoy}" />
-          </label>
-          <label class="mpmvp-field">
-            <span>Observaciones</span>
-            <input type="text" id="inpMpMvpLiqObs" placeholder="Ej: Liquidación quincenal" />
-          </label>
-          <div class="mpmvp-form-actions">
-            <button type="submit" class="mp-btn mp-btn-primary">📑 Agrupar Ventas y Emitir Liquidación</button>
+    const calloutSyncHtml = state.pendientesCargadasCount > 0
+      ? `
+        <div class="mpmvp-callout-sync">
+          <div>
+            <strong>🔄 Tenés ${esc(state.pendientesCargadasCount)} venta(s) marcada(s) como "Cargado" pendientes de liquidación.</strong>
+            Podés incorporarlas ahora mismo en un clic (se suman a la liquidación Emitida abierta de cada comercio o crean una nueva).
           </div>
-        </form>
-      </div>
+          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--warn" onclick="window.sincronizarCargadasLiquidacionesMpMvp()">📑 Liquidar ${esc(state.pendientesCargadasCount)} Cargada(s) Ahora</button>
+        </div>
+      `
+      : '';
+
+    const formManualHtml = state.formLiqManualAbierto
+      ? `
+        <div class="mpmvp-form-card" style="margin-bottom:1rem;">
+          <div class="mpmvp-form-head">
+            <h4>📑 Generar Liquidación Manual por Período</h4>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleFormLiqManualMpMvp(false)">✖ Cerrar</button>
+          </div>
+          <p class="mpmvp-help" style="margin-top:0;">
+            Recordá que al cambiar una venta a estado <strong>Cargado</strong> en Ventas se liquida automáticamente. Usá este formulario solo si querés agrupar manualmente un período específico.
+          </p>
+          <form onsubmit="window.generarLiquidacionMpMvp(event)" class="mpmvp-form-grid">
+            <label class="mpmvp-field">
+              <span>Comercio *</span>
+              <select id="selMpMvpLiqComercio" required>
+                <option value="">Seleccioná comercio...</option>
+                ${comOpts}
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Desde</span>
+              <input type="date" id="inpMpMvpLiqDesde" value="${inicioMes}" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Hasta</span>
+              <input type="date" id="inpMpMvpLiqHasta" value="${hoy}" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Observaciones</span>
+              <input type="text" id="inpMpMvpLiqObs" placeholder="Ej: Liquidación quincenal" />
+            </label>
+            <div class="mpmvp-form-actions">
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleFormLiqManualMpMvp(false)">Cancelar</button>
+              <button type="submit" class="mp-btn mp-btn-primary">📑 Agrupar Ventas y Emitir</button>
+            </div>
+          </form>
+        </div>
+      `
+      : '';
+
+    panel.innerHTML = `
+      ${calloutSyncHtml}
+      ${renderDetalleLiquidacion()}
+      ${renderFormPagoLiquidacion()}
 
       <div class="mpmvp-card">
+        <div class="mpmvp-toolbar">
+          <div class="mpmvp-filters">
+            <select id="selMpMvpFiltroLiqEst" onchange="window.aplicarFiltrosLiqMpMvp()">
+              <option value="TODAS" ${estFiltro === 'TODAS' ? 'selected' : ''}>Estado: Todas</option>
+              <option value="EMITIDA" ${estFiltro === 'EMITIDA' ? 'selected' : ''}>⏳ Emitidas (pendientes de pago)</option>
+              <option value="PAGADA" ${estFiltro === 'PAGADA' ? 'selected' : ''}>✅ Pagadas</option>
+            </select>
+            <input type="text" id="inpMpMvpFiltroLiqQ" value="${esc(state.filtroLiqQ)}" placeholder="Buscar N° liquidación, comercio, CUIT, ref..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosLiqMpMvp();}" />
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosLiqMpMvp()">🔍 Filtrar</button>
+          </div>
+          <div class="mpmvp-toolbar-actions">
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.toggleFormLiqManualMpMvp()">➕ Nueva Liquidación Manual</button>
+          </div>
+        </div>
+
+        ${formManualHtml}
+
         <div class="mpmvp-table-wrap">
           <table class="mpmvp-table">
             <thead>
               <tr>
                 <th>Nro Liquidación</th>
                 <th>Comercio / CBU</th>
-                <th>Período / Ops</th>
+                <th>Período / Ventas</th>
                 <th>Bruto / Comisión</th>
                 <th>Neto a Transferir</th>
-                <th>Estado</th>
+                <th>Estado / Pago</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -1988,6 +2332,128 @@
         </div>
       </div>
     `;
+  }
+
+  function aplicarFiltrosLiqMpMvp() {
+    state.filtroLiqEstado = document.getElementById('selMpMvpFiltroLiqEst')?.value || 'TODAS';
+    state.filtroLiqQ = (document.getElementById('inpMpMvpFiltroLiqQ')?.value || '').trim();
+    renderPanelLiquidaciones();
+  }
+
+  function toggleFormLiqManualMpMvp(force) {
+    state.formLiqManualAbierto = typeof force === 'boolean' ? force : !state.formLiqManualAbierto;
+    renderPanelLiquidaciones();
+  }
+
+  async function sincronizarCargadasLiquidacionesMpMvp() {
+    try {
+      const res = await apiMvp('/admin/liquidaciones/sincronizar-cargadas', { method: 'POST' });
+      const n = Number(res.procesadas || 0);
+      if (n > 0) {
+        toast(`✅ ${n} venta(s) Cargada(s) incorporada(s) a Liquidaciones.`);
+      } else {
+        toast('ℹ️ No había ventas Cargadas pendientes de liquidar.');
+      }
+      await Promise.all([cargarLiquidaciones(), cargarVentas(), cargarResumen()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function abrirDetalleLiquidacionMpMvp(liqId) {
+    state.liqDetalleLoading = true;
+    state.liqPagoActiva = null;
+    renderPanelLiquidaciones();
+    try {
+      const res = await apiMvp(`/admin/liquidaciones/${encodeURIComponent(liqId)}/detalle`);
+      state.liqDetalle = res;
+    } catch (err) {
+      state.liqDetalle = null;
+      toast(`⚠️ ${err.message}`);
+    } finally {
+      state.liqDetalleLoading = false;
+      renderPanelLiquidaciones();
+    }
+  }
+
+  function cerrarDetalleLiquidacionMpMvp() {
+    state.liqDetalle = null;
+    renderPanelLiquidaciones();
+  }
+
+  async function quitarVentaDeLiquidacionMpMvp(liqId, ventaId, nro) {
+    if (!window.confirm(`¿Quitar la venta ${nro || ''} de esta liquidación Emitida? Volverá a figurar como "Sin liquidar" en Ventas.`)) return;
+    try {
+      const res = await apiMvp(`/admin/liquidaciones/${encodeURIComponent(liqId)}/ventas/${encodeURIComponent(ventaId)}`, {
+        method: 'DELETE',
+      });
+      toast(res.liquidacion_eliminada
+        ? `✅ Venta ${nro || ''} quitada. La liquidación quedó vacía y se eliminó.`
+        : `✅ Venta ${nro || ''} quitada y totales recalculados.`);
+      if (res.liquidacion_eliminada) {
+        state.liqDetalle = null;
+      } else {
+        await abrirDetalleLiquidacionMpMvp(liqId);
+      }
+      await Promise.all([cargarLiquidaciones(), cargarVentas(), cargarResumen()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  function abrirPagoLiquidacionMpMvp(liqId) {
+    const found = state.liquidaciones.find((x) => x.id === liqId)
+      || (state.liqDetalle && state.liqDetalle.liquidacion && state.liqDetalle.liquidacion.id === liqId ? state.liqDetalle.liquidacion : null);
+    if (!found) return;
+    state.liqPagoActiva = Object.assign({}, found);
+    renderPanelLiquidaciones();
+  }
+
+  function cerrarPagoLiquidacionMpMvp() {
+    state.liqPagoActiva = null;
+    renderPanelLiquidaciones();
+  }
+
+  async function guardarPagoLiquidacionMpMvp(ev) {
+    ev.preventDefault();
+    const l = state.liqPagoActiva;
+    if (!l || !l.id) return;
+    const estado = document.getElementById('selMpMvpLiqPagoEstado')?.value || 'PAGADA';
+    const ref = (document.getElementById('inpMpMvpLiqPagoRef')?.value || '').trim();
+    const obs = (document.getElementById('inpMpMvpLiqPagoObs')?.value || '').trim();
+    const file = document.getElementById('inpMpMvpLiqPagoFile')?.files?.[0] || null;
+
+    const fd = new FormData();
+    fd.append('estado', estado);
+    fd.append('referencia_pago', ref);
+    fd.append('observaciones', obs);
+    if (file) fd.append('file', file);
+
+    try {
+      await apiMvp(`/admin/liquidaciones/${encodeURIComponent(l.id)}/comprobante-pago`, {
+        method: 'POST',
+        body: fd,
+      });
+      toast(`✅ Liquidación ${l.nro_liquidacion} actualizada (${estado})${file ? ' con comprobante de transferencia adjunto' : ''}.`);
+      state.liqPagoActiva = null;
+      await Promise.all([cargarLiquidaciones(), cargarVentas(), cargarResumen()]);
+      if (state.liqDetalle && state.liqDetalle.liquidacion && state.liqDetalle.liquidacion.id === l.id) {
+        await abrirDetalleLiquidacionMpMvp(l.id);
+      }
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  function verComprobantePagoLiqMpMvp(liqId, nombre) {
+    descargarConAuth(`/admin/liquidaciones/${encodeURIComponent(liqId)}/comprobante-pago`, nombre || 'comprobante_transferencia.pdf', true);
+  }
+
+  function copiarTextoMpMvp(texto, msgOk) {
+    if (!texto) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(() => toast(`📋 ${msgOk || 'Copiado al portapapeles'}`)).catch(() => {});
+    }
   }
 
   async function generarLiquidacionMpMvp(ev) {
@@ -2004,6 +2470,7 @@
         body: JSON.stringify(payload),
       });
       toast(`✅ Liquidación ${res.liquidacion?.nro_liquidacion || ''} emitida.`);
+      state.formLiqManualAbierto = false;
       await Promise.all([cargarLiquidaciones(), cargarVentas(), cargarResumen()]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
@@ -2015,19 +2482,8 @@
     descargarConAuth(`/admin/liquidaciones/${encodeURIComponent(liqId)}/export?formato=${ext}`, `${nro || liqId}.${ext}`, formato === 'pdf');
   }
 
-  async function marcarLiquidacionPagadaMpMvp(liqId, nro) {
-    const ref = window.prompt(`Ingresá la referencia bancaria / Nro de transferencia para ${nro}:`, '');
-    if (ref === null) return;
-    try {
-      await apiMvp(`/admin/liquidaciones/${encodeURIComponent(liqId)}/pagar`, {
-        method: 'PATCH',
-        body: JSON.stringify({ referencia_pago: ref, observaciones: '' }),
-      });
-      toast(`✅ Liquidación ${nro} marcada como PAGADA.`);
-      await cargarLiquidaciones();
-    } catch (err) {
-      toast(`⚠️ ${err.message}`);
-    }
+  function marcarLiquidacionPagadaMpMvp(liqId) {
+    abrirPagoLiquidacionMpMvp(liqId);
   }
 
   // ==========================================================================
@@ -2099,8 +2555,8 @@
           </label>
           <div class="mpmvp-form-actions" style="flex-wrap:wrap;">
             <button type="button" class="mp-btn mp-btn-success" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'APROBAR')">✅ Aprobar Aumento</button>
-            <button type="button" class="mpmvp-btn-sm" style="padding:8px 12px;background:#fef3c7;color:#92400e;border-color:#fcd34d;font-weight:700;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'MAS_DOCUMENTACION')">📎 Pedir Más Documentación</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;font-weight:700;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'DENEGAR')">⛔ Denegar</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--warn" style="padding:8px 12px;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'MAS_DOCUMENTACION')">📎 Pedir Más Documentación</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'DENEGAR')">⛔ Denegar</button>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'NOTA_INTERNA')">📝 Guardar Solo Nota</button>
           </div>
         </div>
@@ -2144,7 +2600,9 @@
                 ${s.resuelto_por ? `<div class="mpmvp-cell-sub">👤 ${esc(s.resuelto_por)}</div>` : ''}
               </td>
               <td class="mpmvp-actions-cell">
-                <button type="button" class="mpmvp-btn-sm" style="font-weight:700;" onclick="window.abrirFichaSolicitudAumentoMpMvp('${esc(s.id)}')">🔎 Abrir Ficha</button>
+                <div class="mpmvp-action-group">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAumentoMpMvp('${esc(s.id)}')">🔎 Abrir Ficha</button>
+                </div>
               </td>
             </tr>
           `;
@@ -2913,6 +3371,8 @@
   global.abrirGestionFedemMpMvp = abrirGestionFedemMpMvp;
   global.cerrarGestionFedemMpMvp = cerrarGestionFedemMpMvp;
   global.guardarGestionFedemMpMvp = guardarGestionFedemMpMvp;
+  global.liquidarVentaIndividualMpMvp = liquidarVentaIndividualMpMvp;
+  global.irADetalleLiquidacionMpMvp = irADetalleLiquidacionMpMvp;
   global.guardarVentaManualMpMvp = guardarVentaManualMpMvp;
   global.verComprobanteImgMpMvp = verComprobanteImgMpMvp;
   global.verComprobantePdfMpMvp = verComprobantePdfMpMvp;
@@ -2923,6 +3383,17 @@
   global.generarLiquidacionMpMvp = generarLiquidacionMpMvp;
   global.descargarLiquidacionMpMvp = descargarLiquidacionMpMvp;
   global.marcarLiquidacionPagadaMpMvp = marcarLiquidacionPagadaMpMvp;
+  global.aplicarFiltrosLiqMpMvp = aplicarFiltrosLiqMpMvp;
+  global.toggleFormLiqManualMpMvp = toggleFormLiqManualMpMvp;
+  global.sincronizarCargadasLiquidacionesMpMvp = sincronizarCargadasLiquidacionesMpMvp;
+  global.abrirDetalleLiquidacionMpMvp = abrirDetalleLiquidacionMpMvp;
+  global.cerrarDetalleLiquidacionMpMvp = cerrarDetalleLiquidacionMpMvp;
+  global.quitarVentaDeLiquidacionMpMvp = quitarVentaDeLiquidacionMpMvp;
+  global.abrirPagoLiquidacionMpMvp = abrirPagoLiquidacionMpMvp;
+  global.cerrarPagoLiquidacionMpMvp = cerrarPagoLiquidacionMpMvp;
+  global.guardarPagoLiquidacionMpMvp = guardarPagoLiquidacionMpMvp;
+  global.verComprobantePagoLiqMpMvp = verComprobantePagoLiqMpMvp;
+  global.copiarTextoMpMvp = copiarTextoMpMvp;
   global.aplicarFiltroSolicitudesMpMvp = aplicarFiltroSolicitudesMpMvp;
   global.abrirFichaSolicitudAumentoMpMvp = abrirFichaSolicitudAumentoMpMvp;
   global.cerrarFichaSolicitudAumentoMpMvp = cerrarFichaSolicitudAumentoMpMvp;

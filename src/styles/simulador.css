@@ -9575,24 +9575,188 @@ details.ui-accordion > .ui-accordion-body {
 .mpmvp-mode-toggle:hover { transform: scale(1.02); }
 .mpmvp-mode-toggle.is-fast { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
 .mpmvp-mode-toggle.is-pin { background: #eef2ff; border-color: #a5b4fc; color: #3730a3; }
+.mpmvp-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+.mpmvp-table tbody tr:hover {
+  background: #f8fafc;
+}
 .mpmvp-actions-cell {
-  white-space: nowrap;
+  white-space: normal;
+  min-width: 210px;
+}
+.mpmvp-action-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 .mpmvp-btn-ghost,
 .mpmvp-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: #334155;
+  color: #1e293b;
   font-family: inherit;
-  font-size: 0.73rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 0.34rem 0.62rem;
+  line-height: 1.2;
+  padding: 0.34rem 0.68rem;
   border-radius: 8px;
   cursor: pointer;
-  margin-right: 4px;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
 }
-.mpmvp-btn-sm--ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
-.mpmvp-btn-sm--danger { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
+.mpmvp-btn-ghost:hover,
+.mpmvp-btn-sm:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+.mpmvp-btn-ghost:active,
+.mpmvp-btn-sm:active {
+  transform: translateY(0.5px);
+}
+.mpmvp-btn-ghost:focus-visible,
+.mpmvp-btn-sm:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(19, 85, 150, 0.28);
+}
+.mpmvp-btn-sm--primary {
+  background: #135596;
+  border-color: #135596;
+  color: #ffffff;
+}
+.mpmvp-btn-sm--primary:hover {
+  background: #0f4478;
+  border-color: #0f4478;
+  color: #ffffff;
+}
+.mpmvp-btn-sm--info {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+.mpmvp-btn-sm--info:hover {
+  background: #dbeafe;
+  border-color: #60a5fa;
+}
+.mpmvp-btn-sm--ok {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+.mpmvp-btn-sm--ok:hover {
+  background: #d1fae5;
+  border-color: #34d399;
+}
+.mpmvp-btn-sm--warn {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+.mpmvp-btn-sm--warn:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+.mpmvp-btn-sm--danger {
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #9f1239;
+}
+.mpmvp-btn-sm--danger:hover {
+  background: #ffe4e6;
+  border-color: #fb7185;
+}
+.mpmvp-btn-sm--muted {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+.mpmvp-btn-sm--muted:hover {
+  background: #eef2f6;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.mpmvp-link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 0.69rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.12s ease, transform 0.08s ease;
+}
+.mpmvp-link-badge:hover {
+  filter: brightness(0.95);
+}
+.mpmvp-link-badge--emitida {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.mpmvp-link-badge--pagada {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+.mpmvp-detail-card {
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid #93c5fd;
+  border-left: 4px solid #135596;
+  background: #f8fbff;
+}
+.mpmvp-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+.mpmvp-stat-box {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 9px;
+  padding: 0.55rem 0.75rem;
+}
+.mpmvp-stat-box span {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: 0.02em;
+}
+.mpmvp-stat-box strong {
+  display: block;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f2744;
+  margin-top: 2px;
+}
+.mpmvp-callout-sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.9rem;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 0.8rem;
+}
 .mpmvp-empty,
 .mpmvp-empty-cell {
   text-align: center;
@@ -9622,9 +9786,22 @@ details.ui-accordion > .ui-accordion-body {
   border-color: #3d3b37 !important;
   color: #eae6df !important;
 }
-[data-theme="dark"] .mpmvp-form-card {
-  background: #1e1d1b !important;
+[data-theme="dark"] .mpmvp-form-card,
+[data-theme="dark"] .mpmvp-detail-card {
+  background: #1e232c !important;
+  border-color: #355078 !important;
+}
+[data-theme="dark"] .mpmvp-stat-box {
+  background: #252422 !important;
   border-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-stat-box strong {
+  color: #f5f2ec !important;
+}
+[data-theme="dark"] .mpmvp-callout-sync {
+  background: #2c2416 !important;
+  border-color: #78551f !important;
+  color: #fde68a !important;
 }
 [data-theme="dark"] .mpmvp-import-card {
   background: #1a2433 !important;
@@ -9654,6 +9831,31 @@ details.ui-accordion > .ui-accordion-body {
   border-color: #4a4742 !important;
   color: #f3efe8 !important;
 }
+[data-theme="dark"] .mpmvp-btn-sm--primary {
+  background: #135596 !important;
+  border-color: #256eb5 !important;
+  color: #ffffff !important;
+}
+[data-theme="dark"] .mpmvp-btn-sm--ok {
+  background: #143628 !important;
+  border-color: #2c7a56 !important;
+  color: #a7f3d0 !important;
+}
+[data-theme="dark"] .mpmvp-btn-sm--info {
+  background: #1a2b44 !important;
+  border-color: #3b699e !important;
+  color: #bfdbfe !important;
+}
+[data-theme="dark"] .mpmvp-btn-sm--warn {
+  background: #3b2d15 !important;
+  border-color: #8f6823 !important;
+  color: #fde68a !important;
+}
+[data-theme="dark"] .mpmvp-btn-sm--danger {
+  background: #3d1d22 !important;
+  border-color: #9e3a48 !important;
+  color: #fecdd3 !important;
+}
 [data-theme="dark"] .mpmvp-table-wrap {
   border-color: #3d3b37 !important;
 }
@@ -9664,6 +9866,9 @@ details.ui-accordion > .ui-accordion-body {
 }
 [data-theme="dark"] .mpmvp-table td {
   border-bottom-color: #32302d !important;
+}
+[data-theme="dark"] .mpmvp-table tbody tr:hover {
+  background: #2c2b28 !important;
 }
 
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */

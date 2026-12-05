@@ -1485,10 +1485,10 @@
             </select>
           </label>
 
-          <!-- Sección Logo Curado, Mapa y Promos del Día -->
+          <!-- Sección Logo Curado y Mapa -->
           <div style="grid-column:1/-1;padding:0.85rem;border-radius:10px;border:1px dashed #93c5fd;background:#f8fbff;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.7rem;">
             <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <strong style="font-size:0.84rem;color:#0f2744;">🎨 Perfil Público en App (Logo Oficial, Promos del Día y Mapa)</strong>
+              <strong style="font-size:0.84rem;color:#0f2744;">🎨 Perfil Público en App (Logo Oficial y Mapa)</strong>
               <button type="button" class="mpmvp-btn-sm" onclick="window.geocodificarComercioMpMvp()">📍 Buscar Coordenadas desde Dirección</button>
             </div>
             <label class="mpmvp-field">
@@ -1519,22 +1519,6 @@
             <label class="mpmvp-field">
               <span>WhatsApp Público del Comercio</span>
               <input type="text" id="inpMpMvpComWaPub" value="${esc(c.whatsapp_publico || '')}" placeholder="5493434..." />
-            </label>
-            <label class="mpmvp-field">
-              <span>Título Promo del Día / Beneficio</span>
-              <input type="text" id="inpMpMvpComPromoTit" value="${esc(c.promo_titulo || '')}" placeholder="Ej: 20% OFF Perfumería / 3 cuotas sin interés" />
-            </label>
-            <label class="mpmvp-field">
-              <span>Días Vigentes de la Promo</span>
-              <input type="text" id="inpMpMvpComPromoDias" value="${esc(c.promo_dias || '')}" placeholder="Ej: Viernes y Sábados" />
-            </label>
-            <label class="mpmvp-field" style="grid-column:1/-1;">
-              <span>Detalle / Condiciones de la Promo</span>
-              <input type="text" id="inpMpMvpComPromoDet" value="${esc(c.promo_detalle || '')}" placeholder="Tope de reintegro, rubros alcanzados, etc." />
-            </label>
-            <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
-              <input type="checkbox" id="chkMpMvpComPromoDest" ${c.promo_destacada ? 'checked' : ''} />
-              ⭐ Destacar en "Promos del Día" en la pantalla principal del Asociado
             </label>
           </div>
 
@@ -1568,7 +1552,6 @@
                 <div>
                   <div class="mpmvp-cell-main">${esc(c.nombre_fantasia || c.razon_social)}</div>
                   <div class="mpmvp-cell-sub">${esc(c.rubro || 'Sin rubro')}${c.localidad ? ' · ' + esc(c.localidad) : ''}${tieneCoords ? ' · 📍 En Mapa' : ''}</div>
-                  ${c.promo_titulo ? `<div class="mpmvp-cell-sub" style="color:#135596;font-weight:700;">${c.promo_destacada ? '⭐ ' : '🏷️ '}${esc(c.promo_titulo)}</div>` : ''}
                 </div>
               </div>
             </td>
@@ -1581,7 +1564,7 @@
             <td><span class="mpmvp-badge ${c.estado === 'ACTIVO' ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${esc(c.estado)}</span></td>
             <td class="mpmvp-actions-cell">
               <div class="mpmvp-action-group">
-                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Logo / Promo</button>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Logo</button>
                 <button type="button" class="mpmvp-btn-sm ${c.estado === 'ACTIVO' ? 'mpmvp-btn-sm--danger' : 'mpmvp-btn-sm--ok'}" onclick="window.toggleEstadoComercioMpMvp('${esc(c.id)}', '${c.estado === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO'}')">
                   ${c.estado === 'ACTIVO' ? '⛔ Suspender' : '✅ Activar'}
                 </button>
@@ -1595,7 +1578,7 @@
       <div class="mpmvp-card">
         <div class="mpmvp-toolbar">
           <div class="mpmvp-filters">
-            <input type="text" id="inpMpMvpFiltroComQ" value="${esc(state.filtroCom)}" placeholder="Buscar CUIT, fantasía, rubro o promo..." onkeydown="if(event.key==='Enter'){window.aplicarFiltroComerciosMpMvp();}" />
+            <input type="text" id="inpMpMvpFiltroComQ" value="${esc(state.filtroCom)}" placeholder="Buscar CUIT, fantasía o rubro..." onkeydown="if(event.key==='Enter'){window.aplicarFiltroComerciosMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroComerciosMpMvp()">🔍 Filtrar</button>
           </div>
           <div class="mpmvp-toolbar-actions">
@@ -1608,7 +1591,7 @@
             <thead>
               <tr>
                 <th>CUIT</th>
-                <th>Comercio / Logo / Promo</th>
+                <th>Comercio / Logo</th>
                 <th>Contacto</th>
                 <th>CBU / Alias</th>
                 <th>Comisión</th>
@@ -1690,10 +1673,6 @@
       estado: document.getElementById('selMpMvpComEstado')?.value || 'ACTIVO',
       direccion: (document.getElementById('inpMpMvpComDir')?.value || '').trim(),
       localidad: (document.getElementById('inpMpMvpComLoc')?.value || 'Paraná').trim(),
-      promo_titulo: (document.getElementById('inpMpMvpComPromoTit')?.value || '').trim(),
-      promo_detalle: (document.getElementById('inpMpMvpComPromoDet')?.value || '').trim(),
-      promo_dias: (document.getElementById('inpMpMvpComPromoDias')?.value || '').trim(),
-      promo_destacada: Boolean(document.getElementById('chkMpMvpComPromoDest')?.checked),
       horario_atencion: (document.getElementById('inpMpMvpComHorario')?.value || '').trim(),
       whatsapp_publico: (document.getElementById('inpMpMvpComWaPub')?.value || '').trim(),
     };
@@ -3737,15 +3716,15 @@
 
         <form id="formMpMvpPromo" onsubmit="window.guardarPromocionMpMvp(event)" oninput="window.actualizarUiFormularioPromoMpMvp()" onchange="window.actualizarUiFormularioPromoMpMvp()">
           <div class="mpmvp-form-grid">
-            <label>
+            <label class="mpmvp-field">
               <span>Título corto (opcional, auto si se deja vacío)</span>
               <input type="text" id="inpMpMvpPromoTitulo" value="${esc(p.titulo || '')}" placeholder="Ej: 20% OFF / 15% Reintegro / 3 cuotas s/i" maxlength="120" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Subtítulo breve (opcional)</span>
               <input type="text" id="inpMpMvpPromoSubtitulo" value="${esc(p.subtitulo || '')}" placeholder="Ej: En perfumería y dermocosmética" maxlength="160" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Alcance de la promoción</span>
               <select id="selMpMvpPromoAlcance">
                 <option value="COMERCIO" ${p.alcance === 'COMERCIO' ? 'selected' : ''}>🏪 Un comercio adherido puntual</option>
@@ -3753,7 +3732,7 @@
                 <option value="TODOS" ${p.alcance === 'TODOS' ? 'selected' : ''}>🌐 Todos los comercios adheridos</option>
               </select>
             </label>
-            <label id="boxMpMvpPromoComercio" style="${p.alcance === 'COMERCIO' ? '' : 'display:none;'}">
+            <label class="mpmvp-field" id="boxMpMvpPromoComercio" style="${p.alcance === 'COMERCIO' ? '' : 'display:none;'}">
               <span>Comercio adherido *</span>
               <select id="selMpMvpPromoComercio">
                 <option value="">— Seleccioná un comercio —</option>
@@ -3763,21 +3742,21 @@
                   .join('')}
               </select>
             </label>
-            <label id="boxMpMvpPromoRubro" style="${p.alcance === 'RUBRO' ? '' : 'display:none;'}">
+            <label class="mpmvp-field" id="boxMpMvpPromoRubro" style="${p.alcance === 'RUBRO' ? '' : 'display:none;'}">
               <span>Rubro alcanzado *</span>
               <input type="text" id="inpMpMvpPromoRubro" list="dlMpMvpPromoRubros" value="${esc(p.rubro || '')}" placeholder="Ej: Supermercados, Farmacia, Indumentaria" />
               <datalist id="dlMpMvpPromoRubros">
                 ${rubrosUnicos.map((rb) => `<option value="${esc(rb)}"></option>`).join('')}
               </datalist>
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Modalidad de aplicación al pagar</span>
               <select id="selMpMvpPromoModalidad">
                 <option value="DESCUENTO_INMEDIATO" ${p.modalidad === 'DESCUENTO_INMEDIATO' ? 'selected' : ''}>⚡ Descuento en el acto (cobra importe neto)</option>
                 <option value="REINTEGRO_RESUMEN" ${p.modalidad === 'REINTEGRO_RESUMEN' ? 'selected' : ''}>🧾 Reintegro en próximo resumen (estilo MODO)</option>
               </select>
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Tipo de beneficio</span>
               <select id="selMpMvpPromoTipo">
                 <option value="PORCENTAJE" ${p.tipo_beneficio === 'PORCENTAJE' ? 'selected' : ''}>% Porcentaje OFF / Reintegro</option>
@@ -3785,35 +3764,35 @@
                 <option value="CUOTAS_SIN_INTERES" ${p.tipo_beneficio === 'CUOTAS_SIN_INTERES' ? 'selected' : ''}>💳 Cuotas sin interés</option>
               </select>
             </label>
-            <label id="boxMpMvpPromoPct" style="${p.tipo_beneficio === 'PORCENTAJE' ? '' : 'display:none;'}">
+            <label class="mpmvp-field" id="boxMpMvpPromoPct" style="${p.tipo_beneficio === 'PORCENTAJE' ? '' : 'display:none;'}">
               <span>Porcentaje de beneficio (%)</span>
               <input type="number" id="inpMpMvpPromoPct" min="0" max="100" step="0.5" value="${esc(p.porcentaje ?? 15)}" />
             </label>
-            <label id="boxMpMvpPromoFijo" style="${p.tipo_beneficio === 'MONTO_FIJO' ? '' : 'display:none;'}">
+            <label class="mpmvp-field" id="boxMpMvpPromoFijo" style="${p.tipo_beneficio === 'MONTO_FIJO' ? '' : 'display:none;'}">
               <span>Monto fijo de ahorro ($)</span>
               <input type="number" id="inpMpMvpPromoFijo" min="0" step="100" value="${esc(p.monto_fijo ?? 0)}" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Tope por compra ($ · 0 = sin tope)</span>
               <input type="number" id="inpMpMvpPromoTopeCompra" min="0" step="500" value="${esc(p.tope_por_compra ?? 0)}" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Tope mensual por asociado ($ · 0 = sin tope)</span>
               <input type="number" id="inpMpMvpPromoTopeMes" min="0" step="500" value="${esc(p.tope_mensual_asociado ?? 0)}" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Compra mínima ($ · 0 = sin mínimo)</span>
               <input type="number" id="inpMpMvpPromoMinimo" min="0" step="500" value="${esc(p.monto_minimo ?? 0)}" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Vigencia desde</span>
               <input type="date" id="inpMpMvpPromoDesde" value="${esc(p.vigencia_desde || '')}" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Vigencia hasta</span>
               <input type="date" id="inpMpMvpPromoHasta" value="${esc(p.vigencia_hasta || '')}" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Quién absorbe el costo (Liquidaciones)</span>
               <select id="selMpMvpPromoAbsorcion">
                 <option value="COMERCIO" ${p.absorcion_tipo === 'COMERCIO' ? 'selected' : ''}>🏪 100% Comercio</option>
@@ -3821,11 +3800,11 @@
                 <option value="COMPARTIDO" ${p.absorcion_tipo === 'COMPARTIDO' ? 'selected' : ''}>🤝 Compartido (Mutual / Comercio)</option>
               </select>
             </label>
-            <label id="boxMpMvpPromoAbsComp" style="${p.absorcion_tipo === 'COMPARTIDO' ? '' : 'display:none;'}">
+            <label class="mpmvp-field" id="boxMpMvpPromoAbsComp" style="${p.absorcion_tipo === 'COMPARTIDO' ? '' : 'display:none;'}">
               <span>% que absorbe la Mutual (<small id="lblMpMvpPromoAbsComPct">Comercio absorbe ${100 - Number(p.absorcion_mutual_pct || 50)}%</small>)</span>
               <input type="number" id="inpMpMvpPromoAbsMutualPct" min="0" max="100" step="5" value="${esc(p.absorcion_mutual_pct ?? 50)}" />
             </label>
-            <label>
+            <label class="mpmvp-field">
               <span>Prioridad de orden (1 = más alta)</span>
               <input type="number" id="inpMpMvpPromoPrio" min="1" max="999" value="${esc(p.prioridad ?? 10)}" />
             </label>
@@ -3951,24 +3930,29 @@
         </div>
       </div>
 
-      ${renderFormPromocion()}
+      <div class="mpmvp-card">
+        <div class="mpmvp-toolbar">
+          <div class="mpmvp-filters">
+            <input type="text" id="inpMpMvpFiltroPromoQ" value="${esc(state.filtroPromo.q || '')}" placeholder="Buscar por título, comercio o rubro..." oninput="window.aplicarFiltroPromosMpMvp()" />
+            <select id="selMpMvpFiltroPromoEst" onchange="window.aplicarFiltroPromosMpMvp()">
+              <option value="TODAS" ${estF === 'TODAS' ? 'selected' : ''}>Todos los estados</option>
+              <option value="ACTIVA_HOY" ${estF === 'ACTIVA_HOY' ? 'selected' : ''}>Activas hoy</option>
+              <option value="ACTIVA_OTROS_DIAS" ${estF === 'ACTIVA_OTROS_DIAS' ? 'selected' : ''}>Vigentes otros días</option>
+              <option value="PROXIMA" ${estF === 'PROXIMA' ? 'selected' : ''}>Próximas</option>
+              <option value="PAUSADA" ${estF === 'PAUSADA' ? 'selected' : ''}>Pausadas</option>
+              <option value="VENCIDA" ${estF === 'VENCIDA' ? 'selected' : ''}>Vencidas</option>
+            </select>
+          </div>
+          <div class="mpmvp-toolbar-actions">
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevaPromoMpMvp()">
+              ➕ Nueva Promoción
+            </button>
+          </div>
+        </div>
 
-      <div class="mpmvp-toolbar">
-        <input type="text" id="inpMpMvpFiltroPromoQ" value="${esc(state.filtroPromo.q || '')}" placeholder="Buscar por título, comercio o rubro..." oninput="window.aplicarFiltroPromosMpMvp()" />
-        <select id="selMpMvpFiltroPromoEst" onchange="window.aplicarFiltroPromosMpMvp()">
-          <option value="TODAS" ${estF === 'TODAS' ? 'selected' : ''}>Todos los estados</option>
-          <option value="ACTIVA_HOY" ${estF === 'ACTIVA_HOY' ? 'selected' : ''}>Activas hoy</option>
-          <option value="ACTIVA_OTROS_DIAS" ${estF === 'ACTIVA_OTROS_DIAS' ? 'selected' : ''}>Vigentes otros días</option>
-          <option value="PROXIMA" ${estF === 'PROXIMA' ? 'selected' : ''}>Próximas</option>
-          <option value="PAUSADA" ${estF === 'PAUSADA' ? 'selected' : ''}>Pausadas</option>
-          <option value="VENCIDA" ${estF === 'VENCIDA' ? 'selected' : ''}>Vencidas</option>
-        </select>
-        <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevaPromoMpMvp()">
-          ➕ Nueva Promoción
-        </button>
-      </div>
+        ${renderFormPromocion()}
 
-      <div class="mpmvp-table-wrap">
+        <div class="mpmvp-table-wrap">
         <table class="mpmvp-table">
           <thead>
             <tr>
@@ -4034,6 +4018,7 @@
             `).join('')}
           </tbody>
         </table>
+        </div>
       </div>
     `;
   }

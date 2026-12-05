@@ -15,6 +15,11 @@
     resumen: null,
     asociados: [],
     comercios: [],
+    promociones: [],
+    promocionesKpis: null,
+    formPromoAbierto: false,
+    editingPromo: null,
+    filtroPromo: { q: '', estado: 'TODAS' },
     ventas: [],
     liquidaciones: [],
     loading: false,
@@ -315,6 +320,9 @@
           <button type="button" role="tab" id="btnMpMvpTab_comercios" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('comercios')">
             🏪 Comercios Adheridos
           </button>
+          <button type="button" role="tab" id="btnMpMvpTab_promociones" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('promociones')">
+            🏷️ Promociones
+          </button>
           <button type="button" role="tab" id="btnMpMvpTab_ventas" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('ventas')">
             💳 Ventas y Gestión Manual
           </button>
@@ -334,6 +342,7 @@
 
         <div id="mpMvpPanel_asociados" class="mpmvp-panel active"></div>
         <div id="mpMvpPanel_comercios" class="mpmvp-panel"></div>
+        <div id="mpMvpPanel_promociones" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_ventas" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_ctacte" class="mpmvp-panel"></div>
         <div id="mpMvpPanel_solicitudes" class="mpmvp-panel"></div>
@@ -523,7 +532,7 @@
 
   function cambiarSubtabMpMvp(tab) {
     state.subtab = tab;
-    ['asociados', 'comercios', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
+    ['asociados', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
       const btn = document.getElementById(`btnMpMvpTab_${t}`);
       const pan = document.getElementById(`mpMvpPanel_${t}`);
       if (btn) btn.classList.toggle('active', t === tab);
@@ -531,6 +540,7 @@
     });
     if (tab === 'asociados') renderPanelAsociados();
     if (tab === 'comercios') renderPanelComercios();
+    if (tab === 'promociones') renderPanelPromociones();
     if (tab === 'ventas') renderPanelVentas();
     if (tab === 'ctacte') renderPanelCuentasCorrientes();
     if (tab === 'solicitudes') renderPanelSolicitudes();
@@ -571,6 +581,13 @@
     const res = await apiMvp(`/admin/comercios?${qs.toString()}`);
     state.comercios = res.comercios || [];
     renderPanelComercios();
+  }
+
+  async function cargarPromociones() {
+    const res = await apiMvp('/admin/promociones');
+    state.promociones = res.promociones || [];
+    state.promocionesKpis = res.kpis || null;
+    renderPanelPromociones();
   }
 
   async function cargarVentas() {
@@ -650,6 +667,7 @@
       ['Resumen', cargarResumen],
       ['Asociados', cargarAsociados],
       ['Comercios', cargarComercios],
+      ['Promociones', cargarPromociones],
       ['Ventas', cargarVentas],
       ['Cuentas Corrientes', cargarCuentasCorrientes],
       ['Solicitudes', cargarSolicitudesAumento],
@@ -3497,6 +3515,630 @@
   }
 
   // Exports globales
+  // ==========================================================================
+  // SUBTAB 2B: PROMOCIONES (REGLAS, VIGENCIA, ABSORCIÓN Y LETRA CHICA AUTO)
+  // ==========================================================================
+  const DIAS_SEMANA_PROMO = [
+    { n: 1, corto: 'L', nombre: 'Lunes' },
+    { n: 2, corto: 'M', nombre: 'Martes' },
+    { n: 3, corto: 'X', nombre: 'Miércoles' },
+    { n: 4, corto: 'J', nombre: 'Jueves' },
+    { n: 5, corto: 'V', nombre: 'Viernes' },
+    { n: 6, corto: 'S', nombre: 'Sábados' },
+    { n: 7, corto: 'D', nombre: 'Domingos' },
+  ];
+
+  function fmtFechaArPromo(iso) {
+    if (!iso || typeof iso !== 'string') return '';
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  }
+
+  function generarPreviewLetraChicaPromo(f) {
+    const dias = (f.dias_semana && f.dias_semana.length) ? f.dias_semana.slice().sort((a, b) => a - b) : [1, 2, 3, 4, 5, 6, 7];
+    const cuotas = (f.cuotas_validas && f.cuotas_validas.length) ? f.cuotas_validas.slice().sort((a, b) => a - b) : [1, 2, 3];
+    const diasTxt = dias.length === 7
+      ? 'todos los días de la semana'
+      : dias.join(',') === '1,2,3,4,5'
+      ? 'de Lunes a Viernes'
+      : dias.join(',') === '6,7'
+      ? 'Sábados y Domingos'
+      : (() => {
+          const ns = dias.map((d) => (DIAS_SEMANA_PROMO.find((x) => x.n === d) || {}).nombre || String(d));
+          return ns.length === 1 ? `los días ${ns[0]}` : `los días ${ns.slice(0, -1).join(', ')} y ${ns[ns.length - 1]}`;
+        })();
+    const cuotasTxt = cuotas.join(',') === '1,2,3'
+      ? '1, 2 y 3 cuotas'
+      : cuotas.length === 1
+      ? (cuotas[0] === 1 ? '1 pago' : `${cuotas[0]} cuotas`)
+      : (() => {
+          const ls = cuotas.map((c) => (c === 1 ? '1 pago' : `${c} cuotas`));
+          return `${ls.slice(0, -1).join(', ')} y ${ls[ls.length - 1]}`;
+        })();
+
+    let alcanceTxt = 'en todos los comercios adheridos al programa Alianzas y Beneficios de Mutual Modelo';
+    if (f.alcance === 'COMERCIO') {
+      const com = state.comercios.find((c) => String(c.id) === String(f.comercio_id || ''));
+      const nom = com ? (com.nombre_fantasia || com.razon_social) : 'el comercio adherido seleccionado';
+      const loc = com && com.localidad ? ` (${com.localidad})` : '';
+      alcanceTxt = `exclusivamente en ${nom}${loc}`;
+    } else if (f.alcance === 'RUBRO') {
+      alcanceTxt = `en todos los comercios adheridos del rubro ${f.rubro || 'seleccionado'}`;
+    }
+
+    let vigTxt = 'vigente hasta nuevo aviso o hasta agotar disponibilidad presupuestaria';
+    if (f.vigencia_desde && f.vigencia_hasta) {
+      vigTxt = `desde el ${fmtFechaArPromo(f.vigencia_desde)} hasta el ${fmtFechaArPromo(f.vigencia_hasta)} inclusive`;
+    } else if (f.vigencia_desde) {
+      vigTxt = `a partir del ${fmtFechaArPromo(f.vigencia_desde)} hasta nuevo aviso`;
+    } else if (f.vigencia_hasta) {
+      vigTxt = `hasta el ${fmtFechaArPromo(f.vigencia_hasta)} inclusive`;
+    }
+
+    const pct = Number(f.porcentaje || 0);
+    const fijo = Number(f.monto_fijo || 0);
+    let benTxt = `Permite abonar en ${cuotasTxt} sin interés adicional, sujeto al límite habilitado del asociado.`;
+    if (f.tipo_beneficio === 'PORCENTAJE' && pct > 0) {
+      benTxt = f.modalidad === 'REINTEGRO_RESUMEN'
+        ? `Otorga un ${pct}% de reintegro sobre el importe de la compra, acreditable en el próximo resumen mensual del asociado.`
+        : `Otorga un ${pct}% de descuento directo aplicado en el acto al confirmar la compra con QR, debitándose del cupo solo el importe neto final.`;
+    } else if (f.tipo_beneficio === 'MONTO_FIJO' && fijo > 0) {
+      benTxt = f.modalidad === 'REINTEGRO_RESUMEN'
+        ? `Otorga un reintegro fijo de ${fmtArs(fijo)} por operación, acreditable en el próximo resumen mensual.`
+        : `Otorga un descuento directo fijo de ${fmtArs(fijo)} aplicado en el acto sobre el total de la compra.`;
+    }
+
+    const conds = [];
+    if (Number(f.monto_minimo || 0) > 0) conds.push(`monto mínimo de compra de ${fmtArs(f.monto_minimo)}`);
+    if (Number(f.tope_por_compra || 0) > 0) conds.push(`tope máximo de ${fmtArs(f.tope_por_compra)} por operación`);
+    if (Number(f.tope_mensual_asociado || 0) > 0) conds.push(`tope acumulado mensual de ${fmtArs(f.tope_mensual_asociado)} por asociado`);
+    const condTxt = conds.length ? `Aplica con ${conds.join('; ')}.` : 'Sin monto mínimo de compra ni tope de descuento establecido.';
+
+    const acumTxt = f.acumulable
+      ? 'Acumulable con otras promociones vigentes.'
+      : 'No acumulable con otras promociones vigentes; de coexistir varias, aplica automáticamente la de mayor ahorro.';
+
+    const clausulas = [
+      `1. Alcance: Promoción válida para asociados activos de Asociación Mutual Modelo de Entre Ríos (AMMER) con cupo habilitado, aplicable ${alcanceTxt} abonando con QR.`,
+      `2. Vigencia y días: Válida ${vigTxt}, ${diasTxt} (hora oficial Argentina, GMT-3).`,
+      `3. Beneficio y modalidad: ${benTxt}`,
+      `4. Topes y condiciones: ${condTxt}`,
+      `5. Planes de cuotas habilitados: Válida únicamente para compras en ${cuotasTxt}.`,
+      `6. Acumulabilidad y exclusiones: ${acumTxt} En caso de anulación total de la compra el beneficio queda sin efecto.`,
+    ];
+    if (f.terminos_custom && f.terminos_custom.trim()) {
+      clausulas.push(`7. Aclaraciones adicionales: ${f.terminos_custom.trim()}`);
+    }
+    return clausulas.join('\n\n');
+  }
+
+  function leerFormularioPromoActual() {
+    const val = (id) => (document.getElementById(id)?.value || '').trim();
+    const num = (id) => {
+      const n = Number(val(id).replace(',', '.'));
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+    const dias = Array.from(document.querySelectorAll('input[name="chkMpMvpPromoDia"]:checked'))
+      .map((el) => Number(el.value))
+      .filter((n) => n >= 1 && n <= 7);
+    const cuotas = Array.from(document.querySelectorAll('input[name="chkMpMvpPromoCuota"]:checked'))
+      .map((el) => Number(el.value))
+      .filter((n) => [1, 2, 3].includes(n));
+    return {
+      titulo: val('inpMpMvpPromoTitulo'),
+      subtitulo: val('inpMpMvpPromoSubtitulo'),
+      alcance: val('selMpMvpPromoAlcance') || 'COMERCIO',
+      comercio_id: val('selMpMvpPromoComercio') || null,
+      rubro: val('inpMpMvpPromoRubro'),
+      modalidad: val('selMpMvpPromoModalidad') || 'DESCUENTO_INMEDIATO',
+      tipo_beneficio: val('selMpMvpPromoTipo') || 'PORCENTAJE',
+      porcentaje: num('inpMpMvpPromoPct'),
+      monto_fijo: num('inpMpMvpPromoFijo'),
+      tope_por_compra: num('inpMpMvpPromoTopeCompra'),
+      tope_mensual_asociado: num('inpMpMvpPromoTopeMes'),
+      monto_minimo: num('inpMpMvpPromoMinimo'),
+      cuotas_validas: cuotas.length ? cuotas : [1, 2, 3],
+      dias_semana: dias.length ? dias : [1, 2, 3, 4, 5, 6, 7],
+      vigencia_desde: val('inpMpMvpPromoDesde') || null,
+      vigencia_hasta: val('inpMpMvpPromoHasta') || null,
+      absorcion_tipo: val('selMpMvpPromoAbsorcion') || 'COMERCIO',
+      absorcion_mutual_pct: num('inpMpMvpPromoAbsMutualPct'),
+      acumulable: Boolean(document.getElementById('chkMpMvpPromoAcum')?.checked),
+      destacada: Boolean(document.getElementById('chkMpMvpPromoDest')?.checked),
+      activa: Boolean(document.getElementById('chkMpMvpPromoActiva')?.checked),
+      prioridad: Math.max(1, Number(val('inpMpMvpPromoPrio') || 10) || 10),
+      terminos_custom: val('txtMpMvpPromoCustomTyc'),
+    };
+  }
+
+  function actualizarUiFormularioPromoMpMvp() {
+    const f = leerFormularioPromoActual();
+    const boxCom = document.getElementById('boxMpMvpPromoComercio');
+    const boxRub = document.getElementById('boxMpMvpPromoRubro');
+    const boxPct = document.getElementById('boxMpMvpPromoPct');
+    const boxFijo = document.getElementById('boxMpMvpPromoFijo');
+    const boxComp = document.getElementById('boxMpMvpPromoAbsComp');
+    const prevTyc = document.getElementById('preMpMvpPromoLetraChica');
+    const lblComPct = document.getElementById('lblMpMvpPromoAbsComPct');
+
+    if (boxCom) boxCom.style.display = f.alcance === 'COMERCIO' ? '' : 'none';
+    if (boxRub) boxRub.style.display = f.alcance === 'RUBRO' ? '' : 'none';
+    if (boxPct) boxPct.style.display = f.tipo_beneficio === 'PORCENTAJE' ? '' : 'none';
+    if (boxFijo) boxFijo.style.display = f.tipo_beneficio === 'MONTO_FIJO' ? '' : 'none';
+    if (boxComp) boxComp.style.display = f.absorcion_tipo === 'COMPARTIDO' ? '' : 'none';
+    if (lblComPct) {
+      const mPct = Math.max(0, Math.min(100, f.absorcion_mutual_pct));
+      lblComPct.textContent = `Comercio absorbe ${Math.round((100 - mPct) * 100) / 100}%`;
+    }
+    if (prevTyc) {
+      prevTyc.textContent = generarPreviewLetraChicaPromo(f);
+    }
+  }
+
+  function seleccionarDiasRapidosPromoMpMvp(preset) {
+    const mapa = {
+      todos: [1, 2, 3, 4, 5, 6, 7],
+      habiles: [1, 2, 3, 4, 5],
+      finde: [5, 6, 7],
+    };
+    const target = mapa[preset] || [1, 2, 3, 4, 5, 6, 7];
+    document.querySelectorAll('input[name="chkMpMvpPromoDia"]').forEach((el) => {
+      el.checked = target.includes(Number(el.value));
+    });
+    actualizarUiFormularioPromoMpMvp();
+  }
+
+  function renderFormPromocion() {
+    if (!state.formPromoAbierto) return '';
+    const p = state.editingPromo || {
+      titulo: '',
+      subtitulo: '',
+      alcance: 'COMERCIO',
+      comercio_id: '',
+      rubro: '',
+      modalidad: 'DESCUENTO_INMEDIATO',
+      tipo_beneficio: 'PORCENTAJE',
+      porcentaje: 15,
+      monto_fijo: 0,
+      tope_por_compra: 0,
+      tope_mensual_asociado: 0,
+      monto_minimo: 0,
+      cuotas_validas: [1, 2, 3],
+      dias_semana: [1, 2, 3, 4, 5, 6, 7],
+      vigencia_desde: '',
+      vigencia_hasta: '',
+      absorcion_tipo: 'COMERCIO',
+      absorcion_mutual_pct: 50,
+      acumulable: false,
+      destacada: true,
+      activa: true,
+      prioridad: 10,
+      terminos_custom: '',
+    };
+    const isEdit = Boolean(p.id);
+    const rubrosUnicos = Array.from(
+      new Set((state.comercios || []).map((c) => (c.rubro || '').trim()).filter(Boolean))
+    ).sort();
+    const diasSel = Array.isArray(p.dias_semana) && p.dias_semana.length ? p.dias_semana : [1, 2, 3, 4, 5, 6, 7];
+    const cuotasSel = Array.isArray(p.cuotas_validas) && p.cuotas_validas.length ? p.cuotas_validas : [1, 2, 3];
+    const previewInicial = generarPreviewLetraChicaPromo(p);
+
+    return `
+      <div class="mpmvp-form-card" style="margin-bottom:1rem;border:1.5px solid #bfdbfe;">
+        <div class="mpmvp-form-head">
+          <div>
+            <h4 style="margin:0;">${isEdit ? '✏️ Editar Promoción' : '🏷️ Nueva Promoción (Estilo MODO)'}</h4>
+            <p style="margin:4px 0 0;font-size:0.8rem;color:#64748b;">
+              Configurá las reglas, vigencia, absorción en liquidaciones y la letra chica automática. El descuento se aplica en vivo al pagar con QR.
+            </p>
+          </div>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormPromoMpMvp()">✖ Cerrar</button>
+        </div>
+
+        <form id="formMpMvpPromo" onsubmit="window.guardarPromocionMpMvp(event)" oninput="window.actualizarUiFormularioPromoMpMvp()" onchange="window.actualizarUiFormularioPromoMpMvp()">
+          <div class="mpmvp-form-grid">
+            <label>
+              <span>Título corto (opcional, auto si se deja vacío)</span>
+              <input type="text" id="inpMpMvpPromoTitulo" value="${esc(p.titulo || '')}" placeholder="Ej: 20% OFF / 15% Reintegro / 3 cuotas s/i" maxlength="120" />
+            </label>
+            <label>
+              <span>Subtítulo breve (opcional)</span>
+              <input type="text" id="inpMpMvpPromoSubtitulo" value="${esc(p.subtitulo || '')}" placeholder="Ej: En perfumería y dermocosmética" maxlength="160" />
+            </label>
+            <label>
+              <span>Alcance de la promoción</span>
+              <select id="selMpMvpPromoAlcance">
+                <option value="COMERCIO" ${p.alcance === 'COMERCIO' ? 'selected' : ''}>🏪 Un comercio adherido puntual</option>
+                <option value="RUBRO" ${p.alcance === 'RUBRO' ? 'selected' : ''}>🗂️ Un rubro completo (ej. Supermercados)</option>
+                <option value="TODOS" ${p.alcance === 'TODOS' ? 'selected' : ''}>🌐 Todos los comercios adheridos</option>
+              </select>
+            </label>
+            <label id="boxMpMvpPromoComercio" style="${p.alcance === 'COMERCIO' ? '' : 'display:none;'}">
+              <span>Comercio adherido *</span>
+              <select id="selMpMvpPromoComercio">
+                <option value="">— Seleccioná un comercio —</option>
+                ${(state.comercios || [])
+                  .filter((c) => c.estado === 'ACTIVO' || String(c.id) === String(p.comercio_id || ''))
+                  .map((c) => `<option value="${esc(c.id)}" ${String(c.id) === String(p.comercio_id || '') ? 'selected' : ''}>${esc(c.nombre_fantasia || c.razon_social)} (${esc(c.rubro || 'Sin rubro')})</option>`)
+                  .join('')}
+              </select>
+            </label>
+            <label id="boxMpMvpPromoRubro" style="${p.alcance === 'RUBRO' ? '' : 'display:none;'}">
+              <span>Rubro alcanzado *</span>
+              <input type="text" id="inpMpMvpPromoRubro" list="dlMpMvpPromoRubros" value="${esc(p.rubro || '')}" placeholder="Ej: Supermercados, Farmacia, Indumentaria" />
+              <datalist id="dlMpMvpPromoRubros">
+                ${rubrosUnicos.map((rb) => `<option value="${esc(rb)}"></option>`).join('')}
+              </datalist>
+            </label>
+            <label>
+              <span>Modalidad de aplicación al pagar</span>
+              <select id="selMpMvpPromoModalidad">
+                <option value="DESCUENTO_INMEDIATO" ${p.modalidad === 'DESCUENTO_INMEDIATO' ? 'selected' : ''}>⚡ Descuento en el acto (cobra importe neto)</option>
+                <option value="REINTEGRO_RESUMEN" ${p.modalidad === 'REINTEGRO_RESUMEN' ? 'selected' : ''}>🧾 Reintegro en próximo resumen (estilo MODO)</option>
+              </select>
+            </label>
+            <label>
+              <span>Tipo de beneficio</span>
+              <select id="selMpMvpPromoTipo">
+                <option value="PORCENTAJE" ${p.tipo_beneficio === 'PORCENTAJE' ? 'selected' : ''}>% Porcentaje OFF / Reintegro</option>
+                <option value="MONTO_FIJO" ${p.tipo_beneficio === 'MONTO_FIJO' ? 'selected' : ''}>$ Monto fijo de ahorro</option>
+                <option value="CUOTAS_SIN_INTERES" ${p.tipo_beneficio === 'CUOTAS_SIN_INTERES' ? 'selected' : ''}>💳 Cuotas sin interés</option>
+              </select>
+            </label>
+            <label id="boxMpMvpPromoPct" style="${p.tipo_beneficio === 'PORCENTAJE' ? '' : 'display:none;'}">
+              <span>Porcentaje de beneficio (%)</span>
+              <input type="number" id="inpMpMvpPromoPct" min="0" max="100" step="0.5" value="${esc(p.porcentaje ?? 15)}" />
+            </label>
+            <label id="boxMpMvpPromoFijo" style="${p.tipo_beneficio === 'MONTO_FIJO' ? '' : 'display:none;'}">
+              <span>Monto fijo de ahorro ($)</span>
+              <input type="number" id="inpMpMvpPromoFijo" min="0" step="100" value="${esc(p.monto_fijo ?? 0)}" />
+            </label>
+            <label>
+              <span>Tope por compra ($ · 0 = sin tope)</span>
+              <input type="number" id="inpMpMvpPromoTopeCompra" min="0" step="500" value="${esc(p.tope_por_compra ?? 0)}" />
+            </label>
+            <label>
+              <span>Tope mensual por asociado ($ · 0 = sin tope)</span>
+              <input type="number" id="inpMpMvpPromoTopeMes" min="0" step="500" value="${esc(p.tope_mensual_asociado ?? 0)}" />
+            </label>
+            <label>
+              <span>Compra mínima ($ · 0 = sin mínimo)</span>
+              <input type="number" id="inpMpMvpPromoMinimo" min="0" step="500" value="${esc(p.monto_minimo ?? 0)}" />
+            </label>
+            <label>
+              <span>Vigencia desde</span>
+              <input type="date" id="inpMpMvpPromoDesde" value="${esc(p.vigencia_desde || '')}" />
+            </label>
+            <label>
+              <span>Vigencia hasta</span>
+              <input type="date" id="inpMpMvpPromoHasta" value="${esc(p.vigencia_hasta || '')}" />
+            </label>
+            <label>
+              <span>Quién absorbe el costo (Liquidaciones)</span>
+              <select id="selMpMvpPromoAbsorcion">
+                <option value="COMERCIO" ${p.absorcion_tipo === 'COMERCIO' ? 'selected' : ''}>🏪 100% Comercio</option>
+                <option value="MUTUAL" ${p.absorcion_tipo === 'MUTUAL' ? 'selected' : ''}>🏛️ 100% Mutual Modelo</option>
+                <option value="COMPARTIDO" ${p.absorcion_tipo === 'COMPARTIDO' ? 'selected' : ''}>🤝 Compartido (Mutual / Comercio)</option>
+              </select>
+            </label>
+            <label id="boxMpMvpPromoAbsComp" style="${p.absorcion_tipo === 'COMPARTIDO' ? '' : 'display:none;'}">
+              <span>% que absorbe la Mutual (<small id="lblMpMvpPromoAbsComPct">Comercio absorbe ${100 - Number(p.absorcion_mutual_pct || 50)}%</small>)</span>
+              <input type="number" id="inpMpMvpPromoAbsMutualPct" min="0" max="100" step="5" value="${esc(p.absorcion_mutual_pct ?? 50)}" />
+            </label>
+            <label>
+              <span>Prioridad de orden (1 = más alta)</span>
+              <input type="number" id="inpMpMvpPromoPrio" min="1" max="999" value="${esc(p.prioridad ?? 10)}" />
+            </label>
+          </div>
+
+          <!-- Días de aplicación y planes de cuotas -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.85rem;margin-top:0.85rem;padding:0.85rem;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.45rem;">
+                <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">📅 Días de aplicación</span>
+                <span style="display:flex;gap:0.35rem;">
+                  <button type="button" class="mpmvp-btn-ghost" style="padding:2px 7px;font-size:0.7rem;" onclick="window.seleccionarDiasRapidosPromoMpMvp('todos')">Todos</button>
+                  <button type="button" class="mpmvp-btn-ghost" style="padding:2px 7px;font-size:0.7rem;" onclick="window.seleccionarDiasRapidosPromoMpMvp('habiles')">Lun–Vie</button>
+                  <button type="button" class="mpmvp-btn-ghost" style="padding:2px 7px;font-size:0.7rem;" onclick="window.seleccionarDiasRapidosPromoMpMvp('finde')">Vie–Dom</button>
+                </span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+                ${DIAS_SEMANA_PROMO.map((d) => `
+                  <label style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:#fff;border:1px solid #cbd5e1;font-size:0.78rem;font-weight:700;cursor:pointer;">
+                    <input type="checkbox" name="chkMpMvpPromoDia" value="${d.n}" ${diasSel.includes(d.n) ? 'checked' : ''} />
+                    <span>${d.corto}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <span style="display:block;font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.45rem;">💳 Cuotas habilitadas para la promo</span>
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+                ${[1, 2, 3].map((c) => `
+                  <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:10px;background:#fff;border:1px solid #cbd5e1;font-size:0.78rem;font-weight:700;cursor:pointer;">
+                    <input type="checkbox" name="chkMpMvpPromoCuota" value="${c}" ${cuotasSel.includes(c) ? 'checked' : ''} />
+                    <span>${c === 1 ? '1 pago' : `${c} cuotas`}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.85rem;font-size:0.8rem;font-weight:700;color:#1e293b;">
+                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input type="checkbox" id="chkMpMvpPromoDest" ${p.destacada ? 'checked' : ''} /> ⭐ Destacada en Carrusel
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input type="checkbox" id="chkMpMvpPromoAcum" ${p.acumulable ? 'checked' : ''} /> Acumulable
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input type="checkbox" id="chkMpMvpPromoActiva" ${p.activa !== false ? 'checked' : ''} /> Activa
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Aclaraciones custom + Vista previa automática de Letra Chica -->
+          <div style="margin-top:0.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0.85rem;">
+            <label style="display:flex;flex-direction:column;gap:4px;">
+              <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">📝 Aclaraciones adicionales (opcional · se suma como cláusula 7)</span>
+              <textarea id="txtMpMvpPromoCustomTyc" rows="6" placeholder="Ej: No aplica en productos en oferta ni bebidas alcohólicas. Válido solo en sucursal Centro." style="width:100%;padding:0.65rem;border-radius:10px;border:1px solid #cbd5e1;font-size:0.8rem;resize:vertical;">${esc(p.terminos_custom || '')}</textarea>
+            </label>
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              <span style="font-size:0.78rem;font-weight:800;color:#135596;">⚖️ Vista previa automática de Términos y Condiciones (Letra chica)</span>
+              <pre id="preMpMvpPromoLetraChica" style="margin:0;padding:0.75rem;border-radius:10px;border:1px solid #dbeafe;background:#eff6ff;color:#1e293b;font-family:inherit;font-size:0.74rem;line-height:1.45;white-space:pre-wrap;max-height:190px;overflow-y:auto;">${esc(previewInicial)}</pre>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:1rem;padding-top:0.8rem;border-top:1px solid #e2e8f0;">
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormPromoMpMvp()">Cancelar</button>
+            <button type="submit" class="mp-btn mp-btn-primary">
+              ${isEdit ? '💾 Guardar Cambios' : '✅ Publicar Promoción'}
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
+  function renderPanelPromociones() {
+    const pan = document.getElementById('mpMvpPanel_promociones');
+    if (!pan) return;
+    const k = state.promocionesKpis || {};
+    const q = (state.filtroPromo.q || '').trim().toLowerCase();
+    const estF = state.filtroPromo.estado || 'TODAS';
+
+    const lista = (state.promociones || []).filter((p) => {
+      if (estF !== 'TODAS' && p.estado_vigencia !== estF) return false;
+      if (!q) return true;
+      const hay = `${p.titulo} ${p.badge_corto} ${p.alcance_label} ${p.rubro} ${p.pill_condicion}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    const badgeEstado = (est) => {
+      if (est === 'ACTIVA_HOY') return '<span class="mpmvp-badge mpmvp-badge--ok">Activa hoy</span>';
+      if (est === 'ACTIVA_OTROS_DIAS') return '<span class="mpmvp-badge" style="background:#e0f2fe;color:#0369a1;">Vigente (otros días)</span>';
+      if (est === 'PROXIMA') return '<span class="mpmvp-badge mpmvp-badge--warn">Próxima</span>';
+      if (est === 'VENCIDA') return '<span class="mpmvp-badge mpmvp-badge--err">Vencida</span>';
+      return '<span class="mpmvp-badge" style="background:#e2e8f0;color:#475569;">Pausada</span>';
+    };
+
+    const labelAbsorcion = (p) => {
+      if (p.absorcion_tipo === 'MUTUAL') return '🏛️ 100% Mutual';
+      if (p.absorcion_tipo === 'COMPARTIDO') return `🤝 ${p.absorcion_mutual_pct}% Mut / ${100 - Number(p.absorcion_mutual_pct || 0)}% Com`;
+      return '🏪 100% Comercio';
+    };
+
+    pan.innerHTML = `
+      <div class="mpmvp-kpi-grid" style="margin-bottom:0.85rem;">
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Activas Hoy</span>
+          <strong class="mpmvp-kpi-val" style="color:#15803d;">${esc(k.activas_hoy ?? 0)}</strong>
+          <span class="mpmvp-kpi-sub">Aplican en compras QR hoy</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Total Vigentes</span>
+          <strong class="mpmvp-kpi-val">${esc(k.vigentes ?? 0)}</strong>
+          <span class="mpmvp-kpi-sub">⭐ ${esc(k.destacadas ?? 0)} destacadas en carrusel</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Programadas</span>
+          <strong class="mpmvp-kpi-val" style="color:#b45309;">${esc(k.proximas ?? 0)}</strong>
+          <span class="mpmvp-kpi-sub">Aún no iniciaron vigencia</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Pausadas / Vencidas</span>
+          <strong class="mpmvp-kpi-val" style="color:#64748b;">${esc(k.pausadas_o_vencidas ?? 0)}</strong>
+          <span class="mpmvp-kpi-sub">Total cargadas: ${esc(k.total ?? (state.promociones || []).length)}</span>
+        </div>
+      </div>
+
+      ${renderFormPromocion()}
+
+      <div class="mpmvp-toolbar">
+        <input type="text" id="inpMpMvpFiltroPromoQ" value="${esc(state.filtroPromo.q || '')}" placeholder="Buscar por título, comercio o rubro..." oninput="window.aplicarFiltroPromosMpMvp()" />
+        <select id="selMpMvpFiltroPromoEst" onchange="window.aplicarFiltroPromosMpMvp()">
+          <option value="TODAS" ${estF === 'TODAS' ? 'selected' : ''}>Todos los estados</option>
+          <option value="ACTIVA_HOY" ${estF === 'ACTIVA_HOY' ? 'selected' : ''}>Activas hoy</option>
+          <option value="ACTIVA_OTROS_DIAS" ${estF === 'ACTIVA_OTROS_DIAS' ? 'selected' : ''}>Vigentes otros días</option>
+          <option value="PROXIMA" ${estF === 'PROXIMA' ? 'selected' : ''}>Próximas</option>
+          <option value="PAUSADA" ${estF === 'PAUSADA' ? 'selected' : ''}>Pausadas</option>
+          <option value="VENCIDA" ${estF === 'VENCIDA' ? 'selected' : ''}>Vencidas</option>
+        </select>
+        <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevaPromoMpMvp()">
+          ➕ Nueva Promoción
+        </button>
+      </div>
+
+      <div class="mpmvp-table-wrap">
+        <table class="mpmvp-table">
+          <thead>
+            <tr>
+              <th>Promoción</th>
+              <th>Alcance</th>
+              <th>Reglas y Topes</th>
+              <th>Vigencia y Días</th>
+              <th>Liquidación</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lista.length === 0 ? `
+              <tr>
+                <td colspan="7" style="text-align:center;padding:2rem;color:#64748b;">
+                  Todavía no hay promociones cargadas con este filtro. Tocá <strong>➕ Nueva Promoción</strong> para crear la primera.
+                </td>
+              </tr>
+            ` : lista.map((p) => `
+              <tr>
+                <td>
+                  <div style="font-weight:800;color:#0f2744;">
+                    ${p.destacada ? '⭐ ' : ''}${esc(p.badge_corto || p.titulo)}
+                  </div>
+                  <div class="mpmvp-cell-sub">
+                    ${p.modalidad === 'REINTEGRO_RESUMEN' ? '🧾 Reintegro en resumen' : '⚡ Descuento en el acto'}
+                    ${p.subtitulo ? ` · ${esc(p.subtitulo)}` : ''}
+                  </div>
+                </td>
+                <td>
+                  <div style="font-weight:700;color:#1e293b;">${esc(p.alcance_label)}</div>
+                  <div class="mpmvp-cell-sub">
+                    ${p.alcance === 'COMERCIO' ? esc(p.rubro || '') : `${esc(p.comercios_alcanzados_count || 0)} comercio(s)`}
+                  </div>
+                </td>
+                <td>
+                  <div style="font-size:0.78rem;color:#1e293b;font-weight:700;">
+                    ${p.tope_por_compra > 0 ? `Tope compra: ${esc(fmtArs(p.tope_por_compra))}` : 'Sin tope/compra'}
+                    ${p.tope_mensual_asociado > 0 ? ` · Mes: ${esc(fmtArs(p.tope_mensual_asociado))}` : ''}
+                  </div>
+                  <div class="mpmvp-cell-sub">
+                    ${p.monto_minimo > 0 ? `Mín. ${esc(fmtArs(p.monto_minimo))} · ` : ''}Cuotas: ${esc(p.cuotas_texto)}
+                  </div>
+                </td>
+                <td>
+                  <div style="font-size:0.78rem;font-weight:700;color:#0f2744;">${esc(p.dias_texto)}</div>
+                  <div class="mpmvp-cell-sub">${esc(p.vigencia_texto)}</div>
+                </td>
+                <td style="font-size:0.78rem;font-weight:700;color:#334155;">
+                  ${esc(labelAbsorcion(p))}
+                </td>
+                <td>${badgeEstado(p.estado_vigencia)}</td>
+                <td>
+                  <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+                    <button type="button" class="mpmvp-btn-ghost" onclick="window.abrirEditarPromoMpMvp('${esc(p.id)}')" title="Editar">✏️</button>
+                    <button type="button" class="mpmvp-btn-ghost" onclick="window.verLetraChicaPromoMpMvp('${esc(p.id)}')" title="Ver Términos y Condiciones">⚖️</button>
+                    <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleActivaPromoMpMvp('${esc(p.id)}', ${p.activa ? 'false' : 'true'})" title="${p.activa ? 'Pausar' : 'Activar'}">${p.activa ? '⏸️' : '▶️'}</button>
+                    <button type="button" class="mpmvp-btn-ghost" style="color:#b91c1c;" onclick="window.eliminarPromoMpMvp('${esc(p.id)}')" title="Eliminar">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function aplicarFiltroPromosMpMvp() {
+    state.filtroPromo.q = document.getElementById('inpMpMvpFiltroPromoQ')?.value || '';
+    state.filtroPromo.estado = document.getElementById('selMpMvpFiltroPromoEst')?.value || 'TODAS';
+    renderPanelPromociones();
+  }
+
+  function abrirNuevaPromoMpMvp() {
+    state.editingPromo = null;
+    state.formPromoAbierto = true;
+    renderPanelPromociones();
+  }
+
+  function abrirEditarPromoMpMvp(promoId) {
+    const found = (state.promociones || []).find((x) => String(x.id) === String(promoId));
+    if (!found) return;
+    state.editingPromo = Object.assign({}, found);
+    state.formPromoAbierto = true;
+    renderPanelPromociones();
+  }
+
+  function cerrarFormPromoMpMvp() {
+    state.editingPromo = null;
+    state.formPromoAbierto = false;
+    renderPanelPromociones();
+  }
+
+  async function guardarPromocionMpMvp(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const payload = leerFormularioPromoActual();
+    if (payload.alcance === 'COMERCIO' && !payload.comercio_id) {
+      toast('⚠️ Seleccioná un comercio adherido para la promoción.');
+      return;
+    }
+    if (payload.alcance === 'RUBRO' && !payload.rubro) {
+      toast('⚠️ Indicá el rubro alcanzado por la promoción.');
+      return;
+    }
+    if (payload.tipo_beneficio === 'PORCENTAJE' && payload.porcentaje <= 0) {
+      toast('⚠️ Ingresá un porcentaje mayor a 0%.');
+      return;
+    }
+    if (payload.tipo_beneficio === 'MONTO_FIJO' && payload.monto_fijo <= 0) {
+      toast('⚠️ Ingresá un monto fijo mayor a $0.');
+      return;
+    }
+
+    try {
+      const isEdit = Boolean(state.editingPromo && state.editingPromo.id);
+      if (isEdit) {
+        await apiMvp(`/admin/promociones/${encodeURIComponent(state.editingPromo.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        toast('✅ Promoción actualizada correctamente.');
+      } else {
+        await apiMvp('/admin/promociones', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        toast('✅ Promoción publicada y activa en la app.');
+      }
+      state.formPromoAbierto = false;
+      state.editingPromo = null;
+      await cargarPromociones();
+    } catch (err) {
+      toast(`⚠️ Error guardando promoción: ${err.message}`);
+    }
+  }
+
+  async function toggleActivaPromoMpMvp(promoId, nextActiva) {
+    try {
+      await apiMvp(`/admin/promociones/${encodeURIComponent(promoId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ activa: Boolean(nextActiva) }),
+      });
+      toast(nextActiva ? '✅ Promoción activada.' : '⏸️ Promoción pausada.');
+      await cargarPromociones();
+    } catch (err) {
+      toast(`⚠️ No se pudo cambiar el estado: ${err.message}`);
+    }
+  }
+
+  async function eliminarPromoMpMvp(promoId) {
+    if (!window.confirm('¿Confirmás eliminar definitivamente esta promoción?')) return;
+    try {
+      await apiMvp(`/admin/promociones/${encodeURIComponent(promoId)}`, {
+        method: 'DELETE',
+      });
+      toast('🗑️ Promoción eliminada.');
+      await cargarPromociones();
+    } catch (err) {
+      toast(`⚠️ No se pudo eliminar la promoción: ${err.message}`);
+    }
+  }
+
+  function verLetraChicaPromoMpMvp(promoId) {
+    const p = (state.promociones || []).find((x) => String(x.id) === String(promoId));
+    if (!p) return;
+    window.alert(`TÉRMINOS Y CONDICIONES — ${p.badge_corto || p.titulo} (${p.alcance_label})\n\n${p.terminos_condiciones || ''}`);
+  }
+
   global.initMutualPayMvpBackoffice = initMutualPayMvpBackoffice;
   global.cambiarModoMutualPayView = cambiarModoMutualPayView;
   global.cargarTodoMutualPayMvp = cargarTodoMutualPayMvp;
@@ -3519,6 +4161,16 @@
   global.guardarComercioMpMvp = guardarComercioMpMvp;
   global.geocodificarComercioMpMvp = geocodificarComercioMpMvp;
   global.toggleEstadoComercioMpMvp = toggleEstadoComercioMpMvp;
+  global.aplicarFiltroPromosMpMvp = aplicarFiltroPromosMpMvp;
+  global.abrirNuevaPromoMpMvp = abrirNuevaPromoMpMvp;
+  global.abrirEditarPromoMpMvp = abrirEditarPromoMpMvp;
+  global.cerrarFormPromoMpMvp = cerrarFormPromoMpMvp;
+  global.actualizarUiFormularioPromoMpMvp = actualizarUiFormularioPromoMpMvp;
+  global.seleccionarDiasRapidosPromoMpMvp = seleccionarDiasRapidosPromoMpMvp;
+  global.guardarPromocionMpMvp = guardarPromocionMpMvp;
+  global.toggleActivaPromoMpMvp = toggleActivaPromoMpMvp;
+  global.eliminarPromoMpMvp = eliminarPromoMpMvp;
+  global.verLetraChicaPromoMpMvp = verLetraChicaPromoMpMvp;
   global.aplicarFiltrosVentasMpMvp = aplicarFiltrosVentasMpMvp;
   global.toggleFormVentaManualMpMvp = toggleFormVentaManualMpMvp;
   global.abrirGestionFedemMpMvp = abrirGestionFedemMpMvp;

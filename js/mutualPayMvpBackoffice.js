@@ -1224,7 +1224,8 @@
     const c = state.editingComercio || {};
     const isEdit = Boolean(c.id);
     const estado = c.estado || 'ACTIVO';
-    const logoPreviewUrl = c.tiene_logo ? `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(c.id)}/logo?v=${Date.now()}` : '';
+    const logoVer = c.logo_version || c.updated_at || Date.now();
+    const logoPreviewUrl = c.tiene_logo ? `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(c.id)}/logo?v=${encodeURIComponent(String(logoVer))}` : '';
 
     return `
       <div class="mpmvp-form-card">
@@ -1346,8 +1347,9 @@
     const rowsHtml = state.comercios.length === 0
       ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay comercios adheridos aún. Creá el primero para comenzar a cobrar con QR.</td></tr>`
       : state.comercios.map((c) => {
+          const logoVer = c.logo_version || c.updated_at || Date.now();
           const logoImg = c.tiene_logo
-            ? `<img src="${esc(getApiBase())}/api/mp-mvp/comercios/${esc(c.id)}/logo" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:contain;border:1px solid #e2e8f0;background:#fff;padding:2px;flex-shrink:0;" />`
+            ? `<img src="${esc(getApiBase())}/api/mp-mvp/comercios/${esc(c.id)}/logo?v=${esc(encodeURIComponent(String(logoVer)))}" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:contain;border:1px solid #e2e8f0;background:#fff;padding:2px;flex-shrink:0;" />`
             : `<div style="width:36px;height:36px;border-radius:8px;background:#e8f1fa;color:#135596;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;">🏪</div>`;
           const tieneCoords = c.lat != null && c.lng != null;
           return `

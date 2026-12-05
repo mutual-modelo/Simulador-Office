@@ -177,11 +177,31 @@
     return Object.assign({}, base, extra || {});
   }
 
-  function tienePermisoMvp() {
-    if (typeof getSession !== 'function') return true;
+  function getRolMvp() {
+    if (typeof getSession !== 'function') return 'admin';
     const s = getSession();
-    const rol = String((s && (s.rol || s.role)) || '').trim().toLowerCase();
-    return rol === 'admin' || rol === 'administrador' || rol === 'analista';
+    return String((s && (s.rol || s.role)) || '').trim().toLowerCase();
+  }
+
+  function esAdminMvp() {
+    const rol = getRolMvp();
+    return rol === 'admin' || rol === 'administrador';
+  }
+
+  function esAnalistaMvp() {
+    const rol = getRolMvp();
+    return rol === 'analista' || rol.includes('analista') || rol.includes('asesor mutual');
+  }
+
+  function tienePermisoMvp() {
+    return esAdminMvp() || esAnalistaMvp();
+  }
+
+  function tabsPermitidosMvp() {
+    if (esAdminMvp()) {
+      return ['asociados', 'solicitudes', 'ventas', 'comercios', 'promociones', 'ctacte', 'liquidaciones', 'notificaciones'];
+    }
+    return ['asociados', 'solicitudes', 'ventas', 'comercios'];
   }
 
   async function apiMvp(path, opts = {}) {
@@ -282,75 +302,83 @@
     if (!root) return;
 
     if (!tienePermisoMvp()) {
-      root.innerHTML = `<div class="mpmvp-empty">⛔ Acceso restringido: el Backoffice de Mutual Pay MVP está habilitado solo para usuarios <strong>Admin</strong> y <strong>Analista</strong>.</div>`;
+      root.innerHTML = `<div class="mpmvp-empty">⛔ Acceso restringido: el Backoffice de Mutual Pay está habilitado solo para usuarios <strong>Admin</strong> y <strong>Analista</strong>.</div>`;
       return;
     }
+
+    const isAdmin = esAdminMvp();
+    const permitidos = tabsPermitidosMvp();
+    if (!permitidos.includes(state.subtab)) {
+      state.subtab = permitidos[0] || 'asociados';
+    }
+
+    // Ocultar selector de "Consola Completa (v1)" para Analistas (dejar vista limpia)
+    const modeBar = document.querySelector('#view-mutual-pay .mpmvp-mode-bar');
+    if (modeBar) {
+      modeBar.style.display = isAdmin ? '' : 'none';
+    }
+
+    const tabDefs = [
+      { id: 'asociados', label: '👥 Asociados' },
+      {
+        id: 'solicitudes',
+        label: '📈 Solicitudes',
+        badge: '<span id="badgeMpMvpSolPend" class="mpmvp-badge mpmvp-badge--warn" style="display:none;margin-left:3px;">0</span>',
+      },
+      { id: 'ventas', label: '💳 Ventas' },
+      { id: 'comercios', label: '🏪 Comercios' },
+      { id: 'promociones', label: '🏷️ Promociones', adminOnly: true },
+      { id: 'ctacte', label: '📒 Ctas. Ctes.', adminOnly: true },
+      { id: 'liquidaciones', label: '📑 Liquidaciones', adminOnly: true },
+      { id: 'notificaciones', label: '🔔 Notificaciones', adminOnly: true },
+    ].filter((t) => isAdmin || !t.adminOnly);
 
     root.innerHTML = `
       <div class="mpmvp-shell">
         <div class="mpmvp-hero">
           <div class="mpmvp-hero-left">
             <div class="mpmvp-hero-title">
-              <span>💳 Mutual Modelo · Alianzas y Beneficios — Backoffice</span>
-              <span class="mpmvp-pill mpmvp-pill--brand">Admin / Analista</span>
+              <span>💳 Mutual Modelo · Alianzas y Beneficios</span>
+              ${isAdmin
+                ? '<span class="mpmvp-pill mpmvp-pill--brand">🛡️ Administrador</span>'
+                : '<span class="mpmvp-pill mpmvp-pill--analyst">👤 Analista · Vista Operativa</span>'}
               <span class="mpmvp-pill mpmvp-pill--ok">Aprobación Automática c/ Cupo</span>
             </div>
             <p class="mpmvp-hero-sub">
-              Gestioná el padrón de asociados (alta individual o por lote CSV/Excel/Google Sheets), definí acceso rápido o PIN por WhatsApp, administrá comercios adheridos, auditá ventas con estado Fedem-Vikingo / N° de Orden de Compra y emití liquidaciones.
+              ${isAdmin
+                ? 'Administración integral de asociados, comercios, promociones, ventas QR, cuentas corrientes y liquidaciones.'
+                : 'Gestión operativa diaria: atención de asociados, solicitudes de disponible, seguimiento de ventas y consulta de comercios.'}
             </p>
           </div>
           <div class="mpmvp-hero-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
-            <button type="button" id="btnMpMvpOperacionQr" class="mp-btn mp-btn-secondary" onclick="window.togglePanelOperacionQrMpMvp()">
-              ⚙️ Operatoria QR: Ambos
-            </button>
+            ${isAdmin ? `
+              <button type="button" id="btnMpMvpOperacionQr" class="mpmvp-btn-ghost" onclick="window.togglePanelOperacionQrMpMvp()">
+                ⚙️ Operatoria QR: Ambos
+              </button>
+            ` : ''}
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.cargarTodoMutualPayMvp(true)">
-              🔄 Actualizar Todo
+              🔄 Actualizar
             </button>
           </div>
         </div>
 
-        <div id="mpMvpOperacionQrBox"></div>
+        ${isAdmin ? '<div id="mpMvpOperacionQrBox"></div>' : ''}
         <div id="mpMvpBanner" style="display:none;"></div>
         <div id="mpMvpKpiStrip" class="mpmvp-kpi-grid"></div>
 
         <div class="mpmvp-tabs" role="tablist" aria-label="Secciones Alianzas y Beneficios">
-          <button type="button" role="tab" id="btnMpMvpTab_asociados" class="mpmvp-tab-btn active" onclick="window.cambiarSubtabMpMvp('asociados')">
-            👥 Asociados y Cupos
-          </button>
-          <button type="button" role="tab" id="btnMpMvpTab_comercios" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('comercios')">
-            🏪 Comercios Adheridos
-          </button>
-          <button type="button" role="tab" id="btnMpMvpTab_promociones" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('promociones')">
-            🏷️ Promociones
-          </button>
-          <button type="button" role="tab" id="btnMpMvpTab_ventas" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('ventas')">
-            💳 Ventas y Gestión Manual
-          </button>
-          <button type="button" role="tab" id="btnMpMvpTab_ctacte" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('ctacte')">
-            📒 Cuentas Corrientes
-          </button>
-          <button type="button" role="tab" id="btnMpMvpTab_solicitudes" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('solicitudes')">
-            📈 Solicitudes de Disponibles <span id="badgeMpMvpSolPend" class="mpmvp-badge mpmvp-badge--warn" style="display:none;margin-left:4px;">0</span>
-          </button>
-          <button type="button" role="tab" id="btnMpMvpTab_notificaciones" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('notificaciones')">
-            🔔 Notificaciones
-          </button>
-          <button type="button" role="tab" id="btnMpMvpTab_liquidaciones" class="mpmvp-tab-btn" onclick="window.cambiarSubtabMpMvp('liquidaciones')">
-            📑 Liquidaciones
-          </button>
+          ${tabDefs.map((t) => `
+            <button type="button" role="tab" id="btnMpMvpTab_${t.id}" class="mpmvp-tab-btn ${state.subtab === t.id ? 'active' : ''}" onclick="window.cambiarSubtabMpMvp('${t.id}')">
+              ${t.label}${t.badge || ''}
+            </button>
+          `).join('')}
         </div>
 
-        <div id="mpMvpPanel_asociados" class="mpmvp-panel active"></div>
-        <div id="mpMvpPanel_comercios" class="mpmvp-panel"></div>
-        <div id="mpMvpPanel_promociones" class="mpmvp-panel"></div>
-        <div id="mpMvpPanel_ventas" class="mpmvp-panel"></div>
-        <div id="mpMvpPanel_ctacte" class="mpmvp-panel"></div>
-        <div id="mpMvpPanel_solicitudes" class="mpmvp-panel"></div>
-        <div id="mpMvpPanel_notificaciones" class="mpmvp-panel"></div>
-        <div id="mpMvpPanel_liquidaciones" class="mpmvp-panel"></div>
+        ${tabDefs.map((t) => `<div id="mpMvpPanel_${t.id}" class="mpmvp-panel ${state.subtab === t.id ? 'active' : ''}"></div>`).join('')}
       </div>
     `;
-    actualizarBotonOperacionQr();
+    state.renderedRole = isAdmin ? 'admin' : 'analista';
+    if (isAdmin) actualizarBotonOperacionQr();
   }
 
   function etiquetaModoOperacionQr(modo) {
@@ -492,6 +520,7 @@
   function renderKpis() {
     const box = document.getElementById('mpMvpKpiStrip');
     if (!box) return;
+    const isAdmin = esAdminMvp();
     const r = (state.resumen && state.resumen.kpis) ? state.resumen.kpis : (state.resumen || {});
     const asocTotal = r.asociados_total ?? state.asociados.length ?? 0;
     const asocActivos = r.asociados_activos ?? 0;
@@ -505,6 +534,28 @@
     const venMonto = r.monto_ventas_aprobadas ?? r.ventas_aprobadas_monto ?? 0;
     const pendLiq = r.pendiente_liquidar ?? r.ventas_pendientes_liquidar ?? 0;
     const sinFact = r.ventas_sin_factura ?? 0;
+    const solPend = state.solicitudesPendientes || 0;
+
+    if (!isAdmin) {
+      box.innerHTML = `
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Asociados Activos</span>
+          <strong class="mpmvp-kpi-val">${esc(asocActivos)} <small>/ ${esc(asocTotal)}</small></strong>
+          <span class="mpmvp-kpi-sub">⚡ ${esc(asocRapido)} Rápido · 🔐 ${esc(asocPin)} PIN WA</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Solicitudes Pendientes</span>
+          <strong class="mpmvp-kpi-val" style="color:${solPend > 0 ? '#b45309' : '#0f172a'};">${esc(solPend)}</strong>
+          <span class="mpmvp-kpi-sub">Pedidos de aumento de disponible</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Ventas Aprobadas</span>
+          <strong class="mpmvp-kpi-val">${esc(venCant)} <small>operaciones</small></strong>
+          <span class="mpmvp-kpi-sub">Comercios activos: ${esc(comActivos)} · Sin factura: ${esc(sinFact)}</span>
+        </div>
+      `;
+      return;
+    }
 
     box.innerHTML = `
       <div class="mpmvp-kpi-card">
@@ -531,21 +582,23 @@
   }
 
   function cambiarSubtabMpMvp(tab) {
-    state.subtab = tab;
+    const permitidos = tabsPermitidosMvp();
+    const safeTab = permitidos.includes(tab) ? tab : (permitidos[0] || 'asociados');
+    state.subtab = safeTab;
     ['asociados', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
       const btn = document.getElementById(`btnMpMvpTab_${t}`);
       const pan = document.getElementById(`mpMvpPanel_${t}`);
-      if (btn) btn.classList.toggle('active', t === tab);
-      if (pan) pan.classList.toggle('active', t === tab);
+      if (btn) btn.classList.toggle('active', t === safeTab);
+      if (pan) pan.classList.toggle('active', t === safeTab);
     });
-    if (tab === 'asociados') renderPanelAsociados();
-    if (tab === 'comercios') renderPanelComercios();
-    if (tab === 'promociones') renderPanelPromociones();
-    if (tab === 'ventas') renderPanelVentas();
-    if (tab === 'ctacte') renderPanelCuentasCorrientes();
-    if (tab === 'solicitudes') renderPanelSolicitudes();
-    if (tab === 'notificaciones') renderPanelNotificaciones();
-    if (tab === 'liquidaciones') renderPanelLiquidaciones();
+    if (safeTab === 'asociados') renderPanelAsociados();
+    if (safeTab === 'comercios') renderPanelComercios();
+    if (safeTab === 'promociones') renderPanelPromociones();
+    if (safeTab === 'ventas') renderPanelVentas();
+    if (safeTab === 'ctacte') renderPanelCuentasCorrientes();
+    if (safeTab === 'solicitudes') renderPanelSolicitudes();
+    if (safeTab === 'notificaciones') renderPanelNotificaciones();
+    if (safeTab === 'liquidaciones') renderPanelLiquidaciones();
   }
 
   // ==========================================================================
@@ -634,6 +687,7 @@
       badge.style.display = state.solicitudesPendientes > 0 ? 'inline-block' : 'none';
     }
     renderPanelSolicitudes();
+    if (!esAdminMvp()) renderKpis();
   }
 
   async function cargarNotificaciones() {
@@ -663,16 +717,21 @@
     state.loading = true;
     setBanner('');
     const errores = [];
+    const isAdmin = esAdminMvp();
     const pasos = [
       ['Resumen', cargarResumen],
       ['Asociados', cargarAsociados],
-      ['Comercios', cargarComercios],
-      ['Promociones', cargarPromociones],
-      ['Ventas', cargarVentas],
-      ['Cuentas Corrientes', cargarCuentasCorrientes],
       ['Solicitudes', cargarSolicitudesAumento],
-      ['Notificaciones', cargarNotificaciones],
-      ['Liquidaciones', cargarLiquidaciones],
+      ['Ventas', cargarVentas],
+      ['Comercios', cargarComercios],
+      ...(isAdmin
+        ? [
+            ['Promociones', cargarPromociones],
+            ['Cuentas Corrientes', cargarCuentasCorrientes],
+            ['Notificaciones', cargarNotificaciones],
+            ['Liquidaciones', cargarLiquidaciones],
+          ]
+        : []),
     ];
     try {
       for (const [nombre, fn] of pasos) {
@@ -1133,15 +1192,17 @@
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosAsociadosMpMvp()">🔍 Filtrar</button>
           </div>
           <div class="mpmvp-toolbar-actions" style="flex-wrap:wrap;">
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp()">🛡️ Primer Login (Firmas AMMER)</button>
-            <button type="button" class="mp-btn mp-btn-success" onclick="window.toggleImportadorLoteMpMvp()">📥 Importar Lote (CSV/Excel/Sheets)</button>
+            ${esAdminMvp() ? `
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp()">🛡️ Primer Login (Firmas AMMER)</button>
+              <button type="button" class="mp-btn mp-btn-success" onclick="window.toggleImportadorLoteMpMvp()">📥 Importar Lote</button>
+            ` : ''}
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevoAsociadoMpMvp()">➕ Nuevo Asociado</button>
           </div>
         </div>
 
-        ${renderConfigOnboardingPanel()}
+        ${esAdminMvp() ? renderConfigOnboardingPanel() : ''}
         ${renderFormAsociado()}
-        ${renderImportadorLote()}
+        ${esAdminMvp() ? renderImportadorLote() : ''}
 
         <div class="mpmvp-table-wrap">
           <table class="mpmvp-table">
@@ -1486,15 +1547,15 @@
           </label>
 
           <!-- Sección Logo Curado y Mapa -->
-          <div style="grid-column:1/-1;padding:0.85rem;border-radius:10px;border:1px dashed #93c5fd;background:#f8fbff;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.7rem;">
-            <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div class="mpmvp-form-grid" style="grid-column:1/-1;padding:0.95rem 1rem;border-radius:10px;border:1px dashed #93c5fd;background:#f8fbff;">
+            <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:0.4rem;border-bottom:1px solid #dbeafe;">
               <strong style="font-size:0.84rem;color:#0f2744;">🎨 Perfil Público en App (Logo Oficial y Mapa)</strong>
-              <button type="button" class="mpmvp-btn-sm" onclick="window.geocodificarComercioMpMvp()">📍 Buscar Coordenadas desde Dirección</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.geocodificarComercioMpMvp()">📍 Buscar Coordenadas desde Dirección</button>
             </div>
             <label class="mpmvp-field">
-              <span>Logo / Imagen Oficial (PNG/JPG — auto 384×384)</span>
+              <span>Logo Oficial (PNG/JPG · auto 384×384)</span>
               <input type="file" id="inpMpMvpComLogoFile" accept="image/png,image/jpeg,image/webp" />
-              ${logoPreviewUrl ? `<div style="margin-top:4px;display:flex;align-items:center;gap:8px;"><img src="${esc(logoPreviewUrl)}" alt="Logo" style="width:42px;height:42px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;background:#fff;padding:2px;" /><small class="mpmvp-cell-sub">Logo actual cargado</small></div>` : '<small class="mpmvp-cell-sub">Subido por la Mutual para mantener calidad uniforme</small>'}
+              ${logoPreviewUrl ? `<div style="margin-top:4px;display:flex;align-items:center;gap:8px;"><img src="${esc(logoPreviewUrl)}" alt="Logo" style="width:40px;height:40px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;background:#fff;padding:2px;" /><small class="mpmvp-cell-sub">Logo actual cargado</small></div>` : '<small class="mpmvp-cell-sub">Subido por la Mutual para mantener calidad uniforme</small>'}
             </label>
             <label class="mpmvp-field">
               <span>Dirección (Calle y Altura)</span>
@@ -1534,9 +1595,10 @@
   function renderPanelComercios() {
     const panel = document.getElementById('mpMvpPanel_comercios');
     if (!panel) return;
+    const isAdmin = esAdminMvp();
 
     const rowsHtml = state.comercios.length === 0
-      ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay comercios adheridos aún. Creá el primero para comenzar a cobrar con QR.</td></tr>`
+      ? `<tr><td colspan="${isAdmin ? 7 : 5}" class="mpmvp-empty-cell">No hay comercios adheridos aún.</td></tr>`
       : state.comercios.map((c) => {
           const logoVer = c.logo_version || c.updated_at || Date.now();
           const logoImg = c.tiene_logo
@@ -1559,17 +1621,26 @@
               <div class="mpmvp-cell-main">${esc(c.telefono || '—')}</div>
               <div class="mpmvp-cell-sub">${esc(c.email || '—')}</div>
             </td>
-            <td><span class="mpmvp-mono">${esc(c.cbu_alias || '—')}</span></td>
-            <td><strong>${esc(Number(c.comision_pct || 0).toFixed(2))}%</strong></td>
+            ${isAdmin ? `
+              <td><span class="mpmvp-mono">${esc(c.cbu_alias || '—')}</span></td>
+              <td><strong>${esc(Number(c.comision_pct || 0).toFixed(2))}%</strong></td>
+            ` : `
+              <td>
+                <div class="mpmvp-cell-main">${esc(c.direccion || '—')}</div>
+                <div class="mpmvp-cell-sub">${esc(c.horario_atencion || 'Sin horario cargado')}</div>
+              </td>
+            `}
             <td><span class="mpmvp-badge ${c.estado === 'ACTIVO' ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${esc(c.estado)}</span></td>
-            <td class="mpmvp-actions-cell">
-              <div class="mpmvp-action-group">
-                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Logo</button>
-                <button type="button" class="mpmvp-btn-sm ${c.estado === 'ACTIVO' ? 'mpmvp-btn-sm--danger' : 'mpmvp-btn-sm--ok'}" onclick="window.toggleEstadoComercioMpMvp('${esc(c.id)}', '${c.estado === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO'}')">
-                  ${c.estado === 'ACTIVO' ? '⛔ Suspender' : '✅ Activar'}
-                </button>
-              </div>
-            </td>
+            ${isAdmin ? `
+              <td class="mpmvp-actions-cell">
+                <div class="mpmvp-action-group">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarComercioMpMvp('${esc(c.id)}')">✏️ Editar / Logo</button>
+                  <button type="button" class="mpmvp-btn-sm ${c.estado === 'ACTIVO' ? 'mpmvp-btn-sm--danger' : 'mpmvp-btn-sm--ok'}" onclick="window.toggleEstadoComercioMpMvp('${esc(c.id)}', '${c.estado === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO'}')">
+                    ${c.estado === 'ACTIVO' ? '⛔ Suspender' : '✅ Activar'}
+                  </button>
+                </div>
+              </td>
+            ` : ''}
           </tr>
         `;
         }).join('');
@@ -1581,11 +1652,13 @@
             <input type="text" id="inpMpMvpFiltroComQ" value="${esc(state.filtroCom)}" placeholder="Buscar CUIT, fantasía o rubro..." onkeydown="if(event.key==='Enter'){window.aplicarFiltroComerciosMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroComerciosMpMvp()">🔍 Filtrar</button>
           </div>
-          <div class="mpmvp-toolbar-actions">
-            <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevoComercioMpMvp()">➕ Nuevo Comercio</button>
-          </div>
+          ${isAdmin ? `
+            <div class="mpmvp-toolbar-actions">
+              <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevoComercioMpMvp()">➕ Nuevo Comercio</button>
+            </div>
+          ` : ''}
         </div>
-        ${renderFormComercio()}
+        ${isAdmin ? renderFormComercio() : ''}
         <div class="mpmvp-table-wrap">
           <table class="mpmvp-table">
             <thead>
@@ -1593,10 +1666,9 @@
                 <th>CUIT</th>
                 <th>Comercio / Logo</th>
                 <th>Contacto</th>
-                <th>CBU / Alias</th>
-                <th>Comisión</th>
+                ${isAdmin ? '<th>CBU / Alias</th><th>Comisión</th>' : '<th>Dirección y Horario</th>'}
                 <th>Estado</th>
-                <th>Acciones</th>
+                ${isAdmin ? '<th>Acciones</th>' : ''}
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -1920,8 +1992,8 @@
               </td>
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')" title="Gestionar estado Fedem-Vikingo, N° Orden de Compra y liquidación">⚙️ Gestionar</button>
-                  ${v.estado === 'APROBADA' && !yaLiq
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')" title="Gestionar estado Fedem-Vikingo y N° Orden de Compra">⚙️ Gestionar</button>
+                  ${esAdminMvp() && v.estado === 'APROBADA' && !yaLiq
                     ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.liquidarVentaIndividualMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Incorporar esta venta a Liquidaciones del comercio">📑 Liquidar</button>`
                     : ''}
                   ${v.estado === 'PENDIENTE_AUTORIZACION'
@@ -1932,7 +2004,7 @@
                   ${v.estado === 'APROBADA'
                     ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.reenviarWhatsappVentaMpMvp('${esc(v.id)}')" title="Reenviar comprobante por WhatsApp y Email al asociado">📲 Reenviar</button>`
                     : ''}
-                  ${v.estado === 'APROBADA' && !yaLiq
+                  ${esAdminMvp() && v.estado === 'APROBADA' && !yaLiq
                     ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Anular venta y reintegrar el cupo al asociado">⛔ Anular</button>`
                     : ''}
                 </div>
@@ -1969,12 +2041,14 @@
             <input type="text" id="inpMpMvpFiltroVenQ" value="${esc(state.filtroVentas.q)}" placeholder="Comprobante, N° OC, DNI, LIQ..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosVentasMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosVentasMpMvp()">🔍 Filtrar</button>
           </div>
-          <div class="mpmvp-toolbar-actions">
-            <button type="button" class="mp-btn mp-btn-primary" onclick="window.toggleFormVentaManualMpMvp()">➕ Cargar Venta Manual</button>
-          </div>
+          ${esAdminMvp() ? `
+            <div class="mpmvp-toolbar-actions">
+              <button type="button" class="mp-btn mp-btn-primary" onclick="window.toggleFormVentaManualMpMvp()">➕ Cargar Venta Manual</button>
+            </div>
+          ` : ''}
         </div>
 
-        ${renderFormVentaManual()}
+        ${esAdminMvp() ? renderFormVentaManual() : ''}
         ${renderFormGestionFedem()}
 
         <div class="mpmvp-table-wrap">
@@ -3464,12 +3538,15 @@
   // SWITCHER MVP vs V1 LEGACY EN #view-mutual-pay
   // ==========================================================================
   function cambiarModoMutualPayView(modo) {
-    const isMvp = modo !== 'v1';
+    const isAdmin = esAdminMvp();
+    const isMvp = !isAdmin || modo !== 'v1';
     const mvpWrap = document.getElementById('mpMvpBackofficeRoot');
     const v1Wrap = document.getElementById('mpLegacyV1Shell');
     const btnMvp = document.getElementById('btnMpModeSwitch_mvp');
     const btnV1 = document.getElementById('btnMpModeSwitch_v1');
+    const modeBar = document.querySelector('#view-mutual-pay .mpmvp-mode-bar');
 
+    if (modeBar) modeBar.style.display = isAdmin ? '' : 'none';
     if (mvpWrap) mvpWrap.style.display = isMvp ? 'block' : 'none';
     if (v1Wrap) v1Wrap.style.display = isMvp ? 'none' : 'flex';
     if (btnMvp) btnMvp.classList.toggle('active', isMvp);
@@ -3481,7 +3558,8 @@
   }
 
   function initMutualPayMvpBackoffice() {
-    if (!state.initialized) {
+    const curRole = esAdminMvp() ? 'admin' : 'analista';
+    if (!state.initialized || state.renderedRole !== curRole) {
       renderShell();
       state.initialized = true;
     }
@@ -4006,12 +4084,12 @@
                   ${esc(labelAbsorcion(p))}
                 </td>
                 <td>${badgeEstado(p.estado_vigencia)}</td>
-                <td>
-                  <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
-                    <button type="button" class="mpmvp-btn-ghost" onclick="window.abrirEditarPromoMpMvp('${esc(p.id)}')" title="Editar">✏️</button>
-                    <button type="button" class="mpmvp-btn-ghost" onclick="window.verLetraChicaPromoMpMvp('${esc(p.id)}')" title="Ver Términos y Condiciones">⚖️</button>
-                    <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleActivaPromoMpMvp('${esc(p.id)}', ${p.activa ? 'false' : 'true'})" title="${p.activa ? 'Pausar' : 'Activar'}">${p.activa ? '⏸️' : '▶️'}</button>
-                    <button type="button" class="mpmvp-btn-ghost" style="color:#b91c1c;" onclick="window.eliminarPromoMpMvp('${esc(p.id)}')" title="Eliminar">🗑️</button>
+                <td class="mpmvp-actions-cell">
+                  <div class="mpmvp-action-group">
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarPromoMpMvp('${esc(p.id)}')" title="Editar promoción">✏️ Editar</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.verLetraChicaPromoMpMvp('${esc(p.id)}')" title="Ver Términos y Condiciones">⚖️ T&C</button>
+                    <button type="button" class="mpmvp-btn-sm ${p.activa ? 'mpmvp-btn-sm--warn' : 'mpmvp-btn-sm--ok'}" onclick="window.toggleActivaPromoMpMvp('${esc(p.id)}', ${p.activa ? 'false' : 'true'})" title="${p.activa ? 'Pausar' : 'Activar'}">${p.activa ? '⏸️ Pausar' : '▶️ Activar'}</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarPromoMpMvp('${esc(p.id)}')" title="Eliminar promoción">🗑️</button>
                   </div>
                 </td>
               </tr>

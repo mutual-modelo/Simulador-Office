@@ -3053,7 +3053,7 @@
         `).join('');
 
     panel.innerHTML = `
-      <div class="mpmvp-kpi-strip" style="margin-bottom:1rem;">
+      <div class="mpmvp-kpi-grid" style="margin-bottom:1rem;">
         <div class="mpmvp-kpi-card">
           <span class="mpmvp-kpi-lbl">Protocolo Web Push (VAPID)</span>
           <strong class="mpmvp-kpi-val" style="font-size:1.05rem;color:${vapidOk && tablasOk ? '#15803d' : '#b45309'};">

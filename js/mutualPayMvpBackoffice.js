@@ -1562,6 +1562,17 @@
               <option value="SUSPENDIDO" ${estado === 'SUSPENDIDO' ? 'selected' : ''}>⛔ SUSPENDIDO</option>
             </select>
           </label>
+          <label class="mpmvp-field">
+            <span>Periodicidad de Liquidaciones</span>
+            <select id="selMpMvpComPeriodicidad" onchange="const el=document.getElementById('wrapMpMvpComPerDias');if(el)el.style.display=(this.value==='PERSONALIZADO'?'flex':'none');">
+              <option value="MENSUAL" ${(c.periodicidad_liquidacion || 'MENSUAL') === 'MENSUAL' ? 'selected' : ''}>📅 Mensual</option>
+              <option value="PERSONALIZADO" ${(c.periodicidad_liquidacion || '') === 'PERSONALIZADO' ? 'selected' : ''}>⚙️ Período Personalizado</option>
+            </select>
+          </label>
+          <label class="mpmvp-field" id="wrapMpMvpComPerDias" style="display:${(c.periodicidad_liquidacion || '') === 'PERSONALIZADO' ? 'flex' : 'none'};">
+            <span>Cada cuántos días se liquida</span>
+            <input type="number" min="1" max="365" id="inpMpMvpComPerDias" value="${esc(c.periodo_liquidacion_dias ?? 15)}" placeholder="Ej: 7, 15, 20" />
+          </label>
 
           <!-- Sección Logo Curado y Mapa -->
           <div class="mpmvp-form-grid" style="grid-column:1/-1;padding:0.95rem 1rem;border-radius:10px;border:1px dashed #93c5fd;background:#f8fbff;">
@@ -1764,7 +1775,12 @@
       localidad: (document.getElementById('inpMpMvpComLoc')?.value || 'Paraná').trim(),
       horario_atencion: (document.getElementById('inpMpMvpComHorario')?.value || '').trim(),
       whatsapp_publico: (document.getElementById('inpMpMvpComWaPub')?.value || '').trim(),
+      periodicidad_liquidacion: document.getElementById('selMpMvpComPeriodicidad')?.value || 'MENSUAL',
     };
+    if (payload.periodicidad_liquidacion === 'PERSONALIZADO') {
+      const perDiasRaw = Number(document.getElementById('inpMpMvpComPerDias')?.value || 15);
+      payload.periodo_liquidacion_dias = Math.max(1, Math.min(365, perDiasRaw || 15));
+    }
     if (latRaw !== '') payload.lat = Number(latRaw);
     if (lngRaw !== '') payload.lng = Number(lngRaw);
 
@@ -2281,14 +2297,22 @@
                 <div class="mpmvp-cell-sub">DNI ${esc(v.asociado_dni || '—')}</div>
               </td>
               <td>
-                <div class="mpmvp-cell-main">${esc(fmtArs(v.monto))}</div>
-                <div class="mpmvp-cell-sub">${esc(v.cuotas)} cuota(s) de ${esc(fmtArs(v.valor_cuota))}</div>
+                <div class="mpmvp-cell-main">${esc(fmtArs(v.monto_liquidable ?? v.monto))}</div>
+                ${Number(v.promo_descuento_monto || 0) > 0 || Number(v.promo_reintegro_monto || 0) > 0
+                  ? `<div class="mpmvp-cell-sub" style="color:#0f766e;">
+                      Orig.: <strong>${esc(fmtArs(v.monto_original ?? v.monto))}</strong>
+                      ${Number(v.promo_descuento_monto || 0) > 0 ? ` · Desc. promo: <strong>-${esc(fmtArs(v.promo_descuento_monto))}</strong>` : ''}
+                      ${Number(v.promo_reintegro_monto || 0) > 0 ? ` · Reintegro: <strong>${esc(fmtArs(v.promo_reintegro_monto))}</strong>` : ''}
+                      ${v.promo_titulo ? ` (${esc(v.promo_titulo)})` : ''}
+                    </div>
+                    <div class="mpmvp-cell-sub">Pagó asociado: ${esc(fmtArs(v.monto))} · ${esc(v.cuotas)} cuota(s) de ${esc(fmtArs(v.valor_cuota))}</div>`
+                  : `<div class="mpmvp-cell-sub">${esc(v.cuotas)} cuota(s) de ${esc(fmtArs(v.valor_cuota))}</div>`}
               </td>
               <td><span class="mpmvp-badge ${fedCls}">${fedLbl}</span></td>
               <td>
                 ${v.tiene_factura
-                  ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Factura</button>`
-                  : '<span class="mpmvp-cell-sub">Sin factura</span>'}
+                  ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'ticket.pdf')}')">📎 Ticket</button>`
+                  : '<span class="mpmvp-cell-sub">Sin ticket</span>'}
               </td>
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
@@ -2332,9 +2356,9 @@
             ${cbu ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="margin-top:4px;min-height:24px;padding:2px 8px;font-size:11px;" onclick="window.copiarTextoMpMvp('${esc(cbu)}', 'CBU/Alias copiado')">📋 Copiar CBU</button>` : ''}
           </div>
           <div class="mpmvp-stat-box">
-            <span>Bruto (${esc(ventas.length)} ventas)</span>
+            <span>Bruto Liquidable (${esc(ventas.length)} ventas)</span>
             <strong>${esc(fmtArs(l.monto_bruto))}</strong>
-            <small class="mpmvp-cell-sub">Comisión ${esc(Number(l.comision_pct || 0).toFixed(2))}% (-${esc(fmtArs(l.comision_monto))})</small>
+            <small class="mpmvp-cell-sub">Comisión ${esc(Number(l.comision_pct || 0).toFixed(2))}% (-${esc(fmtArs(l.comision_monto))})${Number(l.total_descuento_promo || 0) > 0 ? ` · Promos: -${esc(fmtArs(l.total_descuento_promo))}` : ''}</small>
           </div>
           <div class="mpmvp-stat-box">
             <span>Neto a Transferir</span>
@@ -2358,9 +2382,9 @@
                 <th>Comprobante / N° OC</th>
                 <th>Fecha (AR)</th>
                 <th>Asociado</th>
-                <th>Importe / Cuotas</th>
+                <th>Importe / Promoción / Cuotas</th>
                 <th>Fedem-Vikingo</th>
-                <th>Factura Comercio</th>
+                <th>Ticket Comercio</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -6215,6 +6239,7 @@
                 <label class="mpmvp-field" style="grid-column:1/-1;">
                   <span>Tipo de Sublímites (1 Pago vs Cuotas)</span>
                   <select id="selMpMvpAlTipoSub_${esc(l.linea_id)}" onchange="window.toggleSublimiteLineaAsocMpMvp('${esc(l.linea_id)}')">
+                    <option value="UNICO" ${tipoSubL === 'UNICO' ? 'selected' : ''}>Límite único (sin diferenciar 1 Pago / Cuotas)</option>
                     <option value="MONTO" ${tipoSubL === 'MONTO' ? 'selected' : ''}>Montos manuales ($)</option>
                     <option value="PORCENTAJE" ${tipoSubL === 'PORCENTAJE' ? 'selected' : ''}>Porcentaje sobre Límite Total (%)</option>
                   </select>
@@ -6599,7 +6624,7 @@
       if (bodyObj.tipo_sublimite === 'PORCENTAJE') {
         bodyObj.pct_1_pago = Number(document.getElementById(`inpMpMvpAlPct1_${lineaId}`)?.value ?? 100);
         bodyObj.pct_cuotas = Number(document.getElementById(`inpMpMvpAlPctC_${lineaId}`)?.value ?? 100);
-      } else {
+      } else if (bodyObj.tipo_sublimite === 'MONTO') {
         const readOpt = (id) => {
           const raw = document.getElementById(id)?.value;
           return raw !== '' && raw != null ? Number(raw) : undefined;

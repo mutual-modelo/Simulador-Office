@@ -1668,6 +1668,10 @@
               <input type="checkbox" id="chkMpMvpComEcom" ${c.ecommerce_habilitado ? 'checked' : ''} />
               <strong>🛒 Habilitar E-commerce en App</strong> (muestra catálogo, promos destacadas y pedidos online en la App de Asociados + pestaña Ecommerce en la App del Comercio)
             </label>
+            <label class="mpmvp-check-pill" style="grid-column:1/-1;background:#fefce8;border-color:#fde68a;padding:0.55rem 0.75rem;">
+              <input type="checkbox" id="chkMpMvpComDestHome" ${c.promo_destacada ? 'checked' : ''} />
+              <strong>⭐ Carrousel Especial de Catálogo en Pantalla Principal</strong> (destaca este comercio con un carrousel propio de sus productos en el inicio de la App de Asociados; requiere E-commerce activo)
+            </label>
           </div>
 
           <div class="mpmvp-form-actions">
@@ -1702,6 +1706,7 @@
                   <div class="mpmvp-cell-main">
                     ${esc(c.nombre_fantasia || c.razon_social)}
                     ${c.ecommerce_habilitado ? '<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:5px;">🛒 E-commerce</span>' : ''}
+                    ${c.ecommerce_habilitado && c.promo_destacada ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">⭐ Carrousel Home</span>' : ''}
                   </div>
                   <div class="mpmvp-cell-sub">${esc(c.rubro || 'Sin rubro')}${c.localidad ? ' · ' + esc(c.localidad) : ''}${tieneCoords ? ' · 📍 En Mapa' : ''}</div>
                 </div>
@@ -1839,6 +1844,7 @@
       whatsapp_publico: (document.getElementById('inpMpMvpComWaPub')?.value || '').trim(),
       periodicidad_liquidacion: document.getElementById('selMpMvpComPeriodicidad')?.value || 'MENSUAL',
       ecommerce_habilitado: Boolean(document.getElementById('chkMpMvpComEcom')?.checked),
+      promo_destacada: Boolean(document.getElementById('chkMpMvpComDestHome')?.checked),
     };
     if (payload.periodicidad_liquidacion === 'PERSONALIZADO') {
       const perDiasRaw = Number(document.getElementById('inpMpMvpComPerDias')?.value || 15);

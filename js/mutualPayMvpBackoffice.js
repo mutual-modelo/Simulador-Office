@@ -874,18 +874,11 @@
           </label>
           <label class="mpmvp-field">
             <span>Límite Global Total ($) *</span>
-            <input type="number" step="0.01" min="0" id="inpMpMvpAsocLimite" required value="${esc(limDefault)}" oninput="window.actualizarPreviewSublimitesMpMvp()" />
+            <input type="number" step="0.01" min="0" id="inpMpMvpAsocLimite" required value="${esc(limDefault)}" />
           </label>
           <label class="mpmvp-field">
             <span>Cupo Global Disponible ($)</span>
             <input type="number" step="0.01" min="0" id="inpMpMvpAsocCupo" value="${esc(isEdit ? (a.cupo_disponible ?? 0) : '')}" placeholder="Si queda vacío = Límite Global" />
-          </label>
-          <label class="mpmvp-field">
-            <span>Tipo de Sublímites (1 Pago vs Cuotas) *</span>
-            <select id="selMpMvpAsocTipoSub" onchange="window.toggleTipoSublimiteFormMpMvp()">
-              <option value="MONTO" ${tipoSub === 'MONTO' ? 'selected' : ''}>💵 Montos manuales ($)</option>
-              <option value="PORCENTAJE" ${tipoSub === 'PORCENTAJE' ? 'selected' : ''}>📊 Porcentaje sobre Límite Global (%)</option>
-            </select>
           </label>
           <label class="mpmvp-field">
             <span>Modo de Acceso en App *</span>
@@ -894,43 +887,6 @@
               <option value="PIN_WHATSAPP" ${modo === 'PIN_WHATSAPP' ? 'selected' : ''}>🔐 PIN automático por WhatsApp</option>
             </select>
           </label>
-
-          <!-- Sublímites por MONTO manual -->
-          <div id="boxMpMvpSubMonto" style="grid-column:1/-1;display:${tipoSub === 'MONTO' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.7rem;padding:0.7rem;border-radius:10px;border:1px dashed #94a3b8;">
-            <label class="mpmvp-field">
-              <span>Límite en 1 Pago ($)</span>
-              <input type="number" step="0.01" min="0" id="inpMpMvpAsocLim1" value="${esc(lim1)}" placeholder="Vacío = Límite Global" />
-            </label>
-            <label class="mpmvp-field">
-              <span>Disponible en 1 Pago ($)</span>
-              <input type="number" step="0.01" min="0" id="inpMpMvpAsocCupo1" value="${esc(cupo1)}" placeholder="Vacío = Límite 1 Pago" />
-            </label>
-            <label class="mpmvp-field">
-              <span>Límite en Cuotas 2 y 3 ($)</span>
-              <input type="number" step="0.01" min="0" id="inpMpMvpAsocLimC" value="${esc(limC)}" placeholder="Vacío = Límite Global" />
-            </label>
-            <label class="mpmvp-field">
-              <span>Disponible en Cuotas ($)</span>
-              <input type="number" step="0.01" min="0" id="inpMpMvpAsocCupoC" value="${esc(cupoC)}" placeholder="Vacío = Límite Cuotas" />
-            </label>
-          </div>
-
-          <!-- Sublímites por PORCENTAJE -->
-          <div id="boxMpMvpSubPct" style="grid-column:1/-1;display:${tipoSub === 'PORCENTAJE' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.7rem;padding:0.7rem;border-radius:10px;border:1px dashed #60a5fa;">
-            <label class="mpmvp-field">
-              <span>% Límite en 1 Pago (0 a 100%)</span>
-              <input type="number" step="1" min="0" max="100" id="inpMpMvpAsocPct1" value="${esc(pct1)}" oninput="window.actualizarPreviewSublimitesMpMvp()" />
-              <small id="lblMpMvpPrev1" class="mpmvp-cell-sub">Tope 1 Pago: <strong>${esc(prev1)}</strong></small>
-            </label>
-            <label class="mpmvp-field">
-              <span>% Límite en Cuotas 2 y 3 (0 a 100%)</span>
-              <input type="number" step="1" min="0" max="100" id="inpMpMvpAsocPctC" value="${esc(pctC)}" oninput="window.actualizarPreviewSublimitesMpMvp()" />
-              <small id="lblMpMvpPrevC" class="mpmvp-cell-sub">Tope Cuotas: <strong>${esc(prevC)}</strong></small>
-            </label>
-            <div class="mpmvp-field" style="justify-content:center;">
-              <small class="mpmvp-cell-sub">🔗 Ambos disponibles quedan vinculados al Tope Global: ningún consumo combinado puede superarlo.</small>
-            </div>
-          </div>
 
           <label class="mpmvp-field">
             <span>Estado *</span>
@@ -1417,7 +1373,6 @@
     };
 
     const limVal = Number(document.getElementById('inpMpMvpAsocLimite')?.value || 0);
-    const tipoSub = document.getElementById('selMpMvpAsocTipoSub')?.value || 'MONTO';
     const payload = {
       dni: (document.getElementById('inpMpMvpAsocDni')?.value || '').trim(),
       apellido_nombre: (document.getElementById('inpMpMvpAsocNombre')?.value || '').trim(),
@@ -1425,7 +1380,6 @@
       email: (document.getElementById('inpMpMvpAsocEmail')?.value || '').trim(),
       limite_total: limVal,
       cupo_disponible: optNum('inpMpMvpAsocCupo'),
-      tipo_sublimite: tipoSub,
       cuotas_habilitadas: cuotas,
       modo_acceso: document.getElementById('selMpMvpAsocModo')?.value || 'RAPIDO',
       estado: document.getElementById('selMpMvpAsocEstado')?.value || 'ACTIVO',
@@ -1434,16 +1388,6 @@
       requiere_onboarding: Boolean(document.getElementById('chkMpMvpAsocReqOnb')?.checked),
       observaciones: (document.getElementById('inpMpMvpAsocNotas')?.value || '').trim(),
     };
-
-    if (tipoSub === 'PORCENTAJE') {
-      payload.pct_1_pago = Number(document.getElementById('inpMpMvpAsocPct1')?.value ?? 100);
-      payload.pct_cuotas = Number(document.getElementById('inpMpMvpAsocPctC')?.value ?? 60);
-    } else {
-      payload.limite_1_pago = optNum('inpMpMvpAsocLim1');
-      payload.cupo_1_pago = optNum('inpMpMvpAsocCupo1');
-      payload.limite_cuotas = optNum('inpMpMvpAsocLimC');
-      payload.cupo_cuotas = optNum('inpMpMvpAsocCupoC');
-    }
 
     try {
       if (state.editingAsociado && state.editingAsociado.id) {
@@ -2882,14 +2826,14 @@
     return `
       <div class="mpmvp-form-card" style="border-color:${esc(s.linea_color_hex || '#135596')};background:#f8fbff;">
         <div class="mpmvp-form-head">
-          <h4>${esc(s.linea_icono || '🏦')} Ficha de Solicitud · ${esc(s.linea_nombre)} — ${esc(s.asociado_nombre)} (DNI ${esc(s.asociado_dni)})</h4>
+          <h4>Ficha de Solicitud · ${esc(s.linea_nombre)} — ${esc(s.asociado_nombre)} (DNI ${esc(s.asociado_dni)})</h4>
           <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudLineaMpMvp()">✖ Cerrar Ficha</button>
         </div>
 
         <div class="mpmvp-form-grid" style="margin-bottom:0.85rem;">
           <div class="mpmvp-field">
             <span>Línea Solicitada</span>
-            <strong style="color:${esc(s.linea_color_hex || '#0f2744')};">${esc(s.linea_icono || '💳')} ${esc(s.linea_nombre)}</strong>
+            <strong style="color:${esc(s.linea_color_hex || '#0f2744')};">${esc(s.linea_nombre)}</strong>
             <small class="mpmvp-cell-sub">${s.tipo_solicitud === 'AUMENTO_LINEA' ? 'Aumento en línea existente' : 'Alta de nueva línea'} · Deseado: ${s.monto_solicitado ? esc(fmtArs(s.monto_solicitado)) : 'A evaluar'}</small>
           </div>
           <div class="mpmvp-field">
@@ -2987,7 +2931,7 @@
 
     if (sub === 'lineas') {
       const lineasOpts = (state.lineas || [])
-        .map((l) => `<option value="${esc(l.id)}" ${state.filtroSolLinea.linea_id === l.id ? 'selected' : ''}>${esc(l.icono || '💳')} ${esc(l.nombre)}</option>`)
+        .map((l) => `<option value="${esc(l.id)}" ${state.filtroSolLinea.linea_id === l.id ? 'selected' : ''}>${esc(l.nombre)}</option>`)
         .join('');
       const rowsLinHtml = state.solicitudesLinea.length === 0
         ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay solicitudes de líneas de ayuda con el filtro actual.</td></tr>`
@@ -3008,7 +2952,7 @@
                   <div class="mpmvp-cell-sub">DNI ${esc(s.asociado_dni)}</div>
                 </td>
                 <td>
-                  <span class="mpmvp-badge" style="background:${esc(s.linea_color_hex || '#135596')};color:#fff;">${esc(s.linea_icono || '💳')} ${esc(s.linea_nombre)}</span>
+                  <span class="mpmvp-badge" style="background:${esc(s.linea_color_hex || '#135596')};color:#fff;">${esc(s.linea_nombre)}</span>
                 </td>
                 <td>
                   <div class="mpmvp-cell-sub">📎 ${cantAdj} adjunto(s) · 📝 ${cantResp} resp.</div>
@@ -3752,7 +3696,7 @@
                 <span>Línea de Ayuda Económica</span>
                 <select id="selMpMvpPushSegLinea" onchange="window.previsualizarSegmentoPushMpMvp()">
                   <option value="">Seleccioná una línea...</option>
-                  ${(state.lineas || []).map((l) => `<option value="${esc(l.id)}">${esc(l.icono || '💳')} ${esc(l.nombre)}</option>`).join('')}
+                  ${(state.lineas || []).map((l) => `<option value="${esc(l.id)}">${esc(l.nombre)}</option>`).join('')}
                 </select>
               </label>
               <label class="mpmvp-field" id="wrapMpMvpPushSegPlat" style="display:none;">
@@ -5919,9 +5863,8 @@
             <input type="number" id="inpMpMvpLinLimSug" min="0" step="1000" value="${esc(l.limite_sugerido ?? 200000)}" />
           </label>
           <label class="mpmvp-field">
-            <span>Ícono y Color en Carrusel</span>
+            <span>Color y Orden en Carrusel</span>
             <div style="display:flex;gap:8px;align-items:center;">
-              <input type="text" id="inpMpMvpLinIcono" maxlength="6" value="${esc(l.icono || '💳')}" style="width:66px;text-align:center;font-size:1.05rem;" />
               <input type="color" id="inpMpMvpLinColor" value="${esc(l.color_hex || '#135596')}" style="width:52px;height:38px;padding:2px;cursor:pointer;" />
               <input type="number" id="inpMpMvpLinOrden" min="1" max="999" value="${esc(l.orden ?? 10)}" title="Orden en carrusel" style="width:82px;" placeholder="Orden" />
             </div>
@@ -6060,7 +6003,7 @@
               <tr>
                 <td>
                   <div style="display:flex;align-items:center;gap:8px;">
-                    <span style="width:32px;height:32px;border-radius:10px;background:${esc(l.color_hex || '#0f2744')};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">${esc(l.icono || '💳')}</span>
+                    <span style="width:12px;height:12px;border-radius:999px;background:${esc(l.color_hex || '#0f2744')};display:inline-block;flex-shrink:0;"></span>
                     <div>
                       <div class="mpmvp-cell-main">${esc(l.nombre)} ${l.es_linea_base ? '<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:4px;">Base</span>' : ''}</div>
                       <div class="mpmvp-cell-sub mpmvp-mono">${esc(l.codigo)}</div>
@@ -6130,7 +6073,7 @@
       `;
     } else if (safeSub === 'lote' && isAdmin) {
       const lineasOpts = state.lineas
-        .map((l) => `<option value="${esc(l.id)}" ${state.lineaLoteSelectedId === l.id ? 'selected' : ''}>${esc(l.icono || '💳')} ${esc(l.nombre)} (${esc(l.asociados_activos || 0)} activos)</option>`)
+        .map((l) => `<option value="${esc(l.id)}" ${state.lineaLoteSelectedId === l.id ? 'selected' : ''}>${esc(l.nombre)} (${esc(l.asociados_activos || 0)} activos)</option>`)
         .join('');
       const prev = state.lineaLotePreview;
       const prevHtml = prev ? `
@@ -6265,10 +6208,48 @@
             ${(det.lineas || []).map((l) => {
               const activa = l.estado === 'ACTIVA';
               const cuotas = Array.isArray(l.cuotas_habilitadas) ? l.cuotas_habilitadas : [1, 2, 3];
+              const tipoSubL = String(l.tipo_sublimite || 'MONTO').toUpperCase();
+              const subHtml = l.es_linea_base ? `
+                <label class="mpmvp-field" style="grid-column:1/-1;">
+                  <span>Tipo de Sublímites (1 Pago vs Cuotas)</span>
+                  <select id="selMpMvpAlTipoSub_${esc(l.linea_id)}" onchange="window.toggleSublimiteLineaAsocMpMvp('${esc(l.linea_id)}')">
+                    <option value="MONTO" ${tipoSubL === 'MONTO' ? 'selected' : ''}>Montos manuales ($)</option>
+                    <option value="PORCENTAJE" ${tipoSubL === 'PORCENTAJE' ? 'selected' : ''}>Porcentaje sobre Límite Total (%)</option>
+                  </select>
+                </label>
+                <div id="boxMpMvpAlSubMonto_${esc(l.linea_id)}" style="grid-column:1/-1;display:${tipoSubL === 'MONTO' ? 'grid' : 'none'};grid-template-columns:1fr 1fr;gap:0.5rem;padding:0.55rem;border-radius:8px;border:1px dashed #94a3b8;">
+                  <label class="mpmvp-field">
+                    <span>Límite en 1 Pago ($)</span>
+                    <input type="number" step="100" min="0" id="inpMpMvpAlLim1_${esc(l.linea_id)}" value="${esc(l.limite_1_pago ?? l.limite_total ?? 0)}" />
+                  </label>
+                  <label class="mpmvp-field">
+                    <span>Disponible en 1 Pago ($)</span>
+                    <input type="number" step="100" min="0" id="inpMpMvpAlCupo1_${esc(l.linea_id)}" value="${esc(l.cupo_1_pago ?? l.cupo_disponible ?? 0)}" />
+                  </label>
+                  <label class="mpmvp-field">
+                    <span>Límite en Cuotas ($)</span>
+                    <input type="number" step="100" min="0" id="inpMpMvpAlLimC_${esc(l.linea_id)}" value="${esc(l.limite_cuotas ?? l.limite_total ?? 0)}" />
+                  </label>
+                  <label class="mpmvp-field">
+                    <span>Disponible en Cuotas ($)</span>
+                    <input type="number" step="100" min="0" id="inpMpMvpAlCupoC_${esc(l.linea_id)}" value="${esc(l.cupo_cuotas ?? l.cupo_disponible ?? 0)}" />
+                  </label>
+                </div>
+                <div id="boxMpMvpAlSubPct_${esc(l.linea_id)}" style="grid-column:1/-1;display:${tipoSubL === 'PORCENTAJE' ? 'grid' : 'none'};grid-template-columns:1fr 1fr;gap:0.5rem;padding:0.55rem;border-radius:8px;border:1px dashed #60a5fa;">
+                  <label class="mpmvp-field">
+                    <span>% Límite en 1 Pago (0-100%)</span>
+                    <input type="number" step="1" min="0" max="100" id="inpMpMvpAlPct1_${esc(l.linea_id)}" value="${esc(l.pct_1_pago ?? 100)}" />
+                  </label>
+                  <label class="mpmvp-field">
+                    <span>% Límite en Cuotas (0-100%)</span>
+                    <input type="number" step="1" min="0" max="100" id="inpMpMvpAlPctC_${esc(l.linea_id)}" value="${esc(l.pct_cuotas ?? 100)}" />
+                  </label>
+                </div>
+              ` : '';
               return `
                 <div class="mpmvp-linea-asoc-card ${activa ? 'is-active' : ''}" style="border-top:4px solid ${esc(l.color_hex || '#135596')};">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0.55rem;">
-                    <strong style="font-size:0.9rem;color:#0f2744;">${esc(l.icono || '💳')} ${esc(l.nombre)}</strong>
+                    <strong style="font-size:0.9rem;color:#0f2744;">${esc(l.nombre)}</strong>
                     <span class="mpmvp-badge ${activa ? 'mpmvp-badge--ok' : 'mpmvp-badge--neutral'}">${esc(l.estado)}</span>
                   </div>
                   <div class="mpmvp-form-grid" style="grid-template-columns:1fr 1fr;gap:0.55rem;">
@@ -6288,6 +6269,7 @@
                       <span>Disponible Actual ($)</span>
                       <input type="number" step="100" min="0" id="inpMpMvpAlCupo_${esc(l.linea_id)}" value="${esc(l.cupo_disponible || (activa ? 0 : l.limite_sugerido || 0))}" />
                     </label>
+                    ${subHtml}
                     <div class="mpmvp-field" style="grid-column:1/-1;">
                       <span>Cuotas habilitadas en la oferta de este asociado</span>
                       <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;padding-top:2px;">
@@ -6444,7 +6426,7 @@
       descripcion: (document.getElementById('txtMpMvpLinDesc')?.value || '').trim(),
       requisitos_resumen: (document.getElementById('inpMpMvpLinReq')?.value || '').trim(),
       limite_sugerido: Number(document.getElementById('inpMpMvpLinLimSug')?.value || 0),
-      icono: (document.getElementById('inpMpMvpLinIcono')?.value || '💳').trim(),
+      icono: '',
       color_hex: (document.getElementById('inpMpMvpLinColor')?.value || '#135596').trim(),
       orden: Number(document.getElementById('inpMpMvpLinOrden')?.value || 10),
       cuotas_default: cuotas.length ? cuotas : [1, 2, 3],
@@ -6589,21 +6571,47 @@
     cargarLineasDeAsociadoMpMvp(asociadoId);
   }
 
+  function toggleSublimiteLineaAsocMpMvp(lineaId) {
+    const tipo = document.getElementById(`selMpMvpAlTipoSub_${lineaId}`)?.value || 'MONTO';
+    const boxM = document.getElementById(`boxMpMvpAlSubMonto_${lineaId}`);
+    const boxP = document.getElementById(`boxMpMvpAlSubPct_${lineaId}`);
+    if (boxM) boxM.style.display = tipo === 'MONTO' ? 'grid' : 'none';
+    if (boxP) boxP.style.display = tipo === 'PORCENTAJE' ? 'grid' : 'none';
+  }
+
   async function guardarLineaAsociadoMpMvp(asociadoId, lineaId) {
     const estado = document.getElementById(`selMpMvpAlEst_${lineaId}`)?.value || 'ACTIVA';
     const limite_total = Number(document.getElementById(`inpMpMvpAlLim_${lineaId}`)?.value || 0);
     const cupo_disponible = Number(document.getElementById(`inpMpMvpAlCupo_${lineaId}`)?.value || 0);
     const cuotas = [1, 2, 3, 6, 12, 18, 24, 36, 48].filter((c) => document.getElementById(`chkMpMvpAlCuo_${lineaId}_${c}`)?.checked);
+    const bodyObj = {
+      linea_id: lineaId,
+      estado,
+      limite_total,
+      cupo_disponible,
+      cuotas_habilitadas: cuotas.length ? cuotas : [1, 2, 3],
+    };
+    const selTipoSub = document.getElementById(`selMpMvpAlTipoSub_${lineaId}`);
+    if (selTipoSub) {
+      bodyObj.tipo_sublimite = selTipoSub.value || 'MONTO';
+      if (bodyObj.tipo_sublimite === 'PORCENTAJE') {
+        bodyObj.pct_1_pago = Number(document.getElementById(`inpMpMvpAlPct1_${lineaId}`)?.value ?? 100);
+        bodyObj.pct_cuotas = Number(document.getElementById(`inpMpMvpAlPctC_${lineaId}`)?.value ?? 100);
+      } else {
+        const readOpt = (id) => {
+          const raw = document.getElementById(id)?.value;
+          return raw !== '' && raw != null ? Number(raw) : undefined;
+        };
+        bodyObj.limite_1_pago = readOpt(`inpMpMvpAlLim1_${lineaId}`);
+        bodyObj.cupo_1_pago = readOpt(`inpMpMvpAlCupo1_${lineaId}`);
+        bodyObj.limite_cuotas = readOpt(`inpMpMvpAlLimC_${lineaId}`);
+        bodyObj.cupo_cuotas = readOpt(`inpMpMvpAlCupoC_${lineaId}`);
+      }
+    }
     try {
       await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/lineas`, {
         method: 'POST',
-        body: JSON.stringify({
-          linea_id: lineaId,
-          estado,
-          limite_total,
-          cupo_disponible,
-          cuotas_habilitadas: cuotas.length ? cuotas : [1, 2, 3],
-        }),
+        body: JSON.stringify(bodyObj),
       });
       toast('✅ Línea del asociado actualizada.');
       await Promise.all([cargarLineasDeAsociadoMpMvp(asociadoId), cargarLineasAyuda(), cargarAsociados()]);
@@ -6611,6 +6619,8 @@
       toast(`⚠️ ${err.message}`);
     }
   }
+
+  global.toggleSublimiteLineaAsocMpMvp = toggleSublimiteLineaAsocMpMvp;
 
   global.togglePanelOperacionQrMpMvp = togglePanelOperacionQrMpMvp;
   global.seleccionarModoOperacionQrMpMvp = seleccionarModoOperacionQrMpMvp;

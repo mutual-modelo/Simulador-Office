@@ -8086,7 +8086,7 @@
           titleEl.textContent = 'Whatsapp Bot';
           subEl.textContent = 'Gestión multi-línea QR, sesiones conectadas y enrutamiento de acciones (Admin)';
         } else if (viewId === 'view-mutual-pay') {
-          titleEl.textContent = 'Mutual Pay — Backoffice Admin';
+          titleEl.textContent = 'Mutual Modelo APP - Back Office Admin';
           subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
         } else if (viewId === 'view-historial-teleprom') {
           titleEl.textContent = 'Historial Teleprom (WhatsApp)';
@@ -8210,7 +8210,7 @@
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
       mutualPay: {
-        src: 'js/mutualPayMvpBackoffice.js?v=26',
+        src: 'js/mutualPayMvpBackoffice.js?v=27',
         extraSrcs: ['js/mutualPayBackoffice.js?v=6'],
         check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.initMutualPayBackoffice === 'function'
       }

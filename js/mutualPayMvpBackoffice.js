@@ -1192,11 +1192,11 @@
                   : ''}
                 ${onbBadge}
               </td>
-              <td class="mpmvp-actions-cell">
-                <div class="mpmvp-action-group">
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" title="Solicitar o reiniciar validación con Firmas AMMER" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
+              <td class="mpmvp-actions-cell" style="white-space:nowrap;">
+                <div class="mpmvp-action-group" style="display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" style="white-space:nowrap;" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="white-space:nowrap;" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="white-space:nowrap;" title="Solicitar o reiniciar validación con Firmas AMMER" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
                 </div>
               </td>
             </tr>

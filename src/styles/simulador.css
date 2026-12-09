@@ -10237,6 +10237,58 @@ details.ui-accordion > .ui-accordion-body {
 [data-theme="dark"] .mpmvp-funnel-bar {
   background: #32302d !important;
 }
+.mpmvp-push-phone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #e2e8f0;
+}
+.mpmvp-push-phone-act {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #135596;
+  background: #ebf3fb;
+  border: 1px solid #cfe0f5;
+  padding: 0.22rem 0.55rem;
+  border-radius: 7px;
+}
+.mpmvp-push-cta-box {
+  grid-column: 1 / -1;
+  background: #f8fafc;
+  border: 1px solid #dbe4ef;
+  border-radius: 12px;
+  padding: 0.85rem;
+}
+.mpmvp-push-cta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+@media (max-width: 720px) {
+  .mpmvp-push-cta-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.mpmvp-push-cta-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+[data-theme="dark"] .mpmvp-push-cta-box {
+  background: #1f1e1c !important;
+  border-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-push-cta-card {
+  background: #262522 !important;
+  border-color: #3d3b37 !important;
+}
 
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
 .firmas-signature-light-box,

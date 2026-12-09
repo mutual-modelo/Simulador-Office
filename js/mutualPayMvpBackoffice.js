@@ -2955,35 +2955,132 @@
   const PUSH_TEMPLATES = {
     promo: {
       categoria: 'PROMO',
-      url: '/?tab=promos',
+      dest_tipo: 'PROMOS',
       titulo: '🎁 ¡Nuevo beneficio disponible hoy!',
       mensaje: 'Aprovechá descuentos exclusivos abonando con QR en los comercios adheridos de Mutual Modelo. Tocá para ver las promos vigentes.',
+      cta_preset: 'VER_DESTINO',
+      acciones: [{ action: 'ver_promo', title: '🎁 Ver promos', tipo: 'URL', url: '/?tab=promos' }],
     },
     comercio: {
       categoria: 'PROMO',
-      url: '/?tab=promos',
+      dest_tipo: 'COMERCIO',
       titulo: '🏪 ¡Nuevo comercio adherido en Paraná!',
-      mensaje: 'Sumamos un nuevo comercio aliado para que uses tu disponible en 1, 2 o 3 cuotas. Descubrilo ahora en el mapa de la app.',
+      mensaje: 'Sumamos un nuevo comercio aliado para que uses tu disponible en 1, 2 o 3 cuotas. Tocá para ver su ubicación y descuentos.',
+      cta_preset: 'VER_DESTINO',
+      acciones: [{ action: 'ver_comercio', title: '🏪 Ver comercio', tipo: 'URL', url: '/?tab=promos' }],
+    },
+    ayuda: {
+      categoria: 'DISPONIBLE',
+      dest_tipo: 'AUMENTO',
+      titulo: '💰 Ayuda Económica y Aumento de Disponible',
+      mensaje: '¿Necesitás ampliar tu disponible o consultar una ayuda económica? Iniciá tu solicitud online desde la app en 1 minuto.',
+      cta_preset: 'PERSONALIZADO',
+      acciones: [
+        { action: 'solicitar_aumento', title: '💳 Solicitar ahora', tipo: 'URL', url: '/?tab=aumento' },
+        { action: 'me_interesa', title: '👍 Quiero que me contacten', tipo: 'RESPUESTA', url: '' },
+      ],
+    },
+    invitacion: {
+      categoria: 'NOVEDAD',
+      dest_tipo: 'INICIO',
+      titulo: '🎟️ Invitación exclusiva para asociados',
+      mensaje: 'Te invitamos al próximo evento de Mutual Modelo. Confirmá o rechazá tu lugar con un toque desde esta notificación.',
+      cta_preset: 'CONFIRMAR_RECHAZAR',
+      acciones: [
+        { action: 'confirmar', title: '✅ Confirmo asistencia', tipo: 'RESPUESTA', url: '' },
+        { action: 'rechazar', title: '❌ No puedo ir', tipo: 'RESPUESTA', url: '' },
+      ],
+    },
+    formulario: {
+      categoria: 'NOVEDAD',
+      dest_tipo: 'LINK',
+      url_externa: 'https://',
+      titulo: '📋 Completá este formulario en 1 minuto',
+      mensaje: 'Participá de nuestra encuesta / inscripción especial para asociados de Mutual Modelo. Tocá el botón para abrir el formulario.',
+      cta_preset: 'VER_DESTINO',
+      acciones: [{ action: 'abrir_form', title: '📋 Abrir formulario', tipo: 'URL', url: '' }],
     },
     cierre: {
       categoria: 'DISPONIBLE',
-      url: '/?tab=cuotas',
+      dest_tipo: 'CUOTAS',
       titulo: '📅 Recordatorio de cierre y resumen mensual',
       mensaje: 'Ya podés consultar tu resumen de cuotas y vencimientos desde Mis Cuotas en la app Mutual Modelo.',
-    },
-    noticia: {
-      categoria: 'NOVEDAD',
-      url: '/',
-      titulo: '📰 Novedades de Mutual Modelo (AMMER)',
-      mensaje: 'Tenemos novedades importantes para vos como asociado. Ingresá a la app para conocer todos los detalles.',
+      cta_preset: 'VER_DESTINO',
+      acciones: [{ action: 'ver_cuotas', title: '📅 Ver mis cuotas', tipo: 'URL', url: '/?tab=cuotas' }],
     },
     reactivacion: {
       categoria: 'PROMO',
-      url: '/?tab=promos',
+      dest_tipo: 'PROMOS',
       titulo: '💳 ¡Tenés disponible listo para usar!',
       mensaje: 'Hace un tiempo no usás tu disponible. Revisá los comercios con descuento de esta semana y pagá con QR en segundos.',
+      cta_preset: 'INTERESA_NO',
+      acciones: [
+        { action: 'ver_promos', title: '🎁 Ver beneficios', tipo: 'URL', url: '/?tab=promos' },
+        { action: 'ahora_no', title: '🔕 Ahora no', tipo: 'RESPUESTA', url: '' },
+      ],
     },
   };
+
+  function leerDestinoPushFormulario() {
+    const tipo = document.getElementById('selMpMvpPushDestTipo')?.value || 'INICIO';
+    if (tipo === 'PROMOS') return { url: '/?tab=promos', label: '🎁 Catálogo de Promociones' };
+    if (tipo === 'MAPA') return { url: '/?tab=mapa', label: '🗺️ Mapa de Comercios' };
+    if (tipo === 'AUMENTO') return { url: '/?tab=aumento', label: '💳 Solicitar Aumento / Ayuda Económica' };
+    if (tipo === 'CUOTAS') return { url: '/?tab=cuotas', label: '📅 Mis Cuotas y Resúmenes' };
+    if (tipo === 'COMPRAS') return { url: '/?tab=compras', label: '🧾 Mis Últimas Compras' };
+    if (tipo === 'COMERCIO') {
+      const sel = document.getElementById('selMpMvpPushDestCom');
+      const cid = (sel?.value || '').trim();
+      const nom = sel?.selectedOptions?.[0]?.textContent || 'Comercio';
+      return {
+        url: cid ? `/?tab=comercio&comercio_id=${encodeURIComponent(cid)}` : '/?tab=promos',
+        label: cid ? `🏪 Comercio: ${nom}` : '🏪 Comercios Adheridos',
+      };
+    }
+    if (tipo === 'PROMO') {
+      const sel = document.getElementById('selMpMvpPushDestPromo');
+      const pid = (sel?.value || '').trim();
+      const nom = sel?.selectedOptions?.[0]?.textContent || 'Promoción';
+      return {
+        url: pid ? `/?tab=promo&promo_id=${encodeURIComponent(pid)}` : '/?tab=promos',
+        label: pid ? `🏷️ Promo: ${nom}` : '🏷️ Promociones',
+      };
+    }
+    if (tipo === 'LINK') {
+      const raw = (document.getElementById('inpMpMvpPushDestLink')?.value || '').trim();
+      return {
+        url: raw.toLowerCase().startsWith('https://') ? raw : '/',
+        label: raw ? `🔗 ${raw.replace(/^https?:\/\//i, '').slice(0, 38)}` : '🔗 Link externo (https://...)',
+      };
+    }
+    return { url: '/', label: '🏠 Inicio de la App' };
+  }
+
+  function leerAccionesCtaPushFormulario() {
+    const preset = document.getElementById('selMpMvpPushCtaPreset')?.value || 'NINGUNA';
+    if (preset === 'NINGUNA') return [];
+    const dest = leerDestinoPushFormulario();
+    const out = [];
+    for (const idx of [1, 2]) {
+      const title = (document.getElementById(`inpMpMvpPushAct${idx}Title`)?.value || '').trim().slice(0, 32);
+      if (!title) continue;
+      const tipo = document.getElementById(`selMpMvpPushAct${idx}Tipo`)?.value || 'RESPUESTA';
+      const urlRaw = (document.getElementById(`inpMpMvpPushAct${idx}Url`)?.value || '').trim();
+      const slugBase = title
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 22) || `accion_${idx}`;
+      out.push({
+        action: slugBase,
+        title,
+        tipo,
+        url: tipo === 'URL' ? (urlRaw || dest.url || '/') : urlRaw,
+      });
+    }
+    return out;
+  }
 
   function leerSegmentoPushFormulario() {
     const alcance = document.getElementById('selMpMvpNotifAlcance')?.value || 'GLOBAL';
@@ -3017,6 +3114,7 @@
     if (!det || !det.campana) return '';
     const c = det.campana;
     const ents = Array.isArray(det.entregas) ? det.entregas : [];
+    const resumenResp = Array.isArray(det.resumen_respuestas) ? det.resumen_respuestas : [];
     const baseObj = Math.max(1, Number(c.total_objetivo || 0));
     const pctAcep = Math.min(100, Math.round(((c.total_aceptadas || 0) / baseObj) * 100));
     const pctRec = Math.min(100, Number(c.entrega_pct || 0));
@@ -3033,7 +3131,7 @@
 
     return `
       <div class="mpmvp-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="mpMvpCampDetTitle" onclick="if (event.target === this) window.cerrarDetalleCampanaPushMpMvp()">
-        <div class="mpmvp-modal-card" style="max-width:860px;">
+        <div class="mpmvp-modal-card" style="max-width:920px;">
           <div class="mpmvp-modal-head">
             <div>
               <h4 id="mpMvpCampDetTitle" class="mpmvp-modal-title">📊 Detalle de Campaña — ${esc(c.titulo)}</h4>
@@ -3049,6 +3147,12 @@
             <p style="margin:0 0 0.9rem;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.65rem 0.85rem;">
               ${esc(c.mensaje)}
             </p>
+            ${resumenResp.length > 0 ? `
+              <div style="margin-bottom:0.9rem;padding:0.65rem 0.85rem;border-radius:10px;background:#ebf3fb;border:1px solid #cfe0f5;display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;">
+                <strong style="font-size:0.78rem;color:#0f2744;">🗳️ Respuestas / Acciones CTA registradas:</strong>
+                ${resumenResp.map((r) => `<span class="mpmvp-badge mpmvp-badge--indigo">${esc(r.label)}: <strong>${esc(r.cantidad)}</strong></span>`).join('')}
+              </div>
+            ` : ''}
             <div class="mpmvp-funnel-grid">
               <div class="mpmvp-funnel-step">
                 <div class="mpmvp-kpi-lbl">1. Objetivo</div>
@@ -3079,7 +3183,7 @@
                     <th>Asociado</th>
                     <th>Dispositivo</th>
                     <th>Estado</th>
-                    <th>Enviada</th>
+                    <th>Respuesta / Acción CTA</th>
                     <th>Recibida</th>
                     <th>Abierta</th>
                   </tr>
@@ -3098,7 +3202,11 @@
                             ${badgeEstEnt(e.estado)}
                             ${e.error_detalle ? `<div class="mpmvp-cell-sub" style="color:#b91c1c;margin-top:2px;">${esc(e.error_detalle.slice(0, 90))}</div>` : ''}
                           </td>
-                          <td><div class="mpmvp-cell-sub">${esc(e.fecha_enviada)}</div></td>
+                          <td>
+                            ${e.accion_label
+                              ? `<span class="mpmvp-badge mpmvp-badge--ok">${esc(e.accion_label)}</span><div class="mpmvp-cell-sub">${esc(e.fecha_accion || '')}</div>`
+                              : '<span class="mpmvp-cell-sub">—</span>'}
+                          </td>
                           <td><div class="mpmvp-cell-sub">${esc(e.fecha_recibida)}</div></td>
                           <td><div class="mpmvp-cell-sub"><strong>${esc(e.fecha_clickeada)}</strong></div></td>
                         </tr>
@@ -3166,20 +3274,44 @@
       const urlInit = draft.url_destino || '/';
       const alcInit = draft.alcance || 'GLOBAL';
       const dniInit = draft.dni || '';
+      const accInit = Array.isArray(draft.acciones) ? draft.acciones : [];
+      const ctaPresetInit = accInit.length > 0 ? 'PERSONALIZADO' : 'NINGUNA';
+      const destTipoInit = urlInit.startsWith('https://')
+        ? 'LINK'
+        : (urlInit.includes('tab=comercio')
+          ? 'COMERCIO'
+          : (urlInit.includes('tab=promo&')
+            ? 'PROMO'
+            : (urlInit.includes('tab=promos')
+              ? 'PROMOS'
+              : (urlInit.includes('tab=mapa')
+                ? 'MAPA'
+                : (urlInit.includes('tab=aumento')
+                  ? 'AUMENTO'
+                  : (urlInit.includes('tab=cuotas')
+                    ? 'CUOTAS'
+                    : (urlInit.includes('tab=compras') ? 'COMPRAS' : 'INICIO')))))));
+      const promosOpts = (state.promociones || [])
+        .map((p) => `<option value="${esc(p.id)}">${esc(p.badge_corto || p.titulo)} — ${esc(p.alcance_label || '')}</option>`)
+        .join('');
+      const act1 = accInit[0] || { title: '', tipo: 'RESPUESTA', url: '' };
+      const act2 = accInit[1] || { title: '', tipo: 'RESPUESTA', url: '' };
 
       contenidoSubtab = `
         <div class="mpmvp-form-card">
           <div class="mpmvp-form-head">
-            <h4>🚀 Estudio de Campañas Push y Comunicación Interna</h4>
+            <h4>🚀 Estudio de Campañas Push y Acciones CTA / CPA</h4>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar datos</button>
           </div>
 
           <div class="mpmvp-push-templates">
             <span style="font-size:0.75rem;font-weight:800;color:#475569;margin-right:0.25rem;">⚡ Plantillas rápidas:</span>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('promo')">🎁 Promo del Día</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('comercio')">🏪 Nuevo Comercio</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('cierre')">📅 Aviso Cierre/Resumen</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('noticia')">📰 Noticia Mutual</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('promo')">🎁 Promo</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('comercio')">🏪 Comercio</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('ayuda')">💰 Ayuda Económica</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('invitacion')">🎟️ Invitación / Reserva</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('formulario')">📋 Formulario / Link</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('cierre')">📅 Cierre</button>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('reactivacion')">😴 Reactivación</button>
           </div>
 
@@ -3197,18 +3329,43 @@
                 <span>Categoría</span>
                 <select id="selMpMvpNotifCat">
                   <option value="PROMO" ${catInit === 'PROMO' ? 'selected' : ''}>🎁 Promo / Publicidad</option>
-                  <option value="NOVEDAD" ${catInit === 'NOVEDAD' ? 'selected' : ''}>📰 Noticia / Novedad</option>
-                  <option value="DISPONIBLE" ${catInit === 'DISPONIBLE' ? 'selected' : ''}>💳 Disponible / Cierre</option>
+                  <option value="NOVEDAD" ${catInit === 'NOVEDAD' ? 'selected' : ''}>📰 Noticia / Invitación</option>
+                  <option value="DISPONIBLE" ${catInit === 'DISPONIBLE' ? 'selected' : ''}>💳 Disponible / Ayuda Econ.</option>
                   <option value="ALERTA" ${catInit === 'ALERTA' ? 'selected' : ''}>⚠️ Alerta Importante</option>
                 </select>
               </label>
               <label class="mpmvp-field">
-                <span>Pantalla destino al tocar Push</span>
-                <select id="selMpMvpPushUrl" onchange="window.actualizarPreviewCelularPushMpMvp()">
-                  <option value="/" ${urlInit === '/' ? 'selected' : ''}>🏠 Inicio de la App</option>
-                  <option value="/?tab=promos" ${urlInit === '/?tab=promos' ? 'selected' : ''}>🎁 Promociones y Comercios</option>
-                  <option value="/?tab=cuotas" ${urlInit === '/?tab=cuotas' ? 'selected' : ''}>📅 Mis Cuotas y Resúmenes</option>
+                <span>Destino principal al tocar Push</span>
+                <select id="selMpMvpPushDestTipo" onchange="window.toggleDestinoPushMpMvp()">
+                  <option value="INICIO" ${destTipoInit === 'INICIO' ? 'selected' : ''}>🏠 Inicio de la App</option>
+                  <option value="PROMOS" ${destTipoInit === 'PROMOS' ? 'selected' : ''}>🎁 Catálogo de Promociones</option>
+                  <option value="COMERCIO" ${destTipoInit === 'COMERCIO' ? 'selected' : ''}>🏪 Un Comercio Adherido específico</option>
+                  <option value="PROMO" ${destTipoInit === 'PROMO' ? 'selected' : ''}>🏷️ Una Promoción específica</option>
+                  <option value="MAPA" ${destTipoInit === 'MAPA' ? 'selected' : ''}>🗺️ Mapa de Comercios</option>
+                  <option value="AUMENTO" ${destTipoInit === 'AUMENTO' ? 'selected' : ''}>💰 Solicitar Aumento / Ayuda Económica</option>
+                  <option value="CUOTAS" ${destTipoInit === 'CUOTAS' ? 'selected' : ''}>📅 Mis Cuotas y Resúmenes</option>
+                  <option value="COMPRAS" ${destTipoInit === 'COMPRAS' ? 'selected' : ''}>🧾 Mis Últimas Compras</option>
+                  <option value="LINK" ${destTipoInit === 'LINK' ? 'selected' : ''}>🔗 Link externo / Formulario / Web (https://)</option>
                 </select>
+              </label>
+
+              <label class="mpmvp-field" id="wrapMpMvpPushDestCom" style="display:${destTipoInit === 'COMERCIO' ? 'flex' : 'none'};">
+                <span>Comercio destino *</span>
+                <select id="selMpMvpPushDestCom" onchange="window.actualizarPreviewCelularPushMpMvp()">
+                  <option value="">Seleccioná un comercio...</option>
+                  ${comerciosOpts}
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushDestPromo" style="display:${destTipoInit === 'PROMO' ? 'flex' : 'none'};">
+                <span>Promoción destino *</span>
+                <select id="selMpMvpPushDestPromo" onchange="window.actualizarPreviewCelularPushMpMvp()">
+                  <option value="">Seleccioná una promoción...</option>
+                  ${promosOpts}
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushDestLink" style="display:${destTipoInit === 'LINK' ? 'flex' : 'none'};grid-column:1/-1;">
+                <span>URL externa segura (Formulario, Encuesta, Landing, WhatsApp) *</span>
+                <input type="url" id="inpMpMvpPushDestLink" value="${esc(destTipoInit === 'LINK' ? urlInit : '')}" placeholder="https://forms.gle/... o https://mutualmodelo.org.ar/..." oninput="window.actualizarPreviewCelularPushMpMvp()" />
               </label>
 
               <label class="mpmvp-field" id="wrapMpMvpNotifDni" style="display:${alcInit === 'ESPECIFICA' ? 'flex' : 'none'};">
@@ -3265,8 +3422,42 @@
               </label>
               <label class="mpmvp-field" style="grid-column:1/-1;">
                 <span>Mensaje * <small id="lblMpMvpPushMsgCount" style="font-weight:600;color:#64748b;">(${msgInit.length}/1200)</small></span>
-                <textarea id="txtMpMvpNotifMsg" rows="3" required maxlength="1200" oninput="window.actualizarPreviewCelularPushMpMvp()" placeholder="Escribí el aviso publicitario, novedad o recordatorio que verán los asociados...">${esc(msgInit)}</textarea>
+                <textarea id="txtMpMvpNotifMsg" rows="3" required maxlength="1200" oninput="window.actualizarPreviewCelularPushMpMvp()" placeholder="Escribí el aviso publicitario, invitación, ayuda económica o novedad...">${esc(msgInit)}</textarea>
               </label>
+
+              <!-- Constructor de Botones Interactivos CTA / CPA (hasta 2 botones en la notificación) -->
+              <div class="mpmvp-push-cta-box">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+                  <strong style="font-size:0.8rem;color:#0f2744;">⚡ Botones de Acción CTA / CPA en la notificación (opcional, hasta 2)</strong>
+                  <select id="selMpMvpPushCtaPreset" onchange="window.toggleCtaPresetPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;font-weight:700;background:#fff;color:#0f2744;">
+                    <option value="NINGUNA" ${ctaPresetInit === 'NINGUNA' ? 'selected' : ''}>Sin botones extra</option>
+                    <option value="CONFIRMAR_RECHAZAR">✅ Confirmar / ❌ Rechazar (Invitación o Reserva)</option>
+                    <option value="INTERESA_NO">👍 Me interesa / 🔕 Ahora no (Lead comercial)</option>
+                    <option value="VER_DESTINO">🔗 Botón principal hacia el destino elegido</option>
+                    <option value="PERSONALIZADO" ${ctaPresetInit === 'PERSONALIZADO' ? 'selected' : ''}>⚙️ Personalizar 1 o 2 botones</option>
+                  </select>
+                </div>
+                <div id="wrapMpMvpPushCtaEditor" class="mpmvp-push-cta-grid" style="display:${ctaPresetInit !== 'NINGUNA' ? 'grid' : 'none'};">
+                  <div class="mpmvp-push-cta-card">
+                    <span style="font-size:0.72rem;font-weight:800;color:#135596;">BOTÓN 1 (Principal)</span>
+                    <input type="text" id="inpMpMvpPushAct1Title" maxlength="32" value="${esc(act1.title)}" placeholder="Ej: ✅ Confirmo asistencia" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
+                    <select id="selMpMvpPushAct1Tipo" onchange="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.55rem;font-size:0.76rem;">
+                      <option value="RESPUESTA" ${act1.tipo === 'RESPUESTA' ? 'selected' : ''}>🗳️ Registrar respuesta rápida (sin abrir app)</option>
+                      <option value="URL" ${act1.tipo === 'URL' ? 'selected' : ''}>🔗 Abrir destino / link / formulario</option>
+                    </select>
+                    <input type="text" id="inpMpMvpPushAct1Url" value="${esc(act1.url)}" placeholder="URL opcional (si queda vacío usa el destino principal)" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:32px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.74rem;" />
+                  </div>
+                  <div class="mpmvp-push-cta-card">
+                    <span style="font-size:0.72rem;font-weight:800;color:#475569;">BOTÓN 2 (Secundario · opcional)</span>
+                    <input type="text" id="inpMpMvpPushAct2Title" maxlength="32" value="${esc(act2.title)}" placeholder="Ej: ❌ No puedo ir" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
+                    <select id="selMpMvpPushAct2Tipo" onchange="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.55rem;font-size:0.76rem;">
+                      <option value="RESPUESTA" ${act2.tipo === 'RESPUESTA' ? 'selected' : ''}>🗳️ Registrar respuesta rápida (sin abrir app)</option>
+                      <option value="URL" ${act2.tipo === 'URL' ? 'selected' : ''}>🔗 Abrir destino / link / formulario</option>
+                    </select>
+                    <input type="text" id="inpMpMvpPushAct2Url" value="${esc(act2.url)}" placeholder="URL opcional (https://... o /?tab=...)" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:32px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.74rem;" />
+                  </div>
+                </div>
+              </div>
 
               <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
                 <label class="mpmvp-check-pill" id="wrapMpMvpNotifPush">
@@ -3295,7 +3486,7 @@
 
             <aside class="mpmvp-push-preview-box" aria-label="Vista previa en celular">
               <div class="mpmvp-push-preview-lbl">
-                <span>📱 Vista previa en pantalla bloqueada</span>
+                <span>📱 Vista previa en celular</span>
                 <span>Android / iOS</span>
               </div>
               <div class="mpmvp-push-phone-notif">
@@ -3304,11 +3495,14 @@
                   <span>ahora</span>
                 </div>
                 <div id="mpMvpPhonePrevTitle" class="mpmvp-push-phone-title">${esc(titInit || 'Título de tu campaña push')}</div>
-                <div id="mpMvpPhonePrevBody" class="mpmvp-push-phone-body">${esc(msgInit || 'Acá vas a ver en tiempo real cómo les llegará el aviso a los asociados en su celular.')}</div>
+                <div id="mpMvpPhonePrevBody" class="mpmvp-push-phone-body">${esc(msgInit || 'Acá vas a ver en tiempo real cómo les llegará el aviso y los botones CTA en su celular.')}</div>
+                <div id="mpMvpPhonePrevActions" class="mpmvp-push-phone-actions" style="display:${accInit.length > 0 ? 'flex' : 'none'};">
+                  ${accInit.map((a) => `<span class="mpmvp-push-phone-act">${esc(a.title)}</span>`).join('')}
+                </div>
               </div>
               <div class="mpmvp-push-preview-tips">
-                <div>🔗 Destino al tocar: <strong id="mpMvpPhonePrevUrl" style="color:#ffffff;">${esc(urlInit === '/?tab=promos' ? 'Promociones y Comercios' : (urlInit === '/?tab=cuotas' ? 'Mis Cuotas y Resúmenes' : 'Inicio de la App'))}</strong></div>
-                <div style="margin-top:0.35rem;">💡 <strong>Tip CTR:</strong> Títulos de hasta 50 caracteres y mensajes breves (≤ 120) con beneficio concreto logran mayor tasa de apertura.</div>
+                <div>🔗 Destino al tocar: <strong id="mpMvpPhonePrevUrl" style="color:#ffffff;">🏠 Inicio de la App</strong></div>
+                <div style="margin-top:0.35rem;">💡 <strong>Respuestas CTA:</strong> Los botones tipo <em>Registrar respuesta</em> guardan el voto/confirmación de cada asociado directo en <strong>🔍 Detalle</strong> sin obligarlo a abrir la app.</div>
               </div>
             </aside>
           </div>
@@ -3582,9 +3776,12 @@
       ${renderModalDetalleCampanaPush()}
     `;
 
-    if (tabActiva === 'crear' && state.pushDraft) {
-      state.pushDraft = null;
-      previsualizarSegmentoPushMpMvp();
+    if (tabActiva === 'crear') {
+      if (state.pushDraft) {
+        state.pushDraft = null;
+        previsualizarSegmentoPushMpMvp();
+      }
+      actualizarPreviewCelularPushMpMvp();
     }
   }
 
@@ -3593,17 +3790,80 @@
     renderPanelNotificaciones();
   }
 
+  function toggleDestinoPushMpMvp() {
+    const tipo = document.getElementById('selMpMvpPushDestTipo')?.value || 'INICIO';
+    const show = (id, cond) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = cond ? 'flex' : 'none';
+    };
+    show('wrapMpMvpPushDestCom', tipo === 'COMERCIO');
+    show('wrapMpMvpPushDestPromo', tipo === 'PROMO');
+    show('wrapMpMvpPushDestLink', tipo === 'LINK');
+    actualizarPreviewCelularPushMpMvp();
+  }
+
+  function _setBotonesCtaEnDom(acciones) {
+    const a1 = acciones[0] || { title: '', tipo: 'RESPUESTA', url: '' };
+    const a2 = acciones[1] || { title: '', tipo: 'RESPUESTA', url: '' };
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v || '';
+    };
+    setVal('inpMpMvpPushAct1Title', a1.title);
+    setVal('selMpMvpPushAct1Tipo', a1.tipo || 'RESPUESTA');
+    setVal('inpMpMvpPushAct1Url', a1.url);
+    setVal('inpMpMvpPushAct2Title', a2.title);
+    setVal('selMpMvpPushAct2Tipo', a2.tipo || 'RESPUESTA');
+    setVal('inpMpMvpPushAct2Url', a2.url);
+  }
+
+  function toggleCtaPresetPushMpMvp() {
+    const preset = document.getElementById('selMpMvpPushCtaPreset')?.value || 'NINGUNA';
+    const ed = document.getElementById('wrapMpMvpPushCtaEditor');
+    if (ed) ed.style.display = preset === 'NINGUNA' ? 'none' : 'grid';
+
+    if (preset === 'CONFIRMAR_RECHAZAR') {
+      _setBotonesCtaEnDom([
+        { title: '✅ Confirmo asistencia', tipo: 'RESPUESTA', url: '' },
+        { title: '❌ No puedo ir', tipo: 'RESPUESTA', url: '' },
+      ]);
+    } else if (preset === 'INTERESA_NO') {
+      _setBotonesCtaEnDom([
+        { title: '👍 Me interesa', tipo: 'RESPUESTA', url: '' },
+        { title: '🔕 Ahora no', tipo: 'RESPUESTA', url: '' },
+      ]);
+    } else if (preset === 'VER_DESTINO') {
+      const dest = leerDestinoPushFormulario();
+      _setBotonesCtaEnDom([
+        { title: '🔗 Abrir ahora', tipo: 'URL', url: dest.url || '/' },
+        { title: '', tipo: 'RESPUESTA', url: '' },
+      ]);
+    }
+    actualizarPreviewCelularPushMpMvp();
+  }
+
   function aplicarPlantillaPushMpMvp(clave) {
     const tpl = PUSH_TEMPLATES[clave];
     if (!tpl) return;
     const selCat = document.getElementById('selMpMvpNotifCat');
-    const selUrl = document.getElementById('selMpMvpPushUrl');
+    const selDest = document.getElementById('selMpMvpPushDestTipo');
+    const inpLink = document.getElementById('inpMpMvpPushDestLink');
     const inpTit = document.getElementById('inpMpMvpNotifTitulo');
     const txtMsg = document.getElementById('txtMpMvpNotifMsg');
+    const selCta = document.getElementById('selMpMvpPushCtaPreset');
+    const ed = document.getElementById('wrapMpMvpPushCtaEditor');
+
     if (selCat) selCat.value = tpl.categoria;
-    if (selUrl) selUrl.value = tpl.url;
+    if (selDest) selDest.value = tpl.dest_tipo || 'INICIO';
+    if (inpLink && tpl.url_externa) inpLink.value = tpl.url_externa;
     if (inpTit) inpTit.value = tpl.titulo;
     if (txtMsg) txtMsg.value = tpl.mensaje;
+    toggleDestinoPushMpMvp();
+
+    if (selCta) selCta.value = tpl.cta_preset || 'NINGUNA';
+    if (ed) ed.style.display = (tpl.acciones && tpl.acciones.length > 0) ? 'grid' : 'none';
+    _setBotonesCtaEnDom(tpl.acciones || []);
+
     if (clave === 'reactivacion') {
       const selAlc = document.getElementById('selMpMvpNotifAlcance');
       const selSeg = document.getElementById('selMpMvpPushSegTipo');
@@ -3612,24 +3872,31 @@
       toggleAlcanceNotifMpMvp();
     }
     actualizarPreviewCelularPushMpMvp();
-    toast('⚡ Plantilla cargada. Podés editarla antes de enviar.');
+    toast('⚡ Plantilla con acciones CTA cargada. Podés personalizarla antes de enviar.');
   }
 
   function actualizarPreviewCelularPushMpMvp() {
     const tit = (document.getElementById('inpMpMvpNotifTitulo')?.value || '').trim();
     const msg = (document.getElementById('txtMpMvpNotifMsg')?.value || '').trim();
-    const url = document.getElementById('selMpMvpPushUrl')?.value || '/';
+    const dest = leerDestinoPushFormulario();
+    const acciones = leerAccionesCtaPushFormulario();
     const elTit = document.getElementById('mpMvpPhonePrevTitle');
     const elBody = document.getElementById('mpMvpPhonePrevBody');
     const elUrl = document.getElementById('mpMvpPhonePrevUrl');
+    const elActs = document.getElementById('mpMvpPhonePrevActions');
     const elCt = document.getElementById('lblMpMvpPushTitCount');
     const elCm = document.getElementById('lblMpMvpPushMsgCount');
     if (elTit) elTit.textContent = tit || 'Título de tu campaña push';
-    if (elBody) elBody.textContent = msg || 'Acá vas a ver en tiempo real cómo les llegará el aviso a los asociados en su celular.';
-    if (elUrl) {
-      elUrl.textContent = url === '/?tab=promos'
-        ? 'Promociones y Comercios'
-        : (url === '/?tab=cuotas' ? 'Mis Cuotas y Resúmenes' : 'Inicio de la App');
+    if (elBody) elBody.textContent = msg || 'Acá vas a ver en tiempo real cómo les llegará el aviso y los botones CTA en su celular.';
+    if (elUrl) elUrl.textContent = dest.label;
+    if (elActs) {
+      if (acciones.length > 0) {
+        elActs.style.display = 'flex';
+        elActs.innerHTML = acciones.map((a) => `<span class="mpmvp-push-phone-act">${esc(a.title)}</span>`).join('');
+      } else {
+        elActs.style.display = 'none';
+        elActs.innerHTML = '';
+      }
     }
     if (elCt) elCt.textContent = `(${tit.length}/140)`;
     if (elCm) elCm.textContent = `(${msg.length}/1200)`;
@@ -3698,6 +3965,7 @@
       dni: (found.segmento_json && found.segmento_json.dni) || '',
       categoria: found.categoria || 'PROMO',
       url_destino: found.url_destino || '/',
+      acciones: Array.isArray(found.acciones) ? found.acciones : [],
       titulo: found.titulo || '',
       mensaje: found.mensaje || '',
     };
@@ -3782,6 +4050,13 @@
   async function enviarNotificacionMpMvp(ev) {
     ev.preventDefault();
     const { alcance, dni, segmento } = leerSegmentoPushFormulario();
+    const destTipo = document.getElementById('selMpMvpPushDestTipo')?.value || 'INICIO';
+    const dest = leerDestinoPushFormulario();
+    if (destTipo === 'LINK' && (!dest.url || !dest.url.startsWith('https://'))) {
+      toast('⚠️ Ingresá una URL externa válida que empiece con https://');
+      return;
+    }
+    const acciones = leerAccionesCtaPushFormulario();
     const enviarPush = alcance === 'SEGMENTO' || Boolean(document.getElementById('chkMpMvpNotifPush')?.checked);
     const payload = {
       alcance,
@@ -3792,7 +4067,8 @@
       enviar_whatsapp: alcance === 'ESPECIFICA' && Boolean(document.getElementById('chkMpMvpNotifWa')?.checked),
       enviar_push: enviarPush,
       publicar_en_campanita: alcance !== 'SEGMENTO' || Boolean(document.getElementById('chkMpMvpNotifCamp')?.checked),
-      url_destino: document.getElementById('selMpMvpPushUrl')?.value || '/',
+      url_destino: dest.url || '/',
+      acciones,
       segmento,
     };
     try {
@@ -5098,6 +5374,8 @@
   global.previsualizarSegmentoPushMpMvp = previsualizarSegmentoPushMpMvp;
   global.refrescarMetricasPushMpMvp = refrescarMetricasPushMpMvp;
   global.cambiarPushSubtabMpMvp = cambiarPushSubtabMpMvp;
+  global.toggleDestinoPushMpMvp = toggleDestinoPushMpMvp;
+  global.toggleCtaPresetPushMpMvp = toggleCtaPresetPushMpMvp;
   global.aplicarPlantillaPushMpMvp = aplicarPlantillaPushMpMvp;
   global.actualizarPreviewCelularPushMpMvp = actualizarPreviewCelularPushMpMvp;
   global.aplicarFiltroSuscriptosPushMpMvp = aplicarFiltroSuscriptosPushMpMvp;

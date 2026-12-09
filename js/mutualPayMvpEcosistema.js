@@ -108,11 +108,8 @@
     }
     if (ecoState.gestLoading && !ecoState.gestData) {
       box.innerHTML = `
-        <div class="mpmvp-detail-card" style="border-left-color:#135596;margin-bottom:1rem;">
-          <div class="mpmvp-form-head">
-            <h4>🧩 Cargando gestiones hijas de la venta...</h4>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionesHijasVentaMpMvp()">✖ Cerrar</button>
-          </div>
+        <div style="margin-top:1.1rem;padding-top:1rem;border-top:1px solid #e2e8f0;">
+          <p class="mpmvp-cell-sub" style="margin:0;">⏳ Cargando gestiones hijas (cargas parciales)...</p>
         </div>
       `;
       return;
@@ -148,18 +145,17 @@
         `).join('');
 
     box.innerHTML = `
-      <div class="mpmvp-detail-card" style="border-left-color:${d.completo ? '#15803d' : '#135596'};margin-bottom:1rem;">
-        <div class="mpmvp-form-head" style="flex-wrap:wrap;gap:8px;">
+      <div style="margin-top:1.15rem;padding-top:1.1rem;border-top:1px solid #e2e8f0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:0.65rem;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h4 style="margin:0;">🧩 Gestiones Hijas (Cargas Parciales) · <span class="mpmvp-mono">${esc(v.nro_comprobante)}</span></h4>
+            <h5 style="margin:0;font-size:0.9rem;font-weight:800;color:#0f2744;">🧩 Gestiones Hijas (Cargas Parciales)</h5>
             <span class="mpmvp-badge ${d.completo ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">
               ${d.completo ? '✅ 100% Cubierto (Listo para Liquidación)' : `⏳ Resta cubrir ${esc(fmtArs(pendiente))}`}
             </span>
           </div>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionesHijasVentaMpMvp()">✖ Cerrar</button>
         </div>
 
-        <div style="margin:0.5rem 0 0.85rem;">
+        <div style="margin:0.35rem 0 0.85rem;">
           <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:5px;flex-wrap:wrap;gap:8px;">
             <span>Total venta: <strong>${esc(fmtArs(montoTotal))}</strong></span>
             <span>Cargado en gestiones hijas: <strong style="color:#15803d;">${esc(fmtArs(totalCargado))}</strong> (${pct}%)</span>
@@ -227,10 +223,6 @@
     } finally {
       ecoState.gestLoading = false;
       renderBoxGestionesHijasVenta();
-      const box = document.getElementById('mpMvpGestionesHijasBox');
-      if (box && ecoState.gestVentaId) {
-        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
     }
   }
 

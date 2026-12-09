@@ -2019,6 +2019,7 @@
             <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión</button>
           </div>
         </form>
+        ${v.estado === 'APROBADA' ? '<div id="mpMvpGestionesHijasBox"></div>' : ''}
       </div>
     `;
   }
@@ -2101,10 +2102,7 @@
               </td>
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')" title="Gestionar estado Fedem-Vikingo y N° Orden de Compra">⚙️ Gestionar</button>
-                  ${v.estado === 'APROBADA'
-                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.abrirGestionesHijasVentaMpMvp('${esc(v.id)}')" title="Cargar gestiones hijas / tramos parciales hasta cubrir el total de la venta">🧩 Gestiones</button>`
-                    : ''}
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')" title="Gestionar estado Fedem-Vikingo, N° Orden de Compra y gestiones hijas parciales">⚙️ Gestionar</button>
                   ${esAdminMvp() && v.estado === 'APROBADA' && !yaLiq
                     ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.liquidarVentaIndividualMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Incorporar esta venta a Liquidaciones del comercio">📑 Liquidar</button>`
                     : ''}
@@ -2162,7 +2160,6 @@
 
         ${esAdminMvp() ? renderFormVentaManual() : ''}
         ${renderFormGestionFedem()}
-        <div id="mpMvpGestionesHijasBox"></div>
 
         <div class="mpmvp-table-wrap">
           <table class="mpmvp-table">
@@ -2198,7 +2195,12 @@
 
   function toggleFormVentaManualMpMvp(force) {
     state.formVentaManualAbierto = typeof force === 'boolean' ? force : !state.formVentaManualAbierto;
-    if (state.formVentaManualAbierto) state.editingFedemVenta = null;
+    if (state.formVentaManualAbierto) {
+      state.editingFedemVenta = null;
+      if (typeof global.cerrarGestionesHijasVentaMpMvp === 'function') {
+        global.cerrarGestionesHijasVentaMpMvp();
+      }
+    }
     renderPanelVentas();
   }
 
@@ -2208,10 +2210,21 @@
     state.editingFedemVenta = Object.assign({}, found);
     state.formVentaManualAbierto = false;
     renderPanelVentas();
+    if (found.estado === 'APROBADA' && typeof global.abrirGestionesHijasVentaMpMvp === 'function') {
+      global.abrirGestionesHijasVentaMpMvp(ventaId);
+    } else if (typeof global.cerrarGestionesHijasVentaMpMvp === 'function') {
+      global.cerrarGestionesHijasVentaMpMvp();
+    }
+    const panel = document.getElementById('mpMvpPanel_ventas');
+    const card = panel ? panel.querySelector('.mpmvp-detail-card') : null;
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function cerrarGestionFedemMpMvp() {
     state.editingFedemVenta = null;
+    if (typeof global.cerrarGestionesHijasVentaMpMvp === 'function') {
+      global.cerrarGestionesHijasVentaMpMvp();
+    }
     renderPanelVentas();
   }
 
@@ -2237,6 +2250,9 @@
         toast(`✅ Gestión actualizada para ${v.nro_comprobante}.`);
       }
       state.editingFedemVenta = null;
+      if (typeof global.cerrarGestionesHijasVentaMpMvp === 'function') {
+        global.cerrarGestionesHijasVentaMpMvp();
+      }
       await Promise.all([cargarVentas(), cargarLiquidaciones(), cargarResumen(), cargarCuentasCorrientes()]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);

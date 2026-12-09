@@ -2873,8 +2873,10 @@
     if (!s) return '';
     const respEntries = Object.entries(s.respuestas || {});
     const archivos = Array.isArray(s.archivos) ? s.archivos : [];
-    const cuotasInit = Array.isArray(s.cuotas_aprobadas) && s.cuotas_aprobadas.length ? s.cuotas_aprobadas : [1, 2, 3];
     const linObj = state.lineas.find((l) => String(l.id) === String(s.linea_id));
+    const cuotasInit = Array.isArray(s.cuotas_aprobadas) && s.cuotas_aprobadas.length
+      ? s.cuotas_aprobadas
+      : (linObj && Array.isArray(linObj.cuotas_default) && linObj.cuotas_default.length ? linObj.cuotas_default : [1, 2, 3]);
     const limDefault = s.limite_aprobado ?? s.monto_solicitado ?? (linObj ? linObj.limite_sugerido : 200000);
 
     return `
@@ -2934,12 +2936,12 @@
             <input type="number" step="0.01" min="0" id="inpMpMvpSolLinLim" value="${esc(limDefault || 0)}" placeholder="Ej: 250000" />
             <small class="mpmvp-cell-sub">Al aprobar, activa automáticamente la línea en la App del asociado.</small>
           </label>
-          <div class="mpmvp-field">
-            <span>Cuotas Habilitadas para esta Línea</span>
-            <div style="display:flex;gap:0.65rem;align-items:center;height:38px;">
-              ${[1, 2, 3].map((c) => `
+          <div class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Cuotas Habilitadas en la Oferta del Asociado (personalizable)</span>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;padding-top:2px;">
+              ${[1, 2, 3, 6, 12, 18, 24, 36, 48].map((c) => `
                 <label class="mpmvp-check-pill">
-                  <input type="checkbox" id="chkMpMvpSolLinCuo_${c}" ${cuotasInit.includes(c) ? 'checked' : ''} /> ${c} pago${c > 1 ? 's' : ''}
+                  <input type="checkbox" id="chkMpMvpSolLinCuo_${c}" ${cuotasInit.includes(c) ? 'checked' : ''} /> ${c} ${c === 1 ? 'pago' : 'cuotas'}
                 </label>
               `).join('')}
             </div>
@@ -3187,7 +3189,7 @@
     const respuesta = (document.getElementById('inpMpMvpSolLinResp')?.value || '').trim();
     const nota = (document.getElementById('inpMpMvpSolLinNota')?.value || '').trim();
     const notifWa = Boolean(document.getElementById('chkMpMvpSolLinWa')?.checked);
-    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpSolLinCuo_${c}`)?.checked);
+    const cuotas = [1, 2, 3, 6, 12, 18, 24, 36, 48].filter((c) => document.getElementById(`chkMpMvpSolLinCuo_${c}`)?.checked);
 
     const payload = {
       accion,
@@ -5933,12 +5935,12 @@
             <input type="text" id="inpMpMvpLinReq" maxlength="1000" value="${esc(l.requisitos_resumen || '')}" placeholder="Ej: Último recibo de sueldo actualizado y foto frente/dorso de Tarjeta Sidecreer." />
           </label>
 
-          <div class="mpmvp-field">
-            <span>Cuotas habilitadas por defecto</span>
-            <div style="display:flex;gap:0.55rem;align-items:center;height:38px;">
-              ${[1, 2, 3].map((c) => `
+          <div class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Cuotas disponibles en esta Línea (1, 2, 3, 6, 12, 18, 24, 36 y 48 cuotas)</span>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;padding-top:2px;">
+              ${[1, 2, 3, 6, 12, 18, 24, 36, 48].map((c) => `
                 <label class="mpmvp-check-pill">
-                  <input type="checkbox" id="chkMpMvpLinCuo_${c}" ${cuotasSel.includes(c) ? 'checked' : ''} /> ${c} pago${c > 1 ? 's' : ''}
+                  <input type="checkbox" id="chkMpMvpLinCuo_${c}" ${cuotasSel.includes(c) ? 'checked' : ''} /> ${c} ${c === 1 ? 'pago' : 'cuotas'}
                 </label>
               `).join('')}
             </div>
@@ -6187,12 +6189,18 @@
               <span>Límite / Disponible a Asignar ($)</span>
               <input type="number" id="inpMpMvpLoteLim" min="0" step="1000" placeholder="Vacío = usa límite sugerido de la línea" />
             </label>
-            <div class="mpmvp-field">
-              <span>Cuotas Habilitadas</span>
-              <div style="display:flex;gap:0.5rem;align-items:center;height:38px;">
-                ${[1, 2, 3].map((c) => `
-                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteCuo_${c}" checked /> ${c} pago${c > 1 ? 's' : ''}</label>
-                `).join('')}
+            <div class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Cuotas Habilitadas para el Lote</span>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;padding-top:2px;">
+                ${(() => {
+                  const linSelLote = state.lineas.find((x) => String(x.id) === String(state.lineaLoteSelectedId)) || state.lineas[0];
+                  const cuoDefLote = (linSelLote && Array.isArray(linSelLote.cuotas_default) && linSelLote.cuotas_default.length)
+                    ? linSelLote.cuotas_default
+                    : [1, 2, 3];
+                  return [1, 2, 3, 6, 12, 18, 24, 36, 48].map((c) => `
+                    <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteCuo_${c}" ${cuoDefLote.includes(c) ? 'checked' : ''} /> ${c} ${c === 1 ? 'pago' : 'cuotas'}</label>
+                  `).join('');
+                })()}
               </div>
             </div>
 
@@ -6280,11 +6288,11 @@
                       <span>Disponible Actual ($)</span>
                       <input type="number" step="100" min="0" id="inpMpMvpAlCupo_${esc(l.linea_id)}" value="${esc(l.cupo_disponible || (activa ? 0 : l.limite_sugerido || 0))}" />
                     </label>
-                    <div class="mpmvp-field">
-                      <span>Cuotas</span>
-                      <div style="display:flex;gap:6px;align-items:center;height:38px;">
-                        ${[1, 2, 3].map((c) => `
-                          <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:3px;">
+                    <div class="mpmvp-field" style="grid-column:1/-1;">
+                      <span>Cuotas habilitadas en la oferta de este asociado</span>
+                      <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;padding-top:2px;">
+                        ${[1, 2, 3, 6, 12, 18, 24, 36, 48].map((c) => `
+                          <label class="mpmvp-check-pill" style="padding:3px 8px;font-size:0.74rem;">
                             <input type="checkbox" id="chkMpMvpAlCuo_${esc(l.linea_id)}_${c}" ${cuotas.includes(c) ? 'checked' : ''} /> ${c}
                           </label>
                         `).join('')}
@@ -6366,6 +6374,7 @@
   function onCambioLoteLineaSelectMpMvp(lineaId) {
     state.lineaLoteSelectedId = lineaId;
     state.lineaLotePreview = null;
+    renderPanelLineas();
   }
 
   function cambiarModoLoteLineaMpMvp(modo) {
@@ -6426,7 +6435,7 @@
     ev.preventDefault();
     _sincronizarCamposDraftDesdeDom();
     const isEdit = Boolean(state.editingLinea && state.editingLinea.id);
-    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpLinCuo_${c}`)?.checked);
+    const cuotas = [1, 2, 3, 6, 12, 18, 24, 36, 48].filter((c) => document.getElementById(`chkMpMvpLinCuo_${c}`)?.checked);
     const payload = {
       nombre: (document.getElementById('inpMpMvpLinNombre')?.value || '').trim(),
       codigo: (document.getElementById('inpMpMvpLinCodigo')?.value || '').trim(),
@@ -6489,7 +6498,7 @@
     state.lineaLoteSelectedId = lineaId;
     const accion = document.getElementById('selMpMvpLoteAccion')?.value || 'ACTIVAR';
     const limRaw = (document.getElementById('inpMpMvpLoteLim')?.value || '').trim();
-    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpLoteCuo_${c}`)?.checked);
+    const cuotas = [1, 2, 3, 6, 12, 18, 24, 36, 48].filter((c) => document.getElementById(`chkMpMvpLoteCuo_${c}`)?.checked);
     const obs = (document.getElementById('inpMpMvpLoteObs')?.value || '').trim();
 
     const payload = {
@@ -6584,7 +6593,7 @@
     const estado = document.getElementById(`selMpMvpAlEst_${lineaId}`)?.value || 'ACTIVA';
     const limite_total = Number(document.getElementById(`inpMpMvpAlLim_${lineaId}`)?.value || 0);
     const cupo_disponible = Number(document.getElementById(`inpMpMvpAlCupo_${lineaId}`)?.value || 0);
-    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpAlCuo_${lineaId}_${c}`)?.checked);
+    const cuotas = [1, 2, 3, 6, 12, 18, 24, 36, 48].filter((c) => document.getElementById(`chkMpMvpAlCuo_${lineaId}_${c}`)?.checked);
     try {
       await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/lineas`, {
         method: 'POST',

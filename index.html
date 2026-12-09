@@ -118,14 +118,14 @@
           </span>
           <span class="sidebar-nav-label sidebar-text">Fichas y Validaciones</span>
         </button>
-        <button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Pay" onclick="cambiarVistaPrincipal('mutual-pay')" style="display:none;">
+        <button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Modelo APP" onclick="cambiarVistaPrincipal('mutual-pay')" style="display:none;">
           <span class="sidebar-nav-icon" style="color:#60a5fa;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="20" height="14" rx="2"></rect>
               <line x1="2" y1="10" x2="22" y2="10"></line>
             </svg>
           </span>
-          <span class="sidebar-nav-label sidebar-text">Mutual Pay</span>
+          <span class="sidebar-nav-label sidebar-text">Mutual Modelo APP</span>
         </button>
       </nav>
 
@@ -8686,9 +8686,9 @@
               '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Whatsapp Bot</span><span id="navWaBotStatusDot" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;align-items:center;justify-content:center;"></span></span></button>';
           }
           if (esAdminMenu || String(session.rol || '').trim().toLowerCase() === 'analista') {
-            html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Pay" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
+            html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Modelo APP" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
               '<span class="sidebar-nav-icon" style="color:#60a5fa;">' + iconMutualPay + '</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Pay</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
+              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Modelo APP</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
             html += '<button type="button" id="btnNavAnalisisCarteras" class="sidebar-nav-item" data-view="vistaAnalisisCarteras" data-tooltip="Análisis Carteras" onclick="cambiarPestana(\'vistaAnalisisCarteras\'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras();">' +
               '<span class="sidebar-nav-icon" style="color:#38bdf8;">📂</span>' +
               '<span class="sidebar-nav-label ' + textCls + '">Análisis Carteras</span></button>';

@@ -6005,7 +6005,7 @@
     const totalCupoSec = state.lineas.filter((l) => !l.es_linea_base).reduce((acc, l) => acc + Number(l.cupo_total_asignado || 0), 0);
 
     const kpisHtml = `
-      <div class="mpmvp-kpi-strip" style="margin-bottom:0.85rem;">
+      <div class="mpmvp-kpi-grid" style="margin-bottom:0.85rem;">
         <div class="mpmvp-kpi-card">
           <span class="mpmvp-kpi-lbl">Líneas Activas</span>
           <strong class="mpmvp-kpi-val">${esc(totalLineasActivas)} <small>/ ${esc(state.lineas.length)}</small></strong>

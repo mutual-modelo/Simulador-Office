@@ -53,6 +53,11 @@
     filtroSolicitudes: 'TODAS',
     notificaciones: [],
     pushEstado: null,
+    pushSuscriptos: [],
+    pushSubtab: 'crear', // crear | campanas | suscriptos | campanita
+    filtroPushSub: { q: '', plataforma: 'TODAS', solo_activos: false },
+    pushCampanaDetalle: null,
+    pushDraft: null,
     pushPreview: null,
     pushPreviewLoading: false,
     ctacteCuotas: [],
@@ -698,13 +703,17 @@
 
   async function cargarNotificaciones() {
     if (!esAdminMvp()) return;
-    const [res, resPush] = await Promise.all([
+    const [res, resPush, resSubs] = await Promise.all([
       apiMvp('/admin/notificaciones'),
       apiMvp('/admin/push/estado').catch(() => null),
+      apiMvp('/admin/push/suscriptos').catch(() => null),
     ]);
     state.notificaciones = res.notificaciones || [];
     if (resPush && resPush.ok) {
       state.pushEstado = resPush;
+    }
+    if (resSubs && resSubs.ok) {
+      state.pushSuscriptos = resSubs.suscriptos || [];
     }
     renderPanelNotificaciones();
   }
@@ -2941,8 +2950,41 @@
   }
 
   // ==========================================================================
-  // SUBTAB 6: NOTIFICACIONES + WEB PUSH PROPIO (VAPID) + SEGMENTACIÓN Y MÉTRICAS
+  // SUBTAB 6: CENTRO DE COMUNICACIÓN, PUBLICIDAD INTERNA Y CAMPAÑAS WEB PUSH
   // ==========================================================================
+  const PUSH_TEMPLATES = {
+    promo: {
+      categoria: 'PROMO',
+      url: '/?tab=promos',
+      titulo: '🎁 ¡Nuevo beneficio disponible hoy!',
+      mensaje: 'Aprovechá descuentos exclusivos abonando con QR en los comercios adheridos de Mutual Modelo. Tocá para ver las promos vigentes.',
+    },
+    comercio: {
+      categoria: 'PROMO',
+      url: '/?tab=promos',
+      titulo: '🏪 ¡Nuevo comercio adherido en Paraná!',
+      mensaje: 'Sumamos un nuevo comercio aliado para que uses tu disponible en 1, 2 o 3 cuotas. Descubrilo ahora en el mapa de la app.',
+    },
+    cierre: {
+      categoria: 'DISPONIBLE',
+      url: '/?tab=cuotas',
+      titulo: '📅 Recordatorio de cierre y resumen mensual',
+      mensaje: 'Ya podés consultar tu resumen de cuotas y vencimientos desde Mis Cuotas en la app Mutual Modelo.',
+    },
+    noticia: {
+      categoria: 'NOVEDAD',
+      url: '/',
+      titulo: '📰 Novedades de Mutual Modelo (AMMER)',
+      mensaje: 'Tenemos novedades importantes para vos como asociado. Ingresá a la app para conocer todos los detalles.',
+    },
+    reactivacion: {
+      categoria: 'PROMO',
+      url: '/?tab=promos',
+      titulo: '💳 ¡Tenés disponible listo para usar!',
+      mensaje: 'Hace un tiempo no usás tu disponible. Revisá los comercios con descuento de esta semana y pagá con QR en segundos.',
+    },
+  };
+
   function leerSegmentoPushFormulario() {
     const alcance = document.getElementById('selMpMvpNotifAlcance')?.value || 'GLOBAL';
     const dni = (document.getElementById('inpMpMvpNotifDni')?.value || '').trim();
@@ -2970,6 +3012,110 @@
     return { alcance: 'SEGMENTO', segmento: seg };
   }
 
+  function renderModalDetalleCampanaPush() {
+    const det = state.pushCampanaDetalle;
+    if (!det || !det.campana) return '';
+    const c = det.campana;
+    const ents = Array.isArray(det.entregas) ? det.entregas : [];
+    const baseObj = Math.max(1, Number(c.total_objetivo || 0));
+    const pctAcep = Math.min(100, Math.round(((c.total_aceptadas || 0) / baseObj) * 100));
+    const pctRec = Math.min(100, Number(c.entrega_pct || 0));
+    const pctClic = Math.min(100, Number(c.ctr_pct || 0));
+
+    const badgeEstEnt = (est) => {
+      if (est === 'CLICKEADA') return '<span class="mpmvp-badge mpmvp-badge--indigo">👆 Abierta / Clic</span>';
+      if (est === 'RECIBIDA') return '<span class="mpmvp-badge mpmvp-badge--ok">📲 Recibida</span>';
+      if (est === 'ACEPTADA') return '<span class="mpmvp-badge mpmvp-badge--neutral">📤 Aceptada FCM/APNs</span>';
+      if (est === 'BAJA_410') return '<span class="mpmvp-badge mpmvp-badge--warn">🧹 Baja 410</span>';
+      if (est === 'FALLIDA') return '<span class="mpmvp-badge mpmvp-badge--danger">⚠️ Fallida</span>';
+      return `<span class="mpmvp-badge mpmvp-badge--neutral">${esc(est)}</span>`;
+    };
+
+    return `
+      <div class="mpmvp-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="mpMvpCampDetTitle" onclick="if (event.target === this) window.cerrarDetalleCampanaPushMpMvp()">
+        <div class="mpmvp-modal-card" style="max-width:860px;">
+          <div class="mpmvp-modal-head">
+            <div>
+              <h4 id="mpMvpCampDetTitle" class="mpmvp-modal-title">📊 Detalle de Campaña — ${esc(c.titulo)}</h4>
+              <div class="mpmvp-modal-sub">
+                <span class="mpmvp-badge mpmvp-badge--indigo">🎯 ${esc(c.segmento_label)}</span>
+                <span class="mpmvp-badge mpmvp-badge--neutral">📅 ${esc(c.fecha)}</span>
+                <span class="mpmvp-badge mpmvp-badge--neutral">🔗 ${esc(c.url_destino || '/')}</span>
+              </div>
+            </div>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()" aria-label="Cerrar">✖</button>
+          </div>
+          <div class="mpmvp-modal-body">
+            <p style="margin:0 0 0.9rem;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.65rem 0.85rem;">
+              ${esc(c.mensaje)}
+            </p>
+            <div class="mpmvp-funnel-grid">
+              <div class="mpmvp-funnel-step">
+                <div class="mpmvp-kpi-lbl">1. Objetivo</div>
+                <strong style="font-size:1.1rem;color:#0f2744;">${esc(c.total_objetivo)}</strong>
+                <div class="mpmvp-funnel-bar"><span style="width:100%;"></span></div>
+              </div>
+              <div class="mpmvp-funnel-step">
+                <div class="mpmvp-kpi-lbl">2. Aceptadas</div>
+                <strong style="font-size:1.1rem;color:#0f2744;">${esc(c.total_aceptadas)} <small>(${pctAcep}%)</small></strong>
+                <div class="mpmvp-funnel-bar"><span style="width:${pctAcep}%;background:#2563eb;"></span></div>
+              </div>
+              <div class="mpmvp-funnel-step">
+                <div class="mpmvp-kpi-lbl">3. Recibidas</div>
+                <strong style="font-size:1.1rem;color:#15803d;">${esc(c.total_recibidas)} <small>(${pctRec}%)</small></strong>
+                <div class="mpmvp-funnel-bar"><span style="width:${pctRec}%;background:#16a34a;"></span></div>
+              </div>
+              <div class="mpmvp-funnel-step">
+                <div class="mpmvp-kpi-lbl">4. Abiertas / CTR</div>
+                <strong style="font-size:1.1rem;color:#135596;">${esc(c.total_clics)} <small>(${pctClic}%)</small></strong>
+                <div class="mpmvp-funnel-bar"><span style="width:${pctClic}%;background:#135596;"></span></div>
+              </div>
+            </div>
+
+            <div class="mpmvp-table-wrap">
+              <table class="mpmvp-table">
+                <thead>
+                  <tr>
+                    <th>Asociado</th>
+                    <th>Dispositivo</th>
+                    <th>Estado</th>
+                    <th>Enviada</th>
+                    <th>Recibida</th>
+                    <th>Abierta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${ents.length === 0
+                    ? '<tr><td colspan="6" class="mpmvp-empty-cell">No hay registros individuales de entrega para esta campaña.</td></tr>'
+                    : ents.map((e) => `
+                        <tr>
+                          <td>
+                            <div class="mpmvp-cell-main">${esc(e.asociado_nombre)}</div>
+                            <div class="mpmvp-cell-sub">DNI ${esc(e.asociado_dni || '—')}</div>
+                          </td>
+                          <td><div class="mpmvp-cell-sub">${esc(e.plataforma_label)}</div></td>
+                          <td>
+                            ${badgeEstEnt(e.estado)}
+                            ${e.error_detalle ? `<div class="mpmvp-cell-sub" style="color:#b91c1c;margin-top:2px;">${esc(e.error_detalle.slice(0, 90))}</div>` : ''}
+                          </td>
+                          <td><div class="mpmvp-cell-sub">${esc(e.fecha_enviada)}</div></td>
+                          <td><div class="mpmvp-cell-sub">${esc(e.fecha_recibida)}</div></td>
+                          <td><div class="mpmvp-cell-sub"><strong>${esc(e.fecha_clickeada)}</strong></div></td>
+                        </tr>
+                      `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="mpmvp-modal-foot">
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.duplicarCampanaPushMpMvp('${esc(c.id)}')">📋 Duplicar campaña</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()">✖ Cerrar</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderPanelNotificaciones() {
     const panel = document.getElementById('mpMvpPanel_notificaciones');
     if (!panel) return;
@@ -2980,6 +3126,10 @@
     const plat = pe.por_plataforma || { android: 0, ios: 0, desktop: 0, otros: 0 };
     const kpis = pe.kpis || {};
     const campanas = Array.isArray(pe.campanas) ? pe.campanas : [];
+    const suscriptosAll = Array.isArray(state.pushSuscriptos) ? state.pushSuscriptos : [];
+    const activosCount = suscriptosAll.filter((s) => s.activo).length;
+    const tabActiva = state.pushSubtab || 'crear';
+    const draft = state.pushDraft || {};
 
     const rubrosUnicos = Array.from(
       new Set((state.comercios || []).map((c) => (c.rubro || '').trim()).filter(Boolean))
@@ -2991,252 +3141,578 @@
       .map((r) => `<option value="${esc(r)}">${esc(r)}</option>`)
       .join('');
 
-    const campRowsHtml = campanas.length === 0
-      ? `<tr><td colspan="7" class="mpmvp-empty-cell">Todavía no se enviaron campañas Web Push.</td></tr>`
-      : campanas.map((c) => {
-          const estCls = c.estado === 'COMPLETADA'
-            ? 'mpmvp-badge--ok'
-            : (c.estado === 'ENVIANDO' || c.estado === 'EN_COLA'
-              ? 'mpmvp-badge--indigo'
-              : (c.estado === 'SIN_DESTINATARIOS' ? 'mpmvp-badge--neutral' : 'mpmvp-badge--danger'));
-          return `
-            <tr>
-              <td><div class="mpmvp-cell-sub">${esc(c.fecha)}</div></td>
-              <td>
-                <div class="mpmvp-cell-main">${esc(c.titulo)}</div>
-                <div class="mpmvp-cell-sub">🎯 ${esc(c.segmento_label)} · Destino: <span class="mpmvp-mono">${esc(c.url_destino || '/')}</span></div>
-              </td>
-              <td>
-                <div class="mpmvp-cell-main">${esc(c.total_objetivo)}</div>
-                <div class="mpmvp-cell-sub">Acept.: ${esc(c.total_aceptadas)}</div>
-              </td>
-              <td>
-                <div class="mpmvp-cell-main">${esc(c.total_recibidas)}</div>
-                <div class="mpmvp-cell-sub">${esc(c.entrega_pct)}% entrega</div>
-              </td>
-              <td>
-                <div class="mpmvp-cell-main" style="color:#135596;">${esc(c.total_clics)}</div>
-                <div class="mpmvp-cell-sub"><strong>${esc(c.ctr_pct)}% CTR</strong></div>
-              </td>
-              <td>
-                <div class="mpmvp-cell-sub">${c.total_bajas_410 > 0 ? `🧹 ${esc(c.total_bajas_410)} bajas` : '0 bajas'}</div>
-                ${c.total_fallidas > 0 ? `<div class="mpmvp-cell-sub" style="color:#b91c1c;">⚠️ ${esc(c.total_fallidas)} err.</div>` : ''}
-              </td>
-              <td><span class="mpmvp-badge ${estCls}">${esc(c.estado)}</span></td>
-            </tr>
-          `;
-        }).join('');
+    // Filtrado local de suscriptos para respuesta instantánea
+    const fq = (state.filtroPushSub.q || '').trim().toLowerCase();
+    const fplat = state.filtroPushSub.plataforma || 'TODAS';
+    const fsolo = Boolean(state.filtroPushSub.solo_activos);
+    const subsFiltrados = suscriptosAll.filter((s) => {
+      if (fsolo && !s.activo) return false;
+      if (fplat === 'ANDROID' && !String(s.plataforma || '').startsWith('ANDROID')) return false;
+      if (fplat === 'IOS' && !String(s.plataforma || '').startsWith('IOS')) return false;
+      if (fplat === 'DESKTOP' && !String(s.plataforma || '').startsWith('DESKTOP')) return false;
+      if (fq) {
+        const hay = `${s.asociado_nombre || ''} ${s.asociado_dni || ''} ${s.plataforma_label || ''}`.toLowerCase();
+        if (!hay.includes(fq)) return false;
+      }
+      return true;
+    });
 
-    const rowsHtml = state.notificaciones.length === 0
-      ? `<tr><td colspan="6" class="mpmvp-empty-cell">Todavía no se enviaron notificaciones desde Backoffice.</td></tr>`
-      : state.notificaciones.map((n) => `
-          <tr>
-            <td><div class="mpmvp-cell-sub">${esc(n.fecha)}</div></td>
-            <td>
-              ${n.alcance === 'GLOBAL'
-                ? '<span class="mpmvp-badge mpmvp-badge--indigo">🌐 Global (Todos)</span>'
-                : `<span class="mpmvp-badge mpmvp-badge--ok">👤 ${esc(n.asociado_nombre || 'Asociado')} (${esc(n.asociado_dni)})</span>`}
-            </td>
-            <td><span class="mpmvp-badge mpmvp-badge--neutral">${esc(n.categoria)}</span></td>
-            <td>
-              <div class="mpmvp-cell-main">${esc(n.titulo)}</div>
-              <div class="mpmvp-cell-sub">${esc(n.mensaje)}</div>
-            </td>
-            <td>
-              <div class="mpmvp-cell-sub">${esc(n.creado_por || 'Mutual')}</div>
-              ${n.enviada_whatsapp ? '<span class="mpmvp-badge mpmvp-badge--ok">📲 +WA</span>' : ''}
-            </td>
-            <td class="mpmvp-actions-cell">
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarNotificacionMpMvp('${esc(n.id)}')">🗑️ Borrar</button>
-            </td>
-          </tr>
-        `).join('');
+    let contenidoSubtab = '';
+
+    if (tabActiva === 'crear') {
+      const titInit = draft.titulo || '';
+      const msgInit = draft.mensaje || '';
+      const catInit = draft.categoria || 'PROMO';
+      const urlInit = draft.url_destino || '/';
+      const alcInit = draft.alcance || 'GLOBAL';
+      const dniInit = draft.dni || '';
+
+      contenidoSubtab = `
+        <div class="mpmvp-form-card">
+          <div class="mpmvp-form-head">
+            <h4>🚀 Estudio de Campañas Push y Comunicación Interna</h4>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar datos</button>
+          </div>
+
+          <div class="mpmvp-push-templates">
+            <span style="font-size:0.75rem;font-weight:800;color:#475569;margin-right:0.25rem;">⚡ Plantillas rápidas:</span>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('promo')">🎁 Promo del Día</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('comercio')">🏪 Nuevo Comercio</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('cierre')">📅 Aviso Cierre/Resumen</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('noticia')">📰 Noticia Mutual</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('reactivacion')">😴 Reactivación</button>
+          </div>
+
+          <div class="mpmvp-push-studio">
+            <form onsubmit="window.enviarNotificacionMpMvp(event)" class="mpmvp-form-grid">
+              <label class="mpmvp-field">
+                <span>Alcance *</span>
+                <select id="selMpMvpNotifAlcance" onchange="window.toggleAlcanceNotifMpMvp()">
+                  <option value="GLOBAL" ${alcInit === 'GLOBAL' ? 'selected' : ''}>🌐 Global (todos los asociados)</option>
+                  <option value="SEGMENTO" ${alcInit === 'SEGMENTO' ? 'selected' : ''}>🎯 Segmento inteligente (campaña)</option>
+                  <option value="ESPECIFICA" ${alcInit === 'ESPECIFICA' ? 'selected' : ''}>👤 Específica (un asociado por DNI)</option>
+                </select>
+              </label>
+              <label class="mpmvp-field">
+                <span>Categoría</span>
+                <select id="selMpMvpNotifCat">
+                  <option value="PROMO" ${catInit === 'PROMO' ? 'selected' : ''}>🎁 Promo / Publicidad</option>
+                  <option value="NOVEDAD" ${catInit === 'NOVEDAD' ? 'selected' : ''}>📰 Noticia / Novedad</option>
+                  <option value="DISPONIBLE" ${catInit === 'DISPONIBLE' ? 'selected' : ''}>💳 Disponible / Cierre</option>
+                  <option value="ALERTA" ${catInit === 'ALERTA' ? 'selected' : ''}>⚠️ Alerta Importante</option>
+                </select>
+              </label>
+              <label class="mpmvp-field">
+                <span>Pantalla destino al tocar Push</span>
+                <select id="selMpMvpPushUrl" onchange="window.actualizarPreviewCelularPushMpMvp()">
+                  <option value="/" ${urlInit === '/' ? 'selected' : ''}>🏠 Inicio de la App</option>
+                  <option value="/?tab=promos" ${urlInit === '/?tab=promos' ? 'selected' : ''}>🎁 Promociones y Comercios</option>
+                  <option value="/?tab=cuotas" ${urlInit === '/?tab=cuotas' ? 'selected' : ''}>📅 Mis Cuotas y Resúmenes</option>
+                </select>
+              </label>
+
+              <label class="mpmvp-field" id="wrapMpMvpNotifDni" style="display:${alcInit === 'ESPECIFICA' ? 'flex' : 'none'};">
+                <span>DNI del Asociado Destinatario *</span>
+                <input type="text" id="inpMpMvpNotifDni" value="${esc(dniInit)}" placeholder="Ej: 38447382" onchange="window.previsualizarSegmentoPushMpMvp()" />
+              </label>
+
+              <label class="mpmvp-field" id="wrapMpMvpPushSegTipo" style="display:${alcInit === 'SEGMENTO' ? 'flex' : 'none'};">
+                <span>Regla de Segmentación *</span>
+                <select id="selMpMvpPushSegTipo" onchange="window.toggleReglaSegmentoPushMpMvp()">
+                  <option value="ACTIVOS">✅ Asociados activos</option>
+                  <option value="CON_SALDO">💳 Con disponible mínimo</option>
+                  <option value="SIN_COMPRAS_RECIENTES">😴 Sin compras recientes</option>
+                  <option value="COMPRO_EN_COMERCIO">🏪 Compraron en un comercio</option>
+                  <option value="COMPRO_EN_RUBRO">🏷️ Compraron en un rubro</option>
+                  <option value="PLATAFORMA">📱 Por plataforma (Android / iOS / PC)</option>
+                </select>
+              </label>
+
+              <label class="mpmvp-field" id="wrapMpMvpPushSegMonto" style="display:none;">
+                <span>Disponible mínimo ($)</span>
+                <input type="number" id="inpMpMvpPushSegMonto" min="0" step="1000" value="10000" onchange="window.previsualizarSegmentoPushMpMvp()" />
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegDias" style="display:none;">
+                <span>Sin compras en últimos (días)</span>
+                <input type="number" id="inpMpMvpPushSegDias" min="1" max="365" value="30" onchange="window.previsualizarSegmentoPushMpMvp()" />
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegCom" style="display:none;">
+                <span>Comercio donde compró</span>
+                <select id="selMpMvpPushSegCom" onchange="window.previsualizarSegmentoPushMpMvp()">
+                  <option value="">Seleccioná un comercio...</option>
+                  ${comerciosOpts}
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegRubro" style="display:none;">
+                <span>Rubro donde compró</span>
+                <select id="selMpMvpPushSegRubro" onchange="window.previsualizarSegmentoPushMpMvp()">
+                  <option value="">Seleccioná un rubro...</option>
+                  ${rubrosOpts}
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegPlat" style="display:none;">
+                <span>Plataforma objetivo</span>
+                <select id="selMpMvpPushSegPlat" onchange="window.previsualizarSegmentoPushMpMvp()">
+                  <option value="ANDROID">🤖 Android (App + Web)</option>
+                  <option value="IOS">🍎 iOS (iPhone / iPad PWA)</option>
+                  <option value="DESKTOP">💻 PC / Escritorio</option>
+                </select>
+              </label>
+
+              <label class="mpmvp-field" style="grid-column:1/-1;">
+                <span>Título de la notificación * <small id="lblMpMvpPushTitCount" style="font-weight:600;color:#64748b;">(${titInit.length}/140)</small></span>
+                <input type="text" id="inpMpMvpNotifTitulo" required maxlength="140" value="${esc(titInit)}" oninput="window.actualizarPreviewCelularPushMpMvp()" placeholder="Ej: ¡20% OFF hoy en Fábrica de Pastas Joselito!" />
+              </label>
+              <label class="mpmvp-field" style="grid-column:1/-1;">
+                <span>Mensaje * <small id="lblMpMvpPushMsgCount" style="font-weight:600;color:#64748b;">(${msgInit.length}/1200)</small></span>
+                <textarea id="txtMpMvpNotifMsg" rows="3" required maxlength="1200" oninput="window.actualizarPreviewCelularPushMpMvp()" placeholder="Escribí el aviso publicitario, novedad o recordatorio que verán los asociados...">${esc(msgInit)}</textarea>
+              </label>
+
+              <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
+                <label class="mpmvp-check-pill" id="wrapMpMvpNotifPush">
+                  <input type="checkbox" id="chkMpMvpNotifPush" ${vapidOk || alcInit === 'SEGMENTO' ? 'checked' : ''} />
+                  🔔 Enviar como Notificación Push al celular
+                </label>
+                <label class="mpmvp-check-pill" id="wrapMpMvpNotifCamp" style="display:${alcInit === 'SEGMENTO' ? 'inline-flex' : 'none'};">
+                  <input type="checkbox" id="chkMpMvpNotifCamp" checked />
+                  📥 Guardar también en la campanita del asociado
+                </label>
+                <label class="mpmvp-check-pill" id="wrapMpMvpNotifWa" style="display:${alcInit === 'ESPECIFICA' ? 'inline-flex' : 'none'};">
+                  <input type="checkbox" id="chkMpMvpNotifWa" />
+                  📲 Enviar también copia por WhatsApp
+                </label>
+              </div>
+
+              <div id="mpMvpPushPreviewBar" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.6rem 0.85rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.78rem;color:#334155;">
+                <span id="mpMvpPushPreviewTxt">🎯 Audiencia Push actual: <strong>${esc(pe.suscriptos_asociados || 0)} asociados</strong> · <strong>${esc(pe.suscriptos_dispositivos || 0)} dispositivos</strong> (🤖 ${esc(plat.android || 0)} · 🍎 ${esc(plat.ios || 0)} · 💻 ${esc(plat.desktop || 0)})</span>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.previsualizarSegmentoPushMpMvp()">🔍 Calcular audiencia</button>
+              </div>
+
+              <div class="mpmvp-form-actions">
+                <button type="submit" class="mp-btn mp-btn-primary">🚀 Lanzar Campaña y Publicar</button>
+              </div>
+            </form>
+
+            <aside class="mpmvp-push-preview-box" aria-label="Vista previa en celular">
+              <div class="mpmvp-push-preview-lbl">
+                <span>📱 Vista previa en pantalla bloqueada</span>
+                <span>Android / iOS</span>
+              </div>
+              <div class="mpmvp-push-phone-notif">
+                <div class="mpmvp-push-phone-head">
+                  <span class="mpmvp-push-phone-app">🔔 Mutual Modelo</span>
+                  <span>ahora</span>
+                </div>
+                <div id="mpMvpPhonePrevTitle" class="mpmvp-push-phone-title">${esc(titInit || 'Título de tu campaña push')}</div>
+                <div id="mpMvpPhonePrevBody" class="mpmvp-push-phone-body">${esc(msgInit || 'Acá vas a ver en tiempo real cómo les llegará el aviso a los asociados en su celular.')}</div>
+              </div>
+              <div class="mpmvp-push-preview-tips">
+                <div>🔗 Destino al tocar: <strong id="mpMvpPhonePrevUrl" style="color:#ffffff;">${esc(urlInit === '/?tab=promos' ? 'Promociones y Comercios' : (urlInit === '/?tab=cuotas' ? 'Mis Cuotas y Resúmenes' : 'Inicio de la App'))}</strong></div>
+                <div style="margin-top:0.35rem;">💡 <strong>Tip CTR:</strong> Títulos de hasta 50 caracteres y mensajes breves (≤ 120) con beneficio concreto logran mayor tasa de apertura.</div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      `;
+    } else if (tabActiva === 'campanas') {
+      const totEnv = Number(kpis.total_enviadas || 0);
+      const totAcep = Number(kpis.total_aceptadas || 0);
+      const totRec = Number(kpis.total_recibidas || 0);
+      const totClic = Number(kpis.total_clics || 0);
+      const baseF = Math.max(1, totEnv || totAcep);
+      const pAcep = Math.min(100, Math.round((totAcep / baseF) * 100));
+      const pRec = Math.min(100, Number(kpis.entrega_promedio_pct || 0));
+      const pClic = Math.min(100, Number(kpis.ctr_promedio_pct || 0));
+
+      const campRowsHtml = campanas.length === 0
+        ? `<tr><td colspan="7" class="mpmvp-empty-cell">Todavía no se enviaron campañas Web Push. Creá tu primera campaña desde la pestaña 🚀 Crear Campaña.</td></tr>`
+        : campanas.map((c) => {
+            const estCls = c.estado === 'COMPLETADA'
+              ? 'mpmvp-badge--ok'
+              : (c.estado === 'ENVIANDO' || c.estado === 'EN_COLA'
+                ? 'mpmvp-badge--indigo'
+                : (c.estado === 'SIN_DESTINATARIOS' ? 'mpmvp-badge--neutral' : 'mpmvp-badge--danger'));
+            return `
+              <tr>
+                <td><div class="mpmvp-cell-sub">${esc(c.fecha)}</div></td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(c.titulo)}</div>
+                  <div class="mpmvp-cell-sub">🎯 ${esc(c.segmento_label)} · <span class="mpmvp-mono">${esc(c.url_destino || '/')}</span></div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(c.total_objetivo)}</div>
+                  <div class="mpmvp-cell-sub">Acept.: ${esc(c.total_aceptadas)}</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main" style="color:#15803d;">${esc(c.total_recibidas)}</div>
+                  <div class="mpmvp-cell-sub">${esc(c.entrega_pct)}% entrega</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main" style="color:#135596;">${esc(c.total_clics)}</div>
+                  <div class="mpmvp-cell-sub"><strong>${esc(c.ctr_pct)}% CTR</strong></div>
+                </td>
+                <td>
+                  <span class="mpmvp-badge ${estCls}">${esc(c.estado)}</span>
+                  ${c.total_bajas_410 > 0 ? `<div class="mpmvp-cell-sub" style="margin-top:3px;">🧹 ${esc(c.total_bajas_410)} bajas</div>` : ''}
+                </td>
+                <td class="mpmvp-actions-cell">
+                  <div class="mpmvp-action-group">
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirDetalleCampanaPushMpMvp('${esc(c.id)}')" title="Ver entregas por asociado">🔍 Detalle</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.duplicarCampanaPushMpMvp('${esc(c.id)}')" title="Duplicar y relanzar">📋 Duplicar</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarCampanaPushMpMvp('${esc(c.id)}')" title="Eliminar campaña">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      contenidoSubtab = `
+        <div class="mpmvp-card" style="margin-bottom:1rem;">
+          <div class="mpmvp-form-head" style="margin-bottom:0.75rem;">
+            <h4>📈 Embudo Acumulado de Campañas Web Push</h4>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar métricas</button>
+          </div>
+          <div class="mpmvp-funnel-grid">
+            <div class="mpmvp-funnel-step">
+              <div class="mpmvp-kpi-lbl">1. Enviadas</div>
+              <strong style="font-size:1.15rem;color:#0f2744;">${esc(totEnv)}</strong>
+              <div class="mpmvp-funnel-bar"><span style="width:${totEnv > 0 ? 100 : 0}%;"></span></div>
+            </div>
+            <div class="mpmvp-funnel-step">
+              <div class="mpmvp-kpi-lbl">2. Aceptadas (FCM/APNs)</div>
+              <strong style="font-size:1.15rem;color:#0f2744;">${esc(totAcep)} <small>(${pAcep}%)</small></strong>
+              <div class="mpmvp-funnel-bar"><span style="width:${pAcep}%;background:#2563eb;"></span></div>
+            </div>
+            <div class="mpmvp-funnel-step">
+              <div class="mpmvp-kpi-lbl">3. Recibidas en Celular</div>
+              <strong style="font-size:1.15rem;color:#15803d;">${esc(totRec)} <small>(${pRec}%)</small></strong>
+              <div class="mpmvp-funnel-bar"><span style="width:${pRec}%;background:#16a34a;"></span></div>
+            </div>
+            <div class="mpmvp-funnel-step">
+              <div class="mpmvp-kpi-lbl">4. Abiertas / Clics (CTR)</div>
+              <strong style="font-size:1.15rem;color:#135596;">${esc(totClic)} <small>(${pClic}%)</small></strong>
+              <div class="mpmvp-funnel-bar"><span style="width:${pClic}%;background:#135596;"></span></div>
+            </div>
+          </div>
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Campaña / Segmento</th>
+                  <th>Objetivo</th>
+                  <th>Recibidas</th>
+                  <th>Abiertas / CTR</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>${campRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } else if (tabActiva === 'suscriptos') {
+      const subRowsHtml = subsFiltrados.length === 0
+        ? `<tr><td colspan="6" class="mpmvp-empty-cell">No se encontraron asociados suscriptos con esos filtros.</td></tr>`
+        : subsFiltrados.map((s) => `
+            <tr>
+              <td>
+                <div class="mpmvp-cell-main">${esc(s.asociado_nombre)}</div>
+                <div class="mpmvp-cell-sub">DNI ${esc(s.asociado_dni || '—')} · <span class="mpmvp-badge ${s.asociado_estado === 'ACTIVO' ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}" style="font-size:10px;padding:1px 6px;">${esc(s.asociado_estado)}</span></div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(fmtArs(s.cupo_disponible))}</div>
+                <div class="mpmvp-cell-sub">Disponible actual</div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(s.plataforma_label)}</div>
+                <div class="mpmvp-cell-sub">${esc(s.navegador || '')}</div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-sub">Alta: ${esc(s.fecha_alta)}</div>
+                <div class="mpmvp-cell-sub">Últ. uso: ${esc(s.fecha_ultimo_uso)}</div>
+              </td>
+              <td>
+                ${s.activo
+                  ? '<span class="mpmvp-badge mpmvp-badge--ok">✅ Activo</span>'
+                  : '<span class="mpmvp-badge mpmvp-badge--warn">🔕 Inactivo / Baja</span>'}
+                ${s.ultimo_error ? `<div class="mpmvp-cell-sub" style="color:#b91c1c;margin-top:2px;">${esc(s.ultimo_error.slice(0, 75))}</div>` : ''}
+              </td>
+              <td class="mpmvp-actions-cell">
+                <div class="mpmvp-action-group">
+                  ${s.activo ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.enviarPushPruebaSuscriptoMpMvp('${esc(s.id)}', '${esc(s.asociado_nombre)}')" title="Enviar notificación push de prueba ahora mismo">⚡ Probar Push</button>` : ''}
+                  ${s.asociado_dni ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.prepararCampanaParaDniMpMvp('${esc(s.asociado_dni)}')" title="Enviar campaña puntual a este asociado">📩 Enviar</button>` : ''}
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarSuscripcionPushMpMvp('${esc(s.id)}')" title="Quitar dispositivo">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          `).join('');
+
+      contenidoSubtab = `
+        <div class="mpmvp-card">
+          <div class="mpmvp-form-head" style="margin-bottom:0.75rem;">
+            <h4>👥 Asociados y Dispositivos con Notificaciones Push (${esc(activosCount)} activos / ${esc(suscriptosAll.length)} total)</h4>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar padrón</button>
+          </div>
+          <div class="mpmvp-toolbar" style="margin-bottom:0.85rem;">
+            <input type="search" id="inpMpMvpFiltroPushSubQ" class="mpmvp-input" value="${esc(state.filtroPushSub.q || '')}" placeholder="Buscar por nombre o DNI..." oninput="window.aplicarFiltroSuscriptosPushMpMvp()" style="min-width:220px;" />
+            <select id="selMpMvpFiltroPushSubPlat" class="mpmvp-select" onchange="window.aplicarFiltroSuscriptosPushMpMvp()">
+              <option value="TODAS" ${fplat === 'TODAS' ? 'selected' : ''}>Todas las plataformas</option>
+              <option value="ANDROID" ${fplat === 'ANDROID' ? 'selected' : ''}>🤖 Android</option>
+              <option value="IOS" ${fplat === 'IOS' ? 'selected' : ''}>🍎 iOS (iPhone/iPad)</option>
+              <option value="DESKTOP" ${fplat === 'DESKTOP' ? 'selected' : ''}>💻 PC / Escritorio</option>
+            </select>
+            <label class="mpmvp-check-pill">
+              <input type="checkbox" id="chkMpMvpFiltroPushSubAct" ${fsolo ? 'checked' : ''} onchange="window.aplicarFiltroSuscriptosPushMpMvp()" />
+              Solo activos
+            </label>
+          </div>
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead>
+                <tr>
+                  <th>Asociado</th>
+                  <th>Disponible</th>
+                  <th>Dispositivo / Plataforma</th>
+                  <th>Actividad</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>${subRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } else {
+      const rowsHtml = state.notificaciones.length === 0
+        ? `<tr><td colspan="6" class="mpmvp-empty-cell">Todavía no se enviaron notificaciones a la campanita.</td></tr>`
+        : state.notificaciones.map((n) => `
+            <tr>
+              <td><div class="mpmvp-cell-sub">${esc(n.fecha)}</div></td>
+              <td>
+                ${n.alcance === 'GLOBAL'
+                  ? '<span class="mpmvp-badge mpmvp-badge--indigo">🌐 Global (Todos)</span>'
+                  : `<span class="mpmvp-badge mpmvp-badge--ok">👤 ${esc(n.asociado_nombre || 'Asociado')} (${esc(n.asociado_dni)})</span>`}
+              </td>
+              <td><span class="mpmvp-badge mpmvp-badge--neutral">${esc(n.categoria)}</span></td>
+              <td>
+                <div class="mpmvp-cell-main">${esc(n.titulo)}</div>
+                <div class="mpmvp-cell-sub">${esc(n.mensaje)}</div>
+              </td>
+              <td>
+                <div class="mpmvp-cell-sub">${esc(n.creado_por || 'Mutual')}</div>
+                ${n.enviada_whatsapp ? '<span class="mpmvp-badge mpmvp-badge--ok">📲 +WA</span>' : ''}
+              </td>
+              <td class="mpmvp-actions-cell">
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarNotificacionMpMvp('${esc(n.id)}')">🗑️ Borrar</button>
+              </td>
+            </tr>
+          `).join('');
+
+      contenidoSubtab = `
+        <div class="mpmvp-card">
+          <div class="mpmvp-form-head" style="margin-bottom:0.65rem;">
+            <h4>📥 Historial de Avisos en Campanita de la App</h4>
+          </div>
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Destinatario</th>
+                  <th>Categoría</th>
+                  <th>Título / Mensaje</th>
+                  <th>Enviada por</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
 
     panel.innerHTML = `
       <div class="mpmvp-kpi-grid" style="margin-bottom:1rem;">
         <div class="mpmvp-kpi-card">
-          <span class="mpmvp-kpi-lbl">Protocolo Web Push (VAPID)</span>
-          <strong class="mpmvp-kpi-val" style="font-size:1.05rem;color:${vapidOk && tablasOk ? '#15803d' : '#b45309'};">
-            ${!tablasOk ? '⚠️ SQL pendiente' : (vapidOk ? '✅ Activo' : '⚠️ Falta VAPID')}
+          <span class="mpmvp-kpi-lbl">Adopción Web Push (VAPID)</span>
+          <strong class="mpmvp-kpi-val" style="color:${vapidOk && tablasOk ? '#15803d' : '#b45309'};">
+            ${!tablasOk ? 'SQL pend.' : (!vapidOk ? 'Sin VAPID' : `${esc(pe.adopcion_pct || 0)}%`)}
           </strong>
-          <span class="mpmvp-kpi-sub">${!tablasOk ? 'Ejecutá supabase_mp_mvp_web_push.sql' : (vapidOk ? 'Android + iOS PWA (RFC 8030)' : 'Configurar VAPID_PUBLIC_KEY / PRIVATE_KEY')}</span>
+          <span class="mpmvp-kpi-sub">${vapidOk && tablasOk ? `✅ Activo · ${esc(pe.suscriptos_asociados || 0)} de ${esc(pe.total_asociados_activos || 0)} asociados activos` : 'Revisar SQL / variables VAPID en Render'}</span>
         </div>
-        <div class="mpmvp-kpi-card">
-          <span class="mpmvp-kpi-lbl">Dispositivos Suscriptos</span>
+        <div class="mpmvp-kpi-card" style="cursor:pointer;" onclick="window.cambiarPushSubtabMpMvp('suscriptos')" title="Ver listado detallado de asociados suscriptos">
+          <span class="mpmvp-kpi-lbl">Dispositivos Suscriptos →</span>
           <strong class="mpmvp-kpi-val">${esc(pe.suscriptos_dispositivos || 0)} <small>disp.</small></strong>
-          <span class="mpmvp-kpi-sub">${esc(pe.suscriptos_asociados || 0)} asociados · 🤖 ${esc(plat.android || 0)} · 🍎 ${esc(plat.ios || 0)} · 💻 ${esc(plat.desktop || 0)}</span>
+          <span class="mpmvp-kpi-sub">🤖 ${esc(plat.android || 0)} · 🍎 ${esc(plat.ios || 0)} · 💻 ${esc(plat.desktop || 0)} · Tocá para ver quiénes</span>
         </div>
-        <div class="mpmvp-kpi-card">
-          <span class="mpmvp-kpi-lbl">Campañas Push Enviadas</span>
-          <strong class="mpmvp-kpi-val">${esc(kpis.campanas_total || 0)}</strong>
+        <div class="mpmvp-kpi-card" style="cursor:pointer;" onclick="window.cambiarPushSubtabMpMvp('campanas')" title="Ver embudo de entregas y campañas">
+          <span class="mpmvp-kpi-lbl">Entregas Push (${esc(kpis.campanas_total || 0)} camp.)</span>
+          <strong class="mpmvp-kpi-val">${esc(kpis.entrega_promedio_pct || 0)}%</strong>
           <span class="mpmvp-kpi-sub">Acept.: ${esc(kpis.total_aceptadas || 0)} · Recib.: ${esc(kpis.total_recibidas || 0)}</span>
         </div>
-        <div class="mpmvp-kpi-card">
+        <div class="mpmvp-kpi-card" style="cursor:pointer;" onclick="window.cambiarPushSubtabMpMvp('campanas')" title="Ver métricas de aperturas y CTR">
           <span class="mpmvp-kpi-lbl">Aperturas / CTR Global</span>
           <strong class="mpmvp-kpi-val" style="color:#135596;">${esc(kpis.ctr_promedio_pct || 0)}%</strong>
           <span class="mpmvp-kpi-sub">${esc(kpis.total_clics || 0)} clics desde notificación</span>
         </div>
       </div>
 
-      <div class="mpmvp-form-card">
-        <div class="mpmvp-form-head">
-          <h4>🔔 Enviar Notificación y Campaña Web Push</h4>
-          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar métricas</button>
-        </div>
-        <form onsubmit="window.enviarNotificacionMpMvp(event)" class="mpmvp-form-grid">
-          <label class="mpmvp-field">
-            <span>Alcance *</span>
-            <select id="selMpMvpNotifAlcance" onchange="window.toggleAlcanceNotifMpMvp()">
-              <option value="GLOBAL">🌐 Global (todos los asociados)</option>
-              <option value="SEGMENTO">🎯 Segmento inteligente (campaña)</option>
-              <option value="ESPECIFICA">👤 Específica (un asociado por DNI)</option>
-            </select>
-          </label>
-          <label class="mpmvp-field">
-            <span>Categoría</span>
-            <select id="selMpMvpNotifCat">
-              <option value="NOVEDAD">📢 Novedad</option>
-              <option value="PROMO">🎁 Promo del Día</option>
-              <option value="DISPONIBLE">💳 Disponible / Cupo</option>
-              <option value="ALERTA">⚠️ Alerta / Aviso</option>
-            </select>
-          </label>
-          <label class="mpmvp-field">
-            <span>Pantalla destino al tocar Push</span>
-            <select id="selMpMvpPushUrl">
-              <option value="/">🏠 Inicio de la App</option>
-              <option value="/?tab=promos">🎁 Promociones y Comercios</option>
-              <option value="/?tab=cuotas">📅 Mis Cuotas y Resúmenes</option>
-            </select>
-          </label>
-
-          <label class="mpmvp-field" id="wrapMpMvpNotifDni" style="display:none;">
-            <span>DNI del Asociado Destinatario *</span>
-            <input type="text" id="inpMpMvpNotifDni" placeholder="Ej: 30111222" onchange="window.previsualizarSegmentoPushMpMvp()" />
-          </label>
-
-          <label class="mpmvp-field" id="wrapMpMvpPushSegTipo" style="display:none;">
-            <span>Regla de Segmentación *</span>
-            <select id="selMpMvpPushSegTipo" onchange="window.toggleReglaSegmentoPushMpMvp()">
-              <option value="ACTIVOS">✅ Asociados activos</option>
-              <option value="CON_SALDO">💳 Con disponible mínimo</option>
-              <option value="SIN_COMPRAS_RECIENTES">😴 Sin compras recientes</option>
-              <option value="COMPRO_EN_COMERCIO">🏪 Compraron en un comercio</option>
-              <option value="COMPRO_EN_RUBRO">🏷️ Compraron en un rubro</option>
-              <option value="PLATAFORMA">📱 Por plataforma (Android / iOS / PC)</option>
-            </select>
-          </label>
-
-          <label class="mpmvp-field" id="wrapMpMvpPushSegMonto" style="display:none;">
-            <span>Disponible mínimo ($)</span>
-            <input type="number" id="inpMpMvpPushSegMonto" min="0" step="1000" value="10000" onchange="window.previsualizarSegmentoPushMpMvp()" />
-          </label>
-          <label class="mpmvp-field" id="wrapMpMvpPushSegDias" style="display:none;">
-            <span>Sin compras en últimos (días)</span>
-            <input type="number" id="inpMpMvpPushSegDias" min="1" max="365" value="30" onchange="window.previsualizarSegmentoPushMpMvp()" />
-          </label>
-          <label class="mpmvp-field" id="wrapMpMvpPushSegCom" style="display:none;">
-            <span>Comercio donde compró</span>
-            <select id="selMpMvpPushSegCom" onchange="window.previsualizarSegmentoPushMpMvp()">
-              <option value="">Seleccioná un comercio...</option>
-              ${comerciosOpts}
-            </select>
-          </label>
-          <label class="mpmvp-field" id="wrapMpMvpPushSegRubro" style="display:none;">
-            <span>Rubro donde compró</span>
-            <select id="selMpMvpPushSegRubro" onchange="window.previsualizarSegmentoPushMpMvp()">
-              <option value="">Seleccioná un rubro...</option>
-              ${rubrosOpts}
-            </select>
-          </label>
-          <label class="mpmvp-field" id="wrapMpMvpPushSegPlat" style="display:none;">
-            <span>Plataforma objetivo</span>
-            <select id="selMpMvpPushSegPlat" onchange="window.previsualizarSegmentoPushMpMvp()">
-              <option value="ANDROID">🤖 Android (App + Web)</option>
-              <option value="IOS">🍎 iOS (iPhone / iPad PWA)</option>
-              <option value="DESKTOP">💻 PC / Escritorio</option>
-            </select>
-          </label>
-
-          <label class="mpmvp-field" style="grid-column:1/-1;">
-            <span>Título *</span>
-            <input type="text" id="inpMpMvpNotifTitulo" required maxlength="140" placeholder="Ej: ¡Nuevas promos de fin de semana en Farmacias!" />
-          </label>
-          <label class="mpmvp-field" style="grid-column:1/-1;">
-            <span>Mensaje *</span>
-            <textarea id="txtMpMvpNotifMsg" rows="2" required maxlength="1200" placeholder="Escribí el aviso que llegará al celular y a la campanita de la app..."></textarea>
-          </label>
-
-          <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
-            <label class="mpmvp-check-pill" id="wrapMpMvpNotifPush">
-              <input type="checkbox" id="chkMpMvpNotifPush" ${vapidOk ? 'checked' : ''} />
-              🔔 Enviar como Notificación Push al celular (Android + iOS)
-            </label>
-            <label class="mpmvp-check-pill" id="wrapMpMvpNotifCamp" style="display:none;">
-              <input type="checkbox" id="chkMpMvpNotifCamp" checked />
-              📥 Guardar también en la campanita de cada asociado del segmento
-            </label>
-            <label class="mpmvp-check-pill" id="wrapMpMvpNotifWa" style="display:none;">
-              <input type="checkbox" id="chkMpMvpNotifWa" />
-              📲 Enviar también copia por WhatsApp al asociado
-            </label>
-          </div>
-
-          <div id="mpMvpPushPreviewBar" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.6rem 0.85rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.78rem;color:#334155;">
-            <span id="mpMvpPushPreviewTxt">🎯 Audiencia Push actual: <strong>${esc(pe.suscriptos_asociados || 0)} asociados</strong> · <strong>${esc(pe.suscriptos_dispositivos || 0)} dispositivos</strong> (🤖 ${esc(plat.android || 0)} · 🍎 ${esc(plat.ios || 0)} · 💻 ${esc(plat.desktop || 0)})</span>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.previsualizarSegmentoPushMpMvp()">🔍 Calcular audiencia</button>
-          </div>
-
-          <div class="mpmvp-form-actions">
-            <button type="submit" class="mp-btn mp-btn-primary">🚀 Publicar y Enviar</button>
-          </div>
-        </form>
+      <div class="mpmvp-push-subtabs" role="tablist" aria-label="Secciones de Notificaciones y Campañas">
+        <button type="button" class="mpmvp-push-subtab ${tabActiva === 'crear' ? 'active' : ''}" onclick="window.cambiarPushSubtabMpMvp('crear')">
+          🚀 Crear Campaña
+        </button>
+        <button type="button" class="mpmvp-push-subtab ${tabActiva === 'campanas' ? 'active' : ''}" onclick="window.cambiarPushSubtabMpMvp('campanas')">
+          📊 Campañas y Métricas (${esc(campanas.length)})
+        </button>
+        <button type="button" class="mpmvp-push-subtab ${tabActiva === 'suscriptos' ? 'active' : ''}" onclick="window.cambiarPushSubtabMpMvp('suscriptos')">
+          👥 Suscriptos Push (${esc(activosCount)})
+        </button>
+        <button type="button" class="mpmvp-push-subtab ${tabActiva === 'campanita' ? 'active' : ''}" onclick="window.cambiarPushSubtabMpMvp('campanita')">
+          📥 Campanita In-App (${esc(state.notificaciones.length)})
+        </button>
       </div>
 
-      <div class="mpmvp-card" style="margin-bottom:1rem;">
-        <div class="mpmvp-form-head" style="margin-bottom:0.65rem;">
-          <h4>📊 Campañas Web Push y Embudo de Métricas</h4>
-          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar</button>
-        </div>
-        <div class="mpmvp-table-wrap">
-          <table class="mpmvp-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Campaña / Segmento</th>
-                <th>Objetivo</th>
-                <th>Recibidas</th>
-                <th>Abiertas / CTR</th>
-                <th>Limpieza</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>${campRowsHtml}</tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="mpmvp-card">
-        <div class="mpmvp-form-head" style="margin-bottom:0.65rem;">
-          <h4>📥 Historial de Avisos en Campanita de la App</h4>
-        </div>
-        <div class="mpmvp-table-wrap">
-          <table class="mpmvp-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Destinatario</th>
-                <th>Categoría</th>
-                <th>Título / Mensaje</th>
-                <th>Enviada por</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-        </div>
-      </div>
+      ${contenidoSubtab}
+      ${renderModalDetalleCampanaPush()}
     `;
+
+    if (tabActiva === 'crear' && state.pushDraft) {
+      state.pushDraft = null;
+      previsualizarSegmentoPushMpMvp();
+    }
+  }
+
+  function cambiarPushSubtabMpMvp(sub) {
+    state.pushSubtab = sub || 'crear';
+    renderPanelNotificaciones();
+  }
+
+  function aplicarPlantillaPushMpMvp(clave) {
+    const tpl = PUSH_TEMPLATES[clave];
+    if (!tpl) return;
+    const selCat = document.getElementById('selMpMvpNotifCat');
+    const selUrl = document.getElementById('selMpMvpPushUrl');
+    const inpTit = document.getElementById('inpMpMvpNotifTitulo');
+    const txtMsg = document.getElementById('txtMpMvpNotifMsg');
+    if (selCat) selCat.value = tpl.categoria;
+    if (selUrl) selUrl.value = tpl.url;
+    if (inpTit) inpTit.value = tpl.titulo;
+    if (txtMsg) txtMsg.value = tpl.mensaje;
+    if (clave === 'reactivacion') {
+      const selAlc = document.getElementById('selMpMvpNotifAlcance');
+      const selSeg = document.getElementById('selMpMvpPushSegTipo');
+      if (selAlc) selAlc.value = 'SEGMENTO';
+      if (selSeg) selSeg.value = 'SIN_COMPRAS_RECIENTES';
+      toggleAlcanceNotifMpMvp();
+    }
+    actualizarPreviewCelularPushMpMvp();
+    toast('⚡ Plantilla cargada. Podés editarla antes de enviar.');
+  }
+
+  function actualizarPreviewCelularPushMpMvp() {
+    const tit = (document.getElementById('inpMpMvpNotifTitulo')?.value || '').trim();
+    const msg = (document.getElementById('txtMpMvpNotifMsg')?.value || '').trim();
+    const url = document.getElementById('selMpMvpPushUrl')?.value || '/';
+    const elTit = document.getElementById('mpMvpPhonePrevTitle');
+    const elBody = document.getElementById('mpMvpPhonePrevBody');
+    const elUrl = document.getElementById('mpMvpPhonePrevUrl');
+    const elCt = document.getElementById('lblMpMvpPushTitCount');
+    const elCm = document.getElementById('lblMpMvpPushMsgCount');
+    if (elTit) elTit.textContent = tit || 'Título de tu campaña push';
+    if (elBody) elBody.textContent = msg || 'Acá vas a ver en tiempo real cómo les llegará el aviso a los asociados en su celular.';
+    if (elUrl) {
+      elUrl.textContent = url === '/?tab=promos'
+        ? 'Promociones y Comercios'
+        : (url === '/?tab=cuotas' ? 'Mis Cuotas y Resúmenes' : 'Inicio de la App');
+    }
+    if (elCt) elCt.textContent = `(${tit.length}/140)`;
+    if (elCm) elCm.textContent = `(${msg.length}/1200)`;
+  }
+
+  function aplicarFiltroSuscriptosPushMpMvp() {
+    state.filtroPushSub.q = document.getElementById('inpMpMvpFiltroPushSubQ')?.value || '';
+    state.filtroPushSub.plataforma = document.getElementById('selMpMvpFiltroPushSubPlat')?.value || 'TODAS';
+    state.filtroPushSub.solo_activos = Boolean(document.getElementById('chkMpMvpFiltroPushSubAct')?.checked);
+    renderPanelNotificaciones();
+  }
+
+  async function enviarPushPruebaSuscriptoMpMvp(subId, nombre) {
+    try {
+      toast(`⚡ Enviando push de prueba a ${nombre || 'dispositivo'}...`);
+      await apiMvp(`/admin/push/suscriptos/${encodeURIComponent(subId)}/test`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      toast(`✅ Push de prueba entregado al servidor para ${nombre || 'el asociado'}.`);
+      await cargarNotificaciones();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  function prepararCampanaParaDniMpMvp(dni) {
+    state.pushDraft = { alcance: 'ESPECIFICA', dni: String(dni || '').trim() };
+    state.pushSubtab = 'crear';
+    renderPanelNotificaciones();
+  }
+
+  async function eliminarSuscripcionPushMpMvp(subId) {
+    if (!window.confirm('¿Quitar esta suscripción de dispositivo? El asociado deberá volver a activar alertas en la app si desea recibirlas.')) return;
+    try {
+      await apiMvp(`/admin/push/suscriptos/${encodeURIComponent(subId)}`, { method: 'DELETE' });
+      toast('🗑️ Suscripción eliminada.');
+      await cargarNotificaciones();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function abrirDetalleCampanaPushMpMvp(campanaId) {
+    try {
+      const res = await apiMvp(`/admin/push/campanas/${encodeURIComponent(campanaId)}/detalle`);
+      state.pushCampanaDetalle = res;
+      renderPanelNotificaciones();
+    } catch (err) {
+      toast(`⚠️ No se pudo cargar el detalle: ${err.message}`);
+    }
+  }
+
+  function cerrarDetalleCampanaPushMpMvp() {
+    state.pushCampanaDetalle = null;
+    renderPanelNotificaciones();
+  }
+
+  function duplicarCampanaPushMpMvp(campanaId) {
+    const camps = (state.pushEstado && state.pushEstado.campanas) || [];
+    const found = camps.find((c) => String(c.id) === String(campanaId)) || (state.pushCampanaDetalle && state.pushCampanaDetalle.campana);
+    if (!found) return;
+    state.pushCampanaDetalle = null;
+    state.pushDraft = {
+      alcance: found.segmento_tipo === 'TODOS' ? 'GLOBAL' : (found.segmento_tipo === 'ESPECIFICA' ? 'ESPECIFICA' : 'SEGMENTO'),
+      dni: (found.segmento_json && found.segmento_json.dni) || '',
+      categoria: found.categoria || 'PROMO',
+      url_destino: found.url_destino || '/',
+      titulo: found.titulo || '',
+      mensaje: found.mensaje || '',
+    };
+    state.pushSubtab = 'crear';
+    renderPanelNotificaciones();
+    toast('📋 Campaña duplicada en el compositor.');
+  }
+
+  async function eliminarCampanaPushMpMvp(campanaId) {
+    if (!window.confirm('¿Eliminar esta campaña y sus métricas del historial?')) return;
+    try {
+      await apiMvp(`/admin/push/campanas/${encodeURIComponent(campanaId)}`, { method: 'DELETE' });
+      toast('🗑️ Campaña eliminada.');
+      await cargarNotificaciones();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
   }
 
   function toggleReglaSegmentoPushMpMvp() {
@@ -3295,7 +3771,7 @@
   async function refrescarMetricasPushMpMvp() {
     try {
       await cargarNotificaciones();
-      toast('✅ Métricas Web Push actualizadas.');
+      toast('✅ Métricas y padrón Push actualizados.');
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -3325,8 +3801,9 @@
       if (res && res.campana_push) {
         const obj = Number(res.campana_push.total_objetivo || 0);
         toast(obj > 0
-          ? `🚀 Campaña publicada y encolada para ${obj} dispositivo(s) Push.`
+          ? `🚀 Campaña lanzada y encolada para ${obj} dispositivo(s) Push.`
           : '✅ Notificación publicada (0 dispositivos suscriptos en ese segmento).');
+        state.pushSubtab = 'campanas';
       } else {
         toast('✅ Notificación publicada en la app.');
       }
@@ -4618,6 +5095,17 @@
   global.toggleReglaSegmentoPushMpMvp = toggleReglaSegmentoPushMpMvp;
   global.previsualizarSegmentoPushMpMvp = previsualizarSegmentoPushMpMvp;
   global.refrescarMetricasPushMpMvp = refrescarMetricasPushMpMvp;
+  global.cambiarPushSubtabMpMvp = cambiarPushSubtabMpMvp;
+  global.aplicarPlantillaPushMpMvp = aplicarPlantillaPushMpMvp;
+  global.actualizarPreviewCelularPushMpMvp = actualizarPreviewCelularPushMpMvp;
+  global.aplicarFiltroSuscriptosPushMpMvp = aplicarFiltroSuscriptosPushMpMvp;
+  global.enviarPushPruebaSuscriptoMpMvp = enviarPushPruebaSuscriptoMpMvp;
+  global.prepararCampanaParaDniMpMvp = prepararCampanaParaDniMpMvp;
+  global.eliminarSuscripcionPushMpMvp = eliminarSuscripcionPushMpMvp;
+  global.abrirDetalleCampanaPushMpMvp = abrirDetalleCampanaPushMpMvp;
+  global.cerrarDetalleCampanaPushMpMvp = cerrarDetalleCampanaPushMpMvp;
+  global.duplicarCampanaPushMpMvp = duplicarCampanaPushMpMvp;
+  global.eliminarCampanaPushMpMvp = eliminarCampanaPushMpMvp;
   global.enviarNotificacionMpMvp = enviarNotificacionMpMvp;
   global.eliminarNotificacionMpMvp = eliminarNotificacionMpMvp;
   global.aplicarFiltrosCtacteMpMvp = aplicarFiltrosCtacteMpMvp;

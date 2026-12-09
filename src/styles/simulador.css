@@ -10063,6 +10063,181 @@ details.ui-accordion > .ui-accordion-body {
   color: #e6e2da !important;
 }
 
+/* Centro de Comunicación y Campañas Web Push */
+.mpmvp-push-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+  padding: 0.4rem;
+  border-radius: 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+.mpmvp-push-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.mpmvp-push-subtab:hover {
+  background: #ffffff;
+  color: #0f2744;
+}
+.mpmvp-push-subtab.active {
+  background: #135596;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(19, 85, 150, 0.22);
+}
+.mpmvp-push-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+.mpmvp-push-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 1.1rem;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .mpmvp-push-studio {
+    grid-template-columns: 1fr;
+  }
+}
+.mpmvp-push-preview-box {
+  background: linear-gradient(155deg, #0f2744 0%, #173a63 100%);
+  border-radius: 16px;
+  padding: 1rem;
+  color: #ffffff;
+  box-shadow: 0 12px 26px rgba(15, 39, 68, 0.2);
+}
+.mpmvp-push-preview-lbl {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #93c5fd;
+  margin-bottom: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mpmvp-push-phone-notif {
+  background: rgba(255, 255, 255, 0.97);
+  color: #0f172a;
+  border-radius: 14px;
+  padding: 0.75rem 0.85rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+.mpmvp-push-phone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 0.35rem;
+}
+.mpmvp-push-phone-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #135596;
+  font-weight: 800;
+}
+.mpmvp-push-phone-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+  margin-bottom: 0.2rem;
+  word-break: break-word;
+}
+.mpmvp-push-phone-body {
+  font-size: 0.75rem;
+  color: #334155;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.mpmvp-push-preview-tips {
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.7rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+.mpmvp-funnel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+@media (max-width: 820px) {
+  .mpmvp-funnel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mpmvp-funnel-step {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+}
+.mpmvp-funnel-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin-top: 0.45rem;
+}
+.mpmvp-funnel-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #135596;
+  transition: width 0.25s ease;
+}
+[data-theme="dark"] .mpmvp-push-subtabs {
+  background: #1f1e1c !important;
+  border-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-push-subtab {
+  color: #c7c2b9 !important;
+}
+[data-theme="dark"] .mpmvp-push-subtab:hover {
+  background: #2c2b28 !important;
+  color: #f3efe8 !important;
+}
+[data-theme="dark"] .mpmvp-push-subtab.active {
+  background: #135596 !important;
+  color: #ffffff !important;
+}
+[data-theme="dark"] .mpmvp-push-templates,
+[data-theme="dark"] .mpmvp-funnel-step {
+  background: #1f1e1c !important;
+  border-color: #3d3b37 !important;
+}
+[data-theme="dark"] .mpmvp-funnel-bar {
+  background: #32302d !important;
+}
+
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
 .firmas-signature-light-box,
 [data-theme="dark"] .firmas-signature-light-box,

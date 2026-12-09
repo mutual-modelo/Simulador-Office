@@ -3456,17 +3456,19 @@
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar padrón</button>
           </div>
           <div class="mpmvp-toolbar" style="margin-bottom:0.85rem;">
-            <input type="search" id="inpMpMvpFiltroPushSubQ" class="mpmvp-input" value="${esc(state.filtroPushSub.q || '')}" placeholder="Buscar por nombre o DNI..." oninput="window.aplicarFiltroSuscriptosPushMpMvp()" style="min-width:220px;" />
-            <select id="selMpMvpFiltroPushSubPlat" class="mpmvp-select" onchange="window.aplicarFiltroSuscriptosPushMpMvp()">
-              <option value="TODAS" ${fplat === 'TODAS' ? 'selected' : ''}>Todas las plataformas</option>
-              <option value="ANDROID" ${fplat === 'ANDROID' ? 'selected' : ''}>🤖 Android</option>
-              <option value="IOS" ${fplat === 'IOS' ? 'selected' : ''}>🍎 iOS (iPhone/iPad)</option>
-              <option value="DESKTOP" ${fplat === 'DESKTOP' ? 'selected' : ''}>💻 PC / Escritorio</option>
-            </select>
-            <label class="mpmvp-check-pill">
-              <input type="checkbox" id="chkMpMvpFiltroPushSubAct" ${fsolo ? 'checked' : ''} onchange="window.aplicarFiltroSuscriptosPushMpMvp()" />
-              Solo activos
-            </label>
+            <div class="mpmvp-filters">
+              <input type="text" id="inpMpMvpFiltroPushSubQ" value="${esc(state.filtroPushSub.q || '')}" placeholder="Buscar por nombre o DNI..." oninput="window.aplicarFiltroSuscriptosPushMpMvp()" />
+              <select id="selMpMvpFiltroPushSubPlat" onchange="window.aplicarFiltroSuscriptosPushMpMvp()">
+                <option value="TODAS" ${fplat === 'TODAS' ? 'selected' : ''}>Todas las plataformas</option>
+                <option value="ANDROID" ${fplat === 'ANDROID' ? 'selected' : ''}>🤖 Android</option>
+                <option value="IOS" ${fplat === 'IOS' ? 'selected' : ''}>🍎 iOS (iPhone/iPad)</option>
+                <option value="DESKTOP" ${fplat === 'DESKTOP' ? 'selected' : ''}>💻 PC / Escritorio</option>
+              </select>
+              <label class="mpmvp-check-pill">
+                <input type="checkbox" id="chkMpMvpFiltroPushSubAct" ${fsolo ? 'checked' : ''} onchange="window.aplicarFiltroSuscriptosPushMpMvp()" />
+                Solo activos
+              </label>
+            </div>
           </div>
           <div class="mpmvp-table-wrap">
             <table class="mpmvp-table">

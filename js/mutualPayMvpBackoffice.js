@@ -3668,6 +3668,23 @@
                   <option value="LINK" ${destTipoInit === 'LINK' ? 'selected' : ''}>🔗 Link externo / Formulario / Web (https://)</option>
                 </select>
               </label>
+              <label class="mpmvp-field">
+                <span>Vigencia en pantalla de la App</span>
+                <select id="selMpMvpNotifVigencia" onchange="window.toggleVigenciaNotifMpMvp()">
+                  <option value="1">⏳ 1 día (24 hs)</option>
+                  <option value="3">⏳ 3 días</option>
+                  <option value="7">⏳ 7 días (1 semana)</option>
+                  <option value="15">⏳ 15 días</option>
+                  <option value="30" selected>⏳ 30 días (recomendado)</option>
+                  <option value="60">⏳ 60 días</option>
+                  <option value="FECHA">📅 Fecha exacta de vencimiento</option>
+                  <option value="0">♾️ Sin vencimiento</option>
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpNotifExpiraFecha" style="display:none;">
+                <span>Eliminar de la App después del día *</span>
+                <input type="date" id="inpMpMvpNotifExpiraFecha" />
+              </label>
 
               <label class="mpmvp-field" id="wrapMpMvpPushDestCom" style="display:${destTipoInit === 'COMERCIO' ? 'flex' : 'none'};">
                 <span>Comercio destino *</span>
@@ -4015,7 +4032,16 @@
         ? `<tr><td colspan="6" class="mpmvp-empty-cell">Todavía no se enviaron notificaciones a la campanita.</td></tr>`
         : state.notificaciones.map((n) => `
             <tr>
-              <td><div class="mpmvp-cell-sub">${esc(n.fecha)}</div></td>
+              <td>
+                <div class="mpmvp-cell-sub">${esc(n.fecha)}</div>
+                ${n.vigente === false
+                  ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--danger">⌛ Expirada</span></div>'
+                  : (n.expira_fecha
+                    ? `<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--neutral">⏳ Hasta ${esc(n.expira_fecha)}</span></div>`
+                    : (Number(n.duracion_dias) === 0
+                      ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--ok">♾️ Sin vto.</span></div>'
+                      : ''))}
+              </td>
               <td>
                 ${n.alcance === 'GLOBAL'
                   ? '<span class="mpmvp-badge mpmvp-badge--indigo">🌐 Global (Todos)</span>'
@@ -4377,6 +4403,12 @@
     }
   }
 
+  function toggleVigenciaNotifMpMvp() {
+    const val = document.getElementById('selMpMvpNotifVigencia')?.value || '30';
+    const wrap = document.getElementById('wrapMpMvpNotifExpiraFecha');
+    if (wrap) wrap.style.display = val === 'FECHA' ? 'flex' : 'none';
+  }
+
   async function enviarNotificacionMpMvp(ev) {
     ev.preventDefault();
     const { alcance, dni, segmento } = leerSegmentoPushFormulario();
@@ -4385,6 +4417,20 @@
     if (destTipo === 'LINK' && (!dest.url || !dest.url.startsWith('https://'))) {
       toast('⚠️ Ingresá una URL externa válida que empiece con https://');
       return;
+    }
+    const vigSel = document.getElementById('selMpMvpNotifVigencia')?.value || '30';
+    let duracionDias = 30;
+    let expiraEn = null;
+    if (vigSel === 'FECHA') {
+      const fVal = (document.getElementById('inpMpMvpNotifExpiraFecha')?.value || '').trim();
+      if (!fVal) {
+        toast('⚠️ Elegí la fecha exacta de vencimiento de la notificación.');
+        return;
+      }
+      duracionDias = null;
+      expiraEn = fVal;
+    } else {
+      duracionDias = Number(vigSel);
     }
     const acciones = leerAccionesCtaPushFormulario();
     const enviarPush = alcance === 'SEGMENTO' || Boolean(document.getElementById('chkMpMvpNotifPush')?.checked);
@@ -4400,6 +4446,8 @@
       url_destino: dest.url || '/',
       acciones,
       segmento,
+      duracion_dias: duracionDias,
+      expira_en: expiraEn,
     };
     try {
       const res = await apiMvp('/admin/notificaciones', {
@@ -6584,4 +6632,5 @@
   global.cerrarFichaSolicitudLineaMpMvp = cerrarFichaSolicitudLineaMpMvp;
   global.verArchivoSolicitudLineaMpMvp = verArchivoSolicitudLineaMpMvp;
   global.resolverSolicitudLineaMpMvp = resolverSolicitudLineaMpMvp;
+  global.toggleVigenciaNotifMpMvp = toggleVigenciaNotifMpMvp;
 })(window);

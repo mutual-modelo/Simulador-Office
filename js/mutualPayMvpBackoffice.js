@@ -89,6 +89,24 @@
     configOperacionQrMeta: null,
     panelOperacionQrAbierto: false,
     guardandoOperacionQr: false,
+    // Módulo Líneas de Ayuda Económica
+    lineas: [],
+    lineasMigracionPendiente: false,
+    lineasSubtab: 'catalogo', // catalogo | lote | asociado
+    formLineaAbierto: false,
+    editingLinea: null,
+    lineaCamposDraft: [],
+    lineaLoteModo: 'FILTROS', // FILTROS | DNIS
+    lineaLotePreview: null,
+    lineaLoteLoading: false,
+    lineaAsocBusq: '',
+    lineaAsocDetalle: null,
+    lineaAsocLoading: false,
+    solicitudesSubtab: 'aumento', // aumento | lineas
+    solicitudesLinea: [],
+    solicitudesLineaPendientes: 0,
+    solicitudLineaActiva: null,
+    filtroSolLinea: { estado: 'TODAS', linea_id: '' },
   };
 
   function getApiBase() {
@@ -208,9 +226,9 @@
 
   function tabsPermitidosMvp() {
     if (esAdminMvp()) {
-      return ['asociados', 'solicitudes', 'ventas', 'comercios', 'promociones', 'ctacte', 'liquidaciones', 'notificaciones'];
+      return ['asociados', 'lineas', 'solicitudes', 'ventas', 'comercios', 'promociones', 'ctacte', 'liquidaciones', 'notificaciones'];
     }
-    return ['asociados', 'solicitudes', 'ventas', 'comercios'];
+    return ['asociados', 'lineas', 'solicitudes', 'ventas', 'comercios'];
   }
 
   async function apiMvp(path, opts = {}) {
@@ -329,6 +347,7 @@
 
     const tabDefs = [
       { id: 'asociados', label: '👥 Asociados' },
+      { id: 'lineas', label: '🏦 Líneas de Ayuda' },
       {
         id: 'solicitudes',
         label: '📈 Solicitudes',
@@ -594,13 +613,14 @@
     const permitidos = tabsPermitidosMvp();
     const safeTab = permitidos.includes(tab) ? tab : (permitidos[0] || 'asociados');
     state.subtab = safeTab;
-    ['asociados', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
+    ['asociados', 'lineas', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
       const btn = document.getElementById(`btnMpMvpTab_${t}`);
       const pan = document.getElementById(`mpMvpPanel_${t}`);
       if (btn) btn.classList.toggle('active', t === safeTab);
       if (pan) pan.classList.toggle('active', t === safeTab);
     });
     if (safeTab === 'asociados') renderPanelAsociados();
+    if (safeTab === 'lineas') renderPanelLineas();
     if (safeTab === 'comercios') renderPanelComercios();
     if (safeTab === 'promociones') renderPanelPromociones();
     if (safeTab === 'ventas') renderPanelVentas();
@@ -692,13 +712,40 @@
     const res = await apiMvp(`/admin/solicitudes-aumento?${qs.toString()}`);
     state.solicitudesAumento = res.solicitudes || [];
     state.solicitudesPendientes = Number(res.pendientes || 0);
-    const badge = document.getElementById('badgeMpMvpSolPend');
-    if (badge) {
-      badge.textContent = String(state.solicitudesPendientes);
-      badge.style.display = state.solicitudesPendientes > 0 ? 'inline-block' : 'none';
-    }
+    actualizarBadgeSolicitudesGlobal();
     renderPanelSolicitudes();
     if (!esAdminMvp()) renderKpis();
+  }
+
+  function actualizarBadgeSolicitudesGlobal() {
+    const total = Number(state.solicitudesPendientes || 0) + Number(state.solicitudesLineaPendientes || 0);
+    const badge = document.getElementById('badgeMpMvpSolPend');
+    if (badge) {
+      badge.textContent = String(total);
+      badge.style.display = total > 0 ? 'inline-block' : 'none';
+    }
+  }
+
+  async function cargarLineasAyuda() {
+    const res = await apiMvp('/admin/lineas');
+    state.lineas = res.lineas || [];
+    state.lineasMigracionPendiente = Boolean(res.migracion_pendiente);
+    renderPanelLineas();
+  }
+
+  async function cargarSolicitudesLinea() {
+    const qs = new URLSearchParams();
+    if (state.filtroSolLinea.estado && state.filtroSolLinea.estado !== 'TODAS') {
+      qs.set('estado', state.filtroSolLinea.estado);
+    }
+    if (state.filtroSolLinea.linea_id) {
+      qs.set('linea_id', state.filtroSolLinea.linea_id);
+    }
+    const res = await apiMvp(`/admin/solicitudes-linea?${qs.toString()}`);
+    state.solicitudesLinea = res.solicitudes || [];
+    state.solicitudesLineaPendientes = Number(res.pendientes || 0);
+    actualizarBadgeSolicitudesGlobal();
+    renderPanelSolicitudes();
   }
 
   async function cargarNotificaciones() {
@@ -744,7 +791,9 @@
     const pasos = [
       ['Resumen', cargarResumen],
       ['Asociados', cargarAsociados],
-      ['Solicitudes', cargarSolicitudesAumento],
+      ['Líneas de Ayuda', cargarLineasAyuda],
+      ['Solicitudes Aumento', cargarSolicitudesAumento],
+      ['Solicitudes Líneas', cargarSolicitudesLinea],
       ['Ventas', cargarVentas],
       ['Comercios', cargarComercios],
       ...(isAdmin
@@ -1190,6 +1239,7 @@
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" title="Solicitar o reiniciar validación con Firmas AMMER" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
                 </div>
               </td>
@@ -1982,10 +2032,13 @@
               <td>
                 <div class="mpmvp-cell-main mpmvp-mono">${esc(v.nro_comprobante)}</div>
                 <div class="mpmvp-cell-sub">${esc(v.fecha || fmtFechaAr(v.created_at))}</div>
-                <div style="margin-top:4px;">
+                <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
                   ${nroOc
                     ? `<span class="mpmvp-badge mpmvp-badge--indigo">OC: ${esc(nroOc)}</span>`
                     : `<span class="mpmvp-cell-sub" style="opacity:0.75;">Sin N° OC</span>`}
+                  ${v.linea_nombre
+                    ? `<span class="mpmvp-badge mpmvp-badge--neutral">🏦 ${esc(v.linea_nombre)}</span>`
+                    : ''}
                 </div>
               </td>
               <td>
@@ -2815,9 +2868,211 @@
     `;
   }
 
+  function renderFichaSolicitudLinea() {
+    const s = state.solicitudLineaActiva;
+    if (!s) return '';
+    const respEntries = Object.entries(s.respuestas || {});
+    const archivos = Array.isArray(s.archivos) ? s.archivos : [];
+    const cuotasInit = Array.isArray(s.cuotas_aprobadas) && s.cuotas_aprobadas.length ? s.cuotas_aprobadas : [1, 2, 3];
+    const linObj = state.lineas.find((l) => String(l.id) === String(s.linea_id));
+    const limDefault = s.limite_aprobado ?? s.monto_solicitado ?? (linObj ? linObj.limite_sugerido : 200000);
+
+    return `
+      <div class="mpmvp-form-card" style="border-color:${esc(s.linea_color_hex || '#135596')};background:#f8fbff;">
+        <div class="mpmvp-form-head">
+          <h4>${esc(s.linea_icono || '🏦')} Ficha de Solicitud · ${esc(s.linea_nombre)} — ${esc(s.asociado_nombre)} (DNI ${esc(s.asociado_dni)})</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudLineaMpMvp()">✖ Cerrar Ficha</button>
+        </div>
+
+        <div class="mpmvp-form-grid" style="margin-bottom:0.85rem;">
+          <div class="mpmvp-field">
+            <span>Línea Solicitada</span>
+            <strong style="color:${esc(s.linea_color_hex || '#0f2744')};">${esc(s.linea_icono || '💳')} ${esc(s.linea_nombre)}</strong>
+            <small class="mpmvp-cell-sub">${s.tipo_solicitud === 'AUMENTO_LINEA' ? 'Aumento en línea existente' : 'Alta de nueva línea'} · Deseado: ${s.monto_solicitado ? esc(fmtArs(s.monto_solicitado)) : 'A evaluar'}</small>
+          </div>
+          <div class="mpmvp-field">
+            <span>Asociado y Contacto</span>
+            <strong>${esc(s.asociado_telefono || 'Sin tel')} · ${esc(s.asociado_email || 'Sin email')}</strong>
+            <small class="mpmvp-cell-sub">Enviada: ${esc(s.fecha)} · ${s.asociado_estado_mora === 'ADEUDA_CONSUMOS' ? '⚠️ Adeuda Consumos' : '✅ Al día'}</small>
+          </div>
+          <div class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Documentación Adjunta (${archivos.length})</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+              ${archivos.length === 0
+                ? '<span class="mpmvp-badge mpmvp-badge--neutral">Sin archivos adjuntos</span>'
+                : archivos.map((a) => `
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verArchivoSolicitudLineaMpMvp('${esc(s.id)}', ${Number(a.idx)}, '${esc(a.nombre || 'adjunto')}')">
+                    📎 ${esc(a.label || a.nombre)}
+                  </button>
+                `).join('')}
+            </div>
+          </div>
+          ${respEntries.length > 0 ? `
+            <div class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Respuestas del Formulario Personalizado</span>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.55rem;margin-top:4px;">
+                ${respEntries.map(([k, v]) => `
+                  <div style="padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;">
+                    <div style="font-size:0.7rem;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(String(k).replace(/_/g, ' '))}</div>
+                    <div style="font-size:0.85rem;font-weight:700;color:#0f2744;margin-top:2px;">${esc(v)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+          ${s.comentarios_asociado ? `
+            <div class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Comentarios del Asociado</span>
+              <div style="padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;font-size:0.84rem;">${esc(s.comentarios_asociado)}</div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="mpmvp-form-grid" style="border-top:1px solid #cbd5e1;padding-top:0.85rem;">
+          <label class="mpmvp-field">
+            <span>Límite / Disponible a Aprobar en esta Línea ($)</span>
+            <input type="number" step="0.01" min="0" id="inpMpMvpSolLinLim" value="${esc(limDefault || 0)}" placeholder="Ej: 250000" />
+            <small class="mpmvp-cell-sub">Al aprobar, activa automáticamente la línea en la App del asociado.</small>
+          </label>
+          <div class="mpmvp-field">
+            <span>Cuotas Habilitadas para esta Línea</span>
+            <div style="display:flex;gap:0.65rem;align-items:center;height:38px;">
+              ${[1, 2, 3].map((c) => `
+                <label class="mpmvp-check-pill">
+                  <input type="checkbox" id="chkMpMvpSolLinCuo_${c}" ${cuotasInit.includes(c) ? 'checked' : ''} /> ${c} pago${c > 1 ? 's' : ''}
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Respuesta visible para el Asociado (App + Campanita)</span>
+            <input type="text" id="inpMpMvpSolLinResp" value="${esc(s.respuesta_asociado || '')}" placeholder="Ej: ¡Aprobada! Ya tenés tu disponible activo en el carrusel / Necesitamos dorso más nítido..." />
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Nota Interna de Gestión (solo analistas)</span>
+            <input type="text" id="inpMpMvpSolLinNota" value="${esc(s.nota_interna || '')}" placeholder="Observaciones internas de evaluación..." />
+          </label>
+          <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
+            <input type="checkbox" id="chkMpMvpSolLinWa" />
+            📲 Enviar aviso también por WhatsApp al resolver
+          </label>
+          <div class="mpmvp-form-actions" style="flex-wrap:wrap;">
+            <button type="button" class="mp-btn mp-btn-success" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'APROBAR')">✅ Aprobar y Activar Línea</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--warn" style="padding:8px 12px;" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'MAS_DOCUMENTACION')">📎 Pedir Más Documentación</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'DENEGAR')">⛔ Denegar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'NOTA_INTERNA')">📝 Guardar Solo Nota</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderPanelSolicitudes() {
     const panel = document.getElementById('mpMvpPanel_solicitudes');
     if (!panel) return;
+
+    const sub = state.solicitudesSubtab || 'aumento';
+    const subNavHtml = `
+      <div class="mpmvp-push-subtabs" style="margin-bottom:0.85rem;">
+        <button type="button" class="mpmvp-push-subtab ${sub === 'aumento' ? 'active' : ''}" onclick="window.cambiarSolicitudesSubtabMpMvp('aumento')">
+          📈 Aumentos de Disponible ${state.solicitudesPendientes > 0 ? `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">${esc(state.solicitudesPendientes)}</span>` : ''}
+        </button>
+        <button type="button" class="mpmvp-push-subtab ${sub === 'lineas' ? 'active' : ''}" onclick="window.cambiarSolicitudesSubtabMpMvp('lineas')">
+          🏦 Solicitudes de Líneas de Ayuda ${state.solicitudesLineaPendientes > 0 ? `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">${esc(state.solicitudesLineaPendientes)}</span>` : ''}
+        </button>
+      </div>
+    `;
+
+    if (sub === 'lineas') {
+      const lineasOpts = (state.lineas || [])
+        .map((l) => `<option value="${esc(l.id)}" ${state.filtroSolLinea.linea_id === l.id ? 'selected' : ''}>${esc(l.icono || '💳')} ${esc(l.nombre)}</option>`)
+        .join('');
+      const rowsLinHtml = state.solicitudesLinea.length === 0
+        ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay solicitudes de líneas de ayuda con el filtro actual.</td></tr>`
+        : state.solicitudesLinea.map((s) => {
+            const estBadge = s.estado === 'APROBADA'
+              ? 'mpmvp-badge--ok'
+              : (s.estado === 'DENEGADA' ? 'mpmvp-badge--danger' : (s.estado === 'MAS_DOCUMENTACION' ? 'mpmvp-badge--indigo' : 'mpmvp-badge--warn'));
+            const estLbl = s.estado === 'EN_ANALISIS'
+              ? '🔍 En Análisis'
+              : (s.estado === 'MAS_DOCUMENTACION' ? '📎 Pide Doc.' : (s.estado === 'APROBADA' ? '✅ Aprobada' : '⛔ Denegada'));
+            const cantAdj = Array.isArray(s.archivos) ? s.archivos.length : 0;
+            const cantResp = Object.keys(s.respuestas || {}).length;
+            return `
+              <tr>
+                <td><div class="mpmvp-cell-sub">${esc(s.fecha)}</div></td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(s.asociado_nombre)}</div>
+                  <div class="mpmvp-cell-sub">DNI ${esc(s.asociado_dni)}</div>
+                </td>
+                <td>
+                  <span class="mpmvp-badge" style="background:${esc(s.linea_color_hex || '#135596')};color:#fff;">${esc(s.linea_icono || '💳')} ${esc(s.linea_nombre)}</span>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-sub">📎 ${cantAdj} adjunto(s) · 📝 ${cantResp} resp.</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${s.monto_solicitado ? esc(fmtArs(s.monto_solicitado)) : 'A evaluar'}</div>
+                  ${s.limite_aprobado ? `<div class="mpmvp-cell-sub" style="color:#15803d;font-weight:700;">Aprob.: ${esc(fmtArs(s.limite_aprobado))}</div>` : ''}
+                </td>
+                <td>
+                  <span class="mpmvp-badge ${estBadge}">${estLbl}</span>
+                  ${s.resuelto_por ? `<div class="mpmvp-cell-sub">👤 ${esc(s.resuelto_por)}</div>` : ''}
+                </td>
+                <td class="mpmvp-actions-cell">
+                  <div class="mpmvp-action-group">
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudLineaMpMvp('${esc(s.id)}')">🔎 Abrir Ficha</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      panel.innerHTML = `
+        <div class="mpmvp-card">
+          ${subNavHtml}
+          <div class="mpmvp-toolbar">
+            <div class="mpmvp-filters">
+              <select id="selMpMvpFiltroSolLinEst" onchange="window.aplicarFiltroSolicitudesLineaMpMvp()">
+                <option value="TODAS" ${state.filtroSolLinea.estado === 'TODAS' ? 'selected' : ''}>Todos los estados</option>
+                <option value="EN_ANALISIS" ${state.filtroSolLinea.estado === 'EN_ANALISIS' ? 'selected' : ''}>🔍 En Análisis</option>
+                <option value="MAS_DOCUMENTACION" ${state.filtroSolLinea.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>📎 Más Documentación</option>
+                <option value="APROBADA" ${state.filtroSolLinea.estado === 'APROBADA' ? 'selected' : ''}>✅ Aprobadas</option>
+                <option value="DENEGADA" ${state.filtroSolLinea.estado === 'DENEGADA' ? 'selected' : ''}>⛔ Denegadas</option>
+              </select>
+              <select id="selMpMvpFiltroSolLinId" onchange="window.aplicarFiltroSolicitudesLineaMpMvp()">
+                <option value="">Todas las líneas</option>
+                ${lineasOpts}
+              </select>
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroSolicitudesLineaMpMvp()">🔄 Actualizar</button>
+            </div>
+            <div class="mpmvp-toolbar-actions">
+              <span class="mpmvp-badge mpmvp-badge--warn">Pendientes: ${esc(state.solicitudesLineaPendientes)}</span>
+            </div>
+          </div>
+
+          ${renderFichaSolicitudLinea()}
+
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Asociado</th>
+                  <th>Línea Solicitada</th>
+                  <th>Documentación</th>
+                  <th>Solicitado / Aprob.</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>${rowsLinHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      return;
+    }
 
     const rowsHtml = state.solicitudesAumento.length === 0
       ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay solicitudes de aumento de disponible con el filtro actual.</td></tr>`
@@ -2861,6 +3116,7 @@
 
     panel.innerHTML = `
       <div class="mpmvp-card">
+        ${subNavHtml}
         <div class="mpmvp-toolbar">
           <div class="mpmvp-filters">
             <select id="selMpMvpFiltroSolEst" onchange="window.aplicarFiltroSolicitudesMpMvp()">
@@ -2897,6 +3153,64 @@
         </div>
       </div>
     `;
+  }
+
+  function cambiarSolicitudesSubtabMpMvp(sub) {
+    state.solicitudesSubtab = sub === 'lineas' ? 'lineas' : 'aumento';
+    renderPanelSolicitudes();
+  }
+
+  function aplicarFiltroSolicitudesLineaMpMvp() {
+    state.filtroSolLinea.estado = document.getElementById('selMpMvpFiltroSolLinEst')?.value || 'TODAS';
+    state.filtroSolLinea.linea_id = document.getElementById('selMpMvpFiltroSolLinId')?.value || '';
+    cargarSolicitudesLinea().catch((err) => toast(`⚠️ ${err.message}`));
+  }
+
+  function abrirFichaSolicitudLineaMpMvp(solId) {
+    const found = state.solicitudesLinea.find((x) => x.id === solId);
+    if (!found) return;
+    state.solicitudLineaActiva = Object.assign({}, found);
+    renderPanelSolicitudes();
+  }
+
+  function cerrarFichaSolicitudLineaMpMvp() {
+    state.solicitudLineaActiva = null;
+    renderPanelSolicitudes();
+  }
+
+  function verArchivoSolicitudLineaMpMvp(solId, idx, nombre) {
+    descargarConAuth(`/admin/solicitudes-linea/${encodeURIComponent(solId)}/archivo/${Number(idx)}`, nombre || 'adjunto', true);
+  }
+
+  async function resolverSolicitudLineaMpMvp(solId, accion) {
+    const limRaw = (document.getElementById('inpMpMvpSolLinLim')?.value || '').trim();
+    const respuesta = (document.getElementById('inpMpMvpSolLinResp')?.value || '').trim();
+    const nota = (document.getElementById('inpMpMvpSolLinNota')?.value || '').trim();
+    const notifWa = Boolean(document.getElementById('chkMpMvpSolLinWa')?.checked);
+    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpSolLinCuo_${c}`)?.checked);
+
+    const payload = {
+      accion,
+      respuesta_asociado: respuesta,
+      nota_interna: nota,
+      notificar_whatsapp: notifWa,
+      cuotas_aprobadas: cuotas.length ? cuotas : [1, 2, 3],
+    };
+    if (accion === 'APROBAR' && limRaw !== '') {
+      payload.limite_aprobado = Number(limRaw);
+    }
+
+    try {
+      await apiMvp(`/admin/solicitudes-linea/${encodeURIComponent(solId)}/resolver`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      toast(`✅ Solicitud de línea actualizada (${accion}).`);
+      state.solicitudLineaActiva = null;
+      await Promise.all([cargarSolicitudesLinea(), cargarLineasAyuda(), cargarAsociados()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
   }
 
   function aplicarFiltroSolicitudesMpMvp() {
@@ -3024,6 +3338,7 @@
   function leerDestinoPushFormulario() {
     const tipo = document.getElementById('selMpMvpPushDestTipo')?.value || 'INICIO';
     if (tipo === 'PROMOS') return { url: '/?tab=promos', label: '🎁 Catálogo de Promociones' };
+    if (tipo === 'LINEAS') return { url: '/?tab=lineas', label: '🏦 Líneas de Ayuda Económica' };
     if (tipo === 'MAPA') return { url: '/?tab=mapa', label: '🗺️ Mapa de Comercios' };
     if (tipo === 'AUMENTO') return { url: '/?tab=aumento', label: '💳 Solicitar Aumento / Ayuda Económica' };
     if (tipo === 'CUOTAS') return { url: '/?tab=cuotas', label: '📅 Mis Cuotas y Resúmenes' };
@@ -3105,6 +3420,10 @@
       seg.rubro = document.getElementById('selMpMvpPushSegRubro')?.value || '';
     } else if (tipo === 'PLATAFORMA') {
       seg.plataforma = document.getElementById('selMpMvpPushSegPlat')?.value || 'ANDROID';
+    } else if (tipo === 'CON_LINEA' || tipo === 'SIN_LINEA') {
+      const selL = document.getElementById('selMpMvpPushSegLinea');
+      seg.linea_id = selL?.value || '';
+      seg.linea_nombre = selL?.selectedOptions?.[0]?.textContent || '';
     }
     return { alcance: 'SEGMENTO', segmento: seg };
   }
@@ -3339,6 +3658,7 @@
                 <select id="selMpMvpPushDestTipo" onchange="window.toggleDestinoPushMpMvp()">
                   <option value="INICIO" ${destTipoInit === 'INICIO' ? 'selected' : ''}>🏠 Inicio de la App</option>
                   <option value="PROMOS" ${destTipoInit === 'PROMOS' ? 'selected' : ''}>🎁 Catálogo de Promociones</option>
+                  <option value="LINEAS" ${destTipoInit === 'LINEAS' ? 'selected' : ''}>🏦 Líneas de Ayuda Económica</option>
                   <option value="COMERCIO" ${destTipoInit === 'COMERCIO' ? 'selected' : ''}>🏪 Un Comercio Adherido específico</option>
                   <option value="PROMO" ${destTipoInit === 'PROMO' ? 'selected' : ''}>🏷️ Una Promoción específica</option>
                   <option value="MAPA" ${destTipoInit === 'MAPA' ? 'selected' : ''}>🗺️ Mapa de Comercios</option>
@@ -3381,6 +3701,8 @@
                   <option value="SIN_COMPRAS_RECIENTES">😴 Sin compras recientes</option>
                   <option value="COMPRO_EN_COMERCIO">🏪 Compraron en un comercio</option>
                   <option value="COMPRO_EN_RUBRO">🏷️ Compraron en un rubro</option>
+                  <option value="CON_LINEA">🏦 Tienen una Línea de Ayuda activa</option>
+                  <option value="SIN_LINEA">🎯 NO tienen una Línea de Ayuda (adopción)</option>
                   <option value="PLATAFORMA">📱 Por plataforma (Android / iOS / PC)</option>
                 </select>
               </label>
@@ -3405,6 +3727,13 @@
                 <select id="selMpMvpPushSegRubro" onchange="window.previsualizarSegmentoPushMpMvp()">
                   <option value="">Seleccioná un rubro...</option>
                   ${rubrosOpts}
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegLinea" style="display:none;">
+                <span>Línea de Ayuda Económica</span>
+                <select id="selMpMvpPushSegLinea" onchange="window.previsualizarSegmentoPushMpMvp()">
+                  <option value="">Seleccioná una línea...</option>
+                  ${(state.lineas || []).map((l) => `<option value="${esc(l.id)}">${esc(l.icono || '💳')} ${esc(l.nombre)}</option>`).join('')}
                 </select>
               </label>
               <label class="mpmvp-field" id="wrapMpMvpPushSegPlat" style="display:none;">
@@ -3997,6 +4326,7 @@
     show('wrapMpMvpPushSegDias', isSeg && tipo === 'SIN_COMPRAS_RECIENTES');
     show('wrapMpMvpPushSegCom', isSeg && tipo === 'COMPRO_EN_COMERCIO');
     show('wrapMpMvpPushSegRubro', isSeg && tipo === 'COMPRO_EN_RUBRO');
+    show('wrapMpMvpPushSegLinea', isSeg && (tipo === 'CON_LINEA' || tipo === 'SIN_LINEA'));
     show('wrapMpMvpPushSegPlat', isSeg && tipo === 'PLATAFORMA');
     if (isSeg) previsualizarSegmentoPushMpMvp();
   }
@@ -5401,7 +5731,857 @@
   global.toggleConfigOnboardingMpMvp = toggleConfigOnboardingMpMvp;
   global.guardarConfigOnboardingMpMvp = guardarConfigOnboardingMpMvp;
   global.accionOnboardingAsociadoMpMvp = accionOnboardingAsociadoMpMvp;
+  // ==========================================================================
+  // SUBTAB: LÍNEAS DE AYUDA ECONÓMICA (CATÁLOGO, REQUISITOS DINÁMICOS, LOTES Y ASOCIADO)
+  // ==========================================================================
+  const LINEA_CAMPOS_PRESETS = {
+    recibo: {
+      id: 'recibo_sueldo',
+      label: 'Último recibo de sueldo actualizado',
+      tipo: 'ARCHIVO',
+      obligatorio: true,
+      ayuda: 'Foto nítida o PDF de tu último recibo de haberes.',
+    },
+    sidecreer_frente: {
+      id: 'sidecreer_frente',
+      label: 'Foto FRENTE Tarjeta Sidecreer',
+      tipo: 'ARCHIVO',
+      obligatorio: true,
+      ayuda: 'Asegurate de que se vea tu nombre y los números con claridad.',
+    },
+    sidecreer_dorso: {
+      id: 'sidecreer_dorso',
+      label: 'Foto DORSO Tarjeta Sidecreer',
+      tipo: 'ARCHIVO',
+      obligatorio: true,
+      ayuda: 'Foto clara del dorso de tu tarjeta Sidecreer.',
+    },
+    reparticion: {
+      id: 'reparticion',
+      label: 'Organismo / Municipio / Repartición',
+      tipo: 'TEXTO',
+      obligatorio: true,
+      ayuda: 'Ej: Municipalidad de Paraná, Ministerio de Salud, etc.',
+    },
+    pregunta: {
+      id: '',
+      label: '',
+      tipo: 'TEXTO',
+      obligatorio: true,
+      ayuda: '',
+    },
+    sino: {
+      id: '',
+      label: '¿Cumplís con el requisito?',
+      tipo: 'SI_NO',
+      obligatorio: true,
+      ayuda: '',
+    },
+  };
+
+  function _sincronizarCamposDraftDesdeDom() {
+    const cards = document.querySelectorAll('.mpmvp-linea-campo-row');
+    if (!cards || cards.length === 0) return;
+    const out = [];
+    cards.forEach((row, idx) => {
+      const label = (row.querySelector('[data-field="label"]')?.value || '').trim();
+      const tipo = row.querySelector('[data-field="tipo"]')?.value || 'TEXTO';
+      const obligatorio = Boolean(row.querySelector('[data-field="obligatorio"]')?.checked);
+      const ayuda = (row.querySelector('[data-field="ayuda"]')?.value || '').trim();
+      const opcionesRaw = (row.querySelector('[data-field="opciones"]')?.value || '').trim();
+      const idPrev = (row.getAttribute('data-campo-id') || '').trim();
+      const entry = {
+        id: idPrev || `campo_${idx + 1}`,
+        label,
+        tipo,
+        obligatorio,
+        ayuda,
+      };
+      if (tipo === 'OPCIONES' && opcionesRaw) {
+        entry.opciones = opcionesRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+      out.push(entry);
+    });
+    state.lineaCamposDraft = out;
+  }
+
+  function renderFormLineaAyuda() {
+    if (!state.formLineaAbierto || !esAdminMvp()) return '';
+    const l = state.editingLinea || {};
+    const isEdit = Boolean(l.id);
+    const cuotasSel = Array.isArray(l.cuotas_default) && l.cuotas_default.length ? l.cuotas_default : [1, 2, 3];
+    const campos = Array.isArray(state.lineaCamposDraft) ? state.lineaCamposDraft : [];
+
+    const camposHtml = campos.length === 0
+      ? `<div class="mpmvp-cell-sub" style="padding:10px;border:1px dashed #cbd5e1;border-radius:10px;text-align:center;">Sin campos configurados. Usá los botones de arriba para agregar recibo de sueldo, fotos de tarjeta o preguntas personalizadas.</div>`
+      : campos.map((c, idx) => {
+          const opsStr = Array.isArray(c.opciones) ? c.opciones.join(', ') : '';
+          return `
+            <div class="mpmvp-linea-campo-row" data-campo-id="${esc(c.id || '')}">
+              <div class="mpmvp-linea-campo-top">
+                <input type="text" data-field="label" value="${esc(c.label || '')}" placeholder="Ej: Último recibo de sueldo / ¿En qué municipio trabajás?" />
+                <select data-field="tipo" onchange="window.actualizarTipoCampoLineaMpMvp(${idx}, this.value)">
+                  <option value="ARCHIVO" ${c.tipo === 'ARCHIVO' ? 'selected' : ''}>📎 Archivo (Foto / PDF)</option>
+                  <option value="TEXTO" ${c.tipo === 'TEXTO' ? 'selected' : ''}>✏️ Pregunta Texto</option>
+                  <option value="NUMERO" ${c.tipo === 'NUMERO' ? 'selected' : ''}>🔢 Número</option>
+                  <option value="SI_NO" ${c.tipo === 'SI_NO' ? 'selected' : ''}>🔘 Sí / No</option>
+                  <option value="OPCIONES" ${c.tipo === 'OPCIONES' ? 'selected' : ''}>📋 Lista de Opciones</option>
+                </select>
+                <label class="mpmvp-check-pill" style="height:36px;white-space:nowrap;">
+                  <input type="checkbox" data-field="obligatorio" ${c.obligatorio !== false ? 'checked' : ''} /> Oblig.
+                </label>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarCampoLineaMpMvp(${idx})" title="Quitar campo">🗑️</button>
+              </div>
+              <div class="mpmvp-linea-campo-sub">
+                <input type="text" data-field="ayuda" value="${esc(c.ayuda || '')}" placeholder="Texto de ayuda u orientación para el asociado (opcional)" />
+                ${c.tipo === 'OPCIONES' ? `<input type="text" data-field="opciones" value="${esc(opsStr)}" placeholder="Opciones separadas por coma (ej: Planta permanente, Contratado, Jubilado)" />` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    return `
+      <form class="mpmvp-form-card" onsubmit="window.guardarLineaAyudaMpMvp(event)" style="border-color:#93c5fd;">
+        <div class="mpmvp-form-head">
+          <h4>${isEdit ? `✏️ Editar Línea: ${esc(l.nombre)}` : '➕ Nueva Línea de Ayuda Económica'}</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormLineaAyudaMpMvp()">✖ Cerrar</button>
+        </div>
+
+        <div class="mpmvp-form-grid">
+          <label class="mpmvp-field">
+            <span>Nombre de la Línea *</span>
+            <input type="text" id="inpMpMvpLinNombre" required maxlength="120" value="${esc(l.nombre || '')}" placeholder="Ej: Convenio Sidecreer, Municipales, FEDEM..." />
+          </label>
+          <label class="mpmvp-field">
+            <span>Código Interno ${isEdit ? '(fijo)' : '(auto si queda vacío)'}</span>
+            <input type="text" id="inpMpMvpLinCodigo" maxlength="40" value="${esc(l.codigo || '')}" ${isEdit ? 'disabled' : ''} placeholder="Ej: CONVENIO_SIDECREER" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Subtítulo corto (App Asociado)</span>
+            <input type="text" id="inpMpMvpLinSubtitulo" maxlength="180" value="${esc(l.subtitulo || '')}" placeholder="Ej: Disponible adicional con tu tarjeta Sidecreer" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Público Objetivo</span>
+            <input type="text" id="inpMpMvpLinPublico" maxlength="300" value="${esc(l.publico_objetivo || '')}" placeholder="Ej: Empleados Municipales / Titulares Sidecreer" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Límite Sugerido de Referencia ($)</span>
+            <input type="number" id="inpMpMvpLinLimSug" min="0" step="1000" value="${esc(l.limite_sugerido ?? 200000)}" />
+          </label>
+          <label class="mpmvp-field">
+            <span>Ícono y Color en Carrusel</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="text" id="inpMpMvpLinIcono" maxlength="6" value="${esc(l.icono || '💳')}" style="width:66px;text-align:center;font-size:1.05rem;" />
+              <input type="color" id="inpMpMvpLinColor" value="${esc(l.color_hex || '#135596')}" style="width:52px;height:38px;padding:2px;cursor:pointer;" />
+              <input type="number" id="inpMpMvpLinOrden" min="1" max="999" value="${esc(l.orden ?? 10)}" title="Orden en carrusel" style="width:82px;" placeholder="Orden" />
+            </div>
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Descripción visible para el Asociado</span>
+            <textarea id="txtMpMvpLinDesc" rows="2" maxlength="1000" placeholder="Explicá brevemente los beneficios de esta línea...">${esc(l.descripcion || '')}</textarea>
+          </label>
+          <label class="mpmvp-field" style="grid-column:1/-1;">
+            <span>Resumen de Requisitos</span>
+            <input type="text" id="inpMpMvpLinReq" maxlength="1000" value="${esc(l.requisitos_resumen || '')}" placeholder="Ej: Último recibo de sueldo actualizado y foto frente/dorso de Tarjeta Sidecreer." />
+          </label>
+
+          <div class="mpmvp-field">
+            <span>Cuotas habilitadas por defecto</span>
+            <div style="display:flex;gap:0.55rem;align-items:center;height:38px;">
+              ${[1, 2, 3].map((c) => `
+                <label class="mpmvp-check-pill">
+                  <input type="checkbox" id="chkMpMvpLinCuo_${c}" ${cuotasSel.includes(c) ? 'checked' : ''} /> ${c} pago${c > 1 ? 's' : ''}
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div class="mpmvp-field">
+            <span>Visibilidad y Estado</span>
+            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;min-height:38px;">
+              <label class="mpmvp-check-pill">
+                <input type="checkbox" id="chkMpMvpLinActiva" ${l.activa !== false ? 'checked' : ''} /> ✅ Línea Activa
+              </label>
+              <label class="mpmvp-check-pill">
+                <input type="checkbox" id="chkMpMvpLinVisibleSol" ${l.visible_para_solicitud !== false ? 'checked' : ''} /> 📱 Solicitable desde la App
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Constructor Dinámico de Documentación y Preguntas Personalizadas -->
+        <div class="mpmvp-push-cta-box" style="margin-top:0.9rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <strong style="font-size:0.84rem;color:#0f2744;">🧩 Formulario de Solicitud en la App (Documentación y Preguntas Personalizadas)</strong>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('recibo')">+ 📄 Recibo Sueldo</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('sidecreer_frente')">+ 💳 Frente Sidecreer</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('sidecreer_dorso')">+ 💳 Dorso Sidecreer</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('reparticion')">+ 🏢 Repartición</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.agregarCampoLineaPresetMpMvp('pregunta')">+ ❓ Pregunta Libre</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.agregarCampoLineaPresetMpMvp('sino')">+ 🔘 Sí / No</button>
+            </div>
+          </div>
+          <div id="mpMvpLinCamposWrap" style="display:flex;flex-direction:column;gap:0.55rem;margin-top:0.65rem;">
+            ${camposHtml}
+          </div>
+        </div>
+
+        <div class="mpmvp-form-actions" style="margin-top:0.95rem;">
+          <button type="submit" class="mp-btn mp-btn-primary">💾 ${isEdit ? 'Guardar Cambios' : 'Crear Línea de Ayuda'}</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormLineaAyudaMpMvp()">Cancelar</button>
+        </div>
+      </form>
+    `;
+  }
+
+  function renderPanelLineas() {
+    const panel = document.getElementById('mpMvpPanel_lineas');
+    if (!panel) return;
+    const isAdmin = esAdminMvp();
+
+    if (state.lineasMigracionPendiente) {
+      panel.innerHTML = `
+        <div class="mpmvp-card">
+          <div class="mpmvp-banner mpmvp-banner--info" style="display:block;">
+            🛠️ <strong>Migración SQL pendiente:</strong> ejecutá el archivo <code>supabase_mp_mvp_lineas_ayuda.sql</code> en el SQL Editor de Supabase para habilitar el módulo de múltiples Líneas de Ayuda Económica y luego tocá <strong>🔄 Actualizar</strong>.
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const sub = state.lineasSubtab || 'catalogo';
+    const safeSub = (!isAdmin && sub === 'lote') ? 'catalogo' : sub;
+    const totalLineasActivas = state.lineas.filter((l) => l.activa).length;
+    const totalAsocSec = state.lineas.filter((l) => !l.es_linea_base).reduce((acc, l) => acc + Number(l.asociados_activos || 0), 0);
+    const totalCupoSec = state.lineas.filter((l) => !l.es_linea_base).reduce((acc, l) => acc + Number(l.cupo_total_asignado || 0), 0);
+
+    const kpisHtml = `
+      <div class="mpmvp-kpi-strip" style="margin-bottom:0.85rem;">
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Líneas Activas</span>
+          <strong class="mpmvp-kpi-val">${esc(totalLineasActivas)} <small>/ ${esc(state.lineas.length)}</small></strong>
+          <span class="mpmvp-kpi-sub">Disponibles en ecosistema Mutual</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Habilitaciones Adicionales</span>
+          <strong class="mpmvp-kpi-val">${esc(totalAsocSec)}</strong>
+          <span class="mpmvp-kpi-sub">FEDEM, Municipales, Sidecreer, etc.</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Límite Líneas Adicionales</span>
+          <strong class="mpmvp-kpi-val">${esc(fmtArs(totalCupoSec))}</strong>
+          <span class="mpmvp-kpi-sub">Sumatoria de líneas complementarias</span>
+        </div>
+        <div class="mpmvp-kpi-card">
+          <span class="mpmvp-kpi-lbl">Solicitudes Pendientes</span>
+          <strong class="mpmvp-kpi-val">${esc(state.solicitudesLineaPendientes)}</strong>
+          <span class="mpmvp-kpi-sub"><a href="#" onclick="event.preventDefault();window.irASolicitudesLineasMpMvp();">Ir a bandeja →</a></span>
+        </div>
+      </div>
+    `;
+
+    const subtabsHtml = `
+      <div class="mpmvp-push-subtabs" style="margin-bottom:0.9rem;">
+        <button type="button" class="mpmvp-push-subtab ${safeSub === 'catalogo' ? 'active' : ''}" onclick="window.cambiarLineasSubtabMpMvp('catalogo')">
+          📋 Catálogo y Requisitos
+        </button>
+        ${isAdmin ? `
+          <button type="button" class="mpmvp-push-subtab ${safeSub === 'lote' ? 'active' : ''}" onclick="window.cambiarLineasSubtabMpMvp('lote')">
+            ⚡ Activación por Lotes / Campañas
+          </button>
+        ` : ''}
+        <button type="button" class="mpmvp-push-subtab ${safeSub === 'asociado' ? 'active' : ''}" onclick="window.cambiarLineasSubtabMpMvp('asociado')">
+          👤 Líneas por Asociado
+        </button>
+      </div>
+    `;
+
+    let bodyHtml = '';
+
+    if (safeSub === 'catalogo') {
+      const rows = state.lineas.length === 0
+        ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay líneas de ayuda cargadas todavía.</td></tr>`
+        : state.lineas.map((l) => {
+            const cantCampos = Array.isArray(l.campos_solicitud) ? l.campos_solicitud.length : 0;
+            const cantArch = (l.campos_solicitud || []).filter((c) => c.tipo === 'ARCHIVO').length;
+            const cuotasTxt = (l.cuotas_default || [1, 2, 3]).join(', ');
+            return `
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="width:32px;height:32px;border-radius:10px;background:${esc(l.color_hex || '#0f2744')};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">${esc(l.icono || '💳')}</span>
+                    <div>
+                      <div class="mpmvp-cell-main">${esc(l.nombre)} ${l.es_linea_base ? '<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:4px;">Base</span>' : ''}</div>
+                      <div class="mpmvp-cell-sub mpmvp-mono">${esc(l.codigo)}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(l.publico_objetivo || 'Todos los asociados')}</div>
+                  <div class="mpmvp-cell-sub">${esc((l.requisitos_resumen || '').slice(0, 75))}${(l.requisitos_resumen || '').length > 75 ? '…' : ''}</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(fmtArs(l.limite_sugerido))}</div>
+                  <div class="mpmvp-cell-sub">${esc(cuotasTxt)} cuota(s)</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${cantCampos} campo(s)</div>
+                  <div class="mpmvp-cell-sub">📎 ${cantArch} archivo(s) · ✏️ ${Math.max(0, cantCampos - cantArch)} preg.</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(l.asociados_activos || 0)} activos</div>
+                  <div class="mpmvp-cell-sub">${esc(fmtArs(l.cupo_total_asignado || 0))}</div>
+                </td>
+                <td>
+                  <span class="mpmvp-badge ${l.activa ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${l.activa ? 'Activa' : 'Inactiva'}</span>
+                  <div class="mpmvp-cell-sub" style="margin-top:3px;">${l.visible_para_solicitud ? '📱 Solicitable en App' : '🔒 Solo backoffice'}</div>
+                </td>
+                <td class="mpmvp-actions-cell">
+                  <div class="mpmvp-action-group">
+                    ${isAdmin ? `
+                      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarLineaAyudaMpMvp('${esc(l.id)}')">✏️ Editar</button>
+                      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.irALoteDeLineaMpMvp('${esc(l.id)}')">⚡ Lote</button>
+                      ${!l.es_linea_base ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarLineaAyudaMpMvp('${esc(l.id)}', '${esc(l.nombre)}')">🗑️</button>` : ''}
+                    ` : '<span class="mpmvp-cell-sub">Solo consulta</span>'}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      bodyHtml = `
+        <div class="mpmvp-toolbar">
+          <div class="mpmvp-filters">
+            <span class="mpmvp-cell-sub">Administrá las líneas de ayuda económica, sus requisitos dinámicos y visibilidad en la App.</span>
+          </div>
+          <div class="mpmvp-toolbar-actions">
+            ${isAdmin ? `<button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevaLineaAyudaMpMvp()">➕ Nueva Línea de Ayuda</button>` : ''}
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cargarLineasAyudaMpMvp()">🔄 Actualizar</button>
+          </div>
+        </div>
+        ${renderFormLineaAyuda()}
+        <div class="mpmvp-table-wrap">
+          <table class="mpmvp-table">
+            <thead>
+              <tr>
+                <th>Línea</th>
+                <th>Público Objetivo / Requisitos</th>
+                <th>Ref. / Cuotas</th>
+                <th>Formulario App</th>
+                <th>Asociados Activos</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    } else if (safeSub === 'lote' && isAdmin) {
+      const lineasOpts = state.lineas
+        .map((l) => `<option value="${esc(l.id)}" ${state.lineaLoteSelectedId === l.id ? 'selected' : ''}>${esc(l.icono || '💳')} ${esc(l.nombre)} (${esc(l.asociados_activos || 0)} activos)</option>`)
+        .join('');
+      const prev = state.lineaLotePreview;
+      const prevHtml = prev ? `
+        <div class="mpmvp-form-card" style="margin-top:0.85rem;border-color:#93c5fd;background:#f8fbff;">
+          <div class="mpmvp-form-head">
+            <h4>🎯 Alcance calculado: <strong>${esc(prev.total_encontrados)}</strong> asociado(s) para <em>${esc(prev.linea_nombre)}</em> (${esc(prev.accion)})</h4>
+            ${prev.total_encontrados > 0 ? `<button type="button" class="mp-btn mp-btn-success" onclick="window.ejecutarLoteLineaMpMvp(false)">🚀 Aplicar ahora a ${esc(prev.total_encontrados)} asociado(s)</button>` : ''}
+          </div>
+          ${prev.muestra && prev.muestra.length > 0 ? `
+            <div class="mpmvp-table-wrap" style="max-height:220px;">
+              <table class="mpmvp-table">
+                <thead><tr><th>DNI</th><th>Asociado</th><th>Límite Base</th><th>Estado en esta Línea</th></tr></thead>
+                <tbody>
+                  ${prev.muestra.map((m) => `
+                    <tr>
+                      <td class="mpmvp-mono">${esc(m.dni)}</td>
+                      <td>${esc(m.apellido_nombre)}</td>
+                      <td>${esc(fmtArs(m.limite_base))}</td>
+                      <td><span class="mpmvp-badge ${m.ya_tiene_linea ? 'mpmvp-badge--ok' : 'mpmvp-badge--neutral'}">${m.ya_tiene_linea ? 'Ya activa' : 'Sin activar'}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            ${prev.total_encontrados > prev.muestra.length ? `<div class="mpmvp-cell-sub" style="margin-top:6px;">Mostrando los primeros ${prev.muestra.length} de ${prev.total_encontrados} asociados alcanzados.</div>` : ''}
+          ` : '<div class="mpmvp-empty-cell">Ningún asociado coincide con los criterios actuales.</div>'}
+        </div>
+      ` : '';
+
+      bodyHtml = `
+        <div class="mpmvp-form-card" style="margin-top:0;">
+          <div class="mpmvp-form-head">
+            <h4>⚡ Activación / Desactivación Masiva por Lotes y Filtros de Campaña</h4>
+            <div style="display:flex;gap:0.4rem;">
+              <button type="button" class="mpmvp-btn-sm ${state.lineaLoteModo === 'FILTROS' ? 'mpmvp-btn-sm--primary' : 'mpmvp-btn-sm--muted'}" onclick="window.cambiarModoLoteLineaMpMvp('FILTROS')">🎯 Por Filtros Masivos</button>
+              <button type="button" class="mpmvp-btn-sm ${state.lineaLoteModo === 'DNIS' ? 'mpmvp-btn-sm--primary' : 'mpmvp-btn-sm--muted'}" onclick="window.cambiarModoLoteLineaMpMvp('DNIS')">📋 Por Lista de DNIs</button>
+            </div>
+          </div>
+
+          <div class="mpmvp-form-grid">
+            <label class="mpmvp-field">
+              <span>Línea de Ayuda Objetivo *</span>
+              <select id="selMpMvpLoteLinea" onchange="window.onCambioLoteLineaSelectMpMvp(this.value)">
+                ${lineasOpts}
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Acción a Ejecutar *</span>
+              <select id="selMpMvpLoteAccion">
+                <option value="ACTIVAR">✅ Activar línea y asignar disponible</option>
+                <option value="ACTUALIZAR_CUPO">💰 Actualizar disponible / límite</option>
+                <option value="DESACTIVAR">⛔ Desactivar línea para el lote</option>
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Límite / Disponible a Asignar ($)</span>
+              <input type="number" id="inpMpMvpLoteLim" min="0" step="1000" placeholder="Vacío = usa límite sugerido de la línea" />
+            </label>
+            <div class="mpmvp-field">
+              <span>Cuotas Habilitadas</span>
+              <div style="display:flex;gap:0.5rem;align-items:center;height:38px;">
+                ${[1, 2, 3].map((c) => `
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteCuo_${c}" checked /> ${c} pago${c > 1 ? 's' : ''}</label>
+                `).join('')}
+              </div>
+            </div>
+
+            ${state.lineaLoteModo === 'DNIS' ? `
+              <label class="mpmvp-field" style="grid-column:1/-1;">
+                <span>Lista de DNIs (pegá desde Excel, separados por coma o salto de línea) *</span>
+                <textarea id="txtMpMvpLoteDnis" rows="4" placeholder="Ej:&#10;30111222&#10;28999111&#10;35444555"></textarea>
+              </label>
+            ` : `
+              <label class="mpmvp-field">
+                <span>Límite base mínimo ($)</span>
+                <input type="number" id="inpMpMvpLoteLimMin" min="0" step="1000" placeholder="Opcional" />
+              </label>
+              <label class="mpmvp-field">
+                <span>Límite base máximo ($)</span>
+                <input type="number" id="inpMpMvpLoteLimMax" min="0" step="1000" placeholder="Opcional" />
+              </label>
+              <label class="mpmvp-field" style="grid-column:1/-1;">
+                <span>Palabra clave en nombre / DNI / observaciones (ej. "Municipal", "FEDEM", "Sidecreer")</span>
+                <input type="text" id="inpMpMvpLoteBusq" placeholder="Opcional: filtrar por texto en ficha del asociado..." />
+              </label>
+              <div class="mpmvp-field" style="grid-column:1/-1;">
+                <span>Filtros de Segmentación Masiva</span>
+                <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:4px;">
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteActivos" checked /> Solo asociados ACTIVOS</label>
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteAlDia" checked /> Solo AL DÍA (sin mora)</label>
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteSinEsta" /> Solo quienes NO tienen esta línea</label>
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteSoloConEsta" /> Solo quienes YA tienen esta línea</label>
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpLoteConPush" /> Solo con App/Push activo</label>
+                </div>
+              </div>
+            `}
+            <label class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Observación / Nombre de Campaña (opcional)</span>
+              <input type="text" id="inpMpMvpLoteObs" placeholder="Ej: Campaña activación Convenio Sidecreer Diciembre 2026" />
+            </label>
+          </div>
+
+          <div class="mpmvp-form-actions" style="margin-top:0.85rem;">
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.ejecutarLoteLineaMpMvp(true)" ${state.lineaLoteLoading ? 'disabled' : ''}>
+              🔍 ${state.lineaLoteLoading ? 'Calculando...' : 'Previsualizar Alcance del Lote'}
+            </button>
+          </div>
+        </div>
+        ${prevHtml}
+      `;
+    } else {
+      // Subtab: Líneas por Asociado
+      const q = (state.lineaAsocBusq || '').trim().toLowerCase();
+      const coincidencias = q
+        ? (state.asociados || []).filter((a) => `${a.dni} ${a.apellido_nombre}`.toLowerCase().includes(q)).slice(0, 12)
+        : (state.asociados || []).slice(0, 10);
+
+      const det = state.lineaAsocDetalle;
+      const detalleHtml = det && det.asociado ? `
+        <div class="mpmvp-form-card" style="margin-top:0.85rem;border-color:#93c5fd;">
+          <div class="mpmvp-form-head">
+            <h4>👤 Líneas de Ayuda de <strong>${esc(det.asociado.apellido_nombre)}</strong> (DNI ${esc(det.asociado.dni)})</h4>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLineasAsociadoMpMvp()">✖ Cerrar</button>
+          </div>
+          <div class="mpmvp-lineas-asoc-grid">
+            ${(det.lineas || []).map((l) => {
+              const activa = l.estado === 'ACTIVA';
+              const cuotas = Array.isArray(l.cuotas_habilitadas) ? l.cuotas_habilitadas : [1, 2, 3];
+              return `
+                <div class="mpmvp-linea-asoc-card ${activa ? 'is-active' : ''}" style="border-top:4px solid ${esc(l.color_hex || '#135596')};">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0.55rem;">
+                    <strong style="font-size:0.9rem;color:#0f2744;">${esc(l.icono || '💳')} ${esc(l.nombre)}</strong>
+                    <span class="mpmvp-badge ${activa ? 'mpmvp-badge--ok' : 'mpmvp-badge--neutral'}">${esc(l.estado)}</span>
+                  </div>
+                  <div class="mpmvp-form-grid" style="grid-template-columns:1fr 1fr;gap:0.55rem;">
+                    <label class="mpmvp-field">
+                      <span>Estado</span>
+                      <select id="selMpMvpAlEst_${esc(l.linea_id)}">
+                        <option value="ACTIVA" ${l.estado === 'ACTIVA' ? 'selected' : ''}>✅ ACTIVA</option>
+                        <option value="INACTIVA" ${l.estado === 'INACTIVA' ? 'selected' : ''}>⛔ INACTIVA</option>
+                        <option value="BLOQUEADA" ${l.estado === 'BLOQUEADA' ? 'selected' : ''}>🔒 BLOQUEADA</option>
+                      </select>
+                    </label>
+                    <label class="mpmvp-field">
+                      <span>Límite Total ($)</span>
+                      <input type="number" step="100" min="0" id="inpMpMvpAlLim_${esc(l.linea_id)}" value="${esc(l.limite_total || (activa ? 0 : l.limite_sugerido || 0))}" />
+                    </label>
+                    <label class="mpmvp-field">
+                      <span>Disponible Actual ($)</span>
+                      <input type="number" step="100" min="0" id="inpMpMvpAlCupo_${esc(l.linea_id)}" value="${esc(l.cupo_disponible || (activa ? 0 : l.limite_sugerido || 0))}" />
+                    </label>
+                    <div class="mpmvp-field">
+                      <span>Cuotas</span>
+                      <div style="display:flex;gap:6px;align-items:center;height:38px;">
+                        ${[1, 2, 3].map((c) => `
+                          <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:3px;">
+                            <input type="checkbox" id="chkMpMvpAlCuo_${esc(l.linea_id)}_${c}" ${cuotas.includes(c) ? 'checked' : ''} /> ${c}
+                          </label>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+                  <div style="margin-top:0.65rem;display:flex;justify-content:flex-end;">
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.guardarLineaAsociadoMpMvp('${esc(det.asociado.id)}', '${esc(l.linea_id)}')">💾 Guardar Línea</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      bodyHtml = `
+        <div class="mpmvp-toolbar">
+          <div class="mpmvp-filters">
+            <input type="text" id="inpMpMvpBusqAsocLinea" value="${esc(state.lineaAsocBusq || '')}" placeholder="Buscar asociado por DNI o nombre..." oninput="window.buscarAsociadoParaLineasMpMvp(this.value)" />
+          </div>
+          <div class="mpmvp-toolbar-actions">
+            <span class="mpmvp-cell-sub">Elegí un asociado para activar, desactivar o ajustar sus líneas individuales.</span>
+          </div>
+        </div>
+        ${detalleHtml}
+        <div class="mpmvp-table-wrap" style="margin-top:0.75rem;">
+          <table class="mpmvp-table">
+            <thead>
+              <tr><th>DNI</th><th>Asociado</th><th>Estado</th><th>Límite Base</th><th>Acción</th></tr>
+            </thead>
+            <tbody>
+              ${coincidencias.length === 0
+                ? '<tr><td colspan="5" class="mpmvp-empty-cell">No se encontraron asociados con esa búsqueda.</td></tr>'
+                : coincidencias.map((a) => `
+                  <tr>
+                    <td class="mpmvp-mono"><strong>${esc(a.dni)}</strong></td>
+                    <td>${esc(a.apellido_nombre)}</td>
+                    <td><span class="mpmvp-badge ${a.estado === 'ACTIVO' ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${esc(a.estado)}</span></td>
+                    <td>${esc(fmtArs(a.limite_total))}</td>
+                    <td class="mpmvp-actions-cell">
+                      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.cargarLineasDeAsociadoMpMvp('${esc(a.id)}')">🏦 Gestionar Líneas</button>
+                    </td>
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    panel.innerHTML = `
+      ${kpisHtml}
+      <div class="mpmvp-card">
+        ${subtabsHtml}
+        ${bodyHtml}
+      </div>
+    `;
+  }
+
+  function cambiarLineasSubtabMpMvp(sub) {
+    state.lineasSubtab = sub || 'catalogo';
+    state.lineaLotePreview = null;
+    renderPanelLineas();
+  }
+
+  function irASolicitudesLineasMpMvp() {
+    state.solicitudesSubtab = 'lineas';
+    cambiarSubtabMpMvp('solicitudes');
+  }
+
+  function irALoteDeLineaMpMvp(lineaId) {
+    state.lineaLoteSelectedId = lineaId;
+    state.lineasSubtab = 'lote';
+    state.lineaLotePreview = null;
+    renderPanelLineas();
+  }
+
+  function onCambioLoteLineaSelectMpMvp(lineaId) {
+    state.lineaLoteSelectedId = lineaId;
+    state.lineaLotePreview = null;
+  }
+
+  function cambiarModoLoteLineaMpMvp(modo) {
+    state.lineaLoteModo = modo === 'DNIS' ? 'DNIS' : 'FILTROS';
+    state.lineaLotePreview = null;
+    renderPanelLineas();
+  }
+
+  function abrirNuevaLineaAyudaMpMvp() {
+    state.editingLinea = null;
+    state.lineaCamposDraft = [Object.assign({}, LINEA_CAMPOS_PRESETS.recibo)];
+    state.formLineaAbierto = true;
+    renderPanelLineas();
+  }
+
+  function abrirEditarLineaAyudaMpMvp(lineaId) {
+    const found = state.lineas.find((l) => String(l.id) === String(lineaId));
+    if (!found) return;
+    state.editingLinea = Object.assign({}, found);
+    state.lineaCamposDraft = Array.isArray(found.campos_solicitud)
+      ? found.campos_solicitud.map((c) => Object.assign({}, c))
+      : [];
+    state.formLineaAbierto = true;
+    renderPanelLineas();
+  }
+
+  function cerrarFormLineaAyudaMpMvp() {
+    state.formLineaAbierto = false;
+    state.editingLinea = null;
+    renderPanelLineas();
+  }
+
+  function agregarCampoLineaPresetMpMvp(presetKey) {
+    _sincronizarCamposDraftDesdeDom();
+    const base = LINEA_CAMPOS_PRESETS[presetKey] || LINEA_CAMPOS_PRESETS.pregunta;
+    const copy = Object.assign({}, base, {
+      id: base.id ? `${base.id}_${state.lineaCamposDraft.length + 1}` : `pregunta_${state.lineaCamposDraft.length + 1}`,
+    });
+    state.lineaCamposDraft.push(copy);
+    renderPanelLineas();
+  }
+
+  function quitarCampoLineaMpMvp(idx) {
+    _sincronizarCamposDraftDesdeDom();
+    state.lineaCamposDraft.splice(idx, 1);
+    renderPanelLineas();
+  }
+
+  function actualizarTipoCampoLineaMpMvp(idx, nuevoTipo) {
+    _sincronizarCamposDraftDesdeDom();
+    if (state.lineaCamposDraft[idx]) {
+      state.lineaCamposDraft[idx].tipo = nuevoTipo;
+    }
+    renderPanelLineas();
+  }
+
+  async function guardarLineaAyudaMpMvp(ev) {
+    ev.preventDefault();
+    _sincronizarCamposDraftDesdeDom();
+    const isEdit = Boolean(state.editingLinea && state.editingLinea.id);
+    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpLinCuo_${c}`)?.checked);
+    const payload = {
+      nombre: (document.getElementById('inpMpMvpLinNombre')?.value || '').trim(),
+      codigo: (document.getElementById('inpMpMvpLinCodigo')?.value || '').trim(),
+      subtitulo: (document.getElementById('inpMpMvpLinSubtitulo')?.value || '').trim(),
+      publico_objetivo: (document.getElementById('inpMpMvpLinPublico')?.value || '').trim(),
+      descripcion: (document.getElementById('txtMpMvpLinDesc')?.value || '').trim(),
+      requisitos_resumen: (document.getElementById('inpMpMvpLinReq')?.value || '').trim(),
+      limite_sugerido: Number(document.getElementById('inpMpMvpLinLimSug')?.value || 0),
+      icono: (document.getElementById('inpMpMvpLinIcono')?.value || '💳').trim(),
+      color_hex: (document.getElementById('inpMpMvpLinColor')?.value || '#135596').trim(),
+      orden: Number(document.getElementById('inpMpMvpLinOrden')?.value || 10),
+      cuotas_default: cuotas.length ? cuotas : [1, 2, 3],
+      activa: Boolean(document.getElementById('chkMpMvpLinActiva')?.checked),
+      visible_para_solicitud: Boolean(document.getElementById('chkMpMvpLinVisibleSol')?.checked),
+      campos_solicitud: state.lineaCamposDraft.filter((c) => c.label && c.label.trim()),
+    };
+    if (!payload.nombre) {
+      toast('⚠️ Ingresá un nombre para la línea.');
+      return;
+    }
+    try {
+      if (isEdit) {
+        await apiMvp(`/admin/lineas/${encodeURIComponent(state.editingLinea.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        toast('✅ Línea de ayuda actualizada.');
+      } else {
+        await apiMvp('/admin/lineas', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        toast('✅ Nueva línea de ayuda creada.');
+      }
+      state.formLineaAbierto = false;
+      state.editingLinea = null;
+      await cargarLineasAyuda();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function eliminarLineaAyudaMpMvp(lineaId, nombre) {
+    if (!window.confirm(`¿Eliminar la línea "${nombre}"? Esta acción no se puede deshacer.`)) return;
+    try {
+      await apiMvp(`/admin/lineas/${encodeURIComponent(lineaId)}`, { method: 'DELETE' });
+      toast('🗑️ Línea eliminada.');
+      await cargarLineasAyuda();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function ejecutarLoteLineaMpMvp(isPreview) {
+    const lineaId = document.getElementById('selMpMvpLoteLinea')?.value || state.lineaLoteSelectedId || (state.lineas[0] && state.lineas[0].id);
+    if (!lineaId) {
+      toast('⚠️ Seleccioná una línea de ayuda.');
+      return;
+    }
+    state.lineaLoteSelectedId = lineaId;
+    const accion = document.getElementById('selMpMvpLoteAccion')?.value || 'ACTIVAR';
+    const limRaw = (document.getElementById('inpMpMvpLoteLim')?.value || '').trim();
+    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpLoteCuo_${c}`)?.checked);
+    const obs = (document.getElementById('inpMpMvpLoteObs')?.value || '').trim();
+
+    const payload = {
+      accion,
+      preview: Boolean(isPreview),
+      cuotas_habilitadas: cuotas.length ? cuotas : [1, 2, 3],
+      observaciones: obs,
+    };
+    if (limRaw !== '') payload.limite_total = Number(limRaw);
+
+    if (state.lineaLoteModo === 'DNIS') {
+      payload.dnis = (document.getElementById('txtMpMvpLoteDnis')?.value || '').trim();
+      if (!payload.dnis) {
+        toast('⚠️ Pegá al menos un DNI para procesar el lote.');
+        return;
+      }
+    } else {
+      payload.solo_activos = Boolean(document.getElementById('chkMpMvpLoteActivos')?.checked);
+      payload.solo_al_dia = Boolean(document.getElementById('chkMpMvpLoteAlDia')?.checked);
+      payload.sin_esta_linea = Boolean(document.getElementById('chkMpMvpLoteSinEsta')?.checked);
+      payload.solo_con_esta_linea = Boolean(document.getElementById('chkMpMvpLoteSoloConEsta')?.checked);
+      payload.con_push = Boolean(document.getElementById('chkMpMvpLoteConPush')?.checked);
+      const lMin = (document.getElementById('inpMpMvpLoteLimMin')?.value || '').trim();
+      const lMax = (document.getElementById('inpMpMvpLoteLimMax')?.value || '').trim();
+      if (lMin !== '') payload.limite_min = Number(lMin);
+      if (lMax !== '') payload.limite_max = Number(lMax);
+      payload.busqueda = (document.getElementById('inpMpMvpLoteBusq')?.value || '').trim();
+    }
+
+    if (!isPreview) {
+      const cant = state.lineaLotePreview ? state.lineaLotePreview.total_encontrados : 0;
+      if (!window.confirm(`¿Confirmás aplicar "${accion}" sobre ${cant || 'los'} asociado(s) seleccionados?`)) return;
+    }
+
+    state.lineaLoteLoading = true;
+    renderPanelLineas();
+    try {
+      const res = await apiMvp(`/admin/lineas/${encodeURIComponent(lineaId)}/lote`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (isPreview) {
+        state.lineaLotePreview = res;
+      } else {
+        toast(`✅ Lote ejecutado: ${res.procesados || 0} asociado(s) actualizados en ${res.linea_nombre || 'la línea'}.`);
+        state.lineaLotePreview = null;
+        await cargarLineasAyuda();
+      }
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    } finally {
+      state.lineaLoteLoading = false;
+      renderPanelLineas();
+    }
+  }
+
+  function buscarAsociadoParaLineasMpMvp(val) {
+    state.lineaAsocBusq = val || '';
+    renderPanelLineas();
+    const inp = document.getElementById('inpMpMvpBusqAsocLinea');
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }
+  }
+
+  async function cargarLineasDeAsociadoMpMvp(asociadoId) {
+    state.lineaAsocLoading = true;
+    try {
+      const res = await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/lineas`);
+      state.lineaAsocDetalle = res;
+      renderPanelLineas();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    } finally {
+      state.lineaAsocLoading = false;
+    }
+  }
+
+  function cerrarLineasAsociadoMpMvp() {
+    state.lineaAsocDetalle = null;
+    renderPanelLineas();
+  }
+
+  function irAGestionarLineasAsociadoMpMvp(asociadoId) {
+    state.lineasSubtab = 'asociado';
+    cambiarSubtabMpMvp('lineas');
+    cargarLineasDeAsociadoMpMvp(asociadoId);
+  }
+
+  async function guardarLineaAsociadoMpMvp(asociadoId, lineaId) {
+    const estado = document.getElementById(`selMpMvpAlEst_${lineaId}`)?.value || 'ACTIVA';
+    const limite_total = Number(document.getElementById(`inpMpMvpAlLim_${lineaId}`)?.value || 0);
+    const cupo_disponible = Number(document.getElementById(`inpMpMvpAlCupo_${lineaId}`)?.value || 0);
+    const cuotas = [1, 2, 3].filter((c) => document.getElementById(`chkMpMvpAlCuo_${lineaId}_${c}`)?.checked);
+    try {
+      await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/lineas`, {
+        method: 'POST',
+        body: JSON.stringify({
+          linea_id: lineaId,
+          estado,
+          limite_total,
+          cupo_disponible,
+          cuotas_habilitadas: cuotas.length ? cuotas : [1, 2, 3],
+        }),
+      });
+      toast('✅ Línea del asociado actualizada.');
+      await Promise.all([cargarLineasDeAsociadoMpMvp(asociadoId), cargarLineasAyuda(), cargarAsociados()]);
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
   global.togglePanelOperacionQrMpMvp = togglePanelOperacionQrMpMvp;
   global.seleccionarModoOperacionQrMpMvp = seleccionarModoOperacionQrMpMvp;
   global.guardarConfigOperacionQrMpMvp = guardarConfigOperacionQrMpMvp;
+  global.cargarLineasAyudaMpMvp = cargarLineasAyuda;
+  global.cambiarLineasSubtabMpMvp = cambiarLineasSubtabMpMvp;
+  global.irASolicitudesLineasMpMvp = irASolicitudesLineasMpMvp;
+  global.irALoteDeLineaMpMvp = irALoteDeLineaMpMvp;
+  global.onCambioLoteLineaSelectMpMvp = onCambioLoteLineaSelectMpMvp;
+  global.cambiarModoLoteLineaMpMvp = cambiarModoLoteLineaMpMvp;
+  global.abrirNuevaLineaAyudaMpMvp = abrirNuevaLineaAyudaMpMvp;
+  global.abrirEditarLineaAyudaMpMvp = abrirEditarLineaAyudaMpMvp;
+  global.cerrarFormLineaAyudaMpMvp = cerrarFormLineaAyudaMpMvp;
+  global.agregarCampoLineaPresetMpMvp = agregarCampoLineaPresetMpMvp;
+  global.quitarCampoLineaMpMvp = quitarCampoLineaMpMvp;
+  global.actualizarTipoCampoLineaMpMvp = actualizarTipoCampoLineaMpMvp;
+  global.guardarLineaAyudaMpMvp = guardarLineaAyudaMpMvp;
+  global.eliminarLineaAyudaMpMvp = eliminarLineaAyudaMpMvp;
+  global.ejecutarLoteLineaMpMvp = ejecutarLoteLineaMpMvp;
+  global.buscarAsociadoParaLineasMpMvp = buscarAsociadoParaLineasMpMvp;
+  global.cargarLineasDeAsociadoMpMvp = cargarLineasDeAsociadoMpMvp;
+  global.cerrarLineasAsociadoMpMvp = cerrarLineasAsociadoMpMvp;
+  global.irAGestionarLineasAsociadoMpMvp = irAGestionarLineasAsociadoMpMvp;
+  global.guardarLineaAsociadoMpMvp = guardarLineaAsociadoMpMvp;
+  global.cambiarSolicitudesSubtabMpMvp = cambiarSolicitudesSubtabMpMvp;
+  global.aplicarFiltroSolicitudesLineaMpMvp = aplicarFiltroSolicitudesLineaMpMvp;
+  global.abrirFichaSolicitudLineaMpMvp = abrirFichaSolicitudLineaMpMvp;
+  global.cerrarFichaSolicitudLineaMpMvp = cerrarFichaSolicitudLineaMpMvp;
+  global.verArchivoSolicitudLineaMpMvp = verArchivoSolicitudLineaMpMvp;
+  global.resolverSolicitudLineaMpMvp = resolverSolicitudLineaMpMvp;
 })(window);

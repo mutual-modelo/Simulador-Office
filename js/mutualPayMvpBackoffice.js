@@ -6209,7 +6209,9 @@
               const activa = l.estado === 'ACTIVA';
               const cuotas = Array.isArray(l.cuotas_habilitadas) ? l.cuotas_habilitadas : [1, 2, 3];
               const tipoSubL = String(l.tipo_sublimite || 'MONTO').toUpperCase();
-              const subHtml = l.es_linea_base ? `
+              const limDefCard = l.limite_total || (activa ? 0 : l.limite_sugerido || 0);
+              const cupoDefCard = l.cupo_disponible || (activa ? 0 : l.limite_sugerido || 0);
+              const subHtml = `
                 <label class="mpmvp-field" style="grid-column:1/-1;">
                   <span>Tipo de Sublímites (1 Pago vs Cuotas)</span>
                   <select id="selMpMvpAlTipoSub_${esc(l.linea_id)}" onchange="window.toggleSublimiteLineaAsocMpMvp('${esc(l.linea_id)}')">
@@ -6220,19 +6222,19 @@
                 <div id="boxMpMvpAlSubMonto_${esc(l.linea_id)}" style="grid-column:1/-1;display:${tipoSubL === 'MONTO' ? 'grid' : 'none'};grid-template-columns:1fr 1fr;gap:0.5rem;padding:0.55rem;border-radius:8px;border:1px dashed #94a3b8;">
                   <label class="mpmvp-field">
                     <span>Límite en 1 Pago ($)</span>
-                    <input type="number" step="100" min="0" id="inpMpMvpAlLim1_${esc(l.linea_id)}" value="${esc(l.limite_1_pago ?? l.limite_total ?? 0)}" />
+                    <input type="number" step="100" min="0" id="inpMpMvpAlLim1_${esc(l.linea_id)}" value="${esc(l.limite_1_pago ?? limDefCard)}" />
                   </label>
                   <label class="mpmvp-field">
                     <span>Disponible en 1 Pago ($)</span>
-                    <input type="number" step="100" min="0" id="inpMpMvpAlCupo1_${esc(l.linea_id)}" value="${esc(l.cupo_1_pago ?? l.cupo_disponible ?? 0)}" />
+                    <input type="number" step="100" min="0" id="inpMpMvpAlCupo1_${esc(l.linea_id)}" value="${esc(l.cupo_1_pago ?? cupoDefCard)}" />
                   </label>
                   <label class="mpmvp-field">
                     <span>Límite en Cuotas ($)</span>
-                    <input type="number" step="100" min="0" id="inpMpMvpAlLimC_${esc(l.linea_id)}" value="${esc(l.limite_cuotas ?? l.limite_total ?? 0)}" />
+                    <input type="number" step="100" min="0" id="inpMpMvpAlLimC_${esc(l.linea_id)}" value="${esc(l.limite_cuotas ?? limDefCard)}" />
                   </label>
                   <label class="mpmvp-field">
                     <span>Disponible en Cuotas ($)</span>
-                    <input type="number" step="100" min="0" id="inpMpMvpAlCupoC_${esc(l.linea_id)}" value="${esc(l.cupo_cuotas ?? l.cupo_disponible ?? 0)}" />
+                    <input type="number" step="100" min="0" id="inpMpMvpAlCupoC_${esc(l.linea_id)}" value="${esc(l.cupo_cuotas ?? cupoDefCard)}" />
                   </label>
                 </div>
                 <div id="boxMpMvpAlSubPct_${esc(l.linea_id)}" style="grid-column:1/-1;display:${tipoSubL === 'PORCENTAJE' ? 'grid' : 'none'};grid-template-columns:1fr 1fr;gap:0.5rem;padding:0.55rem;border-radius:8px;border:1px dashed #60a5fa;">
@@ -6245,7 +6247,7 @@
                     <input type="number" step="1" min="0" max="100" id="inpMpMvpAlPctC_${esc(l.linea_id)}" value="${esc(l.pct_cuotas ?? 100)}" />
                   </label>
                 </div>
-              ` : '';
+              `;
               return `
                 <div class="mpmvp-linea-asoc-card ${activa ? 'is-active' : ''}" style="border-top:4px solid ${esc(l.color_hex || '#135596')};">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0.55rem;">

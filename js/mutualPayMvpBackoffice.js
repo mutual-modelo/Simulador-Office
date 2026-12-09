@@ -77,6 +77,7 @@
     onboardingPanelAbierto: false,
     onboardingConfig: null,
     onboardingPlantillas: [],
+    onboardingMetamapCreds: null,
     pendientesCargadasCount: 0,
     pendientesAprobadasCount: 0,
     filtroLiqEstado: 'TODAS',
@@ -973,9 +974,17 @@
             <span>Observaciones internas</span>
             <input type="text" id="inpMpMvpAsocNotas" value="${esc(a.observaciones || a.notas || '')}" placeholder="Observaciones opcionales..." />
           </label>
+          <label class="mpmvp-field">
+            <span>Herramienta de Validación / Firma</span>
+            <select id="selMpMvpAsocOnbProv">
+              <option value="DEFAULT" ${(!a.onboarding_proveedor || a.onboarding_proveedor === 'DEFAULT') ? 'selected' : ''}>Según configuración global</option>
+              <option value="INTERNO" ${a.onboarding_proveedor === 'INTERNO' ? 'selected' : ''}>Firmas AMMER (Interna propia)</option>
+              <option value="METAMAP" ${a.onboarding_proveedor === 'METAMAP' ? 'selected' : ''}>MetaMap (Web SDK + Direct Link)</option>
+            </select>
+          </label>
           <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
             <input type="checkbox" id="chkMpMvpAsocReqOnb" ${(isEdit ? Boolean(a.requiere_onboarding) : Boolean(state.onboardingConfig && state.onboardingConfig.activo_por_defecto)) ? 'checked' : ''} />
-            🛡️ Exigir validación de identidad y firma (Firmas AMMER) en primer ingreso
+            🛡️ Exigir validación de identidad y firma en primer ingreso
           </label>
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">Cancelar</button>
@@ -1119,6 +1128,10 @@
       exigir_tyc: true,
       texto_tyc: '',
       plantillas_ids: [],
+      proveedor_defecto: 'INTERNO',
+      metamap_flow_id: '',
+      metamap_modo_lanzamiento: 'WEB_SDK',
+      metamap_auto_aprobar_verified: true,
       validaciones_json: {
         firma_olografa: true,
         dni_frente_dorso: true,
@@ -1130,6 +1143,15 @@
       enviar_copia_email: true,
     };
     const vals = cfg.validaciones_json || {};
+    const provDef = (cfg.proveedor_defecto || vals.proveedor_defecto || 'INTERNO').toUpperCase();
+    const mmFlow = cfg.metamap_flow_id || vals.metamap_flow_id || '';
+    const mmModo = (cfg.metamap_modo_lanzamiento || vals.metamap_modo_lanzamiento || 'WEB_SDK').toUpperCase();
+    const mmAuto = cfg.metamap_auto_aprobar_verified !== undefined
+      ? Boolean(cfg.metamap_auto_aprobar_verified)
+      : (vals.metamap_auto_aprobar_verified !== false);
+    const mmCreds = state.onboardingMetamapCreds || {};
+    const webhookUrl = mmCreds.webhook_url_sugerida || 'https://ammer-auditor-api.onrender.com/api/mp-mvp/webhooks/metamap';
+
     const selSet = new Set(Array.isArray(cfg.plantillas_ids) ? cfg.plantillas_ids.map(String) : []);
     const tplsHtml = state.onboardingPlantillas.length === 0
       ? '<span class="mpmvp-cell-sub">Sin plantillas PDF activas en Firmas AMMER (se usará modo Validación de Identidad + DNI + Selfie + DDJJ UIF).</span>'
@@ -1143,17 +1165,58 @@
     return `
       <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
         <div class="mpmvp-form-head">
-          <h4>🛡️ Configurar Primer Login · Validación de Identidad y Firmas AMMER</h4>
+          <h4>🛡️ Configurar Primer Login · Validación de Identidad (Firmas AMMER + MetaMap)</h4>
           <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp(false)">✖ Cerrar</button>
         </div>
         <p class="mpmvp-cell-sub" style="margin:0 0 0.75rem 0;">
-          Definí qué contratos, DDJJ UIF y validaciones biométricas debe completar el asociado al ingresar por primera vez a <strong>Alianzas y Beneficios</strong>. Todo se archiva automáticamente en <strong>Firmas AMMER</strong> y en la pestaña <strong>💳 Expedientes Mutual Pay</strong> de su <strong>Ficha 360°</strong>, enviando copia firmada a su email.
+          Podés operar con <strong>ambas herramientas en simultáneo</strong>: elegí cuál será el proveedor por defecto para nuevos asociados y, si necesitás, sobreescribilo individualmente en cualquier asociado.
         </p>
         <form onsubmit="window.guardarConfigOnboardingMpMvp(event)" class="mpmvp-form-grid">
-          <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
-            <input type="checkbox" id="chkMpMvpOnbDefault" ${cfg.activo_por_defecto ? 'checked' : ''} />
-            <strong>Exigir onboarding con Firmas AMMER por defecto a cada nuevo asociado</strong>
+          <label class="mpmvp-field">
+            <span>Herramienta por Defecto *</span>
+            <select id="selMpMvpOnbProvDef">
+              <option value="INTERNO" ${provDef === 'INTERNO' ? 'selected' : ''}>Firmas AMMER (Interna propia · costo $0)</option>
+              <option value="METAMAP" ${provDef === 'METAMAP' ? 'selected' : ''}>MetaMap (Web SDK embebido + Direct Link)</option>
+            </select>
           </label>
+          <label class="mpmvp-check-pill" style="align-self:end;width:fit-content;">
+            <input type="checkbox" id="chkMpMvpOnbDefault" ${cfg.activo_por_defecto ? 'checked' : ''} />
+            <strong>Exigir validación por defecto a cada nuevo asociado</strong>
+          </label>
+
+          <!-- Bloque MetaMap -->
+          <div style="grid-column:1/-1;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;padding:0.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;">
+            <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+              <div>
+                <strong style="font-size:0.85rem;color:#0f2744;">🌐 Configuración MetaMap (Web SDK + Direct Link)</strong>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
+                  <span class="mpmvp-badge ${mmCreds.configurado_sdk ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${mmCreds.configurado_sdk ? '✅ SDK listo' : '⚠️ Falta METAMAP_CLIENT_ID / Flow ID'}</span>
+                  <span class="mpmvp-badge ${mmCreds.configurado_api ? 'mpmvp-badge--ok' : 'mpmvp-badge--neutral'}">${mmCreds.configurado_api ? '✅ API OAuth activa' : 'ℹ️ Sin METAMAP_CLIENT_SECRET'}</span>
+                  <span class="mpmvp-badge ${mmCreds.configurado_webhook ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${mmCreds.configurado_webhook ? '✅ Webhook HMAC firmado' : '⚠️ Falta METAMAP_WEBHOOK_SECRET'}</span>
+                </div>
+              </div>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.copiarTextoMpMvp('${esc(webhookUrl)}', 'URL de Webhook MetaMap')">📋 Copiar Webhook URL</button>
+            </div>
+            <label class="mpmvp-field">
+              <span>MetaMap Flow ID ${mmCreds.flow_id_env ? `(env: ${esc(mmCreds.flow_id_env)})` : ''}</span>
+              <input type="text" id="inpMpMvpOnbMmFlow" maxlength="120" value="${esc(mmFlow)}" placeholder="${mmCreds.flow_id_env ? 'Usando variable METAMAP_FLOW_ID' : 'Pegá tu Flow ID del Dashboard MetaMap'}" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Modo de Lanzamiento en PWA</span>
+              <select id="selMpMvpOnbMmModo">
+                <option value="WEB_SDK" ${mmModo === 'WEB_SDK' ? 'selected' : ''}>Web SDK embebido + Direct Link respaldo iOS</option>
+                <option value="DIRECT_LINK" ${mmModo === 'DIRECT_LINK' ? 'selected' : ''}>Direct Link directo (nueva pestaña)</option>
+              </select>
+            </label>
+            <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
+              <input type="checkbox" id="chkMpMvpOnbMmAuto" ${mmAuto ? 'checked' : ''} />
+              ✅ Habilitar QR automáticamente cuando MetaMap devuelva estado <strong>verified</strong>
+            </label>
+            <div class="mpmvp-cell-sub" style="grid-column:1/-1;font-size:11px;color:#475569;">
+              Webhook a registrar en MetaMap Dashboard → Integration → Webhooks: <code class="mpmvp-mono">${esc(webhookUrl)}</code>
+            </div>
+          </div>
+
           <label class="mpmvp-check-pill" style="width:fit-content;">
             <input type="checkbox" id="chkMpMvpOnbTyc" ${cfg.exigir_tyc !== false ? 'checked' : ''} />
             Exigir aceptación de Términos y Condiciones
@@ -1164,7 +1227,7 @@
           </label>
 
           <div class="mpmvp-field" style="grid-column:1/-1;">
-            <span>Personalizar validaciones de seguridad (PDF, UIF, DNI, Selfie, Voz, Firma, GPS, PIN)</span>
+            <span>Validaciones de Firmas AMMER (Herramienta Interna: PDF, UIF, DNI, Selfie, Voz, Firma, GPS, PIN)</span>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
               <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPdf" ${(vals.requiere_pdf !== undefined ? vals.requiere_pdf : selSet.size > 0) ? 'checked' : ''} /> 📄 Con documento PDF</label>
               <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValUif" ${vals.declaracion_uif !== false ? 'checked' : ''} /> 📋 DDJJ UIF</label>
@@ -1184,7 +1247,7 @@
           </div>
 
           <label class="mpmvp-field" style="grid-column:1/-1;">
-            <span>Texto de Términos y Condiciones mostrado antes de firmar</span>
+            <span>Texto de Términos y Condiciones mostrado antes de validar</span>
             <textarea id="txtMpMvpOnbTyc" rows="3">${esc(cfg.texto_tyc || '')}</textarea>
           </label>
 
@@ -1213,11 +1276,25 @@
           const subTag = a.tipo_sublimite === 'PORCENTAJE'
             ? `${Number(a.pct_1_pago ?? 100)}% / ${Number(a.pct_cuotas ?? 100)}%`
             : 'Montos';
-          const onbBadge = a.requiere_onboarding
-            ? (a.onboarding_completado
-                ? `<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--ok" title="Adherido ${esc(a.onboarding_completado_fecha || '')}">🛡️ Adherido</span></div>`
-                : '<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--indigo">🛡️ Firma Pendiente</span></div>')
-            : '';
+          const provEf = (a.onboarding_proveedor_efectivo || 'INTERNO').toUpperCase();
+          const mmEst = (a.onboarding_metamap_estado || '').toUpperCase();
+          const mmDash = a.onboarding_metamap_dashboard_url || '';
+          const mmLink = a.metamap_direct_link || '';
+          let onbBadge = '';
+          if (a.requiere_onboarding) {
+            if (a.onboarding_completado) {
+              const provLbl = provEf === 'METAMAP' ? ' · MetaMap' : '';
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--ok" title="Adherido ${esc(a.onboarding_completado_fecha || '')}">🛡️ Adherido${provLbl}</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">🔎 MetaMap ↗</a>` : ''}</div>`;
+            } else if (provEf === 'METAMAP' && mmEst === 'EN_REVISION') {
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--warn">🔎 MetaMap En Revisión</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--indigo" style="text-decoration:none;">Ver ↗</a>` : ''}<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:22px;padding:1px 7px;font-size:10.5px;" onclick="window.aprobarRevisionMetamapMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}')">✅ Aprobar</button></div>`;
+            } else if (provEf === 'METAMAP' && mmEst === 'RECHAZADO') {
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--danger">❌ MetaMap Rechazado</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">Ver ↗</a>` : ''}</div>`;
+            } else if (provEf === 'METAMAP') {
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--indigo">🌐 MetaMap Pendiente</span>${mmLink ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Copiar Direct Link MetaMap para enviar por WhatsApp" onclick="window.copiarTextoMpMvp('${esc(mmLink)}', 'Direct Link MetaMap')">🔗 Link</button>` : ''}</div>`;
+            } else {
+              onbBadge = '<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--indigo">🛡️ Firma Pendiente</span></div>';
+            }
+          }
           return `
             <tr>
               <td><strong class="mpmvp-mono">${esc(a.dni)}</strong></td>
@@ -1251,7 +1328,7 @@
                 <div class="mpmvp-action-group" style="display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;">
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" style="white-space:nowrap;" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="white-space:nowrap;" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="white-space:nowrap;" title="Solicitar o reiniciar validación con Firmas AMMER" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="white-space:nowrap;" title="Solicitar o reiniciar validación (Firmas AMMER o MetaMap)" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
                 </div>
               </td>
             </tr>
@@ -1277,7 +1354,7 @@
           </div>
           <div class="mpmvp-toolbar-actions" style="flex-wrap:wrap;">
             ${esAdminMvp() ? `
-              <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp()">🛡️ Primer Login (Firmas AMMER)</button>
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp()">🛡️ Primer Login (AMMER / MetaMap)</button>
               <button type="button" class="mp-btn mp-btn-success" onclick="window.toggleImportadorLoteMpMvp()">📥 Importar Lote</button>
             ` : ''}
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevoAsociadoMpMvp()">➕ Nuevo Asociado</button>
@@ -1349,6 +1426,7 @@
         const res = await apiMvp('/admin/onboarding/config');
         state.onboardingConfig = res.config || null;
         state.onboardingPlantillas = res.plantillas_disponibles || [];
+        state.onboardingMetamapCreds = res.metamap_credenciales || null;
       } catch (err) {
         toast(`⚠️ ${err.message}`);
       }
@@ -1379,6 +1457,10 @@
         requiere_pin_whatsapp: reqPinWa,
         requiere_pin_email: reqPinEm,
         requiere_pin_otp: reqPinWa || reqPinEm,
+        proveedor_defecto: document.getElementById('selMpMvpOnbProvDef')?.value || 'INTERNO',
+        metamap_flow_id: (document.getElementById('inpMpMvpOnbMmFlow')?.value || '').trim(),
+        metamap_modo_lanzamiento: document.getElementById('selMpMvpOnbMmModo')?.value || 'WEB_SDK',
+        metamap_auto_aprobar_verified: Boolean(document.getElementById('chkMpMvpOnbMmAuto')?.checked),
       },
     };
     try {
@@ -1387,24 +1469,56 @@
         body: JSON.stringify(payload),
       });
       state.onboardingConfig = res.config || payload;
-      toast('✅ Configuración de Primer Login (Firmas AMMER) guardada.');
+      if (res.metamap_credenciales) state.onboardingMetamapCreds = res.metamap_credenciales;
+      toast('✅ Configuración de Primer Login (Firmas AMMER + MetaMap) guardada.');
       renderPanelAsociados();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
   }
 
-  async function accionOnboardingAsociadoMpMvp(asociadoId, accion, nombre) {
-    const msg = accion === 'REVALIDAR'
-      ? `¿Reiniciar la validación de ${nombre} para pedirle nuevamente DNI, selfie y firma en Firmas AMMER en su próximo ingreso?`
-      : `¿Exigir a ${nombre} completar la validación de identidad y firma en Firmas AMMER antes de generar su QR?`;
-    if (!window.confirm(msg)) return;
+  function copiarTextoMpMvp(texto, etiqueta) {
+    if (!texto) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto)
+        .then(() => toast(`📋 ${etiqueta || 'Enlace'} copiado al portapapeles.`))
+        .catch(() => {
+          window.prompt(`Copiá ${etiqueta || 'el enlace'}:`, texto);
+        });
+    } else {
+      window.prompt(`Copiá ${etiqueta || 'el enlace'}:`, texto);
+    }
+  }
+
+  async function aprobarRevisionMetamapMpMvp(asociadoId, nombre) {
+    if (!window.confirm(`¿Aprobar manualmente la validación en revisión de ${nombre} y habilitar su QR?`)) return;
     try {
       await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/onboarding`, {
         method: 'POST',
-        body: JSON.stringify({ accion }),
+        body: JSON.stringify({ accion: 'APROBAR_MANUAL' }),
       });
-      toast(`✅ Validación de primer login actualizada para ${nombre}.`);
+      toast(`✅ Validación aprobada manualmente para ${nombre}.`);
+      await cargarAsociados();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function accionOnboardingAsociadoMpMvp(asociadoId, accion, nombre) {
+    const eleccion = window.prompt(
+      `${accion === 'REVALIDAR' ? 'Re-validar' : 'Pedir validación a'} ${nombre}.\n\nElegí la herramienta:\n1 = Firmas AMMER (Interna)\n2 = MetaMap (Web SDK + Direct Link)\nDejá vacío o 0 = Configuración global por defecto`,
+      '0'
+    );
+    if (eleccion === null) return;
+    const raw = String(eleccion || '').trim();
+    const proveedor = raw === '1' ? 'INTERNO' : (raw === '2' ? 'METAMAP' : 'DEFAULT');
+    try {
+      await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/onboarding`, {
+        method: 'POST',
+        body: JSON.stringify({ accion, proveedor }),
+      });
+      const lbl = proveedor === 'METAMAP' ? 'MetaMap' : (proveedor === 'INTERNO' ? 'Firmas AMMER' : 'configuración global');
+      toast(`✅ Validación (${lbl}) actualizada para ${nombre}.`);
       await cargarAsociados();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
@@ -1441,6 +1555,7 @@
       estado_mora: document.getElementById('selMpMvpAsocMora')?.value || 'AL_DIA',
       saldo_adeudado: Number(document.getElementById('inpMpMvpAsocSaldoDeuda')?.value || 0),
       requiere_onboarding: Boolean(document.getElementById('chkMpMvpAsocReqOnb')?.checked),
+      onboarding_proveedor: document.getElementById('selMpMvpAsocOnbProv')?.value || 'DEFAULT',
       observaciones: (document.getElementById('inpMpMvpAsocNotas')?.value || '').trim(),
     };
 
@@ -6814,4 +6929,6 @@
   global.toggleVigenciaNotifMpMvp = toggleVigenciaNotifMpMvp;
   global.verFacturaComercioLiqMpMvp = verFacturaComercioLiqMpMvp;
   global.renderPanelCuentasCorrientesMpMvp = renderPanelCuentasCorrientes;
+  global.copiarTextoMpMvp = copiarTextoMpMvp;
+  global.aprobarRevisionMetamapMpMvp = aprobarRevisionMetamapMpMvp;
 })(window);

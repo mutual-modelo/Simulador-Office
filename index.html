@@ -8210,9 +8210,9 @@
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
       mutualPay: {
-        src: 'js/mutualPayMvpBackoffice.js?v=29',
-        extraSrcs: ['js/mutualPayBackoffice.js?v=6'],
-        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.initMutualPayBackoffice === 'function'
+        src: 'js/mutualPayMvpBackoffice.js?v=30',
+        extraSrcs: ['js/mutualPayBackoffice.js?v=6', 'js/mutualPayMvpEcosistema.js?v=1'],
+        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.initMutualPayBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function'
       }
     };
     const _modulosLazyPromesas = {};

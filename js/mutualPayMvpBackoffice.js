@@ -226,9 +226,9 @@
 
   function tabsPermitidosMvp() {
     if (esAdminMvp()) {
-      return ['asociados', 'lineas', 'solicitudes', 'ventas', 'comercios', 'promociones', 'ctacte', 'liquidaciones', 'notificaciones'];
+      return ['asociados', 'lineas', 'solicitudes', 'comercios', 'promociones', 'ventas', 'ctacte', 'liquidaciones', 'reservas', 'notificaciones'];
     }
-    return ['asociados', 'lineas', 'solicitudes', 'ventas', 'comercios'];
+    return ['asociados', 'lineas', 'solicitudes', 'comercios', 'ventas', 'reservas'];
   }
 
   async function apiMvp(path, opts = {}) {
@@ -345,21 +345,30 @@
       modeBar.style.display = isAdmin ? '' : 'none';
     }
 
-    const tabDefs = [
-      { id: 'asociados', label: '👥 Asociados' },
-      { id: 'lineas', label: '🏦 Líneas de Ayuda' },
+    const topTabDefs = [
       {
-        id: 'solicitudes',
-        label: '📈 Solicitudes',
-        badge: '<span id="badgeMpMvpSolPend" class="mpmvp-badge mpmvp-badge--warn" style="display:none;margin-left:3px;">0</span>',
+        id: 'asociados_grupo',
+        defaultSub: 'asociados',
+        members: ['asociados', 'lineas', 'solicitudes'],
+        label: '👥 Asociados y Líneas',
+        badge: '<span id="badgeMpMvpSolPendTop" class="mpmvp-badge mpmvp-badge--warn" style="display:none;margin-left:4px;">0</span>',
       },
-      { id: 'ventas', label: '💳 Ventas' },
-      { id: 'comercios', label: '🏪 Comercios' },
-      { id: 'promociones', label: '🏷️ Promociones', adminOnly: true },
-      { id: 'ctacte', label: '📒 Ctas. Ctes.', adminOnly: true },
-      { id: 'liquidaciones', label: '📑 Liquidaciones', adminOnly: true },
-      { id: 'notificaciones', label: '🔔 Notificaciones', adminOnly: true },
+      {
+        id: 'comercios_grupo',
+        defaultSub: 'comercios',
+        members: isAdmin ? ['comercios', 'promociones'] : ['comercios'],
+        label: isAdmin ? '🏪 Comercios y Promos' : '🏪 Comercios',
+      },
+      { id: 'ventas', defaultSub: 'ventas', members: ['ventas'], label: '💳 Ventas' },
+      { id: 'ctacte', defaultSub: 'ctacte', members: ['ctacte'], label: '📒 Ctas. Ctes.', adminOnly: true },
+      { id: 'liquidaciones', defaultSub: 'liquidaciones', members: ['liquidaciones'], label: '💸 Liquidaciones', adminOnly: true },
+      { id: 'reservas', defaultSub: 'reservas', members: ['reservas'], label: '📅 Reservas' },
+      { id: 'notificaciones', defaultSub: 'notificaciones', members: ['notificaciones'], label: '🔔 Notificaciones', adminOnly: true },
     ].filter((t) => isAdmin || !t.adminOnly);
+
+    const allPanelIds = tabsPermitidosMvp();
+    const enAsocGrupo = ['asociados', 'lineas', 'solicitudes'].includes(state.subtab);
+    const enComGrupo = ['comercios', 'promociones'].includes(state.subtab);
 
     root.innerHTML = `
       <div class="mpmvp-shell">
@@ -374,8 +383,8 @@
             </div>
             <p class="mpmvp-hero-sub">
               ${isAdmin
-                ? 'Administración integral de asociados, comercios, promociones, ventas QR, cuentas corrientes y liquidaciones.'
-                : 'Gestión operativa diaria: atención de asociados, solicitudes de disponible, seguimiento de ventas y consulta de comercios.'}
+                ? 'Administración integral de asociados, líneas, comercios, e-commerce, ventas QR, cuentas corrientes, liquidaciones y reservas.'
+                : 'Gestión operativa diaria: atención de asociados, solicitudes de disponible, ventas, comercios y reservas.'}
             </p>
           </div>
           <div class="mpmvp-hero-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
@@ -395,14 +404,29 @@
         <div id="mpMvpKpiStrip" class="mpmvp-kpi-grid"></div>
 
         <div class="mpmvp-tabs" role="tablist" aria-label="Secciones Alianzas y Beneficios">
-          ${tabDefs.map((t) => `
-            <button type="button" role="tab" id="btnMpMvpTab_${t.id}" class="mpmvp-tab-btn ${state.subtab === t.id ? 'active' : ''}" onclick="window.cambiarSubtabMpMvp('${t.id}')">
+          ${topTabDefs.map((t) => `
+            <button type="button" role="tab" id="btnMpMvpTopTab_${t.id}" class="mpmvp-tab-btn ${t.members.includes(state.subtab) ? 'active' : ''}" onclick="window.cambiarSubtabMpMvp('${t.defaultSub}')">
               ${t.label}${t.badge || ''}
             </button>
           `).join('')}
         </div>
 
-        ${tabDefs.map((t) => `<div id="mpMvpPanel_${t.id}" class="mpmvp-panel ${state.subtab === t.id ? 'active' : ''}"></div>`).join('')}
+        <div id="mpMvpSubbar_asociados_grupo" style="display:${enAsocGrupo ? 'flex' : 'none'};gap:0.45rem;flex-wrap:wrap;margin:-0.25rem 0 0.85rem;padding:0.45rem 0.65rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+          <button type="button" id="btnMpMvpTab_asociados" class="${state.subtab === 'asociados' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" style="padding:0.4rem 0.85rem;font-size:0.8rem;" onclick="window.cambiarSubtabMpMvp('asociados')">👥 Padrón de Asociados</button>
+          <button type="button" id="btnMpMvpTab_lineas" class="${state.subtab === 'lineas' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" style="padding:0.4rem 0.85rem;font-size:0.8rem;" onclick="window.cambiarSubtabMpMvp('lineas')">🏦 Líneas de Ayuda Económica</button>
+          <button type="button" id="btnMpMvpTab_solicitudes" class="${state.subtab === 'solicitudes' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" style="padding:0.4rem 0.85rem;font-size:0.8rem;" onclick="window.cambiarSubtabMpMvp('solicitudes')">
+            📈 Solicitudes <span id="badgeMpMvpSolPend" class="mpmvp-badge mpmvp-badge--warn" style="display:none;margin-left:4px;">0</span>
+          </button>
+        </div>
+
+        ${isAdmin ? `
+          <div id="mpMvpSubbar_comercios_grupo" style="display:${enComGrupo ? 'flex' : 'none'};gap:0.45rem;flex-wrap:wrap;margin:-0.25rem 0 0.85rem;padding:0.45rem 0.65rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+            <button type="button" id="btnMpMvpTab_comercios" class="${state.subtab === 'comercios' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" style="padding:0.4rem 0.85rem;font-size:0.8rem;" onclick="window.cambiarSubtabMpMvp('comercios')">🏪 Comercios Adheridos</button>
+            <button type="button" id="btnMpMvpTab_promociones" class="${state.subtab === 'promociones' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" style="padding:0.4rem 0.85rem;font-size:0.8rem;" onclick="window.cambiarSubtabMpMvp('promociones')">🏷️ Promociones</button>
+          </div>
+        ` : ''}
+
+        ${allPanelIds.map((id) => `<div id="mpMvpPanel_${id}" class="mpmvp-panel ${state.subtab === id ? 'active' : ''}"></div>`).join('')}
       </div>
     `;
     state.renderedRole = isAdmin ? 'admin' : 'analista';
@@ -613,12 +637,36 @@
     const permitidos = tabsPermitidosMvp();
     const safeTab = permitidos.includes(tab) ? tab : (permitidos[0] || 'asociados');
     state.subtab = safeTab;
-    ['asociados', 'lineas', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones'].forEach((t) => {
-      const btn = document.getElementById(`btnMpMvpTab_${t}`);
+
+    const topGroups = {
+      asociados_grupo: ['asociados', 'lineas', 'solicitudes'],
+      comercios_grupo: ['comercios', 'promociones'],
+      ventas: ['ventas'],
+      ctacte: ['ctacte'],
+      liquidaciones: ['liquidaciones'],
+      reservas: ['reservas'],
+      notificaciones: ['notificaciones'],
+    };
+    Object.keys(topGroups).forEach((gid) => {
+      const topBtn = document.getElementById(`btnMpMvpTopTab_${gid}`);
+      const isAct = topGroups[gid].includes(safeTab);
+      if (topBtn) topBtn.classList.toggle('active', isAct);
+      const subbar = document.getElementById(`mpMvpSubbar_${gid}`);
+      if (subbar) subbar.style.display = isAct ? 'flex' : 'none';
+    });
+
+    ['asociados', 'lineas', 'solicitudes', 'comercios', 'promociones'].forEach((subId) => {
+      const sbtn = document.getElementById(`btnMpMvpTab_${subId}`);
+      if (sbtn) {
+        sbtn.className = subId === safeTab ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost';
+      }
+    });
+
+    ['asociados', 'lineas', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones', 'reservas'].forEach((t) => {
       const pan = document.getElementById(`mpMvpPanel_${t}`);
-      if (btn) btn.classList.toggle('active', t === safeTab);
       if (pan) pan.classList.toggle('active', t === safeTab);
     });
+
     if (safeTab === 'asociados') renderPanelAsociados();
     if (safeTab === 'lineas') renderPanelLineas();
     if (safeTab === 'comercios') renderPanelComercios();
@@ -628,6 +676,9 @@
     if (safeTab === 'solicitudes') renderPanelSolicitudes();
     if (safeTab === 'notificaciones') renderPanelNotificaciones();
     if (safeTab === 'liquidaciones') renderPanelLiquidaciones();
+    if (safeTab === 'reservas' && typeof global.renderPanelReservasMpMvp === 'function') {
+      global.renderPanelReservasMpMvp();
+    }
   }
 
   // ==========================================================================
@@ -719,11 +770,13 @@
 
   function actualizarBadgeSolicitudesGlobal() {
     const total = Number(state.solicitudesPendientes || 0) + Number(state.solicitudesLineaPendientes || 0);
-    const badge = document.getElementById('badgeMpMvpSolPend');
-    if (badge) {
-      badge.textContent = String(total);
-      badge.style.display = total > 0 ? 'inline-block' : 'none';
-    }
+    ['badgeMpMvpSolPend', 'badgeMpMvpSolPendTop'].forEach((id) => {
+      const badge = document.getElementById(id);
+      if (badge) {
+        badge.textContent = String(total);
+        badge.style.display = total > 0 ? 'inline-block' : 'none';
+      }
+    });
   }
 
   async function cargarLineasAyuda() {
@@ -796,10 +849,12 @@
       ['Solicitudes Líneas', cargarSolicitudesLinea],
       ['Ventas', cargarVentas],
       ['Comercios', cargarComercios],
+      ['Reservas', () => (typeof global.cargarReservasMpMvp === 'function' ? global.cargarReservasMpMvp() : Promise.resolve())],
       ...(isAdmin
         ? [
             ['Promociones', cargarPromociones],
             ['Cuentas Corrientes', cargarCuentasCorrientes],
+            ['Cta. Cte. Orden Madre', () => (typeof global.cargarCtaCteOrdenMadreMpMvp === 'function' ? global.cargarCtaCteOrdenMadreMpMvp() : Promise.resolve())],
             ['Notificaciones', cargarNotificaciones],
             ['Liquidaciones', cargarLiquidaciones],
           ]
@@ -1609,6 +1664,10 @@
               <span>WhatsApp Público del Comercio</span>
               <input type="text" id="inpMpMvpComWaPub" value="${esc(c.whatsapp_publico || '')}" placeholder="5493434..." />
             </label>
+            <label class="mpmvp-check-pill" style="grid-column:1/-1;background:#eff6ff;border-color:#bfdbfe;padding:0.55rem 0.75rem;">
+              <input type="checkbox" id="chkMpMvpComEcom" ${c.ecommerce_habilitado ? 'checked' : ''} />
+              <strong>🛒 Habilitar E-commerce en App</strong> (muestra catálogo, promos destacadas y pedidos online en la App de Asociados + pestaña Ecommerce en la App del Comercio)
+            </label>
           </div>
 
           <div class="mpmvp-form-actions">
@@ -1640,7 +1699,10 @@
               <div style="display:flex;align-items:center;gap:10px;">
                 ${logoImg}
                 <div>
-                  <div class="mpmvp-cell-main">${esc(c.nombre_fantasia || c.razon_social)}</div>
+                  <div class="mpmvp-cell-main">
+                    ${esc(c.nombre_fantasia || c.razon_social)}
+                    ${c.ecommerce_habilitado ? '<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:5px;">🛒 E-commerce</span>' : ''}
+                  </div>
                   <div class="mpmvp-cell-sub">${esc(c.rubro || 'Sin rubro')}${c.localidad ? ' · ' + esc(c.localidad) : ''}${tieneCoords ? ' · 📍 En Mapa' : ''}</div>
                 </div>
               </div>
@@ -1776,6 +1838,7 @@
       horario_atencion: (document.getElementById('inpMpMvpComHorario')?.value || '').trim(),
       whatsapp_publico: (document.getElementById('inpMpMvpComWaPub')?.value || '').trim(),
       periodicidad_liquidacion: document.getElementById('selMpMvpComPeriodicidad')?.value || 'MENSUAL',
+      ecommerce_habilitado: Boolean(document.getElementById('chkMpMvpComEcom')?.checked),
     };
     if (payload.periodicidad_liquidacion === 'PERSONALIZADO') {
       const perDiasRaw = Number(document.getElementById('inpMpMvpComPerDias')?.value || 15);
@@ -2009,8 +2072,8 @@
                 <div class="mpmvp-cell-main">${esc(comNombre)}</div>
                 <div class="mpmvp-cell-sub" style="margin-top:3px;">
                   ${tieneFact
-                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:24px;padding:2px 8px;font-size:11px;" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'factura.pdf')}')">📎 Ver Factura</button>`
-                    : 'Sin factura adjunta'}
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:24px;padding:2px 8px;font-size:11px;" onclick="window.verFacturaVentaMpMvp('${esc(v.id)}', '${esc(v.factura_comercio_nombre || 'ticket.pdf')}')">📎 Ver Ticket</button>`
+                    : 'Sin ticket adjunto'}
                 </div>
               </td>
               <td>
@@ -2033,6 +2096,9 @@
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')" title="Gestionar estado Fedem-Vikingo y N° Orden de Compra">⚙️ Gestionar</button>
+                  ${v.estado === 'APROBADA'
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.abrirGestionesHijasVentaMpMvp('${esc(v.id)}')" title="Cargar gestiones hijas / tramos parciales hasta cubrir el total de la venta">🧩 Gestiones</button>`
+                    : ''}
                   ${esAdminMvp() && v.estado === 'APROBADA' && !yaLiq
                     ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.liquidarVentaIndividualMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Incorporar esta venta a Liquidaciones del comercio">📑 Liquidar</button>`
                     : ''}
@@ -2076,7 +2142,7 @@
             </select>
             <label class="mpmvp-check-pill">
               <input type="checkbox" id="chkMpMvpFiltroSinFact" ${state.filtroVentas.sin_factura ? 'checked' : ''} onchange="window.aplicarFiltrosVentasMpMvp()" />
-              Sin factura
+              Sin ticket
             </label>
             <input type="text" id="inpMpMvpFiltroVenQ" value="${esc(state.filtroVentas.q)}" placeholder="Comprobante, N° OC, DNI, LIQ..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosVentasMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosVentasMpMvp()">🔍 Filtrar</button>
@@ -2090,6 +2156,7 @@
 
         ${esAdminMvp() ? renderFormVentaManual() : ''}
         ${renderFormGestionFedem()}
+        <div id="mpMvpGestionesHijasBox"></div>
 
         <div class="mpmvp-table-wrap">
           <table class="mpmvp-table">
@@ -2108,6 +2175,9 @@
         </div>
       </div>
     `;
+    if (typeof global.renderBoxGestionesHijasVentaMpMvp === 'function') {
+      global.renderBoxGestionesHijasVentaMpMvp();
+    }
   }
 
   function aplicarFiltrosVentasMpMvp() {
@@ -2332,8 +2402,14 @@
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <h4 style="margin:0;">👁️ Detalle de Liquidación · <span class="mpmvp-mono">${esc(l.nro_liquidacion)}</span></h4>
             <span class="mpmvp-badge ${pagada ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${pagada ? '✅ PAGADA' : '⏳ EMITIDA'}</span>
+            ${l.tiene_factura_comercio_pdf
+              ? `<span class="mpmvp-badge mpmvp-badge--ok">📄 Factura PDF Comercio cargada</span>`
+              : `<span class="mpmvp-badge mpmvp-badge--warn">⚠️ Pendiente Factura PDF Comercio</span>`}
           </div>
           <div class="mpmvp-action-group">
+            ${l.tiene_factura_comercio_pdf
+              ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaComercioLiqMpMvp('${esc(l.id)}', '${esc(l.factura_comercio_pdf_nombre || 'factura_comercio.pdf')}')">📄 Factura Comercio</button>`
+              : ''}
             <button type="button" class="mpmvp-btn-sm ${pagada ? 'mpmvp-btn-sm--muted' : 'mpmvp-btn-sm--ok'}" onclick="window.abrirPagoLiquidacionMpMvp('${esc(l.id)}')">${pagada ? '⚙️ Editar Pago / Comprobante' : '💸 Registrar Pago y Comprobante'}</button>
             ${l.tiene_comprobante_pago
               ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.verComprobantePagoLiqMpMvp('${esc(l.id)}', '${esc(l.comprobante_pago_nombre || 'transferencia.pdf')}')">📎 Ver Transferencia</button>`
@@ -2412,6 +2488,14 @@
           <span><strong>CBU / Alias:</strong> <span class="mpmvp-mono">${esc(cbu || 'Sin CBU/Alias')}</span></span>
           ${cbu ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="min-height:24px;padding:2px 8px;font-size:11px;" onclick="window.copiarTextoMpMvp('${esc(cbu)}', 'CBU/Alias copiado')">📋 Copiar</button>` : ''}
         </div>
+        ${l.tiene_factura_comercio_pdf
+          ? `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:0.55rem 0.75rem;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:0.78rem;margin-bottom:0.75rem;">
+               <span>✅ El comercio ya cargó su <strong>Factura PDF</strong> (${esc(l.factura_comercio_pdf_nombre || 'factura.pdf')}). Al registrar el pago se notificará automáticamente al comercio.</span>
+               <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaComercioLiqMpMvp('${esc(l.id)}', '${esc(l.factura_comercio_pdf_nombre || 'factura_comercio.pdf')}')">📄 Ver Factura PDF</button>
+             </div>`
+          : `<div style="padding:0.55rem 0.75rem;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.78rem;margin-bottom:0.75rem;">
+               ⚠️ <strong>Atención:</strong> el comercio todavía <strong>no cargó la Factura PDF</strong> por el total de esta liquidación desde su App. Recordale cargarla antes de transferir.
+             </div>`}
         <form onsubmit="window.guardarPagoLiquidacionMpMvp(event)" class="mpmvp-form-grid">
           <label class="mpmvp-field">
             <span>Estado de la Liquidación *</span>
@@ -2493,6 +2577,11 @@
               <td><strong style="font-size:0.9rem;">${esc(fmtArs(l.monto_neto))}</strong></td>
               <td>
                 <span class="mpmvp-badge ${pagada ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${pagada ? '✅ PAGADA' : '⏳ EMITIDA'}</span>
+                <div style="margin-top:3px;">
+                  ${l.tiene_factura_comercio_pdf
+                    ? `<span class="mpmvp-badge mpmvp-badge--ok">📄 Factura PDF OK</span>`
+                    : `<span class="mpmvp-badge mpmvp-badge--warn">⚠️ Sin Factura PDF</span>`}
+                </div>
                 ${l.referencia_pago ? `<div class="mpmvp-cell-sub">🏦 Ref: ${esc(l.referencia_pago)}</div>` : ''}
                 ${l.pagada_fecha_ar ? `<div class="mpmvp-cell-sub">📅 ${esc(l.pagada_fecha_ar)}</div>` : ''}
                 ${l.tiene_comprobante_pago ? `<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--info">📎 Transferencia adjunta</span></div>` : ''}
@@ -2500,6 +2589,9 @@
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirDetalleLiquidacionMpMvp('${esc(l.id)}')">👁️ Ver Detalle</button>
+                  ${l.tiene_factura_comercio_pdf
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaComercioLiqMpMvp('${esc(l.id)}', '${esc(l.factura_comercio_pdf_nombre || 'factura_comercio.pdf')}')">📄 Factura Com.</button>`
+                    : ''}
                   <button type="button" class="mpmvp-btn-sm ${pagada ? 'mpmvp-btn-sm--muted' : 'mpmvp-btn-sm--ok'}" onclick="window.abrirPagoLiquidacionMpMvp('${esc(l.id)}')">${pagada ? '⚙️ Editar Pago' : '💸 Registrar Pago'}</button>
                   ${l.tiene_comprobante_pago
                     ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.verComprobantePagoLiqMpMvp('${esc(l.id)}', '${esc(l.comprobante_pago_nombre || 'transferencia.pdf')}')">📎 Transferencia</button>`
@@ -2719,6 +2811,10 @@
 
   function verComprobantePagoLiqMpMvp(liqId, nombre) {
     descargarConAuth(`/admin/liquidaciones/${encodeURIComponent(liqId)}/comprobante-pago`, nombre || 'comprobante_transferencia.pdf', true);
+  }
+
+  function verFacturaComercioLiqMpMvp(liqId, nombre) {
+    descargarConAuth(`/liquidaciones/${encodeURIComponent(liqId)}/factura-comercio`, nombre || 'factura_comercio.pdf', true);
   }
 
   function copiarTextoMpMvp(texto, msgOk) {
@@ -4652,6 +4748,20 @@
     const panel = document.getElementById('mpMvpPanel_ctacte');
     if (!panel) return;
 
+    const modoCtacte = typeof global.getCtacteModoMpMvp === 'function' ? global.getCtacteModoMpMvp() : 'cuotas_fifo';
+    const switcherHtml = `
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.85rem;">
+        <button type="button" class="${modoCtacte === 'orden_madre' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" onclick="window.cambiarModoCtacteMpMvp('orden_madre')">📋 Por Asociado · Orden Madre (Acordeón)</button>
+        <button type="button" class="${modoCtacte === 'cuotas_fifo' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" onclick="window.cambiarModoCtacteMpMvp('cuotas_fifo')">📅 Cuotas y Conciliación (FIFO)</button>
+      </div>
+    `;
+
+    if (modoCtacte === 'orden_madre' && typeof global.renderCtaCteOrdenMadreEnMpMvp === 'function') {
+      panel.innerHTML = `${switcherHtml}<div id="mpMvpCtacteOrdenMadreBox"></div>`;
+      global.renderCtaCteOrdenMadreEnMpMvp('mpMvpCtacteOrdenMadreBox');
+      return;
+    }
+
     const k = state.ctacteKpis || { total_cuotas: 0, saldo_pendiente: 0, saldo_mora: 0, total_cobrado: 0 };
     const prox = state.ctacteProximoCierre;
 
@@ -4702,6 +4812,7 @@
         }).join('');
 
     panel.innerHTML = `
+      ${switcherHtml}
       <div class="mpmvp-kpi-grid" style="margin-bottom:0.85rem;">
         <div class="mpmvp-kpi-card">
           <span class="mpmvp-kpi-lbl">Saldo Pendiente a Cobrar</span>
@@ -6679,4 +6790,6 @@
   global.verArchivoSolicitudLineaMpMvp = verArchivoSolicitudLineaMpMvp;
   global.resolverSolicitudLineaMpMvp = resolverSolicitudLineaMpMvp;
   global.toggleVigenciaNotifMpMvp = toggleVigenciaNotifMpMvp;
+  global.verFacturaComercioLiqMpMvp = verFacturaComercioLiqMpMvp;
+  global.renderPanelCuentasCorrientesMpMvp = renderPanelCuentasCorrientes;
 })(window);

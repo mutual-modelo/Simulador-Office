@@ -9404,7 +9404,11 @@ details.ui-accordion > .ui-accordion-body {
   gap: 0.5rem;
 }
 .mpmvp-filters input[type="text"],
+.mpmvp-filters input[type="search"],
+.mpmvp-filters input[type="date"],
 .mpmvp-filters input[type="month"],
+.mpmvp-filters input[type="time"],
+.mpmvp-filters input[type="number"],
 .mpmvp-filters select {
   height: 36px;
   box-sizing: border-box;
@@ -9415,7 +9419,13 @@ details.ui-accordion > .ui-accordion-body {
   color: #0f172a;
   font-family: inherit;
   font-size: 0.79rem;
+  line-height: 1.2;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.mpmvp-filters input[type="date"],
+.mpmvp-filters input[type="month"] {
+  min-width: 148px;
+  cursor: pointer;
 }
 .mpmvp-filters input[type="text"] {
   min-width: 240px;

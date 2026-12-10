@@ -243,7 +243,7 @@
       headers['Content-Type'] = 'application/json';
     }
     const reqOpts = Object.assign({}, opts, { headers });
-    const maxAttempts = method === 'GET' ? 2 : 1;
+    const maxAttempts = method === 'GET' ? 2 : 2;
     let lastErr = null;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -259,7 +259,7 @@
               const j = await resp.json();
               msg = j.detail || j.error || msg;
             } catch (_) {}
-            if (resp.status >= 500 && attempt + 1 < maxAttempts) {
+            if (method === 'GET' && resp.status >= 500 && attempt + 1 < maxAttempts) {
               await new Promise((r) => setTimeout(r, 350));
               continue;
             }
@@ -271,7 +271,7 @@
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) {
           const msg = data.detail || data.error || `Error HTTP ${resp.status}`;
-          if (resp.status >= 500 && attempt + 1 < maxAttempts) {
+          if (method === 'GET' && resp.status >= 500 && attempt + 1 < maxAttempts) {
             await new Promise((r) => setTimeout(r, 350));
             continue;
           }
@@ -280,8 +280,10 @@
         return data;
       } catch (err) {
         lastErr = err;
-        if (attempt + 1 < maxAttempts) {
-          await new Promise((r) => setTimeout(r, 350));
+        const esFallaRedPreflight =
+          err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String(err?.message || ''));
+        if (attempt + 1 < maxAttempts && (method === 'GET' || esFallaRedPreflight)) {
+          await new Promise((r) => setTimeout(r, 650));
           continue;
         }
         throw lastErr;
@@ -1454,6 +1456,7 @@
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" style="white-space:nowrap;" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="white-space:nowrap;" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="white-space:nowrap;" title="Solicitar o reiniciar validación (Firmas AMMER o MetaMap)" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
+                  ${esAdmin() ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="white-space:nowrap;" title="Eliminar asociado de Mutual Modelo APP" onclick="window.eliminarAsociadoMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}', '${esc(a.dni)}')">🗑️ Eliminar</button>` : ''}
                 </div>
               </td>
             </tr>
@@ -1832,6 +1835,21 @@
         body: JSON.stringify({ modo_acceso: nuevoModo }),
       });
       toast(`✅ Modo de acceso actualizado a ${nuevoModo === 'PIN_WHATSAPP' ? '🔐 PIN por WhatsApp' : '⚡ Acceso Rápido'}.`);
+      await cargarAsociados();
+      await cargarResumen();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function eliminarAsociadoMpMvp(id, nombre, dni) {
+    const ok = window.confirm(
+      `¿Seguro que querés ELIMINAR a "${nombre || 'este asociado'}" (DNI ${dni || '-'}) de Mutual Modelo APP?\n\nEsta acción no se puede deshacer. (Si tiene compras registradas, el sistema protegerá el historial y te pedirá bloquearlo en su lugar).`
+    );
+    if (!ok) return;
+    try {
+      await apiMvp(`/admin/asociados/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      toast(`🗑️ Asociado ${nombre || dni || ''} eliminado correctamente.`);
       await cargarAsociados();
       await cargarResumen();
     } catch (err) {
@@ -6404,6 +6422,7 @@
   global.aplicarFiltrosAsociadosMpMvp = aplicarFiltrosAsociadosMpMvp;
   global.abrirNuevoAsociadoMpMvp = abrirNuevoAsociadoMpMvp;
   global.abrirEditarAsociadoMpMvp = abrirEditarAsociadoMpMvp;
+  global.eliminarAsociadoMpMvp = eliminarAsociadoMpMvp;
   global.cerrarFormAsociadoMpMvp = cerrarFormAsociadoMpMvp;
   global.toggleTipoSublimiteFormMpMvp = toggleTipoSublimiteFormMpMvp;
   global.actualizarPreviewSublimitesMpMvp = actualizarPreviewSublimitesMpMvp;

@@ -1456,7 +1456,7 @@
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" style="white-space:nowrap;" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="white-space:nowrap;" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="white-space:nowrap;" title="Solicitar o reiniciar validación (Firmas AMMER o MetaMap)" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
-                  ${esAdmin() ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="white-space:nowrap;" title="Eliminar asociado de Mutual Modelo APP" onclick="window.eliminarAsociadoMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}', '${esc(a.dni)}')">🗑️ Eliminar</button>` : ''}
+                  ${esAdminMvp() ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="white-space:nowrap;" title="Eliminar asociado de Mutual Modelo APP" onclick="window.eliminarAsociadoMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}', '${esc(a.dni)}')">🗑️ Eliminar</button>` : ''}
                 </div>
               </td>
             </tr>

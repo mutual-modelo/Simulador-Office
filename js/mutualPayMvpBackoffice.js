@@ -2101,7 +2101,7 @@
               ? `<span class="mpmvp-badge mpmvp-badge--warn">⏳ Pendiente de liquidación</span>`
               : '')}
         </div>
-        <form onsubmit="window.guardarGestionFedemMpMvp(event)" class="mpmvp-form-grid">
+        <form id="formMpMvpGestionFedem" onsubmit="window.guardarGestionFedemMpMvp(event)" class="mpmvp-form-grid">
           <label class="mpmvp-field">
             <span>Estado Fedem-Vikingo *</span>
             <select id="selMpMvpFedemEstado" required>
@@ -2129,12 +2129,13 @@
               <small class="mpmvp-cell-sub">Última actualización: <strong>${esc(v.fedem_actualizado_por)}</strong> · ${esc(v.fedem_actualizado_fecha || fmtFechaAr(v.fedem_actualizado_en))}</small>
             </div>
           ` : ''}
-          <div class="mpmvp-form-actions">
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">Cancelar</button>
-            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión</button>
-          </div>
         </form>
         ${v.estado === 'APROBADA' ? '<div id="mpMvpGestionesHijasBox"></div>' : ''}
+        <div class="mpmvp-form-actions" style="margin-top:0.9rem;padding-top:0.75rem;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="mpMvpGestionHijaSubmitSlot" style="display:inline-flex;align-items:center;"></span>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">Cancelar</button>
+          <button type="submit" form="formMpMvpGestionFedem" class="mp-btn mp-btn-primary">💾 Guardar Gestión</button>
+        </div>
       </div>
     `;
   }

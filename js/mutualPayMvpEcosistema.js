@@ -182,7 +182,7 @@
         </div>
 
         ${!d.completo ? `
-          <form onsubmit="window.agregarGestionHijaMpMvp(event, '${esc(v.id)}')" class="mpmvp-form-grid" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:0.75rem;">
+          <form id="formMpMvpGestionHija" onsubmit="window.agregarGestionHijaMpMvp(event, '${esc(v.id)}')" class="mpmvp-form-grid" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:0.75rem;">
             <label class="mpmvp-field">
               <span>N° Gestión / OC Hija *</span>
               <input type="text" id="inpMpMvpGhNro" required maxlength="80" placeholder="Ej: OC-2026-0041-A" />
@@ -195,9 +195,6 @@
               <span>Observaciones</span>
               <input type="text" id="inpMpMvpGhObs" maxlength="300" placeholder="Ej: Carga parcial tramo 1 en sistema..." />
             </label>
-            <div class="mpmvp-form-actions" style="margin-top:0;">
-              <button type="submit" class="mp-btn mp-btn-primary">➕ Agregar Gestión Hija</button>
-            </div>
           </form>
         ` : `
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:0.65rem 0.85rem;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;font-size:0.8rem;color:#166534;">
@@ -207,6 +204,12 @@
         `}
       </div>
     `;
+    const slot = document.getElementById('mpMvpGestionHijaSubmitSlot');
+    if (slot) {
+      slot.innerHTML = !d.completo
+        ? `<button type="submit" form="formMpMvpGestionHija" class="mp-btn mp-btn-success">➕ Agregar Gestión Hija</button>`
+        : '';
+    }
   }
 
   async function abrirGestionesHijasVentaMpMvp(ventaId) {

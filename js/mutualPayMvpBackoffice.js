@@ -3799,6 +3799,10 @@
       const dniInit = draft.dni || '';
       const accInit = Array.isArray(draft.acciones) ? draft.acciones : [];
       const ctaPresetInit = accInit.length > 0 ? 'PERSONALIZADO' : 'NINGUNA';
+      const homeInit = Boolean(draft.mostrar_en_home);
+      const homeImgInit = draft.imagen_url || '';
+      const homeColorInit = draft.color_fondo || '#0F2744';
+      const homeCtaInit = draft.cta_texto || '';
       const destTipoInit = urlInit.startsWith('https://')
         ? 'LINK'
         : (urlInit.includes('tab=comercio')
@@ -4014,6 +4018,10 @@
                   <input type="checkbox" id="chkMpMvpNotifPush" ${vapidOk || alcInit === 'SEGMENTO' ? 'checked' : ''} />
                   🔔 Enviar como Notificación Push al celular
                 </label>
+                <label class="mpmvp-check-pill" id="wrapMpMvpNotifHome">
+                  <input type="checkbox" id="chkMpMvpNotifHome" ${homeInit ? 'checked' : ''} onchange="window.toggleHomeCardCampanaMpMvp()" />
+                  🏠 Mostrar como Tarjeta en Inicio de la App
+                </label>
                 <label class="mpmvp-check-pill" id="wrapMpMvpNotifCamp" style="display:${alcInit === 'SEGMENTO' ? 'inline-flex' : 'none'};">
                   <input type="checkbox" id="chkMpMvpNotifCamp" checked />
                   📥 Guardar también en la campanita del asociado
@@ -4022,6 +4030,40 @@
                   <input type="checkbox" id="chkMpMvpNotifWa" />
                   📲 Enviar también copia por WhatsApp
                 </label>
+              </div>
+
+              <!-- Configuración opcional de Tarjeta Visual en Inicio (Stack estilo Mercado Pago) -->
+              <div id="wrapMpMvpHomeCardCfg" style="grid-column:1/-1;display:${homeInit ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.75rem;padding:0.9rem;border-radius:12px;background:#f0f6fc;border:1px solid #bfdbfe;">
+                <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                  <strong style="font-size:0.82rem;color:#0f2744;">🏠 Tarjeta Apilable en Inicio (Novedades y Publicidades)</strong>
+                  <span style="font-size:0.72rem;color:#475569;">Aparece apilada al scrollear en Consumos · Se respeta la vigencia elegida</span>
+                </div>
+                <label class="mpmvp-field">
+                  <span>Texto del botón CTA (opcional)</span>
+                  <input type="text" id="inpMpMvpHomeCta" maxlength="48" value="${esc(homeCtaInit)}" oninput="window.actualizarPreviewCelularPushMpMvp()" placeholder="Ej: Descubrir más, Ver catálogo, Solicitar..." />
+                </label>
+                <label class="mpmvp-field">
+                  <span>Color / estilo de la tarjeta</span>
+                  <select id="selMpMvpHomeColor" onchange="window.actualizarPreviewCelularPushMpMvp()">
+                    <option value="#0F2744" ${homeColorInit === '#0F2744' ? 'selected' : ''}>Azul Marino Institucional (#0F2744)</option>
+                    <option value="#135596" ${homeColorInit === '#135596' ? 'selected' : ''}>Azul Mutual (#135596)</option>
+                    <option value="#065F46" ${homeColorInit === '#065F46' ? 'selected' : ''}>Verde Beneficio (#065F46)</option>
+                    <option value="#92400E" ${homeColorInit === '#92400E' ? 'selected' : ''}>Ámbar Destacado (#92400E)</option>
+                    <option value="#7F1D1D" ${homeColorInit === '#7F1D1D' ? 'selected' : ''}>Borgoña Especial (#7F1D1D)</option>
+                    <option value="#334155" ${homeColorInit === '#334155' ? 'selected' : ''}>Pizarra Elegante (#334155)</option>
+                  </select>
+                </label>
+                <div class="mpmvp-field" style="grid-column:1/-1;">
+                  <span>Imagen de fondo o banner (opcional · URL https:// o subir archivo)</span>
+                  <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+                    <input type="text" id="inpMpMvpHomeImg" value="${esc(homeImgInit)}" oninput="window.actualizarPreviewCelularPushMpMvp()" placeholder="https://... o subí una imagen desde tu PC" style="flex:1;min-width:220px;" />
+                    <label class="mpmvp-btn-sm mpmvp-btn-sm--info" style="cursor:pointer;margin:0;display:inline-flex;align-items:center;gap:0.35rem;">
+                      📁 Subir imagen
+                      <input type="file" id="fileMpMvpHomeImg" accept="image/*" style="display:none;" onchange="window.cargarImagenHomeCampanaMpMvp(this)" />
+                    </label>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.limpiarImagenHomeCampanaMpMvp()">✖ Quitar</button>
+                  </div>
+                </div>
               </div>
 
               <div id="mpMvpPushPreviewBar" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.6rem 0.85rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.78rem;color:#334155;">
@@ -4050,6 +4092,16 @@
                   ${accInit.map((a) => `<span class="mpmvp-push-phone-act">${esc(a.title)}</span>`).join('')}
                 </div>
               </div>
+              <div id="mpMvpHomeCardPrevWrap" style="display:${homeInit ? 'block' : 'none'};margin-top:0.75rem;">
+                <div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">🏠 Vista previa Tarjeta en Inicio</div>
+                <div id="mpMvpHomeCardPrev" style="position:relative;border-radius:16px;overflow:hidden;min-height:126px;padding:0.9rem;color:#fff;background:${esc(homeColorInit)};display:flex;flex-direction:column;justify-content:space-between;background-size:cover;background-position:center;${homeImgInit ? `background-image:linear-gradient(125deg,rgba(15,39,68,0.88),rgba(15,39,68,0.35)),url('${esc(homeImgInit)}');` : ''}">
+                  <div>
+                    <div id="mpMvpHomeCardPrevTitle" style="font-size:0.95rem;font-weight:900;line-height:1.15;">${esc(titInit || 'Título de la novedad')}</div>
+                    <div id="mpMvpHomeCardPrevMsg" style="font-size:0.74rem;opacity:0.9;margin-top:0.25rem;line-height:1.3;">${esc((msgInit || 'Subtítulo breve de la promoción o aviso...').slice(0, 95))}</div>
+                  </div>
+                  <div id="mpMvpHomeCardPrevCta" style="font-size:0.75rem;font-weight:800;margin-top:0.65rem;">${esc(homeCtaInit || 'Conocer más')} →</div>
+                </div>
+              </div>
               <div class="mpmvp-push-preview-tips">
                 <div>🔗 Destino al tocar: <strong id="mpMvpPhonePrevUrl" style="color:#ffffff;">🏠 Inicio de la App</strong></div>
                 <div style="margin-top:0.35rem;">💡 <strong>Respuestas CTA:</strong> Los botones tipo <em>Registrar respuesta</em> guardan el voto/confirmación de cada asociado directo en <strong>🔍 Detalle</strong> sin obligarlo a abrir la app.</div>
@@ -4071,16 +4123,20 @@
       const campRowsHtml = campanas.length === 0
         ? `<tr><td colspan="7" class="mpmvp-empty-cell">Todavía no se enviaron campañas Web Push. Creá tu primera campaña desde la pestaña 🚀 Crear Campaña.</td></tr>`
         : campanas.map((c) => {
-            const estCls = c.estado === 'COMPLETADA'
+            const estCls = c.estado === 'COMPLETADA' || c.estado === 'SOLO_INICIO'
               ? 'mpmvp-badge--ok'
               : (c.estado === 'ENVIANDO' || c.estado === 'EN_COLA'
                 ? 'mpmvp-badge--indigo'
                 : (c.estado === 'SIN_DESTINATARIOS' ? 'mpmvp-badge--neutral' : 'mpmvp-badge--danger'));
+            const enHome = Boolean(c.mostrar_en_home);
             return `
               <tr>
                 <td><div class="mpmvp-cell-sub">${esc(c.fecha)}</div></td>
                 <td>
-                  <div class="mpmvp-cell-main">${esc(c.titulo)}</div>
+                  <div class="mpmvp-cell-main">
+                    ${esc(c.titulo)}
+                    ${enHome ? `<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:6px;font-size:0.68rem;">🏠 En Inicio</span>` : ''}
+                  </div>
                   <div class="mpmvp-cell-sub">🎯 ${esc(c.segmento_label)} · <span class="mpmvp-mono">${esc(c.url_destino || '/')}</span></div>
                 </td>
                 <td>
@@ -4096,11 +4152,12 @@
                   <div class="mpmvp-cell-sub"><strong>${esc(c.ctr_pct)}% CTR</strong></div>
                 </td>
                 <td>
-                  <span class="mpmvp-badge ${estCls}">${esc(c.estado)}</span>
+                  <span class="mpmvp-badge ${estCls}">${esc(c.estado === 'SOLO_INICIO' ? 'SOLO INICIO' : c.estado)}</span>
                   ${c.total_bajas_410 > 0 ? `<div class="mpmvp-cell-sub" style="margin-top:3px;">🧹 ${esc(c.total_bajas_410)} bajas</div>` : ''}
                 </td>
                 <td class="mpmvp-actions-cell">
                   <div class="mpmvp-action-group">
+                    <button type="button" class="mpmvp-btn-sm ${enHome ? 'mpmvp-btn-sm--warn' : 'mpmvp-btn-sm--info'}" onclick="window.toggleCampanaHomeMpMvp('${esc(c.id)}', ${enHome ? 'false' : 'true'})" title="${enHome ? 'Ocultar tarjeta del Inicio' : 'Mostrar tarjeta en Inicio'}">${enHome ? '🏠 Quitar' : '🏠 Inicio'}</button>
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirDetalleCampanaPushMpMvp('${esc(c.id)}')" title="Ver entregas por asociado">🔍 Detalle</button>
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.duplicarCampanaPushMpMvp('${esc(c.id)}')" title="Duplicar y relanzar">📋 Duplicar</button>
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarCampanaPushMpMvp('${esc(c.id)}')" title="Eliminar campaña">🗑️</button>
@@ -4459,6 +4516,73 @@
     }
     if (elCt) elCt.textContent = `(${tit.length}/140)`;
     if (elCm) elCm.textContent = `(${msg.length}/1200)`;
+
+    // Vista previa de Tarjeta Apilable en Inicio
+    const homeOn = Boolean(document.getElementById('chkMpMvpNotifHome')?.checked);
+    const homeWrap = document.getElementById('mpMvpHomeCardPrevWrap');
+    if (homeWrap) homeWrap.style.display = homeOn ? 'block' : 'none';
+    const homeCard = document.getElementById('mpMvpHomeCardPrev');
+    if (homeCard && homeOn) {
+      const col = document.getElementById('selMpMvpHomeColor')?.value || '#0F2744';
+      const img = (document.getElementById('inpMpMvpHomeImg')?.value || '').trim();
+      const cta = (document.getElementById('inpMpMvpHomeCta')?.value || '').trim();
+      homeCard.style.backgroundColor = col;
+      homeCard.style.backgroundImage = img
+        ? `linear-gradient(125deg,rgba(15,39,68,0.88),rgba(15,39,68,0.35)),url("${img.replace(/"/g, '')}")`
+        : 'none';
+      const hTit = document.getElementById('mpMvpHomeCardPrevTitle');
+      const hMsg = document.getElementById('mpMvpHomeCardPrevMsg');
+      const hCta = document.getElementById('mpMvpHomeCardPrevCta');
+      if (hTit) hTit.textContent = tit || 'Título de la novedad';
+      if (hMsg) hMsg.textContent = (msg || 'Subtítulo breve de la promoción o aviso...').slice(0, 95);
+      if (hCta) hCta.textContent = `${cta || 'Conocer más'} →`;
+    }
+  }
+
+  function toggleHomeCardCampanaMpMvp() {
+    const on = Boolean(document.getElementById('chkMpMvpNotifHome')?.checked);
+    const cfg = document.getElementById('wrapMpMvpHomeCardCfg');
+    if (cfg) cfg.style.display = on ? 'grid' : 'none';
+    actualizarPreviewCelularPushMpMvp();
+  }
+
+  function cargarImagenHomeCampanaMpMvp(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxW = 860;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          const inp = document.getElementById('inpMpMvpHomeImg');
+          if (inp) inp.value = dataUrl;
+          actualizarPreviewCelularPushMpMvp();
+          toast('🖼️ Imagen optimizada y cargada para la tarjeta de Inicio.');
+        } catch (err) {
+          toast(`⚠️ No se pudo procesar la imagen: ${err.message}`);
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function limpiarImagenHomeCampanaMpMvp() {
+    const inp = document.getElementById('inpMpMvpHomeImg');
+    const file = document.getElementById('fileMpMvpHomeImg');
+    if (inp) inp.value = '';
+    if (file) file.value = '';
+    actualizarPreviewCelularPushMpMvp();
   }
 
   function aplicarFiltroSuscriptosPushMpMvp() {
@@ -4527,10 +4651,27 @@
       acciones: Array.isArray(found.acciones) ? found.acciones : [],
       titulo: found.titulo || '',
       mensaje: found.mensaje || '',
+      mostrar_en_home: Boolean(found.mostrar_en_home),
+      imagen_url: found.imagen_url || '',
+      color_fondo: found.color_fondo || '#0F2744',
+      cta_texto: found.cta_texto || '',
     };
     state.pushSubtab = 'crear';
     renderPanelNotificaciones();
     toast('📋 Campaña duplicada en el compositor.');
+  }
+
+  async function toggleCampanaHomeMpMvp(campanaId, activar) {
+    try {
+      await apiMvp(`/admin/push/campanas/${encodeURIComponent(campanaId)}/home`, {
+        method: 'PATCH',
+        body: JSON.stringify({ mostrar_en_home: Boolean(activar) }),
+      });
+      toast(activar ? '🏠 Tarjeta activada en el Inicio de la App.' : '🏠 Tarjeta ocultada del Inicio.');
+      await cargarNotificaciones();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
   }
 
   async function eliminarCampanaPushMpMvp(campanaId) {
@@ -4637,7 +4778,11 @@
       duracionDias = Number(vigSel);
     }
     const acciones = leerAccionesCtaPushFormulario();
-    const enviarPush = alcance === 'SEGMENTO' || Boolean(document.getElementById('chkMpMvpNotifPush')?.checked);
+    const mostrarEnHome = Boolean(document.getElementById('chkMpMvpNotifHome')?.checked);
+    const enviarPush = Boolean(document.getElementById('chkMpMvpNotifPush')?.checked) || (alcance === 'SEGMENTO' && !mostrarEnHome);
+    const homeImg = (document.getElementById('inpMpMvpHomeImg')?.value || '').trim();
+    const homeColor = document.getElementById('selMpMvpHomeColor')?.value || '#0F2744';
+    const homeCta = (document.getElementById('inpMpMvpHomeCta')?.value || '').trim();
     const payload = {
       alcance,
       dni: alcance === 'ESPECIFICA' ? dni : undefined,
@@ -4652,6 +4797,10 @@
       segmento,
       duracion_dias: duracionDias,
       expira_en: expiraEn,
+      mostrar_en_home: mostrarEnHome,
+      imagen_url: mostrarEnHome ? (homeImg || null) : null,
+      color_fondo: mostrarEnHome ? homeColor : '#0F2744',
+      cta_texto: mostrarEnHome ? (homeCta || null) : null,
     };
     try {
       const res = await apiMvp('/admin/notificaciones', {
@@ -4660,13 +4809,18 @@
       });
       if (res && res.campana_push) {
         const obj = Number(res.campana_push.total_objetivo || 0);
-        toast(obj > 0
-          ? `🚀 Campaña lanzada y encolada para ${obj} dispositivo(s) Push.`
-          : '✅ Notificación publicada (0 dispositivos suscriptos en ese segmento).');
+        if (res.campana_push.estado === 'SOLO_INICIO') {
+          toast('🏠 Tarjeta publicada en el Inicio de la App del Asociado.');
+        } else {
+          toast(obj > 0
+            ? `🚀 Campaña lanzada y encolada para ${obj} dispositivo(s) Push${mostrarEnHome ? ' + Tarjeta en Inicio' : ''}.`
+            : `✅ Publicada${mostrarEnHome ? ' en Inicio de la App' : ''} (0 dispositivos suscriptos en ese segmento).`);
+        }
         state.pushSubtab = 'campanas';
       } else {
         toast('✅ Notificación publicada en la app.');
       }
+      state.pushDraft = {};
       await cargarNotificaciones();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
@@ -5982,6 +6136,10 @@
   global.abrirDetalleCampanaPushMpMvp = abrirDetalleCampanaPushMpMvp;
   global.cerrarDetalleCampanaPushMpMvp = cerrarDetalleCampanaPushMpMvp;
   global.duplicarCampanaPushMpMvp = duplicarCampanaPushMpMvp;
+  global.toggleHomeCardCampanaMpMvp = toggleHomeCardCampanaMpMvp;
+  global.cargarImagenHomeCampanaMpMvp = cargarImagenHomeCampanaMpMvp;
+  global.limpiarImagenHomeCampanaMpMvp = limpiarImagenHomeCampanaMpMvp;
+  global.toggleCampanaHomeMpMvp = toggleCampanaHomeMpMvp;
   global.eliminarCampanaPushMpMvp = eliminarCampanaPushMpMvp;
   global.enviarNotificacionMpMvp = enviarNotificacionMpMvp;
   global.eliminarNotificacionMpMvp = eliminarNotificacionMpMvp;

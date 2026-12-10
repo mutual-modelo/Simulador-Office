@@ -105,11 +105,15 @@
     lineaAsocBusq: '',
     lineaAsocDetalle: null,
     lineaAsocLoading: false,
-    solicitudesSubtab: 'aumento', // aumento | lineas
+    solicitudesSubtab: 'aumento', // aumento | lineas | ayudas
     solicitudesLinea: [],
     solicitudesLineaPendientes: 0,
     solicitudLineaActiva: null,
     filtroSolLinea: { estado: 'TODAS', linea_id: '' },
+    solicitudesAyuda: [],
+    solicitudesAyudaPendientes: 0,
+    solicitudAyudaActiva: null,
+    filtroSolAyuda: { estado: 'TODAS', tipo_origen: 'TODOS' },
   };
 
   function getApiBase() {
@@ -776,7 +780,10 @@
   }
 
   function actualizarBadgeSolicitudesGlobal() {
-    const total = Number(state.solicitudesPendientes || 0) + Number(state.solicitudesLineaPendientes || 0);
+    const total =
+      Number(state.solicitudesPendientes || 0)
+      + Number(state.solicitudesLineaPendientes || 0)
+      + Number(state.solicitudesAyudaPendientes || 0);
     ['badgeMpMvpSolPend', 'badgeMpMvpSolPendTop'].forEach((id) => {
       const badge = document.getElementById(id);
       if (badge) {
@@ -806,6 +813,30 @@
     state.solicitudesLineaPendientes = Number(res.pendientes || 0);
     actualizarBadgeSolicitudesGlobal();
     renderPanelSolicitudes();
+  }
+
+  async function cargarSolicitudesAyuda() {
+    const qs = new URLSearchParams();
+    if (state.filtroSolAyuda.estado && state.filtroSolAyuda.estado !== 'TODAS') {
+      qs.set('estado', state.filtroSolAyuda.estado);
+    }
+    if (state.filtroSolAyuda.tipo_origen && state.filtroSolAyuda.tipo_origen !== 'TODOS') {
+      qs.set('tipo_origen', state.filtroSolAyuda.tipo_origen);
+    }
+    try {
+      const res = await apiMvp(`/admin/ayudas-economicas/solicitudes?${qs.toString()}`);
+      state.solicitudesAyuda = res.solicitudes || [];
+      state.solicitudesAyudaPendientes = Number(res.pendientes || 0);
+      if (state.solicitudAyudaActiva && state.solicitudAyudaActiva.id) {
+        const upd = state.solicitudesAyuda.find((x) => x.id === state.solicitudAyudaActiva.id);
+        if (upd) state.solicitudAyudaActiva = Object.assign({}, upd);
+      }
+      actualizarBadgeSolicitudesGlobal();
+      renderPanelSolicitudes();
+    } catch (_) {
+      state.solicitudesAyuda = [];
+      state.solicitudesAyudaPendientes = 0;
+    }
   }
 
   async function cargarNotificaciones() {
@@ -854,6 +885,7 @@
       ['Líneas de Ayuda', cargarLineasAyuda],
       ['Solicitudes Aumento', cargarSolicitudesAumento],
       ['Solicitudes Líneas', cargarSolicitudesLinea],
+      ['Solicitudes Ayudas Económicas', cargarSolicitudesAyuda],
       ['Ventas', cargarVentas],
       ['Comercios', cargarComercios],
       ['Reservas', () => (typeof global.cargarReservasMpMvp === 'function' ? global.cargarReservasMpMvp() : Promise.resolve())],
@@ -2043,6 +2075,14 @@
               <input type="checkbox" id="chkMpMvpComEcom" ${c.ecommerce_habilitado ? 'checked' : ''} />
               <strong>🛒 Habilitar E-commerce en App</strong> (muestra catálogo, promos destacadas y pedidos online en la App de Asociados + pestaña Ecommerce en la App del Comercio)
             </label>
+            <label class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Modalidad de Comercialización del Catálogo E-commerce</span>
+              <select id="selMpMvpComEcomMod">
+                <option value="ORDEN_COMPRA" ${(c.ecom_modalidad || 'ORDEN_COMPRA') === 'ORDEN_COMPRA' ? 'selected' : ''}>💳 Saldo de Orden de Compra (Carrito estándar)</option>
+                <option value="AYUDA_ECONOMICA" ${c.ecom_modalidad === 'AYUDA_ECONOMICA' ? 'selected' : ''}>🏦 Análisis Previo de Ayuda Económica (Ficha de producto con solicitud integrada)</option>
+                <option value="AMBOS" ${c.ecom_modalidad === 'AMBOS' ? 'selected' : ''}>🔀 Mixta (se define por cada producto en el catálogo)</option>
+              </select>
+            </label>
             <label class="mpmvp-check-pill" style="grid-column:1/-1;background:#fefce8;border-color:#fde68a;padding:0.55rem 0.75rem;">
               <input type="checkbox" id="chkMpMvpComDestHome" ${c.promo_destacada ? 'checked' : ''} />
               <strong>⭐ Carrousel Especial de Catálogo en Pantalla Principal</strong> (destaca este comercio con un carrousel propio de sus productos en el inicio de la App de Asociados; requiere E-commerce activo)
@@ -2081,6 +2121,8 @@
                   <div class="mpmvp-cell-main">
                     ${esc(c.nombre_fantasia || c.razon_social)}
                     ${c.ecommerce_habilitado ? '<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:5px;">🛒 E-commerce</span>' : ''}
+                    ${c.ecommerce_habilitado && c.ecom_modalidad === 'AYUDA_ECONOMICA' ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">🏦 Catálogo Ayuda Econ.</span>' : ''}
+                    ${c.ecommerce_habilitado && c.ecom_modalidad === 'AMBOS' ? '<span class="mpmvp-badge mpmvp-badge--neutral" style="margin-left:4px;">🔀 OC / Ayuda Econ.</span>' : ''}
                     ${c.ecommerce_habilitado && c.promo_destacada ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">⭐ Carrousel Home</span>' : ''}
                   </div>
                   <div class="mpmvp-cell-sub">${esc(c.rubro || 'Sin rubro')}${c.localidad ? ' · ' + esc(c.localidad) : ''}${tieneCoords ? ' · 📍 En Mapa' : ''}</div>
@@ -2219,6 +2261,7 @@
       whatsapp_publico: (document.getElementById('inpMpMvpComWaPub')?.value || '').trim(),
       periodicidad_liquidacion: document.getElementById('selMpMvpComPeriodicidad')?.value || 'MENSUAL',
       ecommerce_habilitado: Boolean(document.getElementById('chkMpMvpComEcom')?.checked),
+      ecom_modalidad: document.getElementById('selMpMvpComEcomMod')?.value || 'ORDEN_COMPRA',
       promo_destacada: Boolean(document.getElementById('chkMpMvpComDestHome')?.checked),
     };
     if (payload.periodicidad_liquidacion === 'PERSONALIZADO') {
@@ -3431,6 +3474,114 @@
     `;
   }
 
+  function renderFichaSolicitudAyuda() {
+    const s = state.solicitudAyudaActiva;
+    if (!s) return '';
+    const adjHtml = (s.archivos || []).length === 0
+      ? '<p class="mpmvp-cell-sub">Sin archivos adjuntos.</p>'
+      : (s.archivos || []).map((a) => `
+          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verArchivoSolicitudAyudaMpMvp('${esc(s.id)}', '${esc(a.id)}', '${esc(a.nombre || 'documento')}')">
+            📎 ${esc(a.label || 'Documento')}: ${esc(a.nombre || 'archivo')}
+          </button>
+        `).join(' ');
+    const histHtml = (s.historial || []).length === 0
+      ? ''
+      : `<div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid #e2e8f0;">
+          <div style="font-size:11px;font-weight:800;color:#475569;margin-bottom:4px;">TIMELINE DE ESTADOS</div>
+          ${[...(s.historial || [])].reverse().map((ev) => `
+            <div style="font-size:11.5px;margin-bottom:4px;">
+              <strong>${esc(ev.fecha)}</strong> · <span style="color:#0f2744;font-weight:700;">${esc(ev.titulo)}</span>
+              ${ev.detalle ? `<div style="color:#475569;">${esc(ev.detalle)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>`;
+
+    return `
+      <div class="mpmvp-form-card" style="margin-bottom:1rem;border-color:#93c5fd;background:#f8fafc;">
+        <div class="mpmvp-form-head">
+          <h4>💰 Ficha Solicitud ${esc(s.nro_solicitud)} — ${esc(s.asociado_nombre || 'Asociado')} (DNI ${esc(s.asociado_dni || '-')})</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAyudaMpMvp()">✕ Cerrar</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.6rem;margin-bottom:0.75rem;font-size:12px;">
+          <div style="background:#fff;padding:0.6rem;border-radius:8px;border:1px solid #e2e8f0;">
+            <div style="color:#64748b;font-size:10.5px;font-weight:700;">MOTIVO / ORIGEN</div>
+            <div style="font-weight:800;color:#0f2744;">${esc(s.motivo)}</div>
+            ${s.tipo_origen === 'PRODUCTO_COMERCIO' ? `<div style="color:#b45309;font-weight:700;margin-top:2px;">🛒 ${esc(s.producto_nombre)} ×${esc(s.producto_cantidad || 1)} (${esc(s.comercio_nombre)})</div>` : ''}
+          </div>
+          <div style="background:#fff;padding:0.6rem;border-radius:8px;border:1px solid #e2e8f0;">
+            <div style="color:#64748b;font-size:10.5px;font-weight:700;">SOLICITADO</div>
+            <div style="font-weight:800;color:#0f2744;">${esc(fmtArs(s.monto_solicitado))} · ${esc(s.cuotas_solicitadas)} cuotas</div>
+            ${s.ingresos_declarados ? `<div style="color:#475569;">Ingresos decl.: ${esc(fmtArs(s.ingresos_declarados))}</div>` : ''}
+            ${s.cbu_alias ? `<div style="color:#475569;">CBU/Alias: ${esc(s.cbu_alias)}</div>` : ''}
+          </div>
+          <div style="background:#fff;padding:0.6rem;border-radius:8px;border:1px solid #e2e8f0;">
+            <div style="color:#64748b;font-size:10.5px;font-weight:700;">ESTADO ACTUAL</div>
+            <div style="font-weight:800;color:#135596;">${esc(s.estado)}</div>
+            ${s.decision_asociado ? `<div style="color:${s.decision_asociado === 'ACEPTADA' ? '#15803d' : '#b91c1c'};font-weight:700;">Asociado: ${esc(s.decision_asociado)} ${esc(s.decision_asociado_nota || '')}</div>` : ''}
+          </div>
+        </div>
+
+        ${s.comentarios_asociado ? `<p style="font-size:12px;margin:0 0 0.6rem;color:#334155;"><strong>Comentario del asociado:</strong> ${esc(s.comentarios_asociado)}</p>` : ''}
+        <div style="margin-bottom:0.75rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <strong style="font-size:11.5px;color:#0f2744;">Adjuntos:</strong> ${adjHtml}
+        </div>
+
+        <form onsubmit="window.guardarGestionSolicitudAyudaMpMvp(event, '${esc(s.id)}')" style="border-top:1px solid #cbd5e1;padding-top:0.75rem;">
+          <div class="mpmvp-form-grid">
+            <label class="mpmvp-field">
+              <span>Acción / Nuevo Estado *</span>
+              <select id="selMpMvpAyudaEst">
+                <option value="EN_ANALISIS" ${s.estado === 'EN_ANALISIS' ? 'selected' : ''}>🔍 En Análisis Crediticio</option>
+                <option value="MAS_DOCUMENTACION" ${s.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>📎 Solicitar Más Documentación</option>
+                <option value="PROPUESTA_ENVIADA" ${s.estado === 'PROPUESTA_ENVIADA' || s.estado === 'RECIBIDA' ? 'selected' : ''}>✨ Enviar Propuesta al Asociado (Aceptar / Declinar)</option>
+                <option value="DESEMBOLSADA" ${s.estado === 'ACEPTADA' || s.estado === 'DESEMBOLSADA' ? 'selected' : ''}>✅ Marcar Acreditada / Vigente (pasa a Ayudas Vigentes)</option>
+                <option value="DENEGADA" ${s.estado === 'DENEGADA' ? 'selected' : ''}>⛔ Denegar Solicitud</option>
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Monto Propuesta ($)</span>
+              <input type="number" step="0.01" id="inpMpMvpAyudaMonto" value="${esc(s.propuesta_monto ?? s.monto_solicitado ?? '')}" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Cuotas Propuesta</span>
+              <input type="number" min="1" max="120" id="inpMpMvpAyudaCuotas" value="${esc(s.propuesta_cuotas ?? s.cuotas_solicitadas ?? 12)}" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Valor de Cuota ($)</span>
+              <input type="number" step="0.01" id="inpMpMvpAyudaValCuota" value="${esc(s.propuesta_valor_cuota ?? '')}" placeholder="Calcula auto si vacío" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Neto a Acreditar ($) (opc.)</span>
+              <input type="number" step="0.01" id="inpMpMvpAyudaNeto" value="${esc(s.propuesta_neto ?? '')}" />
+            </label>
+            <label class="mpmvp-field">
+              <span>TNA % (opc.)</span>
+              <input type="number" step="0.01" id="inpMpMvpAyudaTna" value="${esc(s.propuesta_tna ?? '')}" />
+            </label>
+            <label class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Mensaje / Resultado visible para el Asociado</span>
+              <textarea rows="2" id="inpMpMvpAyudaResp" placeholder="Ej: Evaluamos tu recibo y aprobamos la siguiente propuesta para tu compra...">${esc(s.respuesta_analista || '')}</textarea>
+            </label>
+            <label class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Detalle de condiciones de la propuesta (visible para el asociado)</span>
+              <input type="text" id="inpMpMvpAyudaDet" value="${esc(s.propuesta_detalle || '')}" placeholder="Ej: Descuento por recibo de haberes, primera cuota a los 30 días." />
+            </label>
+            <label class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Nota interna (solo equipo Mutual)</span>
+              <input type="text" id="inpMpMvpAyudaNotaInt" value="${esc(s.nota_interna || '')}" />
+            </label>
+          </div>
+          <div class="mpmvp-form-actions">
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAyudaMpMvp()">Cancelar</button>
+            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión y Notificar</button>
+          </div>
+        </form>
+        ${histHtml}
+      </div>
+    `;
+  }
+
   function renderPanelSolicitudes() {
     const panel = document.getElementById('mpMvpPanel_solicitudes');
     if (!panel) return;
@@ -3444,8 +3595,100 @@
         <button type="button" class="mpmvp-push-subtab ${sub === 'lineas' ? 'active' : ''}" onclick="window.cambiarSolicitudesSubtabMpMvp('lineas')">
           🏦 Solicitudes de Líneas de Ayuda ${state.solicitudesLineaPendientes > 0 ? `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">${esc(state.solicitudesLineaPendientes)}</span>` : ''}
         </button>
+        <button type="button" class="mpmvp-push-subtab ${sub === 'ayudas' ? 'active' : ''}" onclick="window.cambiarSolicitudesSubtabMpMvp('ayudas')">
+          💰 Ayudas Económicas (Análisis) ${state.solicitudesAyudaPendientes > 0 ? `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">${esc(state.solicitudesAyudaPendientes)}</span>` : ''}
+        </button>
       </div>
     `;
+
+    if (sub === 'ayudas') {
+      const rowsAyHtml = state.solicitudesAyuda.length === 0
+        ? `<tr><td colspan="7" class="mpmvp-empty-cell">No hay solicitudes de Ayudas Económicas con el filtro actual.</td></tr>`
+        : state.solicitudesAyuda.map((s) => {
+            const estBadge = ['PROPUESTA_ENVIADA', 'ACEPTADA', 'DESEMBOLSADA'].includes(s.estado)
+              ? 'mpmvp-badge--ok'
+              : (['DENEGADA', 'DECLINADA'].includes(s.estado) ? 'mpmvp-badge--danger' : (s.estado === 'MAS_DOCUMENTACION' ? 'mpmvp-badge--indigo' : 'mpmvp-badge--warn'));
+            return `
+              <tr>
+                <td>
+                  <div class="mpmvp-cell-main mpmvp-mono">${esc(s.nro_solicitud)}</div>
+                  <div class="mpmvp-cell-sub">${esc(s.fecha)}</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(s.asociado_nombre || 'Asociado')}</div>
+                  <div class="mpmvp-cell-sub">DNI ${esc(s.asociado_dni || '-')}</div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(s.motivo)}</div>
+                  ${s.tipo_origen === 'PRODUCTO_COMERCIO'
+                    ? `<span class="mpmvp-badge mpmvp-badge--warn">🛒 ${esc(s.producto_nombre)} · ${esc(s.comercio_nombre)}</span>`
+                    : `<span class="mpmvp-badge mpmvp-badge--neutral">General</span>`}
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(fmtArs(s.monto_solicitado))}</div>
+                  <div class="mpmvp-cell-sub">${esc(s.cuotas_solicitadas)} cuotas</div>
+                </td>
+                <td>
+                  ${s.propuesta_monto
+                    ? `<div class="mpmvp-cell-main" style="color:#15803d;">${esc(fmtArs(s.propuesta_monto))}</div><div class="mpmvp-cell-sub">${esc(s.propuesta_cuotas)} × ${esc(fmtArs(s.propuesta_valor_cuota || 0))}</div>`
+                    : `<span class="mpmvp-cell-sub">Sin propuesta aún</span>`}
+                </td>
+                <td>
+                  <span class="mpmvp-badge ${estBadge}">${esc(s.estado)}</span>
+                  ${s.decision_asociado ? `<div class="mpmvp-cell-sub">👤 ${esc(s.decision_asociado)}</div>` : ''}
+                </td>
+                <td class="mpmvp-actions-cell">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAyudaMpMvp('${esc(s.id)}')">🔎 Analizar / Propuesta</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      panel.innerHTML = `
+        <div class="mpmvp-card">
+          ${subNavHtml}
+          <div class="mpmvp-toolbar">
+            <div class="mpmvp-filters">
+              <select id="selMpMvpFiltroSolAyEst" onchange="window.aplicarFiltroSolicitudesAyudaMpMvp()">
+                <option value="TODAS" ${state.filtroSolAyuda.estado === 'TODAS' ? 'selected' : ''}>Todos los estados</option>
+                <option value="RECIBIDA" ${state.filtroSolAyuda.estado === 'RECIBIDA' ? 'selected' : ''}>Recibidas</option>
+                <option value="EN_ANALISIS" ${state.filtroSolAyuda.estado === 'EN_ANALISIS' ? 'selected' : ''}>En Análisis</option>
+                <option value="MAS_DOCUMENTACION" ${state.filtroSolAyuda.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>Falta Documentación</option>
+                <option value="PROPUESTA_ENVIADA" ${state.filtroSolAyuda.estado === 'PROPUESTA_ENVIADA' ? 'selected' : ''}>Propuesta Enviada</option>
+                <option value="ACEPTADA" ${state.filtroSolAyuda.estado === 'ACEPTADA' ? 'selected' : ''}>Aceptadas por Asociado</option>
+                <option value="DESEMBOLSADA" ${state.filtroSolAyuda.estado === 'DESEMBOLSADA' ? 'selected' : ''}>Acreditadas / Vigentes</option>
+                <option value="DECLINADA" ${state.filtroSolAyuda.estado === 'DECLINADA' ? 'selected' : ''}>Declinadas</option>
+                <option value="DENEGADA" ${state.filtroSolAyuda.estado === 'DENEGADA' ? 'selected' : ''}>Denegadas</option>
+              </select>
+              <select id="selMpMvpFiltroSolAyOrig" onchange="window.aplicarFiltroSolicitudesAyudaMpMvp()">
+                <option value="TODOS" ${state.filtroSolAyuda.tipo_origen === 'TODOS' ? 'selected' : ''}>Todos los orígenes</option>
+                <option value="GENERAL" ${state.filtroSolAyuda.tipo_origen === 'GENERAL' ? 'selected' : ''}>Ayudas Generales</option>
+                <option value="PRODUCTO_COMERCIO" ${state.filtroSolAyuda.tipo_origen === 'PRODUCTO_COMERCIO' ? 'selected' : ''}>🛒 Productos de Comercio</option>
+              </select>
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroSolicitudesAyudaMpMvp()">🔄 Actualizar</button>
+            </div>
+          </div>
+          ${renderFichaSolicitudAyuda()}
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead>
+                <tr>
+                  <th>Nro / Fecha</th>
+                  <th>Asociado</th>
+                  <th>Motivo / Producto</th>
+                  <th>Solicitado</th>
+                  <th>Propuesta</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>${rowsAyHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      return;
+    }
 
     if (sub === 'lineas') {
       const lineasOpts = (state.lineas || [])
@@ -3620,8 +3863,63 @@
   }
 
   function cambiarSolicitudesSubtabMpMvp(sub) {
-    state.solicitudesSubtab = sub === 'lineas' ? 'lineas' : 'aumento';
+    state.solicitudesSubtab = sub === 'lineas' ? 'lineas' : (sub === 'ayudas' ? 'ayudas' : 'aumento');
+    if (state.solicitudesSubtab === 'ayudas') {
+      cargarSolicitudesAyuda().catch((err) => toast(`⚠️ ${err.message}`));
+    }
     renderPanelSolicitudes();
+  }
+
+  function aplicarFiltroSolicitudesAyudaMpMvp() {
+    state.filtroSolAyuda.estado = document.getElementById('selMpMvpFiltroSolAyEst')?.value || 'TODAS';
+    state.filtroSolAyuda.tipo_origen = document.getElementById('selMpMvpFiltroSolAyOrig')?.value || 'TODOS';
+    cargarSolicitudesAyuda().catch((err) => toast(`⚠️ ${err.message}`));
+  }
+
+  function abrirFichaSolicitudAyudaMpMvp(solId) {
+    const found = state.solicitudesAyuda.find((x) => x.id === solId);
+    if (!found) return;
+    state.solicitudAyudaActiva = Object.assign({}, found);
+    renderPanelSolicitudes();
+  }
+
+  function cerrarFichaSolicitudAyudaMpMvp() {
+    state.solicitudAyudaActiva = null;
+    renderPanelSolicitudes();
+  }
+
+  function verArchivoSolicitudAyudaMpMvp(solId, archivoId, nombre) {
+    descargarConAuth(`/admin/ayudas-economicas/solicitudes/${encodeURIComponent(solId)}/archivos/${encodeURIComponent(archivoId)}`, nombre || 'documento', true);
+  }
+
+  async function guardarGestionSolicitudAyudaMpMvp(ev, solId) {
+    ev.preventDefault();
+    const estado = document.getElementById('selMpMvpAyudaEst')?.value || 'EN_ANALISIS';
+    const readNum = (id) => {
+      const raw = (document.getElementById(id)?.value || '').trim();
+      return raw !== '' ? Number(raw) : undefined;
+    };
+    const payload = {
+      estado,
+      respuesta_analista: (document.getElementById('inpMpMvpAyudaResp')?.value || '').trim(),
+      nota_interna: (document.getElementById('inpMpMvpAyudaNotaInt')?.value || '').trim(),
+      propuesta_monto: readNum('inpMpMvpAyudaMonto'),
+      propuesta_cuotas: readNum('inpMpMvpAyudaCuotas'),
+      propuesta_valor_cuota: readNum('inpMpMvpAyudaValCuota'),
+      propuesta_neto: readNum('inpMpMvpAyudaNeto'),
+      propuesta_tna: readNum('inpMpMvpAyudaTna'),
+      propuesta_detalle: (document.getElementById('inpMpMvpAyudaDet')?.value || '').trim(),
+    };
+    try {
+      await apiMvp(`/admin/ayudas-economicas/solicitudes/${encodeURIComponent(solId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      toast('✅ Solicitud de Ayuda Económica actualizada y notificada.');
+      await cargarSolicitudesAyuda();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
   }
 
   function aplicarFiltroSolicitudesLineaMpMvp() {
@@ -7456,4 +7754,9 @@
   global.renderPanelCuentasCorrientesMpMvp = renderPanelCuentasCorrientes;
   global.copiarTextoMpMvp = copiarTextoMpMvp;
   global.aprobarRevisionMetamapMpMvp = aprobarRevisionMetamapMpMvp;
+  global.aplicarFiltroSolicitudesAyudaMpMvp = aplicarFiltroSolicitudesAyudaMpMvp;
+  global.abrirFichaSolicitudAyudaMpMvp = abrirFichaSolicitudAyudaMpMvp;
+  global.cerrarFichaSolicitudAyudaMpMvp = cerrarFichaSolicitudAyudaMpMvp;
+  global.verArchivoSolicitudAyudaMpMvp = verArchivoSolicitudAyudaMpMvp;
+  global.guardarGestionSolicitudAyudaMpMvp = guardarGestionSolicitudAyudaMpMvp;
 })(window);

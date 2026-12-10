@@ -11,18 +11,29 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 
 test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (sin botón lateral separado)', () => {
   assert.doesNotMatch(indexHtml, /id="btnNavEvaluacionesCuad"/, 'No debe quedar botón lateral separado');
-  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=2/);
+  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=3/);
+  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=41/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_cuad'[\s\S]*?Evaluaciones CUAD/);
   assert.match(mpMvpJs, /mountEvaluacionesCuadPanel/);
+  assert.match(mpMvpJs, /abrirAltaCuadDesdeVentaMpMvp/);
+  assert.match(mpMvpJs, /abrirAltaCuadDesdeAyudaMpMvp/);
   assert.match(cuadJs, /id="btnDescargarPlantillaXlsxCuad"/);
   assert.match(cuadJs, /id="btnDescargarPlantillaCuad"/);
   assert.match(cuadJs, /id="btnExportarXlsxCuad"/);
   assert.match(cuadJs, /id="inpCuadArchivoCsv"[^>]*accept="[^"]*\.xlsx/);
   assert.match(cuadJs, /id="inpCuadDniIndividual"/);
   assert.match(cuadJs, /id="tbodyEvaluacionesCuad"/);
+  assert.match(cuadJs, /abrirModalAltaCuad/);
+  assert.match(cuadJs, /abrirModalOrdenesCuad/);
+  assert.match(cuadJs, /\/api\/cuad\/alta\/preparar/);
+  assert.match(cuadJs, /\/api\/cuad\/alta\/registrar/);
+  assert.match(cuadJs, /\/api\/cuad\/ordenes/);
+  assert.match(cuadJs, /\/api\/cuad\/cuotas\/cancelar/);
+  assert.match(cuadJs, /id="cuadAltaConfirmBox"/);
+  assert.match(cuadJs, /id="cuadCancelConfirmBox"/);
 });
 
-test('Evaluaciones CUAD: parsearCsvAsociadosCuad y parsearFilasMatrizCuad soportan CSV y Excel (.xlsx)', () => {
+test('Evaluaciones CUAD: parsearCsvAsociadosCuad, parsearFilasMatrizCuad y calcularAperturaCuotasUi', () => {
   const sandbox = { window: {}, globalThis: {}, console };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
@@ -30,6 +41,9 @@ test('Evaluaciones CUAD: parsearCsvAsociadosCuad y parsearFilasMatrizCuad soport
 
   assert.equal(typeof sandbox.parsearCsvAsociadosCuad, 'function');
   assert.equal(typeof sandbox.parsearFilasMatrizCuad, 'function');
+  assert.equal(typeof sandbox.calcularAperturaCuotasUi, 'function');
+  assert.equal(typeof sandbox.abrirModalAltaCuad, 'function');
+  assert.equal(typeof sandbox.abrirModalOrdenesCuad, 'function');
 
   const csvSemicolon = '\uFEFFdni;apellido_nombre\r\n24.399.734;SOSA LIDIA GABRIELA\r\n24399734;DUPLICADO\r\n30111222;PEREZ JUAN\r\n';
   const parsed1 = JSON.parse(JSON.stringify(sandbox.parsearCsvAsociadosCuad(csvSemicolon)));
@@ -53,4 +67,9 @@ test('Evaluaciones CUAD: parsearCsvAsociadosCuad y parsearFilasMatrizCuad soport
   assert.equal(parsedXlsx.length, 2);
   assert.deepEqual(parsedXlsx[0], { dni: '24399734', apellido_nombre: 'SOSA LIDIA GABRIELA' });
   assert.deepEqual(parsedXlsx[1], { dni: '28444555', apellido_nombre: 'LOPEZ MARIA' });
+
+  const apertura = JSON.parse(JSON.stringify(sandbox.calcularAperturaCuotasUi(3, 15000, 30000, 0)));
+  assert.equal(apertura.length, 3);
+  assert.deepEqual(apertura[0], { cuota: 1, capital: 10000, gastos: 5000 });
+  assert.deepEqual(apertura[2], { cuota: 3, capital: 10000, gastos: 5000 });
 });

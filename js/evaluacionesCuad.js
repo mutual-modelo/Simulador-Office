@@ -402,6 +402,7 @@
 
       const safeDni = _esc(r.dni);
       const safeNomAttr = _esc(r.apellido_nombre || '');
+      const puedeOp = _puedeOperarCuad();
       return `
         <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
           <td style="padding:0.7rem 0.75rem;">
@@ -415,7 +416,11 @@
           </td>
           <td class="tabular-nums" style="padding:0.7rem 0.75rem;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(_formatFechaAr(r.ultima_consulta_en))}</td>
           <td style="padding:0.7rem 0.75rem;text-align:right;white-space:nowrap;">
-            <button type="button" onclick="window.reconsultarAsociadoCuad('${safeDni}','${safeNomAttr}')" title="Volver a consultar en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">↻ Reconsultar</button>
+            <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              ${puedeOp ? `<button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNomAttr}'})" title="Dar de Alta Ayuda Económica / Orden de Compra en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;">➕ Alta CUAD</button>` : ''}
+              ${puedeOp ? `<button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${safeDni}','${safeNomAttr}')" title="Ver órdenes MODELO por Clave y cancelar cuotas en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">🧾 Órdenes</button>` : ''}
+              <button type="button" onclick="window.reconsultarAsociadoCuad('${safeDni}','${safeNomAttr}')" title="Volver a consultar en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">↻ Reconsultar</button>
+            </div>
           </td>
         </tr>
       `;
@@ -472,6 +477,9 @@
       return;
     }
     const colorMonto = (r.tiene_disponible && r.disponible > 0) ? '#059669' : '#b45309';
+    const safeDni = _esc(r.dni || '');
+    const safeNom = _esc(r.apellido_nombre || '');
+    const puedeOp = _puedeOperarCuad() && Boolean(r.encontrado);
     box.style.display = 'block';
     box.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:0.9rem 1rem;border-radius:12px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);">
@@ -486,6 +494,12 @@
             ${r.sector ? ` · ${_esc(r.sector)}` : ''}
             · Consultado: ${_esc(_formatFechaAr(r.ultima_consulta_en))}
           </div>
+          ${puedeOp ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNom}'})" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">➕ Alta CUAD</button>
+              <button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${safeDni}','${safeNom}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">🧾 Ver Órdenes / Cancelar</button>
+            </div>
+          ` : ''}
         </div>
         <div style="text-align:right;">
           <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Disponible CUAD</div>
@@ -826,6 +840,1027 @@
     `;
   }
 
+  function _puedeOperarCuad() {
+    if (typeof global.getSession !== 'function') return true;
+    const s = global.getSession();
+    const rol = String((s && (s.rol || s.role)) || '').trim().toLowerCase();
+    if (!rol) return true;
+    return rol === 'admin' || rol === 'administrador' || rol === 'analista' || rol.includes('analista') || rol.includes('asesor mutual');
+  }
+
+  function _round2(n) {
+    const num = Number(n);
+    if (!Number.isFinite(num)) return 0;
+    return Math.round(num * 100) / 100;
+  }
+
+  function calcularAperturaCuotasUi(cuotas, importeCuota, capital, gastos) {
+    const n = parseInt(cuotas, 10);
+    const imp = _round2(importeCuota);
+    const cap = _round2(Math.max(0, Number(capital) || 0));
+    const gast = _round2(Math.max(0, Number(gastos) || 0));
+    if (!Number.isFinite(n) || n < 1 || n > 120 || imp <= 0) return [];
+
+    const totalOp = _round2(imp * n);
+    const filas = [];
+    if (cap > 0 && cap <= totalOp + 0.05) {
+      const capBase = _round2(cap / n);
+      let acum = 0;
+      for (let i = 1; i <= n; i++) {
+        const cI = i < n ? capBase : _round2(Math.max(0, cap - acum));
+        if (i < n) acum = _round2(acum + cI);
+        const gI = _round2(Math.max(0, imp - cI));
+        filas.push({ cuota: i, capital: cI, gastos: gI });
+      }
+    } else {
+      const gPorCuota = gast > 0 ? _round2(gast / n) : 0;
+      const cPorCuota = _round2(Math.max(0, imp - gPorCuota));
+      for (let i = 1; i <= n; i++) {
+        filas.push({ cuota: i, capital: cPorCuota, gastos: gPorCuota });
+      }
+    }
+    return filas;
+  }
+
+  const modalState = {
+    tipo: null, // 'alta' | 'ordenes'
+    ocupado: false,
+    alta: {
+      prefill: {},
+      empleado: null,
+      formulario: null,
+      pasoConfirmar: false,
+      controlRes: null,
+      resultado: null,
+      aperturaCustom: null
+    },
+    ordenes: {
+      dni: '',
+      apellidoNombre: '',
+      empleado: null,
+      entidadResumen: null,
+      orgId: null,
+      verTodos: true,
+      filtroClave: '',
+      lista: [],
+      ordenActiva: null,
+      cuotas: [],
+      cargandoCuotas: false,
+      seleccionadas: new Set(),
+      pasoConfirmar: false,
+      resultadoCancel: null
+    }
+  };
+
+  function _onEscModalCuad(e) {
+    if (e && e.key === 'Escape' && !modalState.ocupado) {
+      cerrarModalCuad();
+    }
+  }
+
+  function _asegurarModalCuad() {
+    let overlay = document.getElementById('cuadModalOverlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'cuadModalOverlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-labelledby', 'cuadModalTitle');
+      overlay.style.cssText = [
+        'position:fixed', 'inset:0', 'z-index:10050',
+        'background:rgba(15,23,42,0.62)', 'backdrop-filter:blur(2px)',
+        'display:flex', 'align-items:center', 'justify-content:center',
+        'padding:16px', 'overflow-y:auto'
+      ].join(';');
+      overlay.addEventListener('click', (ev) => {
+        if (ev.target === overlay && !modalState.ocupado) cerrarModalCuad();
+      });
+      document.body.appendChild(overlay);
+      document.addEventListener('keydown', _onEscModalCuad);
+    }
+    return overlay;
+  }
+
+  function cerrarModalCuad() {
+    if (modalState.ocupado) return;
+    const overlay = document.getElementById('cuadModalOverlay');
+    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    document.removeEventListener('keydown', _onEscModalCuad);
+    modalState.tipo = null;
+  }
+
+  function _renderModalShell(titulo, subtitulo, bodyHtml) {
+    const overlay = _asegurarModalCuad();
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:860px;max-height:92vh;display:flex;flex-direction:column;border-radius:16px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);box-shadow:0 24px 55px rgba(15,23,42,0.28);overflow:hidden;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
+          <div>
+            <h3 id="cuadModalTitle" style="margin:0;font-size:1.05rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(titulo)}</h3>
+            ${subtitulo ? `<p style="margin:4px 0 0;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(subtitulo)}</p>` : ''}
+          </div>
+          <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" aria-label="Cerrar ventana" style="min-height:36px;min-width:36px;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:1rem;font-weight:700;cursor:pointer;">✕</button>
+        </div>
+        <div id="cuadModalBody" style="padding:18px 20px;overflow-y:auto;flex:1;">
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  // --------------------------------------------------------------------------
+  // MODAL 1: ALTA DE AYUDA ECONÓMICA / ORDEN DE COMPRA EN CUAD
+  // --------------------------------------------------------------------------
+  function _leerValoresFormAlta() {
+    const getVal = (id) => {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    };
+    const selFecha = document.getElementById('cuadAltaFecha');
+    const fecha = selFecha ? String(selFecha.value || '').trim() : '';
+    const periodoDesc = selFecha && selFecha.selectedOptions && selFecha.selectedOptions[0]
+      ? String(selFecha.selectedOptions[0].getAttribute('data-desc') || selFecha.selectedOptions[0].textContent || '').trim()
+      : '';
+    const selServ = document.getElementById('cuadAltaServicio');
+    const svrId = selServ ? String(selServ.value || '1').trim() : '1';
+    const svrNombre = selServ && selServ.selectedOptions && selServ.selectedOptions[0]
+      ? String(selServ.selectedOptions[0].getAttribute('data-nombre') || selServ.selectedOptions[0].textContent || 'Préstamo P.').trim()
+      : 'Préstamo P.';
+
+    const cuotas = parseInt(getVal('cuadAltaCuotas'), 10) || 0;
+    const importeCuota = _round2(Number(getVal('cuadAltaImporteCuota')) || 0);
+    const capital = _round2(Number(getVal('cuadAltaCapital')) || 0);
+    const tasa = _round2(Number(getVal('cuadAltaTasa')) || 0);
+    const sellado = _round2(Number(getVal('cuadAltaSellado')) || 0);
+    const gastos = _round2(Number(getVal('cuadAltaGastos')) || 0);
+    const desembolso = _round2(capital - sellado - gastos);
+    const totalFinanciado = _round2(cuotas * importeCuota);
+    const conCod = getVal('cuadAltaConCod');
+    const observacion = getVal('cuadAltaObservacion');
+
+    // Leer filas editadas de apertura si existen en DOM
+    let detalleCuotas = null;
+    const tbodyAp = document.getElementById('tbodyCuadAltaApertura');
+    if (tbodyAp && cuotas > 0) {
+      const trs = tbodyAp.querySelectorAll('tr[data-cuota-idx]');
+      if (trs.length === cuotas) {
+        detalleCuotas = Array.from(trs).map((tr, i) => {
+          const inpC = tr.querySelector('input[data-campo="capital"]');
+          const inpG = tr.querySelector('input[data-campo="gastos"]');
+          return {
+            cuota: i + 1,
+            capital: _round2(Number(inpC && inpC.value) || 0),
+            gastos: _round2(Number(inpG && inpG.value) || 0)
+          };
+        });
+      }
+    }
+
+    return {
+      dni: (modalState.alta.empleado && (modalState.alta.empleado.documento || modalState.alta.empleado.dni_consultado)) || _soloDigitos(modalState.alta.prefill.dni),
+      empId: modalState.alta.empleado ? modalState.alta.empleado.emp_id : null,
+      fecha,
+      periodoDesc,
+      svrId,
+      svrNombre,
+      conCod,
+      svrCod: conCod,
+      cuotas,
+      importeCuota,
+      capital,
+      tasa,
+      sellado,
+      gastos,
+      desembolso,
+      totalFinanciado,
+      observacion,
+      detalleCuotas
+    };
+  }
+
+  function _renderTablaAperturaAlta(cuotas, importeCuota, capital, gastos) {
+    const tbody = document.getElementById('tbodyCuadAltaApertura');
+    if (!tbody) return;
+    const filas = calcularAperturaCuotasUi(cuotas, importeCuota, capital, gastos);
+    if (!filas.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="padding:10px;text-align:center;color:var(--text-muted,#64748b);font-size:0.78rem;">Completá Cuotas e Importe Cuota para generar la apertura.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = filas.map((f) => `
+      <tr data-cuota-idx="${f.cuota}" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+        <td class="tabular-nums" style="padding:5px 8px;font-weight:700;font-size:0.78rem;">#${f.cuota}</td>
+        <td style="padding:4px 8px;"><input type="number" step="0.01" min="0" data-campo="capital" value="${f.capital.toFixed(2)}" aria-label="Capital cuota ${f.cuota}" class="tabular-nums" style="width:115px;padding:4px 6px;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;"/></td>
+        <td style="padding:4px 8px;"><input type="number" step="0.01" min="0" data-campo="gastos" value="${f.gastos.toFixed(2)}" aria-label="Gastos cuota ${f.cuota}" class="tabular-nums" style="width:115px;padding:4px 6px;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;"/></td>
+        <td class="tabular-nums" style="padding:5px 8px;font-size:0.78rem;font-weight:600;color:var(--text-muted,#475569);">${_esc(_formatPesosAr(f.capital + f.gastos))}</td>
+      </tr>
+    `).join('');
+  }
+
+  function cuadAltaRecalcular(regenerarApertura = true) {
+    const v = _leerValoresFormAlta();
+    const elDes = document.getElementById('cuadAltaDesembolsoVal');
+    const elTot = document.getElementById('cuadAltaTotalVal');
+    const elWarn = document.getElementById('cuadAltaCupoWarn');
+    if (elDes) elDes.textContent = _formatPesosAr(v.desembolso);
+    if (elTot) elTot.textContent = _formatPesosAr(v.totalFinanciado);
+
+    const disp = modalState.alta.empleado && modalState.alta.empleado.disponible != null
+      ? Number(modalState.alta.empleado.disponible)
+      : null;
+    if (elWarn) {
+      if (disp !== null && v.importeCuota > disp) {
+        elWarn.style.display = 'block';
+        elWarn.innerHTML = `⚠️ El importe de cuota (<strong class="tabular-nums">${_esc(_formatPesosAr(v.importeCuota))}</strong>) supera el disponible actual en CUAD (<strong class="tabular-nums">${_esc(_formatPesosAr(disp))}</strong>).`;
+      } else {
+        elWarn.style.display = 'none';
+      }
+    }
+    if (regenerarApertura) {
+      _renderTablaAperturaAlta(v.cuotas, v.importeCuota, v.capital, v.gastos);
+    }
+  }
+
+  function _renderModalAltaBody() {
+    const st = modalState.alta;
+    const emp = st.empleado;
+    const form = st.formulario;
+    const pre = st.prefill || {};
+
+    if (!emp || !form) {
+      _renderModalShell(
+        '➕ Alta de Ayuda Económica / Orden de Compra en CUAD',
+        'Cargá el DNI del asociado para obtener períodos, servicio y código correlativo directo desde CUAD.',
+        `
+          <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+            <div style="flex:1;min-width:180px;">
+              <label for="inpCuadAltaBuscarDni" style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
+              <input type="text" id="inpCuadAltaBuscarDni" class="tabular-nums" inputmode="numeric" value="${_esc(_soloDigitos(pre.dni))}" placeholder="Ej: 24399734" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+            </div>
+            <button type="button" onclick="window.cuadAltaPrepararPorDni && window.cuadAltaPrepararPorDni()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Cargar Formulario CUAD</button>
+          </div>
+          <div id="cuadAltaEstadoCarga" style="margin-top:12px;font-size:0.82rem;color:var(--text-muted,#475569);"></div>
+        `
+      );
+      return;
+    }
+
+    if (st.resultado && st.resultado.ok) {
+      const r = st.resultado;
+      const empAct = r.empleado || emp;
+      _renderModalShell(
+        '✅ Alta Registrada en Sistema CUAD',
+        `${empAct.apellido_nombre || pre.apellidoNombre || ''} · DNI ${empAct.documento || empAct.dni_consultado || pre.dni}`,
+        `
+          <div style="padding:16px;border-radius:12px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;margin-bottom:14px;">
+            <div style="font-weight:800;font-size:0.98rem;">Operación registrada correctamente en CUAD Paraná</div>
+            <div class="tabular-nums" style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:0.84rem;">
+              <div>Comprobante CUAD: <strong>#${_esc(r.trc_id || '—')}</strong></div>
+              <div>Clave / Código: <strong>${_esc(r.clave || '—')}</strong></div>
+              <div>Plan: <strong>${_esc(r.cuotas)} × ${_esc(_formatPesosAr(r.importe_cuota))}</strong></div>
+              <div>Nuevo Disponible: <strong>${_esc(_formatPesosAr(empAct.disponible))}</strong></div>
+            </div>
+            ${r.auditoria && r.auditoria.tabla_pendiente ? '<div style="margin-top:8px;font-size:0.76rem;color:#92400e;">ℹ️ Ejecutá <code>supabase_cuad_operaciones.sql</code> en Supabase para guardar el historial permanente de operaciones CUAD.</div>' : ''}
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${_esc(empAct.documento || empAct.dni_consultado || pre.dni)}','${_esc(empAct.apellido_nombre || '')}')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;font-weight:700;cursor:pointer;">🧾 Ver Órdenes MODELO</button>
+            <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" style="min-height:38px;padding:0.45rem 1.1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">Listo</button>
+          </div>
+        `
+      );
+      return;
+    }
+
+    const dispColor = (emp.tiene_disponible && emp.disponible > 0) ? '#059669' : '#b45309';
+    const periodosOpts = (form.periodos && form.periodos.length
+      ? form.periodos
+      : [{ fecha: form.fecha || '', descripcion: form.periodo_desc || form.fecha || 'Período vigente' }]
+    ).map((p) => `<option value="${_esc(p.fecha)}" data-desc="${_esc(p.descripcion)}" ${p.fecha === form.fecha ? 'selected' : ''}>${_esc(p.descripcion)} (${_esc(p.fecha)})</option>`).join('');
+
+    const serviciosOpts = (form.servicios && form.servicios.length
+      ? form.servicios
+      : [{ id: form.svr_id || '1', nombre: form.svr_nombre || 'Préstamo P.' }]
+    ).map((s) => `<option value="${_esc(s.id)}" data-nombre="${_esc(s.nombre)}" ${String(s.id) === String(form.svr_id) ? 'selected' : ''}>${_esc(s.nombre)} (ID ${_esc(s.id)})</option>`).join('');
+
+    const cuotasVal = pre.cuotas != null && Number(pre.cuotas) > 0 ? String(parseInt(pre.cuotas, 10)) : '';
+    const impVal = pre.importeCuota != null && Number(pre.importeCuota) > 0 ? Number(pre.importeCuota).toFixed(2) : '';
+    const capVal = pre.capital != null && Number(pre.capital) >= 0 ? Number(pre.capital).toFixed(2) : '';
+    const obsVal = pre.observacion ? String(pre.observacion).slice(0, 250) : '';
+
+    const inpStyle = 'width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;';
+    const lblStyle = 'display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;';
+
+    _renderModalShell(
+      '➕ Alta de Ayuda Económica / Orden de Compra en CUAD',
+      `${emp.apellido_nombre || pre.apellidoNombre || 'Asociado'} · DNI ${emp.documento || emp.dni_consultado || pre.dni}${emp.nro_legajo ? ' · Legajo ' + emp.nro_legajo : ''}`,
+      `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);margin-bottom:14px;">
+          <div>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Disponible CUAD</div>
+            <div class="tabular-nums" style="font-size:1.15rem;font-weight:800;color:${dispColor};">${_esc(_formatPesosAr(emp.disponible))}</div>
+          </div>
+          <div>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Cupo / Afectado</div>
+            <div class="tabular-nums" style="font-size:0.84rem;font-weight:700;color:var(--text-main,#0f172a);margin-top:3px;">${_esc(_formatPesosAr(emp.cupo))} / ${_esc(_formatPesosAr(emp.afectado))}</div>
+          </div>
+          <div>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Deuda Total</div>
+            <div class="tabular-nums" style="font-size:0.84rem;font-weight:700;color:var(--text-main,#0f172a);margin-top:3px;">${_esc(_formatPesosAr(emp.deuda))}</div>
+          </div>
+          <div>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Estado CUAD</div>
+            <div style="margin-top:3px;">${_badgeEstadoHtml(emp.estado)}</div>
+          </div>
+        </div>
+
+        ${emp.suspendido ? '<div style="padding:10px 12px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.82rem;font-weight:700;margin-bottom:12px;">⛔ Este asociado figura SUSPENDIDO en CUAD para altas de descuentos.</div>' : ''}
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+          <div>
+            <label for="cuadAltaFecha" style="${lblStyle}">Período de Inicio</label>
+            <select id="cuadAltaFecha" style="${inpStyle}">${periodosOpts}</select>
+          </div>
+          <div>
+            <label for="cuadAltaServicio" style="${lblStyle}">Tipo de Servicio</label>
+            <select id="cuadAltaServicio" style="${inpStyle}">${serviciosOpts}</select>
+          </div>
+          <div>
+            <label for="cuadAltaConCod" style="${lblStyle}">Código / Clave Préstamo</label>
+            <input type="text" id="cuadAltaConCod" class="tabular-nums" value="${_esc(form.con_cod || '')}" placeholder="Correlativo CUAD" style="${inpStyle}"/>
+          </div>
+          <div>
+            <label for="cuadAltaCuotas" style="${lblStyle}">Cantidad de Cuotas *</label>
+            <input type="number" id="cuadAltaCuotas" class="tabular-nums" min="1" max="120" step="1" value="${_esc(cuotasVal)}" oninput="window.cuadAltaRecalcular && window.cuadAltaRecalcular(true)" placeholder="Ej: 12" style="${inpStyle}"/>
+          </div>
+          <div>
+            <label for="cuadAltaImporteCuota" style="${lblStyle}">Importe Cuota ($) *</label>
+            <input type="number" id="cuadAltaImporteCuota" class="tabular-nums" min="0.01" step="0.01" value="${_esc(impVal)}" oninput="window.cuadAltaRecalcular && window.cuadAltaRecalcular(true)" placeholder="Ej: 25000.00" style="${inpStyle}"/>
+          </div>
+          <div>
+            <label for="cuadAltaCapital" style="${lblStyle}">Capital ($) *</label>
+            <input type="number" id="cuadAltaCapital" class="tabular-nums" min="0" step="0.01" value="${_esc(capVal)}" oninput="window.cuadAltaRecalcular && window.cuadAltaRecalcular(true)" placeholder="Ej: 200000.00" style="${inpStyle}"/>
+          </div>
+          <div>
+            <label for="cuadAltaTasa" style="${lblStyle}">TNA (%)</label>
+            <input type="number" id="cuadAltaTasa" class="tabular-nums" min="0" step="0.01" value="${_esc(pre.tasa != null ? pre.tasa : '0')}" style="${inpStyle}"/>
+          </div>
+          <div>
+            <label for="cuadAltaSellado" style="${lblStyle}">Sellado ($)</label>
+            <input type="number" id="cuadAltaSellado" class="tabular-nums" min="0" step="0.01" value="${_esc(pre.sellado != null ? pre.sellado : '0')}" oninput="window.cuadAltaRecalcular && window.cuadAltaRecalcular(false)" style="${inpStyle}"/>
+          </div>
+          <div>
+            <label for="cuadAltaGastos" style="${lblStyle}">Gastos ($)</label>
+            <input type="number" id="cuadAltaGastos" class="tabular-nums" min="0" step="0.01" value="${_esc(pre.gastos != null ? pre.gastos : '0')}" oninput="window.cuadAltaRecalcular && window.cuadAltaRecalcular(true)" style="${inpStyle}"/>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <label for="cuadAltaObservacion" style="${lblStyle}">Observación (opcional, máx. 250 caracteres)</label>
+          <input type="text" id="cuadAltaObservacion" maxlength="250" value="${_esc(obsVal)}" placeholder="Ej: Ayuda Económica / Orden de Compra Mutual Modelo" style="${inpStyle}"/>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);">
+          <div>
+            <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted,#64748b);">DESEMBOLSO NETO (Capital − Sellado − Gastos)</div>
+            <div id="cuadAltaDesembolsoVal" class="tabular-nums" style="font-size:1rem;font-weight:800;color:var(--text-main,#0f172a);margin-top:2px;">$ 0,00</div>
+          </div>
+          <div>
+            <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted,#64748b);">TOTAL FINANCIADO (Cuotas × Imp. Cuota)</div>
+            <div id="cuadAltaTotalVal" class="tabular-nums" style="font-size:1rem;font-weight:800;color:#135596;margin-top:2px;">$ 0,00</div>
+          </div>
+        </div>
+
+        <div id="cuadAltaCupoWarn" style="display:none;margin-top:10px;padding:9px 12px;border-radius:9px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.8rem;"></div>
+
+        <details id="cuadAltaAperturaAccordion" class="ui-accordion" style="margin-top:12px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;padding:8px 12px;">
+          <summary style="font-size:0.8rem;font-weight:700;cursor:pointer;color:var(--text-main,#0f172a);">Apertura por cuota (Capital / Gastos — opcional, cálculo automático)</summary>
+          <div class="ui-accordion-body" style="margin-top:10px;max-height:220px;overflow-y:auto;">
+            <table style="width:100%;border-collapse:collapse;text-align:left;">
+              <thead>
+                <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);font-size:0.72rem;color:var(--text-muted,#475569);text-transform:uppercase;">
+                  <th style="padding:4px 8px;">Cuota</th>
+                  <th style="padding:4px 8px;">Capital ($)</th>
+                  <th style="padding:4px 8px;">Gastos ($)</th>
+                  <th style="padding:4px 8px;">Total Cuota</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyCuadAltaApertura"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <div id="cuadAltaControlFeedback" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:0.82rem;font-weight:600;"></div>
+
+        <div id="cuadAltaConfirmBox" style="display:none;margin-top:14px;padding:14px;border-radius:12px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+
+        <div id="cuadAltaFooterActions" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--border-color,#e2e8f0);">
+          <button type="button" id="btnCuadAltaControlar" onclick="window.cuadAltaControlarCupo && window.cuadAltaControlarCupo()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🛡️ Controlar Cupo en CUAD</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
+            <button type="button" id="btnCuadAltaRevisar" ${emp.suspendido ? 'disabled' : ''} onclick="window.cuadAltaPasoConfirmar && window.cuadAltaPasoConfirmar()" style="min-height:38px;padding:0.45rem 1.05rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;${emp.suspendido ? 'opacity:0.5;cursor:not-allowed;' : ''}">Revisar y Confirmar Alta →</button>
+          </div>
+        </div>
+      `
+    );
+    cuadAltaRecalcular(true);
+  }
+
+  async function cuadAltaPrepararPorDni(dniOverride) {
+    const inp = document.getElementById('inpCuadAltaBuscarDni');
+    const dni = _soloDigitos(dniOverride !== undefined ? dniOverride : (inp && inp.value));
+    if (!dni) {
+      _toast('Ingresá un DNI válido para cargar el formulario de Alta CUAD.');
+      return;
+    }
+    modalState.alta.prefill.dni = dni;
+    modalState.ocupado = true;
+    _renderModalShell(
+      '➕ Alta de Ayuda Económica / Orden de Compra en CUAD',
+      `Consultando CUAD Paraná para DNI ${dni}...`,
+      '<div style="padding:2rem;text-align:center;color:var(--text-muted,#475569);font-size:0.88rem;">⏳ Conectando con Sistema CUAD para obtener disponible, períodos vigentes y código correlativo...</div>'
+    );
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/alta/preparar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dni })
+      }, 45000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || data.mensaje || ('HTTP ' + resp.status));
+      }
+      modalState.alta.empleado = data.empleado;
+      modalState.alta.formulario = data.formulario;
+      modalState.alta.resultado = null;
+      if (data.empleado && data.empleado.encontrado) {
+        _fusionarEnEstado([data.empleado]);
+        renderTablaEvaluacionesCuad();
+      }
+      _renderModalAltaBody();
+    } catch (err) {
+      modalState.alta.empleado = null;
+      modalState.alta.formulario = null;
+      _renderModalAltaBody();
+      const elEst = document.getElementById('cuadAltaEstadoCarga');
+      if (elEst) {
+        elEst.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;">❌ ${_esc((err && err.message) || 'Error conectando con CUAD')}</div>`;
+      }
+    } finally {
+      modalState.ocupado = false;
+    }
+  }
+
+  function abrirModalAltaCuad(prefill) {
+    if (!_puedeOperarCuad()) {
+      _toast('⛔ Solo perfiles Admin y Analista pueden operar Altas en CUAD.');
+      return;
+    }
+    const pre = (prefill && typeof prefill === 'object') ? Object.assign({}, prefill) : {};
+    modalState.tipo = 'alta';
+    modalState.alta = {
+      prefill: pre,
+      empleado: null,
+      formulario: null,
+      pasoConfirmar: false,
+      controlRes: null,
+      resultado: null,
+      aperturaCustom: null
+    };
+    const dniClean = _soloDigitos(pre.dni);
+    if (dniClean) {
+      cuadAltaPrepararPorDni(dniClean);
+    } else {
+      _renderModalAltaBody();
+    }
+  }
+
+  async function cuadAltaControlarCupo() {
+    const v = _leerValoresFormAlta();
+    const box = document.getElementById('cuadAltaControlFeedback');
+    const btn = document.getElementById('btnCuadAltaControlar');
+    if (v.cuotas < 1 || v.importeCuota <= 0 || !v.fecha) {
+      _toast('Completá Período, Cuotas e Importe Cuota antes de controlar cupo.');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Controlando en CUAD...'; }
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/alta/controlar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dni: v.dni,
+          fecha: v.fecha,
+          cuotas: v.cuotas,
+          importeCuota: v.importeCuota,
+          empId: v.empId
+        })
+      }, 45000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+      if (box) {
+        box.style.display = 'block';
+        if (data.aprobado) {
+          box.style.background = '#ecfdf5';
+          box.style.border = '1px solid #a7f3d0';
+          box.style.color = '#065f46';
+          box.textContent = '✅ ' + (data.mensaje || 'Control de cupo aprobado por CUAD.');
+        } else {
+          box.style.background = '#fef2f2';
+          box.style.border = '1px solid #fecaca';
+          box.style.color = '#991b1b';
+          box.textContent = '⛔ ' + (data.mensaje || 'Control de cupo denegado por CUAD.');
+        }
+      }
+    } catch (err) {
+      if (box) {
+        box.style.display = 'block';
+        box.style.background = '#fef2f2';
+        box.style.border = '1px solid #fecaca';
+        box.style.color = '#991b1b';
+        box.textContent = '❌ Error en control de cupo: ' + ((err && err.message) || 'Error de conexión');
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🛡️ Controlar Cupo en CUAD'; }
+    }
+  }
+
+  function cuadAltaPasoConfirmar() {
+    const v = _leerValoresFormAlta();
+    if (!v.fecha) { _toast('Seleccioná el período de inicio.'); return; }
+    if (v.cuotas < 1 || v.cuotas > 120) { _toast('La cantidad de cuotas debe estar entre 1 y 120.'); return; }
+    if (v.importeCuota <= 0) { _toast('El importe de cuota debe ser mayor a 0.'); return; }
+    if (v.capital < 0) { _toast('El capital no puede ser negativo.'); return; }
+
+    const box = document.getElementById('cuadAltaConfirmBox');
+    const emp = modalState.alta.empleado || {};
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.9rem;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Alta Real en Sistema CUAD</div>
+      <div class="tabular-nums" style="font-size:0.82rem;line-height:1.55;">
+        Estás por registrar un descuento en <strong>CUAD Municipalidad de Paraná</strong> para <strong>${_esc(emp.apellido_nombre || v.dni)}</strong> (DNI <strong>${_esc(v.dni)}</strong>):<br/>
+        • Servicio: <strong>${_esc(v.svrNombre)}</strong> · Código/Clave: <strong>${_esc(v.conCod || 'Automático')}</strong> · Inicio: <strong>${_esc(v.periodoDesc)} (${_esc(v.fecha)})</strong><br/>
+        • Plan: <strong>${v.cuotas} cuotas de ${_esc(_formatPesosAr(v.importeCuota))}</strong> (Total: <strong>${_esc(_formatPesosAr(v.totalFinanciado))}</strong>)<br/>
+        • Capital: <strong>${_esc(_formatPesosAr(v.capital))}</strong> · Desembolso Neto: <strong>${_esc(_formatPesosAr(v.desembolso))}</strong>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <button type="button" onclick="document.getElementById('cuadAltaConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.8rem;font-weight:700;cursor:pointer;">← Volver a editar</button>
+        <button type="button" id="btnCuadAltaConfirmarFinal" onclick="window.cuadAltaConfirmarEnvio && window.cuadAltaConfirmarEnvio()" style="min-height:36px;padding:0.4rem 1.05rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">✅ Confirmar y Registrar Alta en CUAD</button>
+      </div>
+    `;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function cuadAltaConfirmarEnvio() {
+    if (modalState.ocupado) return;
+    const v = _leerValoresFormAlta();
+    const btn = document.getElementById('btnCuadAltaConfirmarFinal');
+    modalState.ocupado = true;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Registrando en CUAD...'; }
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/alta/registrar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dni: v.dni,
+          fecha: v.fecha,
+          periodoDesc: v.periodoDesc,
+          cuotas: v.cuotas,
+          importeCuota: v.importeCuota,
+          capital: v.capital,
+          tasa: v.tasa,
+          sellado: v.sellado,
+          gastos: v.gastos,
+          desembolso: v.desembolso,
+          svrId: v.svrId,
+          svrNombre: v.svrNombre,
+          conCod: v.conCod,
+          svrCod: v.svrCod,
+          observacion: v.observacion,
+          detalleCuotas: v.detalleCuotas,
+          confirmado: true
+        })
+      }, 60000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || data.mensaje || ('HTTP ' + resp.status));
+
+      if (data.ok) {
+        modalState.alta.resultado = data;
+        if (data.empleado && data.empleado.encontrado) {
+          _fusionarEnEstado([data.empleado]);
+          renderTablaEvaluacionesCuad();
+        }
+        _toast(`✅ Alta registrada en CUAD (Comprobante #${data.trc_id || 'OK'}).`);
+        modalState.ocupado = false;
+        _renderModalAltaBody();
+        return;
+      }
+
+      const box = document.getElementById('cuadAltaControlFeedback');
+      if (box) {
+        box.style.display = 'block';
+        box.style.background = '#fef2f2';
+        box.style.border = '1px solid #fecaca';
+        box.style.color = '#991b1b';
+        box.textContent = '⛔ CUAD rechazó el alta: ' + (data.mensaje || data.estado || 'Operación denegada');
+      }
+      _toast('⛔ CUAD rechazó el alta: ' + (data.mensaje || 'Denegado'));
+    } catch (err) {
+      _toast('❌ Error registrando Alta CUAD: ' + ((err && err.message) || 'Error de conexión'));
+    } finally {
+      modalState.ocupado = false;
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Confirmar y Registrar Alta en CUAD'; }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // MODAL 2: ÓRDENES MODELO (POR CLAVE) Y CANCELACIÓN DE CUOTAS
+  // --------------------------------------------------------------------------
+  function _renderModalOrdenesBody() {
+    const st = modalState.ordenes;
+    const emp = st.empleado;
+    const qClave = String(st.filtroClave || '').trim().toLowerCase();
+    const filtradas = (st.lista || []).filter((o) => {
+      if (!qClave) return true;
+      const hay = `${o.clave || ''} ${o.servicio || ''} ${o.fecha || ''} ${o.con_id || ''}`.toLowerCase();
+      return hay.includes(qClave);
+    });
+
+    const ordenesRowsHtml = !filtradas.length
+      ? `<tr><td colspan="7" style="padding:18px;text-align:center;color:var(--text-muted,#64748b);font-size:0.82rem;">${st.lista.length ? 'Ninguna orden coincide con la Clave buscada.' : 'No se encontraron órdenes de entidad MODELO para este asociado.'}</td></tr>`
+      : filtradas.map((o) => {
+          const activaRow = st.ordenActiva && Number(st.ordenActiva.con_id) === Number(o.con_id);
+          const bgRow = activaRow ? 'background:rgba(19,85,150,0.09);' : '';
+          return `
+            <tr onclick="window.cuadOrdenesSeleccionarOrden && window.cuadOrdenesSeleccionarOrden(${Number(o.con_id)})" style="cursor:pointer;border-bottom:1px solid var(--border-color,#e2e8f0);${bgRow}">
+              <td class="tabular-nums" style="padding:8px;font-family:var(--font-mono,monospace);font-weight:800;color:#135596;font-size:0.84rem;">${_esc(o.clave || ('#' + o.con_id))}</td>
+              <td class="tabular-nums" style="padding:8px;font-size:0.8rem;">${_esc(o.fecha || '—')}</td>
+              <td style="padding:8px;font-size:0.8rem;">${_esc(o.servicio || '—')}</td>
+              <td class="tabular-nums" style="padding:8px;font-size:0.8rem;text-align:center;">${o.cuotas != null ? _esc(o.cuotas) : '—'}</td>
+              <td class="tabular-nums" style="padding:8px;font-size:0.8rem;text-align:right;">${_esc(_formatPesosAr(o.importe_cuota))}</td>
+              <td class="tabular-nums" style="padding:8px;font-size:0.8rem;font-weight:700;text-align:right;color:${(o.saldo || 0) > 0 ? '#b45309' : '#059669'};">${_esc(_formatPesosAr(o.saldo))}</td>
+              <td style="padding:8px;text-align:right;">
+                <button type="button" onclick="event.stopPropagation();window.cuadOrdenesSeleccionarOrden && window.cuadOrdenesSeleccionarOrden(${Number(o.con_id)})" style="min-height:32px;padding:0.25rem 0.65rem;border-radius:7px;border:1px solid ${activaRow ? '#135596' : 'var(--border-color,#cbd5e1)'};background:${activaRow ? '#135596' : 'var(--bg-surface,#ffffff)'};color:${activaRow ? '#ffffff' : 'var(--text-main,#0f172a)'};font-size:0.74rem;font-weight:700;cursor:pointer;">${activaRow ? '✓ Cuotas' : 'Ver Cuotas'}</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    let cuotasPanelHtml = '';
+    if (st.ordenActiva) {
+      const ord = st.ordenActiva;
+      if (st.cargandoCuotas) {
+        cuotasPanelHtml = '<div style="margin-top:16px;padding:18px;border-radius:12px;border:1px solid var(--border-color,#cbd5e1);text-align:center;color:var(--text-muted,#475569);font-size:0.84rem;">⏳ Cargando cuotas de la orden Clave ' + _esc(ord.clave) + '...</div>';
+      } else {
+        const cuotasSelObjs = st.cuotas.filter((c) => st.seleccionadas.has(Number(c.cuc_id)));
+        const totalSel = _round2(cuotasSelObjs.reduce((acc, c) => acc + (Number(c.saldo) || 0), 0));
+        const pendientesCount = st.cuotas.filter((c) => c.cancelable).length;
+
+        const cuotasRows = !st.cuotas.length
+          ? '<tr><td colspan="7" style="padding:14px;text-align:center;color:var(--text-muted,#64748b);font-size:0.8rem;">No se encontraron cuotas para esta orden.</td></tr>'
+          : st.cuotas.map((c) => {
+              const checked = st.seleccionadas.has(Number(c.cuc_id));
+              const disabled = !c.cancelable;
+              return `
+                <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);${disabled ? 'opacity:0.55;' : ''}">
+                  <td style="padding:7px 8px;text-align:center;">
+                    <input type="checkbox" aria-label="Seleccionar cuota ${ _esc(c.nro_cuota) } período ${ _esc(c.periodo) }" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="window.cuadOrdenesToggleCuota && window.cuadOrdenesToggleCuota(${Number(c.cuc_id)}, this.checked)" style="width:16px;height:16px;cursor:${disabled ? 'not-allowed' : 'pointer'};"/>
+                  </td>
+                  <td class="tabular-nums" style="padding:7px 8px;font-weight:700;font-size:0.8rem;">${_esc(c.nro_cuota)}</td>
+                  <td class="tabular-nums" style="padding:7px 8px;font-size:0.8rem;">${_esc(c.periodo)}</td>
+                  <td class="tabular-nums" style="padding:7px 8px;font-size:0.8rem;text-align:right;">${_esc(_formatPesosAr(c.importe_cuota))}</td>
+                  <td class="tabular-nums" style="padding:7px 8px;font-size:0.8rem;text-align:right;">${_esc(_formatPesosAr(c.importe_pagado))}</td>
+                  <td class="tabular-nums" style="padding:7px 8px;font-size:0.8rem;font-weight:700;text-align:right;color:${c.saldo > 0 ? '#b45309' : '#059669'};">${_esc(_formatPesosAr(c.saldo))}</td>
+                  <td style="padding:7px 8px;font-size:0.76rem;">
+                    <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-weight:700;background:${c.cancelable ? '#fffbeb' : '#ecfdf5'};color:${c.cancelable ? '#92400e' : '#065f46'};border:1px solid ${c.cancelable ? '#fde68a' : '#a7f3d0'};">${_esc(c.estado || (c.cancelable ? 'Pendiente' : 'Cancelada'))}</span>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+
+        cuotasPanelHtml = `
+          <div style="margin-top:16px;border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;background:var(--bg-subtle,#f8fafc);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              <div>
+                <h4 style="margin:0;font-size:0.92rem;font-weight:800;color:var(--text-main,#0f172a);">Cuotas de Orden Clave <span class="tabular-nums" style="color:#135596;">${_esc(ord.clave || ord.con_id)}</span></h4>
+                <div class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#475569);margin-top:2px;">${_esc(ord.servicio)} · Fecha ${_esc(ord.fecha)} · Pendientes cancelables: <strong>${pendientesCount}</strong> de ${st.cuotas.length}</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" onclick="window.cuadOrdenesSeleccionarPendientes && window.cuadOrdenesSeleccionarPendientes(true)" style="min-height:34px;padding:0.3rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:700;cursor:pointer;">☑ Seleccionar pendientes</button>
+                <button type="button" onclick="window.cuadOrdenesSeleccionarPendientes && window.cuadOrdenesSeleccionarPendientes(false)" style="min-height:34px;padding:0.3rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:700;cursor:pointer;">☐ Limpiar</button>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;max-height:240px;overflow-y:auto;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;">
+              <table style="width:100%;border-collapse:collapse;text-align:left;">
+                <thead>
+                  <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.72rem;color:var(--text-muted,#475569);text-transform:uppercase;">
+                    <th style="padding:7px 8px;text-align:center;">Sel.</th>
+                    <th style="padding:7px 8px;">Cuota</th>
+                    <th style="padding:7px 8px;">Período</th>
+                    <th style="padding:7px 8px;text-align:right;">Imp. Cuota</th>
+                    <th style="padding:7px 8px;text-align:right;">Pagado</th>
+                    <th style="padding:7px 8px;text-align:right;">Saldo</th>
+                    <th style="padding:7px 8px;">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>${cuotasRows}</tbody>
+              </table>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:12px;">
+              <div style="flex:1;min-width:200px;">
+                <label for="inpCuadCancelObs" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Motivo / Observación de cancelación (opcional)</label>
+                <input type="text" id="inpCuadCancelObs" maxlength="250" placeholder="Ej: Cancelación anticipada solicitada por asociado" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;"/>
+              </div>
+              <div style="text-align:right;">
+                <div class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#475569);">Cuotas seleccionadas: <strong>${cuotasSelObjs.length}</strong></div>
+                <div class="tabular-nums" style="font-size:1.05rem;font-weight:800;color:#b91c1c;">Total a Cancelar: ${_esc(_formatPesosAr(totalSel))}</div>
+              </div>
+              <button type="button" id="btnCuadSolicitarCancel" ${cuotasSelObjs.length === 0 ? 'disabled' : ''} onclick="window.cuadOrdenesPasoConfirmarCancel && window.cuadOrdenesPasoConfirmarCancel()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;${cuotasSelObjs.length === 0 ? 'opacity:0.45;cursor:not-allowed;' : ''}">🗑️ Solicitar Cancelación →</button>
+            </div>
+
+            <div id="cuadCancelConfirmBox" style="display:none;margin-top:12px;padding:14px;border-radius:10px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d;"></div>
+          </div>
+        `;
+      }
+    }
+
+    const bannerCancelHtml = st.resultadoCancel
+      ? `<div style="margin-bottom:12px;padding:12px 14px;border-radius:10px;border:1px solid ${st.resultadoCancel.ok ? '#a7f3d0' : '#fecaca'};background:${st.resultadoCancel.ok ? '#ecfdf5' : '#fef2f2'};color:${st.resultadoCancel.ok ? '#065f46' : '#991b1b'};font-size:0.82rem;font-weight:700;">
+          ${st.resultadoCancel.ok
+            ? `✅ Cancelación registrada en CUAD · Comprobante #${_esc(st.resultadoCancel.trc_id || 'OK')} · Total cancelado: <span class="tabular-nums">${_esc(_formatPesosAr(st.resultadoCancel.importe_total))}</span>`
+            : `⛔ ${_esc(st.resultadoCancel.mensaje || 'No se pudo completar la cancelación')}`}
+        </div>`
+      : '';
+
+    _renderModalShell(
+      '🧾 Órdenes Entidad MODELO y Cancelación de Cuotas',
+      emp ? `${emp.apellido_nombre || st.apellidoNombre || 'Asociado'} · DNI ${emp.documento || st.dni} · Disponible: ${_formatPesosAr(emp.disponible)}` : `DNI ${st.dni}`,
+      `
+        ${bannerCancelHtml}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div style="flex:1;min-width:210px;">
+            <label for="inpCuadFiltroClave" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Buscar por Clave (N° Orden / Ayuda Económica)</label>
+            <input type="search" id="inpCuadFiltroClave" class="tabular-nums" value="${_esc(st.filtroClave)}" oninput="window.cuadOrdenesFiltrarClave && window.cuadOrdenesFiltrarClave(this.value)" placeholder="Ej: 51854, 46236..." style="width:100%;min-height:36px;padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:600;color:var(--text-main,#0f172a);cursor:pointer;margin-top:18px;">
+            <input type="checkbox" ${st.verTodos ? 'checked' : ''} onchange="window.cuadOrdenesToggleVerTodos && window.cuadOrdenesToggleVerTodos(this.checked)"/>
+            Ver todos los consumos
+          </label>
+          <button type="button" onclick="window.cuadOrdenesCargar && window.cuadOrdenesCargar()" style="min-height:36px;margin-top:18px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">🔄 Recargar</button>
+        </div>
+
+        <div style="overflow-x:auto;max-height:230px;overflow-y:auto;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;">
+          <table style="width:100%;border-collapse:collapse;text-align:left;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.72rem;color:var(--text-muted,#475569);text-transform:uppercase;">
+                <th style="padding:8px;">Clave</th>
+                <th style="padding:8px;">Fecha</th>
+                <th style="padding:8px;">Servicio</th>
+                <th style="padding:8px;text-align:center;">Cuotas</th>
+                <th style="padding:8px;text-align:right;">Imp. Cuota</th>
+                <th style="padding:8px;text-align:right;">Saldo</th>
+                <th style="padding:8px;text-align:right;">Acción</th>
+              </tr>
+            </thead>
+            <tbody>${ordenesRowsHtml}</tbody>
+          </table>
+        </div>
+
+        ${cuotasPanelHtml}
+      `
+    );
+  }
+
+  async function cuadOrdenesCargar() {
+    const st = modalState.ordenes;
+    if (!st.dni) return;
+    modalState.ocupado = true;
+    _renderModalShell(
+      '🧾 Órdenes Entidad MODELO y Cancelación de Cuotas',
+      `Consultando movimientos de entidad MODELO para DNI ${st.dni}...`,
+      '<div style="padding:2rem;text-align:center;color:var(--text-muted,#475569);font-size:0.88rem;">⏳ Buscando órdenes en Entidad MODELO en Sistema CUAD...</div>'
+    );
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/ordenes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dni: st.dni,
+          entidad: 'MODELO',
+          verTodos: Boolean(st.verTodos)
+        })
+      }, 45000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || data.mensaje || ('HTTP ' + resp.status));
+      }
+      st.empleado = data.empleado || st.empleado;
+      st.entidadResumen = data.entidad_resumen || null;
+      st.orgId = data.org_id || null;
+      st.lista = Array.isArray(data.ordenes) ? data.ordenes : [];
+      if (st.empleado && st.empleado.encontrado) {
+        _fusionarEnEstado([st.empleado]);
+        renderTablaEvaluacionesCuad();
+      }
+      _renderModalOrdenesBody();
+    } catch (err) {
+      _renderModalShell(
+        '🧾 Órdenes Entidad MODELO y Cancelación de Cuotas',
+        `DNI ${st.dni}`,
+        `<div style="padding:14px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.84rem;">❌ ${_esc((err && err.message) || 'Error consultando órdenes en CUAD')}</div>`
+      );
+    } finally {
+      modalState.ocupado = false;
+    }
+  }
+
+  function abrirModalOrdenesCuad(dni, apellidoNombre) {
+    if (!_puedeOperarCuad()) {
+      _toast('⛔ Solo perfiles Admin y Analista pueden consultar órdenes y cancelar cuotas en CUAD.');
+      return;
+    }
+    const dniClean = _soloDigitos(dni);
+    if (!dniClean) {
+      _toast('DNI inválido para consultar órdenes en CUAD.');
+      return;
+    }
+    modalState.tipo = 'ordenes';
+    modalState.ordenes = {
+      dni: dniClean,
+      apellidoNombre: String(apellidoNombre || '').trim(),
+      empleado: null,
+      entidadResumen: null,
+      orgId: null,
+      verTodos: true,
+      filtroClave: '',
+      lista: [],
+      ordenActiva: null,
+      cuotas: [],
+      cargandoCuotas: false,
+      seleccionadas: new Set(),
+      pasoConfirmar: false,
+      resultadoCancel: null
+    };
+    cuadOrdenesCargar();
+  }
+
+  function cuadOrdenesFiltrarClave(valor) {
+    modalState.ordenes.filtroClave = String(valor || '');
+    _renderModalOrdenesBody();
+    const inp = document.getElementById('inpCuadFiltroClave');
+    if (inp) {
+      inp.focus();
+      const len = inp.value.length;
+      try { inp.setSelectionRange(len, len); } catch (_) {}
+    }
+  }
+
+  function cuadOrdenesToggleVerTodos(checked) {
+    modalState.ordenes.verTodos = Boolean(checked);
+    modalState.ordenes.ordenActiva = null;
+    modalState.ordenes.cuotas = [];
+    modalState.ordenes.seleccionadas = new Set();
+    cuadOrdenesCargar();
+  }
+
+  async function cuadOrdenesSeleccionarOrden(conId) {
+    const st = modalState.ordenes;
+    const ord = (st.lista || []).find((o) => Number(o.con_id) === Number(conId));
+    if (!ord) return;
+    st.ordenActiva = ord;
+    st.cuotas = [];
+    st.seleccionadas = new Set();
+    st.cargandoCuotas = true;
+    st.resultadoCancel = null;
+    _renderModalOrdenesBody();
+
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/ordenes/cuotas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dni: st.dni,
+          conId: Number(ord.con_id),
+          empId: st.empleado ? st.empleado.emp_id : null,
+          orgId: st.orgId,
+          entidad: 'MODELO'
+        })
+      }, 45000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || data.mensaje || ('HTTP ' + resp.status));
+      }
+      st.cuotas = Array.isArray(data.cuotas) ? data.cuotas : [];
+    } catch (err) {
+      _toast('❌ Error cargando cuotas de la orden: ' + ((err && err.message) || 'Error de conexión'));
+    } finally {
+      st.cargandoCuotas = false;
+      _renderModalOrdenesBody();
+    }
+  }
+
+  function cuadOrdenesToggleCuota(cucId, checked) {
+    const idNum = Number(cucId);
+    if (checked) modalState.ordenes.seleccionadas.add(idNum);
+    else modalState.ordenes.seleccionadas.delete(idNum);
+    _renderModalOrdenesBody();
+  }
+
+  function cuadOrdenesSeleccionarPendientes(seleccionar) {
+    modalState.ordenes.seleccionadas = new Set();
+    if (seleccionar) {
+      for (const c of modalState.ordenes.cuotas) {
+        if (c.cancelable) modalState.ordenes.seleccionadas.add(Number(c.cuc_id));
+      }
+    }
+    _renderModalOrdenesBody();
+  }
+
+  function cuadOrdenesPasoConfirmarCancel() {
+    const st = modalState.ordenes;
+    const sel = st.cuotas.filter((c) => st.seleccionadas.has(Number(c.cuc_id)));
+    if (!sel.length) {
+      _toast('Seleccioná al menos una cuota pendiente para cancelar.');
+      return;
+    }
+    const total = _round2(sel.reduce((acc, c) => acc + (Number(c.saldo) || 0), 0));
+    const detalleCuotasTxt = sel.map((c) => `#${c.nro_cuota} (${c.periodo})`).join(', ');
+    const box = document.getElementById('cuadCancelConfirmBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.9rem;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Cancelación Definitiva en CUAD</div>
+      <div class="tabular-nums" style="font-size:0.82rem;line-height:1.55;">
+        Asociado: <strong>${_esc((st.empleado && st.empleado.apellido_nombre) || st.dni)}</strong> (DNI <strong>${_esc(st.dni)}</strong>)<br/>
+        Orden Clave: <strong>${_esc((st.ordenActiva && st.ordenActiva.clave) || '')}</strong> · Cuotas (${sel.length}): <strong>${_esc(detalleCuotasTxt)}</strong><br/>
+        Importe estimado a cancelar: <strong>${_esc(_formatPesosAr(total))}</strong> (el monto exacto se valida nuevamente en CUAD antes de confirmar).
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <button type="button" onclick="document.getElementById('cuadCancelConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #dc2626;background:#ffffff;color:#7f1d1d;font-size:0.8rem;font-weight:700;cursor:pointer;">← Volver</button>
+        <button type="button" id="btnCuadCancelConfirmarFinal" onclick="window.cuadOrdenesConfirmarCancel && window.cuadOrdenesConfirmarCancel()" style="min-height:36px;padding:0.4rem 1.05rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">⚠️ Confirmar Cancelación en CUAD</button>
+      </div>
+    `;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function cuadOrdenesConfirmarCancel() {
+    if (modalState.ocupado) return;
+    const st = modalState.ordenes;
+    const cucIds = Array.from(st.seleccionadas);
+    if (!cucIds.length) return;
+    const obsEl = document.getElementById('inpCuadCancelObs');
+    const observacion = obsEl ? String(obsEl.value || '').trim() : '';
+    const btn = document.getElementById('btnCuadCancelConfirmarFinal');
+
+    modalState.ocupado = true;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Cancelando en CUAD...'; }
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/cuotas/cancelar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dni: st.dni,
+          cucIds,
+          clave: st.ordenActiva ? String(st.ordenActiva.clave || '') : null,
+          observacion,
+          confirmado: true
+        })
+      }, 60000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || data.mensaje || ('HTTP ' + resp.status));
+
+      st.resultadoCancel = data;
+      if (data.empleado && data.empleado.encontrado) {
+        st.empleado = data.empleado;
+        _fusionarEnEstado([data.empleado]);
+        renderTablaEvaluacionesCuad();
+      }
+      if (data.ok) {
+        _toast(`✅ Cancelación registrada en CUAD (Comprobante #${data.trc_id || 'OK'}).`);
+        st.seleccionadas = new Set();
+        modalState.ocupado = false;
+        // Refrescar cuotas de la orden activa para mostrar estado actualizado
+        if (st.ordenActiva) {
+          const conIdRefresh = st.ordenActiva.con_id;
+          const resKeep = data;
+          await cuadOrdenesSeleccionarOrden(conIdRefresh);
+          st.resultadoCancel = resKeep;
+          _renderModalOrdenesBody();
+        } else {
+          _renderModalOrdenesBody();
+        }
+        return;
+      }
+      _toast('⛔ CUAD no pudo cancelar: ' + (data.mensaje || 'Verificá saldo pendiente'));
+      modalState.ocupado = false;
+      _renderModalOrdenesBody();
+    } catch (err) {
+      modalState.ocupado = false;
+      _toast('❌ Error cancelando cuotas CUAD: ' + ((err && err.message) || 'Error de conexión'));
+      if (btn) { btn.disabled = false; btn.textContent = '⚠️ Confirmar Cancelación en CUAD'; }
+    }
+  }
+
   function mountEvaluacionesCuadPanel(containerOrId) {
     const el = typeof containerOrId === 'string'
       ? document.getElementById(containerOrId)
@@ -861,4 +1896,22 @@
   global.filtrarTablaEvaluacionesCuad = renderTablaEvaluacionesCuad;
   global.parsearCsvAsociadosCuad = parsearCsvAsociadosCuad;
   global.parsearFilasMatrizCuad = parsearFilasMatrizCuad;
+  global.calcularAperturaCuotasUi = calcularAperturaCuotasUi;
+  global.abrirModalAltaCuad = abrirModalAltaCuad;
+  global.abrirModalOrdenesCuad = abrirModalOrdenesCuad;
+  global.cerrarModalCuad = cerrarModalCuad;
+  global.cuadAltaPrepararPorDni = cuadAltaPrepararPorDni;
+  global.cuadAltaRecalcular = cuadAltaRecalcular;
+  global.cuadAltaControlarCupo = cuadAltaControlarCupo;
+  global.cuadAltaPasoConfirmar = cuadAltaPasoConfirmar;
+  global.cuadAltaConfirmarEnvio = cuadAltaConfirmarEnvio;
+  global.cuadOrdenesCargar = cuadOrdenesCargar;
+  global.cuadOrdenesFiltrarClave = cuadOrdenesFiltrarClave;
+  global.cuadOrdenesToggleVerTodos = cuadOrdenesToggleVerTodos;
+  global.cuadOrdenesSeleccionarOrden = cuadOrdenesSeleccionarOrden;
+  global.cuadOrdenesToggleCuota = cuadOrdenesToggleCuota;
+  global.cuadOrdenesSeleccionarPendientes = cuadOrdenesSeleccionarPendientes;
+  global.cuadOrdenesPasoConfirmarCancel = cuadOrdenesPasoConfirmarCancel;
+  global.cuadOrdenesConfirmarCancel = cuadOrdenesConfirmarCancel;
 })(typeof window !== 'undefined' ? window : globalThis);
+

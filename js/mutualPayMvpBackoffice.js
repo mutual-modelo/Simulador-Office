@@ -2543,6 +2543,9 @@
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
                   <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionFedemMpMvp('${esc(v.id)}')" title="Gestionar estado Fedem-Vikingo, N° Orden de Compra y gestiones hijas parciales">⚙️ Gestionar</button>
+                  ${tienePermisoMvp() && v.estado === 'APROBADA'
+                    ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.abrirAltaCuadDesdeVentaMpMvp('${esc(v.id)}')" title="Dar de Alta esta Orden de Compra pre-llenada en Sistema CUAD">🏛️ Alta CUAD</button>`
+                    : ''}
                   ${esAdminMvp() && v.estado === 'APROBADA' && !yaLiq
                     ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.liquidarVentaIndividualMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')" title="Incorporar esta venta a Liquidaciones del comercio">📑 Liquidar</button>`
                     : ''}
@@ -3659,7 +3662,12 @@
                   ${s.decision_asociado ? `<div class="mpmvp-cell-sub">👤 ${esc(s.decision_asociado)}</div>` : ''}
                 </td>
                 <td class="mpmvp-actions-cell">
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAyudaMpMvp('${esc(s.id)}')">🔎 Analizar / Propuesta</button>
+                  <div class="mpmvp-action-group">
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAyudaMpMvp('${esc(s.id)}')">🔎 Analizar / Propuesta</button>
+                    ${tienePermisoMvp() && ['PROPUESTA_ENVIADA', 'ACEPTADA', 'DESEMBOLSADA'].includes(s.estado)
+                      ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.abrirAltaCuadDesdeAyudaMpMvp('${esc(s.id)}')" title="Dar de Alta esta Ayuda Económica pre-llenada en Sistema CUAD">🏛️ Alta CUAD</button>`
+                      : ''}
+                  </div>
                 </td>
               </tr>
             `;
@@ -7779,5 +7787,70 @@
   global.abrirFichaSolicitudAyudaMpMvp = abrirFichaSolicitudAyudaMpMvp;
   global.cerrarFichaSolicitudAyudaMpMvp = cerrarFichaSolicitudAyudaMpMvp;
   global.verArchivoSolicitudAyudaMpMvp = verArchivoSolicitudAyudaMpMvp;
+  function _abrirAltaCuadConPrefill(prefill) {
+    if (!tienePermisoMvp()) {
+      toast('⛔ Solo Admin y Analista pueden operar Altas en CUAD.');
+      return;
+    }
+    const abrir = () => {
+      if (typeof global.abrirModalAltaCuad === 'function') {
+        global.abrirModalAltaCuad(prefill);
+      } else {
+        toast('⚠️ No se pudo cargar el módulo CUAD. Recargá la página.');
+      }
+    };
+    if (typeof global.abrirModalAltaCuad === 'function') {
+      abrir();
+      return;
+    }
+    if (typeof global.cargarModuloOnDemand === 'function') {
+      global.cargarModuloOnDemand('evaluacionesCuad').then(abrir).catch(() => toast('⚠️ Error cargando módulo CUAD.'));
+      return;
+    }
+    abrir();
+  }
+
+  function abrirAltaCuadDesdeVentaMpMvp(ventaId) {
+    const v = (state.ventas || []).find((it) => String(it.id) === String(ventaId));
+    if (!v) {
+      toast('No se encontró la venta seleccionada.');
+      return;
+    }
+    const cuotas = Number(v.cuotas) || 1;
+    const monto = Number(v.monto) || 0;
+    const valorCuota = Number(v.valor_cuota) || (cuotas > 0 ? Math.round((monto / cuotas) * 100) / 100 : monto);
+    _abrirAltaCuadConPrefill({
+      dni: v.asociado_dni || '',
+      apellidoNombre: v.asociado_nombre || '',
+      cuotas,
+      importeCuota: valorCuota,
+      capital: monto,
+      observacion: `Mutual Modelo APP — Venta ${v.nro_comprobante || v.id}${v.comercio_nombre ? ' (' + v.comercio_nombre + ')' : ''}`,
+      origen: 'venta'
+    });
+  }
+
+  function abrirAltaCuadDesdeAyudaMpMvp(solId) {
+    const s = (state.solicitudesAyuda || []).find((it) => String(it.id) === String(solId));
+    if (!s) {
+      toast('No se encontró la solicitud de ayuda económica.');
+      return;
+    }
+    const cuotas = Number(s.propuesta_cuotas || s.cuotas_solicitadas) || 1;
+    const capital = Number(s.propuesta_monto || s.monto_solicitado) || 0;
+    const valorCuota = Number(s.propuesta_valor_cuota) || (cuotas > 0 ? Math.round((capital / cuotas) * 100) / 100 : capital);
+    _abrirAltaCuadConPrefill({
+      dni: s.asociado_dni || '',
+      apellidoNombre: s.asociado_nombre || '',
+      cuotas,
+      importeCuota: valorCuota,
+      capital,
+      observacion: `Mutual Modelo APP — Ayuda ${s.nro_solicitud || s.id}${s.motivo ? ' · ' + s.motivo : ''}`,
+      origen: 'ayuda'
+    });
+  }
+
   global.guardarGestionSolicitudAyudaMpMvp = guardarGestionSolicitudAyudaMpMvp;
+  global.abrirAltaCuadDesdeVentaMpMvp = abrirAltaCuadDesdeVentaMpMvp;
+  global.abrirAltaCuadDesdeAyudaMpMvp = abrirAltaCuadDesdeAyudaMpMvp;
 })(window);

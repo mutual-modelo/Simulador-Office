@@ -45,6 +45,8 @@
       q: '',
       estado: '',
       modo: '',
+      sector: '',
+      condicion: '',
     },
     filtroCom: '',
     solicitudesAumento: [],
@@ -704,6 +706,8 @@
     if (state.filtroAsoc.q) qs.set('q', state.filtroAsoc.q);
     if (state.filtroAsoc.estado) qs.set('estado', state.filtroAsoc.estado);
     if (state.filtroAsoc.modo) qs.set('modo_acceso', state.filtroAsoc.modo);
+    if (state.filtroAsoc.sector) qs.set('sector_laboral', state.filtroAsoc.sector);
+    if (state.filtroAsoc.condicion) qs.set('condicion_laboral', state.filtroAsoc.condicion);
     const res = await apiMvp(`/admin/asociados?${qs.toString()}`);
     state.asociados = res.asociados || [];
     renderPanelAsociados();
@@ -905,11 +909,29 @@
     const prev1 = fmtArs(Number(limDefault || 0) * (Number(pct1) / 100));
     const prevC = fmtArs(Number(limDefault || 0) * (Number(pctC) / 100));
 
+    const sectorLab = (a.sector_laboral || '').toUpperCase();
+    const condLab = (a.condicion_laboral || '').toUpperCase();
+    const gfInit = Array.isArray(a.grupo_familiar) ? a.grupo_familiar : (Array.isArray(a.grupo_familiar_json) ? a.grupo_familiar_json : []);
+    const renderFamRowHtml = (f) => `
+      <div class="mpmvp-fam-row" style="display:grid;grid-template-columns:130px 1fr 120px 140px auto;gap:0.45rem;align-items:center;">
+        <select class="mpmvp-fam-par" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.78rem;background:#fff;">
+          ${['Cónyuge / Pareja', 'Hijo/a', 'Padre / Madre', 'Hermano/a', 'Familiar'].map((p) => `<option value="${esc(p)}" ${(f.parentesco || 'Familiar') === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+        </select>
+        <input type="text" class="mpmvp-fam-nom" value="${esc(f.nombre || '')}" placeholder="Apellido y Nombre" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
+        <input type="text" class="mpmvp-fam-dni" value="${esc(f.dni || '')}" placeholder="DNI" maxlength="10" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
+        <input type="date" class="mpmvp-fam-fnac" value="${esc(f.fecha_nacimiento || '')}" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.76rem;" />
+        <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar">✖</button>
+      </div>
+    `;
+
     return `
       <div class="mpmvp-form-card">
         <div class="mpmvp-form-head">
           <h4>${isEdit ? `✏️ Editar Asociado · DNI ${esc(a.dni)}` : '➕ Alta Individual de Asociado'}</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">✖ Cerrar</button>
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.buscarCrmAsociadoMpMvp()" title="Autocompletar datos personales, laborales y grupo familiar desde la Ficha CRM por DNI">📥 Traer datos del CRM</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">✖ Cerrar</button>
+          </div>
         </div>
         <form id="frmMpMvpAsociado" onsubmit="window.guardarAsociadoMpMvp(event)" class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -982,6 +1004,95 @@
               <option value="METAMAP" ${a.onboarding_proveedor === 'METAMAP' ? 'selected' : ''}>MetaMap (Web SDK + Direct Link)</option>
             </select>
           </label>
+
+          <!-- Sección Ficha de Asociado & Segmentación (alineada con CRM) -->
+          <div style="grid-column:1/-1;margin-top:0.35rem;padding:0.95rem;border-radius:12px;background:#f8fafc;border:1px solid #dbe4f0;display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:0.75rem;">
+            <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding-bottom:0.4rem;border-bottom:1px solid #e2e8f0;">
+              <strong style="font-size:0.84rem;color:#0f2744;">📋 Datos de Ficha y Segmentación (CRM)</strong>
+              <span style="font-size:0.72rem;color:#64748b;">Se usan para segmentar Campañas Push, Tarjetas de Inicio y Beneficios</span>
+            </div>
+
+            <label class="mpmvp-field">
+              <span>Sector Laboral</span>
+              <select id="selMpMvpAsocSector">
+                <option value="">Sin especificar</option>
+                <option value="PROVINCIAL" ${sectorLab === 'PROVINCIAL' ? 'selected' : ''}>Provincial</option>
+                <option value="MUNICIPAL" ${sectorLab === 'MUNICIPAL' ? 'selected' : ''}>Municipal</option>
+                <option value="PRIVADO" ${sectorLab === 'PRIVADO' ? 'selected' : ''}>Privado</option>
+                <option value="NACIONAL" ${sectorLab === 'NACIONAL' ? 'selected' : ''}>Nacional</option>
+                <option value="AUTONOMO" ${sectorLab === 'AUTONOMO' ? 'selected' : ''}>Autónomo / Independiente</option>
+                <option value="OTRO" ${sectorLab === 'OTRO' ? 'selected' : ''}>Otro</option>
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Condición Laboral</span>
+              <select id="selMpMvpAsocCondicion">
+                <option value="">Sin especificar</option>
+                <option value="ACTIVO" ${condLab === 'ACTIVO' ? 'selected' : ''}>Activo (En actividad)</option>
+                <option value="PASIVO" ${condLab === 'PASIVO' ? 'selected' : ''}>Pasivo (Jubilado / Pensionado)</option>
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Organismo / Empleador</span>
+              <input type="text" id="inpMpMvpAsocOrganismo" value="${esc(a.organismo || '')}" placeholder="Ej: CGE, Policía ER, Muni Paraná..." />
+            </label>
+            <label class="mpmvp-field">
+              <span>Dependencia / Área</span>
+              <input type="text" id="inpMpMvpAsocDependencia" value="${esc(a.dependencia || '')}" placeholder="Ej: Escuela Nº..., Hospital..." />
+            </label>
+            <label class="mpmvp-field">
+              <span>Cargo</span>
+              <input type="text" id="inpMpMvpAsocCargo" value="${esc(a.cargo || '')}" placeholder="Ej: Docente, Administrativo..." />
+            </label>
+            <label class="mpmvp-field">
+              <span>Localidad</span>
+              <input type="text" id="inpMpMvpAsocLocalidad" value="${esc(a.localidad || '')}" placeholder="Ej: Paraná, Concordia..." />
+            </label>
+            <label class="mpmvp-field" style="grid-column:span 2;">
+              <span>Domicilio</span>
+              <input type="text" id="inpMpMvpAsocDomicilio" value="${esc(a.domicilio || '')}" placeholder="Calle, número, piso/dpto..." />
+            </label>
+            <label class="mpmvp-field">
+              <span>Provincia</span>
+              <input type="text" id="inpMpMvpAsocProvincia" value="${esc(a.provincia || 'Entre Ríos')}" placeholder="Entre Ríos" />
+            </label>
+            <label class="mpmvp-field">
+              <span>CUIL</span>
+              <input type="text" id="inpMpMvpAsocCuil" value="${esc(a.cuil || '')}" placeholder="20-30111222-3" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Fecha de Nacimiento</span>
+              <input type="date" id="inpMpMvpAsocFechaNac" value="${esc(a.fecha_nacimiento || '')}" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Sexo</span>
+              <select id="selMpMvpAsocSexo">
+                <option value="">Sin especificar</option>
+                <option value="F" ${(a.sexo || '').toUpperCase() === 'F' ? 'selected' : ''}>Femenino</option>
+                <option value="M" ${(a.sexo || '').toUpperCase() === 'M' ? 'selected' : ''}>Masculino</option>
+                <option value="X" ${(a.sexo || '').toUpperCase() === 'X' ? 'selected' : ''}>X / No binario</option>
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Estado Civil</span>
+              <select id="selMpMvpAsocEstadoCivil">
+                <option value="">Sin especificar</option>
+                ${['Soltero/a', 'Casado/a', 'Concubino/a', 'Divorciado/a', 'Viudo/a'].map((ec) => `<option value="${esc(ec)}" ${(a.estado_civil || '') === ec ? 'selected' : ''}>${esc(ec)}</option>`).join('')}
+              </select>
+            </label>
+
+            <!-- Grupo Familiar dinámico -->
+            <div style="grid-column:1/-1;margin-top:0.2rem;padding-top:0.65rem;border-top:1px dashed #cbd5e1;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.5rem;">
+                <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">👨‍👩‍👧 Grupo Familiar (${esc(gfInit.length)})</span>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarFamiliarAsocMpMvp()">➕ Agregar Familiar</button>
+              </div>
+              <div id="listMpMvpAsocGrupoFamiliar" style="display:flex;flex-direction:column;gap:0.45rem;">
+                ${gfInit.length > 0 ? gfInit.map((f) => renderFamRowHtml(f)).join('') : '<div class="mpmvp-fam-empty" style="font-size:0.74rem;color:#64748b;">Sin familiares cargados. Hacé clic en «➕ Agregar Familiar» o «📥 Traer datos del CRM».</div>'}
+              </div>
+            </div>
+          </div>
+
           <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
             <input type="checkbox" id="chkMpMvpAsocReqOnb" ${(isEdit ? Boolean(a.requiere_onboarding) : Boolean(state.onboardingConfig && state.onboardingConfig.activo_por_defecto)) ? 'checked' : ''} />
             🛡️ Exigir validación de identidad y firma en primer ingreso
@@ -1295,11 +1406,25 @@
               onbBadge = '<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--indigo">🛡️ Firma Pendiente</span></div>';
             }
           }
+          const secLblMap = { PROVINCIAL: 'Provincial', MUNICIPAL: 'Municipal', PRIVADO: 'Privado', NACIONAL: 'Nacional', AUTONOMO: 'Autónomo', OTRO: 'Otro' };
+          const secLbl = secLblMap[(a.sector_laboral || '').toUpperCase()] || '';
+          const condLbl = (a.condicion_laboral || '').toUpperCase() === 'PASIVO'
+            ? 'Pasivo'
+            : ((a.condicion_laboral || '').toUpperCase() === 'ACTIVO' ? 'Activo' : '');
+          const gfCount = Array.isArray(a.grupo_familiar) ? a.grupo_familiar.length : (Array.isArray(a.grupo_familiar_json) ? a.grupo_familiar_json.length : 0);
+          const perfilChips = [
+            secLbl ? `<span class="mpmvp-badge mpmvp-badge--indigo" style="font-size:0.68rem;">${esc(secLbl)}</span>` : '',
+            condLbl ? `<span class="mpmvp-badge mpmvp-badge--neutral" style="font-size:0.68rem;">${esc(condLbl)}</span>` : '',
+            a.localidad ? `<span class="mpmvp-badge mpmvp-badge--neutral" style="font-size:0.68rem;">📍 ${esc(a.localidad)}</span>` : '',
+            gfCount > 0 ? `<span class="mpmvp-badge mpmvp-badge--ok" style="font-size:0.68rem;">👨‍👩‍👧 ${esc(gfCount)} fam.</span>` : '',
+          ].filter(Boolean).join('');
           return `
             <tr>
               <td><strong class="mpmvp-mono">${esc(a.dni)}</strong></td>
               <td>
                 <div class="mpmvp-cell-main">${esc(a.apellido_nombre)}</div>
+                ${perfilChips ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${perfilChips}</div>` : ''}
+                ${a.organismo ? `<div class="mpmvp-cell-sub">🏢 ${esc(a.organismo)}</div>` : ''}
                 ${(a.observaciones || a.notas) ? `<div class="mpmvp-cell-sub">${esc(a.observaciones || a.notas)}</div>` : ''}
               </td>
               <td>
@@ -1339,11 +1464,24 @@
       <div class="mpmvp-card">
         <div class="mpmvp-toolbar">
           <div class="mpmvp-filters">
-            <input type="text" id="inpMpMvpFiltroAsocQ" value="${esc(state.filtroAsoc.q)}" placeholder="Buscar DNI, nombre, teléfono..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosAsociadosMpMvp();}" />
+            <input type="text" id="inpMpMvpFiltroAsocQ" value="${esc(state.filtroAsoc.q)}" placeholder="Buscar DNI, nombre, localidad, organismo..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosAsociadosMpMvp();}" />
             <select id="selMpMvpFiltroAsocEstado" onchange="window.aplicarFiltrosAsociadosMpMvp()">
               <option value="">Todos los estados</option>
               <option value="ACTIVO" ${state.filtroAsoc.estado === 'ACTIVO' ? 'selected' : ''}>Activos</option>
               <option value="BLOQUEADO" ${state.filtroAsoc.estado === 'BLOQUEADO' ? 'selected' : ''}>Bloqueados</option>
+            </select>
+            <select id="selMpMvpFiltroAsocSector" onchange="window.aplicarFiltrosAsociadosMpMvp()">
+              <option value="">Todos los sectores</option>
+              <option value="PROVINCIAL" ${state.filtroAsoc.sector === 'PROVINCIAL' ? 'selected' : ''}>Provincial</option>
+              <option value="MUNICIPAL" ${state.filtroAsoc.sector === 'MUNICIPAL' ? 'selected' : ''}>Municipal</option>
+              <option value="PRIVADO" ${state.filtroAsoc.sector === 'PRIVADO' ? 'selected' : ''}>Privado</option>
+              <option value="NACIONAL" ${state.filtroAsoc.sector === 'NACIONAL' ? 'selected' : ''}>Nacional</option>
+              <option value="AUTONOMO" ${state.filtroAsoc.sector === 'AUTONOMO' ? 'selected' : ''}>Autónomo</option>
+            </select>
+            <select id="selMpMvpFiltroAsocCondicion" onchange="window.aplicarFiltrosAsociadosMpMvp()">
+              <option value="">Activo / Pasivo</option>
+              <option value="ACTIVO" ${state.filtroAsoc.condicion === 'ACTIVO' ? 'selected' : ''}>Laboral: Activo</option>
+              <option value="PASIVO" ${state.filtroAsoc.condicion === 'PASIVO' ? 'selected' : ''}>Laboral: Pasivo</option>
             </select>
             <select id="selMpMvpFiltroAsocModo" onchange="window.aplicarFiltrosAsociadosMpMvp()">
               <option value="">Todos los accesos</option>
@@ -1370,7 +1508,7 @@
             <thead>
               <tr>
                 <th>DNI</th>
-                <th>Asociado</th>
+                <th>Asociado / Perfil</th>
                 <th>Contacto</th>
                 <th>Disponibles Vinculados (Global / 1 Pago / Cuotas)</th>
                 <th>Cuotas</th>
@@ -1389,6 +1527,8 @@
   function aplicarFiltrosAsociadosMpMvp() {
     state.filtroAsoc.q = (document.getElementById('inpMpMvpFiltroAsocQ')?.value || '').trim();
     state.filtroAsoc.estado = document.getElementById('selMpMvpFiltroAsocEstado')?.value || '';
+    state.filtroAsoc.sector = document.getElementById('selMpMvpFiltroAsocSector')?.value || '';
+    state.filtroAsoc.condicion = document.getElementById('selMpMvpFiltroAsocCondicion')?.value || '';
     state.filtroAsoc.modo = document.getElementById('selMpMvpFiltroAsocModo')?.value || '';
     cargarAsociados().catch((err) => toast(`⚠️ ${err.message}`));
   }
@@ -1525,6 +1665,95 @@
     }
   }
 
+  function agregarFamiliarAsocMpMvp(fam) {
+    const f = fam || {};
+    const cont = document.getElementById('listMpMvpAsocGrupoFamiliar');
+    if (!cont) return;
+    const empty = cont.querySelector('.mpmvp-fam-empty');
+    if (empty) empty.remove();
+    const div = document.createElement('div');
+    div.className = 'mpmvp-fam-row';
+    div.style.cssText = 'display:grid;grid-template-columns:130px 1fr 120px 140px auto;gap:0.45rem;align-items:center;';
+    const pars = ['Cónyuge / Pareja', 'Hijo/a', 'Padre / Madre', 'Hermano/a', 'Familiar'];
+    div.innerHTML = `
+      <select class="mpmvp-fam-par" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.78rem;background:#fff;">
+        ${pars.map((p) => `<option value="${esc(p)}" ${(f.parentesco || 'Familiar') === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+      </select>
+      <input type="text" class="mpmvp-fam-nom" value="${esc(f.nombre || '')}" placeholder="Apellido y Nombre" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
+      <input type="text" class="mpmvp-fam-dni" value="${esc(f.dni || '')}" placeholder="DNI" maxlength="10" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
+      <input type="date" class="mpmvp-fam-fnac" value="${esc(f.fecha_nacimiento || '')}" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.76rem;" />
+      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar">✖</button>
+    `;
+    cont.appendChild(div);
+  }
+
+  function quitarFamiliarAsocMpMvp(btn) {
+    const row = btn && btn.closest ? btn.closest('.mpmvp-fam-row') : null;
+    if (row) row.remove();
+  }
+
+  function leerGrupoFamiliarAsocMpMvp() {
+    const out = [];
+    document.querySelectorAll('#listMpMvpAsocGrupoFamiliar .mpmvp-fam-row').forEach((row) => {
+      const nombre = String(row.querySelector('.mpmvp-fam-nom')?.value || '').trim();
+      const dni = String(row.querySelector('.mpmvp-fam-dni')?.value || '').replace(/\D/g, '').trim();
+      if (!nombre && !dni) return;
+      out.push({
+        parentesco: String(row.querySelector('.mpmvp-fam-par')?.value || 'Familiar').trim(),
+        nombre,
+        dni,
+        fecha_nacimiento: String(row.querySelector('.mpmvp-fam-fnac')?.value || '').trim(),
+      });
+    });
+    return out;
+  }
+
+  async function buscarCrmAsociadoMpMvp() {
+    const dniRaw = (document.getElementById('inpMpMvpAsocDni')?.value || '').replace(/\D/g, '').trim();
+    if (dniRaw.length < 7) {
+      toast('⚠️ Ingresá primero el DNI (7 u 8 dígitos) para buscar en el CRM.');
+      return;
+    }
+    try {
+      const res = await apiMvp(`/admin/asociados/buscar-crm/${encodeURIComponent(dniRaw)}`);
+      if (!res || !res.encontrado || !res.datos) {
+        toast('ℹ️ Ese DNI no tiene ficha cargada todavía en el CRM.');
+        return;
+      }
+      const d = res.datos;
+      const setIf = (id, val, force = false) => {
+        const el = document.getElementById(id);
+        if (!el || !val) return;
+        if (force || !String(el.value || '').trim()) el.value = val;
+      };
+      setIf('inpMpMvpAsocNombre', d.apellido_nombre);
+      setIf('inpMpMvpAsocTel', d.telefono);
+      setIf('inpMpMvpAsocEmail', d.email);
+      setIf('selMpMvpAsocSector', d.sector_laboral, true);
+      setIf('selMpMvpAsocCondicion', d.condicion_laboral, true);
+      setIf('inpMpMvpAsocOrganismo', d.organismo, true);
+      setIf('inpMpMvpAsocDependencia', d.dependencia, true);
+      setIf('inpMpMvpAsocCargo', d.cargo, true);
+      setIf('inpMpMvpAsocLocalidad', d.localidad, true);
+      setIf('inpMpMvpAsocDomicilio', d.domicilio, true);
+      setIf('inpMpMvpAsocProvincia', d.provincia, true);
+      setIf('inpMpMvpAsocCuil', d.cuil, true);
+      setIf('inpMpMvpAsocFechaNac', d.fecha_nacimiento, true);
+      setIf('selMpMvpAsocSexo', d.sexo, true);
+      setIf('selMpMvpAsocEstadoCivil', d.estado_civil, true);
+      if (Array.isArray(d.grupo_familiar) && d.grupo_familiar.length > 0) {
+        const cont = document.getElementById('listMpMvpAsocGrupoFamiliar');
+        if (cont) {
+          cont.innerHTML = '';
+          d.grupo_familiar.forEach((f) => agregarFamiliarAsocMpMvp(f));
+        }
+      }
+      toast('✅ Datos traídos desde la Ficha del CRM. Revisalos y guardá.');
+    } catch (err) {
+      toast(`⚠️ No se pudo consultar el CRM: ${err.message}`);
+    }
+  }
+
   async function guardarAsociadoMpMvp(ev) {
     ev.preventDefault();
     const cuotas = [];
@@ -1557,6 +1786,19 @@
       requiere_onboarding: Boolean(document.getElementById('chkMpMvpAsocReqOnb')?.checked),
       onboarding_proveedor: document.getElementById('selMpMvpAsocOnbProv')?.value || 'DEFAULT',
       observaciones: (document.getElementById('inpMpMvpAsocNotas')?.value || '').trim(),
+      sector_laboral: document.getElementById('selMpMvpAsocSector')?.value || '',
+      condicion_laboral: document.getElementById('selMpMvpAsocCondicion')?.value || '',
+      organismo: (document.getElementById('inpMpMvpAsocOrganismo')?.value || '').trim(),
+      dependencia: (document.getElementById('inpMpMvpAsocDependencia')?.value || '').trim(),
+      cargo: (document.getElementById('inpMpMvpAsocCargo')?.value || '').trim(),
+      localidad: (document.getElementById('inpMpMvpAsocLocalidad')?.value || '').trim(),
+      domicilio: (document.getElementById('inpMpMvpAsocDomicilio')?.value || '').trim(),
+      provincia: (document.getElementById('inpMpMvpAsocProvincia')?.value || '').trim(),
+      cuil: (document.getElementById('inpMpMvpAsocCuil')?.value || '').trim(),
+      fecha_nacimiento: (document.getElementById('inpMpMvpAsocFechaNac')?.value || '').trim(),
+      sexo: document.getElementById('selMpMvpAsocSexo')?.value || '',
+      estado_civil: document.getElementById('selMpMvpAsocEstadoCivil')?.value || '',
+      grupo_familiar: leerGrupoFamiliarAsocMpMvp(),
     };
 
     try {
@@ -3628,6 +3870,27 @@
       const selL = document.getElementById('selMpMvpPushSegLinea');
       seg.linea_id = selL?.value || '';
       seg.linea_nombre = selL?.selectedOptions?.[0]?.textContent || '';
+    } else if (tipo === 'SECTOR_LABORAL') {
+      seg.sector_laboral = document.getElementById('selMpMvpPushSegSector')?.value || 'PROVINCIAL';
+    } else if (tipo === 'CONDICION_LABORAL') {
+      seg.condicion_laboral = document.getElementById('selMpMvpPushSegCondicion')?.value || 'ACTIVO';
+    } else if (tipo === 'LOCALIDAD') {
+      seg.localidad = (document.getElementById('inpMpMvpPushSegLocalidad')?.value || '').trim();
+    } else if (tipo === 'ORGANISMO') {
+      seg.organismo = (document.getElementById('inpMpMvpPushSegOrganismo')?.value || '').trim();
+    } else if (tipo === 'CON_GRUPO_FAMILIAR') {
+      seg.tiene_grupo_familiar = (document.getElementById('selMpMvpPushSegFamilia')?.value || 'CON') === 'CON';
+    } else if (tipo === 'PERFIL_COMBINADO') {
+      const sec = document.getElementById('selMpMvpPushSegCombSec')?.value || '';
+      const cond = document.getElementById('selMpMvpPushSegCombCond')?.value || '';
+      const loc = (document.getElementById('inpMpMvpPushSegCombLoc')?.value || '').trim();
+      const org = (document.getElementById('inpMpMvpPushSegCombOrg')?.value || '').trim();
+      const gf = document.getElementById('selMpMvpPushSegCombFam')?.value || '';
+      if (sec) seg.sector_laboral = sec;
+      if (cond) seg.condicion_laboral = cond;
+      if (loc) seg.localidad = loc;
+      if (org) seg.organismo = org;
+      if (gf) seg.grupo_familiar_filtro = gf;
     }
     return { alcance: 'SEGMENTO', segmento: seg };
   }
@@ -3928,6 +4191,12 @@
                   <option value="COMPRO_EN_RUBRO">🏷️ Compraron en un rubro</option>
                   <option value="CON_LINEA">🏦 Tienen una Línea de Ayuda activa</option>
                   <option value="SIN_LINEA">🎯 NO tienen una Línea de Ayuda (adopción)</option>
+                  <option value="SECTOR_LABORAL">🏛️ Por Sector Laboral (Provincial / Municipal / Privado)</option>
+                  <option value="CONDICION_LABORAL">👤 Por Condición (Activo / Pasivo)</option>
+                  <option value="LOCALIDAD">📍 Por Localidad</option>
+                  <option value="ORGANISMO">🏢 Por Organismo / Repartición</option>
+                  <option value="CON_GRUPO_FAMILIAR">👨‍👩‍👧 Por Grupo Familiar</option>
+                  <option value="PERFIL_COMBINADO">🎛️ Perfil Combinado (Sector + Condición + Localidad + Familia)</option>
                   <option value="PLATAFORMA">📱 Por plataforma (Android / iOS / PC)</option>
                 </select>
               </label>
@@ -3961,6 +4230,75 @@
                   ${(state.lineas || []).map((l) => `<option value="${esc(l.id)}">${esc(l.nombre)}</option>`).join('')}
                 </select>
               </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegSector" style="display:none;">
+                <span>Sector Laboral</span>
+                <select id="selMpMvpPushSegSector" onchange="window.previsualizarSegmentoPushMpMvp()">
+                  <option value="PROVINCIAL">Provincial</option>
+                  <option value="MUNICIPAL">Municipal</option>
+                  <option value="PRIVADO">Privado</option>
+                  <option value="NACIONAL">Nacional</option>
+                  <option value="AUTONOMO">Autónomo / Independiente</option>
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegCondicion" style="display:none;">
+                <span>Condición Laboral</span>
+                <select id="selMpMvpPushSegCondicion" onchange="window.previsualizarSegmentoPushMpMvp()">
+                  <option value="ACTIVO">Activo (En actividad)</option>
+                  <option value="PASIVO">Pasivo (Jubilado / Pensionado)</option>
+                </select>
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegLocalidad" style="display:none;">
+                <span>Localidad objetivo</span>
+                <input type="text" id="inpMpMvpPushSegLocalidad" placeholder="Ej: Paraná, Concordia..." onchange="window.previsualizarSegmentoPushMpMvp()" />
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegOrganismo" style="display:none;">
+                <span>Organismo / Empleador</span>
+                <input type="text" id="inpMpMvpPushSegOrganismo" placeholder="Ej: CGE, Policía, Municipalidad..." onchange="window.previsualizarSegmentoPushMpMvp()" />
+              </label>
+              <label class="mpmvp-field" id="wrapMpMvpPushSegFamilia" style="display:none;">
+                <span>Grupo Familiar</span>
+                <select id="selMpMvpPushSegFamilia" onchange="window.previsualizarSegmentoPushMpMvp()">
+                  <option value="CON">👨‍👩‍👧 Con grupo familiar cargado</option>
+                  <option value="SIN">👤 Sin grupo familiar cargado</option>
+                </select>
+              </label>
+              <div id="wrapMpMvpPushSegComb" style="display:none;grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.65rem;padding:0.75rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;">
+                <label class="mpmvp-field">
+                  <span>Sector</span>
+                  <select id="selMpMvpPushSegCombSec" onchange="window.previsualizarSegmentoPushMpMvp()">
+                    <option value="">Cualquiera</option>
+                    <option value="PROVINCIAL">Provincial</option>
+                    <option value="MUNICIPAL">Municipal</option>
+                    <option value="PRIVADO">Privado</option>
+                    <option value="NACIONAL">Nacional</option>
+                    <option value="AUTONOMO">Autónomo</option>
+                  </select>
+                </label>
+                <label class="mpmvp-field">
+                  <span>Condición</span>
+                  <select id="selMpMvpPushSegCombCond" onchange="window.previsualizarSegmentoPushMpMvp()">
+                    <option value="">Cualquiera</option>
+                    <option value="ACTIVO">Activo</option>
+                    <option value="PASIVO">Pasivo</option>
+                  </select>
+                </label>
+                <label class="mpmvp-field">
+                  <span>Localidad</span>
+                  <input type="text" id="inpMpMvpPushSegCombLoc" placeholder="Ej: Paraná" onchange="window.previsualizarSegmentoPushMpMvp()" />
+                </label>
+                <label class="mpmvp-field">
+                  <span>Organismo</span>
+                  <input type="text" id="inpMpMvpPushSegCombOrg" placeholder="Ej: CGE" onchange="window.previsualizarSegmentoPushMpMvp()" />
+                </label>
+                <label class="mpmvp-field">
+                  <span>Grupo Familiar</span>
+                  <select id="selMpMvpPushSegCombFam" onchange="window.previsualizarSegmentoPushMpMvp()">
+                    <option value="">Cualquiera</option>
+                    <option value="CON">Con familia</option>
+                    <option value="SIN">Sin familia</option>
+                  </select>
+                </label>
+              </div>
               <label class="mpmvp-field" id="wrapMpMvpPushSegPlat" style="display:none;">
                 <span>Plataforma objetivo</span>
                 <select id="selMpMvpPushSegPlat" onchange="window.previsualizarSegmentoPushMpMvp()">
@@ -4689,15 +5027,21 @@
     const alc = document.getElementById('selMpMvpNotifAlcance')?.value || 'GLOBAL';
     const isSeg = alc === 'SEGMENTO';
     const tipo = document.getElementById('selMpMvpPushSegTipo')?.value || 'ACTIVOS';
-    const show = (id, cond) => {
+    const show = (id, cond, disp = 'flex') => {
       const el = document.getElementById(id);
-      if (el) el.style.display = cond ? 'flex' : 'none';
+      if (el) el.style.display = cond ? disp : 'none';
     };
     show('wrapMpMvpPushSegMonto', isSeg && tipo === 'CON_SALDO');
     show('wrapMpMvpPushSegDias', isSeg && tipo === 'SIN_COMPRAS_RECIENTES');
     show('wrapMpMvpPushSegCom', isSeg && tipo === 'COMPRO_EN_COMERCIO');
     show('wrapMpMvpPushSegRubro', isSeg && tipo === 'COMPRO_EN_RUBRO');
     show('wrapMpMvpPushSegLinea', isSeg && (tipo === 'CON_LINEA' || tipo === 'SIN_LINEA'));
+    show('wrapMpMvpPushSegSector', isSeg && tipo === 'SECTOR_LABORAL');
+    show('wrapMpMvpPushSegCondicion', isSeg && tipo === 'CONDICION_LABORAL');
+    show('wrapMpMvpPushSegLocalidad', isSeg && tipo === 'LOCALIDAD');
+    show('wrapMpMvpPushSegOrganismo', isSeg && tipo === 'ORGANISMO');
+    show('wrapMpMvpPushSegFamilia', isSeg && tipo === 'CON_GRUPO_FAMILIAR');
+    show('wrapMpMvpPushSegComb', isSeg && tipo === 'PERFIL_COMBINADO', 'grid');
     show('wrapMpMvpPushSegPlat', isSeg && tipo === 'PLATAFORMA');
     if (isSeg) previsualizarSegmentoPushMpMvp();
   }
@@ -6064,6 +6408,9 @@
   global.toggleTipoSublimiteFormMpMvp = toggleTipoSublimiteFormMpMvp;
   global.actualizarPreviewSublimitesMpMvp = actualizarPreviewSublimitesMpMvp;
   global.guardarAsociadoMpMvp = guardarAsociadoMpMvp;
+  global.buscarCrmAsociadoMpMvp = buscarCrmAsociadoMpMvp;
+  global.agregarFamiliarAsocMpMvp = agregarFamiliarAsocMpMvp;
+  global.quitarFamiliarAsocMpMvp = quitarFamiliarAsocMpMvp;
   global.toggleModoAccesoAsociadoMpMvp = toggleModoAccesoAsociadoMpMvp;
   global.toggleImportadorLoteMpMvp = toggleImportadorLoteMpMvp;
   global.descargarPlantillaAsociadosMpMvp = descargarPlantillaAsociadosMpMvp;

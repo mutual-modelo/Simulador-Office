@@ -7,17 +7,19 @@ import vm from 'node:vm';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const cuadJs = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesCuad.js'), 'utf8');
+const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js'), 'utf8');
 
-test('Evaluaciones CUAD: pestaña en sidebar, vista dedicada y carga lazy registradas en index.html', () => {
-  assert.match(indexHtml, /id="btnNavEvaluacionesCuad"[^>]*data-view="view-evaluaciones-cuad"/);
-  assert.match(indexHtml, /<section id="view-evaluaciones-cuad" class="app-view">/);
-  assert.match(indexHtml, /id="btnDescargarPlantillaXlsxCuad"/);
-  assert.match(indexHtml, /id="btnDescargarPlantillaCuad"/);
-  assert.match(indexHtml, /id="btnExportarXlsxCuad"/);
-  assert.match(indexHtml, /id="inpCuadArchivoCsv"[^>]*accept="[^"]*\.xlsx/);
-  assert.match(indexHtml, /id="inpCuadDniIndividual"/);
-  assert.match(indexHtml, /id="tbodyEvaluacionesCuad"/);
-  assert.match(indexHtml, /evaluacionesCuad:\s*\{\s*src:\s*'js\/evaluacionesCuad\.js\?v=1'/);
+test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (sin botón lateral separado)', () => {
+  assert.doesNotMatch(indexHtml, /id="btnNavEvaluacionesCuad"/, 'No debe quedar botón lateral separado');
+  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=2/);
+  assert.match(mpMvpJs, /id:\s*'evaluaciones_cuad'[\s\S]*?Evaluaciones CUAD/);
+  assert.match(mpMvpJs, /mountEvaluacionesCuadPanel/);
+  assert.match(cuadJs, /id="btnDescargarPlantillaXlsxCuad"/);
+  assert.match(cuadJs, /id="btnDescargarPlantillaCuad"/);
+  assert.match(cuadJs, /id="btnExportarXlsxCuad"/);
+  assert.match(cuadJs, /id="inpCuadArchivoCsv"[^>]*accept="[^"]*\.xlsx/);
+  assert.match(cuadJs, /id="inpCuadDniIndividual"/);
+  assert.match(cuadJs, /id="tbodyEvaluacionesCuad"/);
 });
 
 test('Evaluaciones CUAD: parsearCsvAsociadosCuad y parsearFilasMatrizCuad soportan CSV y Excel (.xlsx)', () => {

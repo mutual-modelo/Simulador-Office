@@ -233,9 +233,9 @@
 
   function tabsPermitidosMvp() {
     if (esAdminMvp()) {
-      return ['asociados', 'lineas', 'solicitudes', 'comercios', 'promociones', 'ventas', 'ctacte', 'liquidaciones', 'reservas', 'notificaciones'];
+      return ['asociados', 'lineas', 'solicitudes', 'comercios', 'promociones', 'ventas', 'ctacte', 'liquidaciones', 'reservas', 'evaluaciones_cuad', 'notificaciones'];
     }
-    return ['asociados', 'lineas', 'solicitudes', 'comercios', 'ventas', 'reservas'];
+    return ['asociados', 'lineas', 'solicitudes', 'comercios', 'ventas', 'reservas', 'evaluaciones_cuad'];
   }
 
   async function apiMvp(path, opts = {}) {
@@ -372,6 +372,7 @@
       { id: 'ctacte', defaultSub: 'ctacte', members: ['ctacte'], label: '📒 Ctas. Ctes.', adminOnly: true },
       { id: 'liquidaciones', defaultSub: 'liquidaciones', members: ['liquidaciones'], label: '💸 Liquidaciones', adminOnly: true },
       { id: 'reservas', defaultSub: 'reservas', members: ['reservas'], label: '📅 Reservas' },
+      { id: 'evaluaciones_cuad', defaultSub: 'evaluaciones_cuad', members: ['evaluaciones_cuad'], label: '📊 Evaluaciones CUAD' },
       { id: 'notificaciones', defaultSub: 'notificaciones', members: ['notificaciones'], label: '🔔 Notificaciones', adminOnly: true },
     ].filter((t) => isAdmin || !t.adminOnly);
 
@@ -654,6 +655,7 @@
       ctacte: ['ctacte'],
       liquidaciones: ['liquidaciones'],
       reservas: ['reservas'],
+      evaluaciones_cuad: ['evaluaciones_cuad'],
       notificaciones: ['notificaciones'],
     };
     Object.keys(topGroups).forEach((gid) => {
@@ -671,7 +673,7 @@
       }
     });
 
-    ['asociados', 'lineas', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones', 'reservas'].forEach((t) => {
+    ['asociados', 'lineas', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones', 'reservas', 'evaluaciones_cuad'].forEach((t) => {
       const pan = document.getElementById(`mpMvpPanel_${t}`);
       if (pan) pan.classList.toggle('active', t === safeTab);
     });
@@ -687,6 +689,25 @@
     if (safeTab === 'liquidaciones') renderPanelLiquidaciones();
     if (safeTab === 'reservas' && typeof global.renderPanelReservasMpMvp === 'function') {
       global.renderPanelReservasMpMvp();
+    }
+    if (safeTab === 'evaluaciones_cuad') {
+      const panCuad = document.getElementById('mpMvpPanel_evaluaciones_cuad');
+      if (typeof global.mountEvaluacionesCuadPanel === 'function') {
+        global.mountEvaluacionesCuadPanel(panCuad || 'mpMvpPanel_evaluaciones_cuad');
+      } else if (typeof global.cargarModuloOnDemand === 'function') {
+        if (panCuad && !panCuad.innerHTML.trim()) {
+          panCuad.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text-muted,#64748b);">⏳ Cargando Evaluaciones CUAD...</div>';
+        }
+        global.cargarModuloOnDemand('evaluacionesCuad').then(() => {
+          if (typeof global.mountEvaluacionesCuadPanel === 'function') {
+            global.mountEvaluacionesCuadPanel('mpMvpPanel_evaluaciones_cuad');
+          }
+        }).catch((err) => {
+          if (panCuad) {
+            panCuad.innerHTML = `<div class="mpmvp-empty">⚠️ No se pudo cargar Evaluaciones CUAD: ${esc(err && err.message || 'Error de red')}</div>`;
+          }
+        });
+      }
     }
   }
 

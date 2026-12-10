@@ -705,10 +705,148 @@
     }
   }
 
-  function initEvaluacionesCuadView() {
+  function _buildEvaluacionesCuadMarkup() {
+    return `
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+        <div>
+          <h3 style="margin:0;font-size:1.12rem;font-weight:800;color:var(--text-main,#0f172a);">Evaluaciones CUAD — Municipalidad de Paraná</h3>
+          <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted,#475569);">Consultá el disponible CUAD individual o por lote Excel (.xlsx) / CSV y mantené actualizada la base de asociados evaluados.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button type="button" id="btnDescargarPlantillaXlsxCuad" onclick="window.descargarPlantillaXlsxCuad && window.descargarPlantillaXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📥 Plantilla Excel (.xlsx)</button>
+          <button type="button" id="btnDescargarPlantillaCuad" onclick="window.descargarPlantillaCsvCuad && window.descargarPlantillaCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📄 Plantilla CSV</button>
+          <button type="button" id="btnExportarXlsxCuad" onclick="window.exportarResultadosXlsxCuad && window.exportarResultadosXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📊 Exportar Excel</button>
+          <button type="button" id="btnExportarCsvCuad" onclick="window.exportarResultadosCsvCuad && window.exportarResultadosCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📤 Exportar CSV</button>
+          <button type="button" id="btnRefrescarCuad" onclick="window.cargarEvaluacionesCuad && window.cargarEvaluacionesCuad(false)" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🔄 Actualizar</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px;">
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
+          <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Asociados Evaluados</div>
+          <div id="cuadKpiTotal" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:var(--text-main,#0f172a);margin-top:4px;">0</div>
+        </div>
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
+          <div style="font-size:0.74rem;font-weight:700;color:#059669;text-transform:uppercase;">Con Disponible</div>
+          <div id="cuadKpiConDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#059669;margin-top:4px;">0</div>
+        </div>
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
+          <div style="font-size:0.74rem;font-weight:700;color:#d97706;text-transform:uppercase;">Sin Disponible / Suspendidos</div>
+          <div id="cuadKpiSinDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#d97706;margin-top:4px;">0</div>
+        </div>
+      </div>
+
+      <div id="cuadTablaPendienteNotice" style="display:none;margin-bottom:14px;padding:0.75rem 1rem;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.8rem;">
+        ℹ️ <strong>Base Supabase pendiente:</strong> ejecutá <code>supabase_evaluaciones_cuad.sql</code> en el SQL Editor de Supabase para persistencia compartida entre operadores.
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-bottom:16px;">
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+          <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Consulta Individual</h4>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+            <div style="flex:1;min-width:150px;">
+              <label for="inpCuadDniIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
+              <input type="text" id="inpCuadDniIndividual" class="tabular-nums" inputmode="numeric" placeholder="Ej: 24399734" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+            </div>
+            <div style="width:120px;">
+              <label for="inpCuadLegajoIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Legajo (opc.)</label>
+              <input type="text" id="inpCuadLegajoIndividual" class="tabular-nums" inputmode="numeric" placeholder="Opcional" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+            </div>
+            <button type="button" id="btnConsultarIndividualCuad" onclick="window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Consultar Disponible</button>
+          </div>
+          <div id="cuadResultadoIndividual" style="display:none;margin-top:12px;"></div>
+        </div>
+
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+          <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Evaluación Masiva por Excel (.xlsx) o CSV</h4>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label for="inpCuadArchivoCsv" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Archivo Excel / CSV / TXT (columnas: <code>dni</code> y <code>apellido_nombre</code>)</label>
+              <input type="file" id="inpCuadArchivoCsv" accept=".xlsx,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onchange="window.manejarSeleccionArchivoCsvCuad && window.manejarSeleccionArchivoCsvCuad(this)" style="width:100%;font-size:0.8rem;padding:0.35rem;border:1px dashed var(--border-color,#94a3b8);border-radius:8px;background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);"/>
+              <div id="cuadCsvPreviewInfo" style="margin-top:6px;font-size:0.76rem;color:var(--text-muted,#64748b);">Ningún archivo seleccionado. Podés descargar la plantilla Excel o CSV arriba.</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" id="btnEjecutarLoteCuad" onclick="window.ejecutarEvaluacionLoteCuad && window.ejecutarEvaluacionLoteCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">⚡ Evaluar Lote en CUAD</button>
+              <button type="button" id="btnDetenerLoteCuad" onclick="window.detenerEvaluacionLoteCuad && window.detenerEvaluacionLoteCuad()" style="display:none;min-height:38px;padding:0.5rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⏹️ Detener</button>
+            </div>
+            <div id="cuadLoteProgressWrap" style="display:none;">
+              <div style="height:8px;width:100%;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+                <div id="cuadLoteProgressBar" style="height:100%;width:0%;background:#135596;transition:width 0.25s ease;"></div>
+              </div>
+              <div id="cuadLoteProgressText" class="tabular-nums" style="margin-top:5px;font-size:0.75rem;color:var(--text-muted,#475569);font-weight:600;">Preparando lote...</div>
+            </div>
+            <details id="cuadPegadoManualAccordion" class="ui-accordion">
+              <summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">O pegar lista manual de DNIs (sin archivo)</summary>
+              <div class="ui-accordion-body" style="padding-top:8px;">
+                <label for="txtCuadDnisManual" style="display:block;font-size:0.74rem;color:var(--text-muted,#475569);margin-bottom:4px;">Un DNI por línea (opcional: <code>dni;apellido_nombre</code>)</label>
+                <textarea id="txtCuadDnisManual" rows="4" placeholder="24399734&#10;30111222;PEREZ JUAN" style="width:100%;padding:0.5rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-family:var(--font-mono,monospace);font-size:0.8rem;"></textarea>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+          <div>
+            <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Base de Asociados Evaluados en CUAD</h4>
+            <div id="cuadResultadosCount" class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#64748b);margin-top:2px;">0 de 0 asociados</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="search" id="inpCuadFiltroTexto" oninput="window.filtrarTablaEvaluacionesCuad && window.filtrarTablaEvaluacionesCuad()" placeholder="Buscar apellido, nombre o DNI..." aria-label="Filtrar evaluaciones CUAD por nombre o DNI" style="min-height:36px;min-width:210px;padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;"/>
+            <select id="selCuadFiltroEstado" onchange="window.filtrarTablaEvaluacionesCuad && window.filtrarTablaEvaluacionesCuad()" aria-label="Filtrar por estado CUAD" style="min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">
+              <option value="TODOS">Todos los estados</option>
+              <option value="CON_DISPONIBLE">Con Disponible</option>
+              <option value="SIN_DISPONIBLE">Sin Disponible</option>
+              <option value="SUSPENDIDO">Suspendido</option>
+              <option value="NO_ENCONTRADO">No Encontrado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mpmvp-table-wrap" style="overflow-x:auto;">
+          <table class="mpmvp-table" style="width:100%;border-collapse:collapse;text-align:left;">
+            <thead>
+              <tr style="border-bottom:2px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);">
+                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Apellido y Nombre</th>
+                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">DNI</th>
+                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Disponible CUAD</th>
+                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Última Consulta</th>
+                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;text-align:right;">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyEvaluacionesCuad">
+              <tr>
+                <td colspan="5" style="padding:2rem 1rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.86rem;">Todavía no hay evaluaciones CUAD registradas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function mountEvaluacionesCuadPanel(containerOrId) {
+    const el = typeof containerOrId === 'string'
+      ? document.getElementById(containerOrId)
+      : containerOrId;
+    if (!el) return;
+    if (!el.querySelector('#tbodyEvaluacionesCuad')) {
+      el.innerHTML = _buildEvaluacionesCuadMarkup();
+    }
     cargarEvaluacionesCuad(true);
   }
 
+  function initEvaluacionesCuadView() {
+    const mpPanel = document.getElementById('mpMvpPanel_evaluaciones_cuad');
+    if (mpPanel) {
+      mountEvaluacionesCuadPanel(mpPanel);
+      return;
+    }
+    cargarEvaluacionesCuad(true);
+  }
+
+  global.mountEvaluacionesCuadPanel = mountEvaluacionesCuadPanel;
   global.initEvaluacionesCuadView = initEvaluacionesCuadView;
   global.cargarEvaluacionesCuad = cargarEvaluacionesCuad;
   global.descargarPlantillaCsvCuad = descargarPlantillaCsvCuad;

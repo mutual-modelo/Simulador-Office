@@ -286,23 +286,21 @@
     const coincidencias = [];
     let pendientesSinMatch = 0;
 
-    // 1) Normalizar ítems editables en 0 / 0,00 -> 0,01 antes de sumar totales
-    for (let i = 0; i < base.length; i++) {
+    // 1) Omitir ítems editables en 0 / 0,00 para no alterar TOTALES ni LIQUIDO A PAGAR
+    for (let i = base.length - 1; i >= 0; i--) {
       const r = base[i];
       const dato3 = String(r.dato3 || '').trim().toLowerCase();
       const perm = String(r.permite_editar || '0') === '1' || r.permite_editar === true;
       if (!perm || (dato3 !== 'haber_item' && dato3 !== 'descuento_item')) continue;
       const rawVal = String(r.renglon == null ? '' : r.renglon).trim();
       if (/^-?0([.,]0{1,2})?$/.test(rawVal)) {
-        r.renglon = dato3 === 'descuento_item' ? '-0,01' : '0,01';
-        r.marca = 0;
-        if (!indicesAutocompletados.includes(i)) indicesAutocompletados.push(i);
+        base.splice(i, 1);
         coincidencias.push({
           indice: i,
           tipo: dato3,
-          monto: dato3 === 'descuento_item' ? -0.01 : 0.01,
+          monto: 0,
           codigo: String(r.codigo || '').trim(),
-          campo: String(r.campo || '').trim()
+          campo: `${String(r.campo || '').trim()} (0,00 omitida)`
         });
       }
     }
@@ -2212,7 +2210,7 @@
             </label>
             <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
               <input type="checkbox" id="chkFedemSanearIafas" ${state.docSanearIafas ? 'checked' : ''} onchange="window._syncFedemSanearIafas && window._syncFedemSanearIafas(this.checked)"/>
-              🧹 Pre-procesar recibos IAFAS automáticamente (quitar marca de agua y ajustar ítems en 0,00 → 0,01 para FEDEM)
+              🧹 Pre-procesar recibos IAFAS automáticamente (quitar marca de agua y omitir filas en 0,00 para FEDEM)
             </label>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;">

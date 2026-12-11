@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=16'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=17'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=16/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=17/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -374,8 +374,9 @@ test('Evaluaciones FEDEM: tarjeta visual de Disponible y Ofertas parsea cuotas, 
     [],
     null
   );
-  assert.equal(autoCab.renglonesActualizados[2].renglon, '0,01');
-  assert.equal(autoCab.renglonesActualizados[0].renglon, '3.335.355,62');
+  assert.equal(autoCab.renglonesActualizados.length, 3);
+  assert.equal(autoCab.renglonesActualizados.some((r) => r.codigo === '6'), false);
+  assert.equal(autoCab.renglonesActualizados[0].renglon, '3.335.355,61');
   assert.equal(autoCab.coincidencias.length, 2);
 });
 

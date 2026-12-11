@@ -61,7 +61,8 @@
     lanzadorCargado: false,
     temas: [],
     consultas: [],
-    consultaActiva: null
+    consultaActiva: null,
+    lanzadorPreview: null
   };
 
   function _apiBase() {
@@ -3130,9 +3131,10 @@
               </table>
             </div>
             <div id="fedemLanzadorDetalle" style="border:1px solid var(--border-color,#cbd5e1);border-radius:10px;padding:14px;background:var(--bg-subtle,#f8fafc);">
-              <div style="color:var(--text-muted,#64748b);font-size:0.84rem;">Seleccioná una consulta de la izquierda para ver sus parámetros y ejecutarla.</div>
+              <div style="color:var(--text-muted,#64748b);font-size:0.84rem;">Seleccioná una consulta de la izquierda para ver sus parámetros y previsualizar el resultado online.</div>
             </div>
           </div>
+          <div id="fedemLanzadorPreviewPanel" style="margin-top:16px;"></div>
         </div>
       `;
     } else {
@@ -3142,6 +3144,7 @@
       if (cnt) cnt.textContent = String(state.consultas.length);
     }
     filtrarLanzadorFedem();
+    _renderLanzadorPreview();
   }
 
   async function cargarCatalogoLanzadorFedem() {
@@ -3244,10 +3247,10 @@
 
       <div id="fedemLanzConfirmBox" style="display:none;margin-top:12px;padding:12px;border-radius:10px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d;"></div>
 
-      <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+      <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
         ${c.es_escritura
           ? '<button type="button" onclick="window.pasoConfirmarLanzadorFedem && window.pasoConfirmarLanzadorFedem()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">⚠️ Solicitar Ejecución de Proceso →</button>'
-          : '<button type="button" id="btnFedemEjecutarLanz" onclick="window.ejecutarConsultaLanzadorFedem && window.ejecutarConsultaLanzadorFedem(false)" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">📥 Ejecutar y Descargar Reporte</button>'}
+          : '<button type="button" id="btnFedemEjecutarLanz" onclick="window.ejecutarConsultaLanzadorFedem && window.ejecutarConsultaLanzadorFedem(false)" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">👁️ Ejecutar y Previsualizar Online</button>'}
       </div>
       <div id="fedemLanzResultado" style="margin-top:12px;"></div>
     `;
@@ -3268,6 +3271,377 @@
     `;
   }
 
+  function _revocarPreviewLanzadorUrl() {
+    if (state.lanzadorPreview && state.lanzadorPreview.blobUrl) {
+      try { URL.revokeObjectURL(state.lanzadorPreview.blobUrl); } catch (_) {}
+    }
+  }
+
+  function cerrarPreviewLanzadorFedem() {
+    _revocarPreviewLanzadorUrl();
+    state.lanzadorPreview = null;
+    _renderLanzadorPreview();
+  }
+
+  function _decodificarTextoBytes(bytes) {
+    if (typeof TextDecoder === 'function') {
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch (_) {
+        try { return new TextDecoder('windows-1252').decode(bytes); } catch (_2) {}
+      }
+    }
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    return out;
+  }
+
+  function parsearTablaCsvLanzadorFedem(texto) {
+    const clean = String(texto || '').replace(/^\uFEFF/, '');
+    if (!clean.trim()) return [];
+    const primeraLinea = clean.split(/\r?\n/, 1)[0] || '';
+    const cSemi = (primeraLinea.match(/;/g) || []).length;
+    const cComma = (primeraLinea.match(/,/g) || []).length;
+    const cTab = (primeraLinea.match(/\t/g) || []).length;
+    const delim = (cTab > cSemi && cTab > cComma) ? '\t' : (cSemi >= cComma && cSemi > 0 ? ';' : ',');
+
+    const filas = [];
+    let fila = [];
+    let celda = '';
+    let enComillas = false;
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (enComillas) {
+        if (ch === '"') {
+          if (clean[i + 1] === '"') { celda += '"'; i++; }
+          else enComillas = false;
+        } else {
+          celda += ch;
+        }
+      } else if (ch === '"') {
+        enComillas = true;
+      } else if (ch === delim) {
+        fila.push(celda.trim());
+        celda = '';
+      } else if (ch === '\r') {
+        // esperar \n
+      } else if (ch === '\n') {
+        fila.push(celda.trim());
+        if (fila.some((x) => x !== '')) filas.push(fila);
+        fila = [];
+        celda = '';
+      } else {
+        celda += ch;
+      }
+    }
+    if (celda !== '' || fila.length) {
+      fila.push(celda.trim());
+      if (fila.some((x) => x !== '')) filas.push(fila);
+    }
+    return filas;
+  }
+
+  function _extraerTablaDesdeHtmlSeguro(htmlStr) {
+    if (typeof DOMParser !== 'function') return [];
+    try {
+      const doc = new DOMParser().parseFromString(String(htmlStr || ''), 'text/html');
+      const trs = Array.from(doc.querySelectorAll('table tr'));
+      if (!trs.length) return [];
+      return trs
+        .map((tr) => Array.from(tr.querySelectorAll('th, td')).map((td) => String(td.textContent || '').replace(/\s+/g, ' ').trim()))
+        .filter((r) => r.some((x) => x !== ''));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  let _sheetJsFedemPromise = null;
+  function _cargarSheetJsFedem() {
+    if (global.XLSX && typeof global.XLSX.read === 'function') return Promise.resolve(global.XLSX);
+    if (_sheetJsFedemPromise) return _sheetJsFedemPromise;
+    _sheetJsFedemPromise = new Promise((resolve, reject) => {
+      if (typeof document === 'undefined') { reject(new Error('Sin DOM')); return; }
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      s.async = true;
+      s.onload = () => (global.XLSX ? resolve(global.XLSX) : reject(new Error('XLSX no disponible')));
+      s.onerror = () => reject(new Error('No se pudo cargar visor Excel online (SheetJS).'));
+      document.head.appendChild(s);
+    });
+    return _sheetJsFedemPromise;
+  }
+
+  async function _construirPreviewLanzador(c, fmt, res) {
+    _revocarPreviewLanzadorUrl();
+    const b64 = res && res.archivo_base64 ? String(res.archivo_base64).trim() : '';
+    const urlPub = res && res.url_publica ? String(res.url_publica).trim() : '';
+    const filename = (res && res.filename) || `fedem_${c.codigo_consulta}.${String(fmt || 'xls').toLowerCase()}`;
+    const mimeRaw = String((res && res.mime_type) || '').toLowerCase();
+
+    if (!b64 && urlPub) {
+      state.lanzadorPreview = {
+        codigo: c.codigo_consulta,
+        descripcion: c.descripcion,
+        formato: fmt,
+        filename,
+        mimeType: mimeRaw || 'application/octet-stream',
+        blobUrl: null,
+        urlPublica: urlPub,
+        tipoPreview: 'url_externa',
+        hojas: [],
+        hojaActiva: 0,
+        filtroTexto: '',
+        textoPlano: ''
+      };
+      return;
+    }
+
+    const binStr = atob(b64);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+
+    const esPdf = mimeRaw.includes('pdf') || filename.toLowerCase().endsWith('.pdf') ||
+      (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46);
+    const esImg = mimeRaw.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(filename);
+    const esZipXlsx = bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4B;
+    const esOleXls = bytes.length >= 4 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0;
+
+    const mimeBlob = esPdf ? 'application/pdf' : (mimeRaw || 'application/octet-stream');
+    const blob = new Blob([bytes], { type: mimeBlob });
+    const blobUrl = URL.createObjectURL(blob);
+
+    const basePrev = {
+      codigo: c.codigo_consulta,
+      descripcion: c.descripcion,
+      formato: fmt,
+      filename,
+      mimeType: mimeBlob,
+      tamanoKb: Math.max(1, Math.round(bytes.length / 1024)),
+      blobUrl,
+      urlPublica: urlPub || null,
+      tipoPreview: 'binario',
+      hojas: [],
+      hojaActiva: 0,
+      filtroTexto: '',
+      textoPlano: ''
+    };
+
+    if (esPdf) {
+      basePrev.tipoPreview = 'pdf';
+      state.lanzadorPreview = basePrev;
+      return;
+    }
+    if (esImg) {
+      basePrev.tipoPreview = 'imagen';
+      state.lanzadorPreview = basePrev;
+      return;
+    }
+
+    // Excel binario (.xlsx / .xls) -> SheetJS
+    if (esZipXlsx || esOleXls) {
+      try {
+        const XLSX = await _cargarSheetJsFedem();
+        const wb = XLSX.read(bytes, { type: 'array' });
+        const hojas = (wb.SheetNames || []).map((name) => {
+          const ws = wb.Sheets[name];
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
+            .map((row) => (Array.isArray(row) ? row.map((v) => String(v == null ? '' : v).trim()) : []))
+            .filter((row) => row.some((v) => v !== ''));
+          return { nombre: name, filas: aoa };
+        }).filter((h) => h.filas.length > 0);
+        if (hojas.length) {
+          basePrev.tipoPreview = 'tabla';
+          basePrev.hojas = hojas;
+          state.lanzadorPreview = basePrev;
+          return;
+        }
+      } catch (eXls) {
+        console.warn('[FEDEM Preview Excel]', eXls);
+      }
+    }
+
+    // Texto / HTML-como-XLS / CSV / XML / JSON
+    const texto = _decodificarTextoBytes(bytes);
+    const low = texto.slice(0, 1200).toLowerCase();
+    if (low.includes('<table') || low.includes('<html') || mimeRaw.includes('html')) {
+      const filasHtml = _extraerTablaDesdeHtmlSeguro(texto);
+      if (filasHtml.length) {
+        basePrev.tipoPreview = 'tabla';
+        basePrev.hojas = [{ nombre: 'Reporte', filas: filasHtml }];
+        state.lanzadorPreview = basePrev;
+        return;
+      }
+    }
+    const esCsvOFmtTabla = mimeRaw.includes('csv') || filename.toLowerCase().endsWith('.csv') ||
+      (String(fmt || '').toUpperCase() === 'XLS' && !esZipXlsx && !esOleXls && !low.startsWith('<?xml'));
+    if (esCsvOFmtTabla) {
+      const filasCsv = parsearTablaCsvLanzadorFedem(texto);
+      if (filasCsv.length >= 1 && (filasCsv[0].length > 1 || filasCsv.length > 1)) {
+        basePrev.tipoPreview = 'tabla';
+        basePrev.hojas = [{ nombre: 'Datos', filas: filasCsv }];
+        state.lanzadorPreview = basePrev;
+        return;
+      }
+    }
+
+    basePrev.tipoPreview = 'texto';
+    basePrev.textoPlano = texto;
+    state.lanzadorPreview = basePrev;
+  }
+
+  function descargarPreviewLanzadorFedem() {
+    const p = state.lanzadorPreview;
+    if (!p) return;
+    if (p.blobUrl) {
+      const a = document.createElement('a');
+      a.href = p.blobUrl;
+      a.download = p.filename || 'reporte_fedem';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      _toast(`📥 Archivo "${a.download}" descargado.`);
+    } else if (p.urlPublica) {
+      window.open(p.urlPublica, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  function abrirPreviewLanzadorNuevaPestana() {
+    const p = state.lanzadorPreview;
+    if (!p) return;
+    const target = p.blobUrl || p.urlPublica;
+    if (target) window.open(target, '_blank', 'noopener,noreferrer');
+  }
+
+  function cambiarHojaPreviewLanzadorFedem(idx) {
+    if (!state.lanzadorPreview) return;
+    state.lanzadorPreview.hojaActiva = Number(idx) || 0;
+    _renderLanzadorPreview();
+  }
+
+  function filtrarPreviewLanzadorFedem(val) {
+    if (!state.lanzadorPreview) return;
+    state.lanzadorPreview.filtroTexto = String(val || '');
+    _renderLanzadorPreviewTablaBody();
+  }
+
+  function _renderLanzadorPreviewTablaBody() {
+    const wrap = document.getElementById('fedemLanzadorPreviewTablaWrap');
+    const metaEl = document.getElementById('fedemLanzadorPreviewMeta');
+    const p = state.lanzadorPreview;
+    if (!wrap || !p || p.tipoPreview !== 'tabla') return;
+    const hoja = p.hojas[p.hojaActiva] || p.hojas[0];
+    if (!hoja || !hoja.filas.length) {
+      wrap.innerHTML = '<div style="padding:14px;text-align:center;color:var(--text-muted,#64748b);font-size:0.82rem;">La hoja está vacía.</div>';
+      return;
+    }
+    const headers = hoja.filas[0];
+    const bodyAll = hoja.filas.slice(1);
+    const q = String(p.filtroTexto || '').trim().toLowerCase();
+    const filtradas = q
+      ? bodyAll.filter((row) => row.some((cell) => String(cell || '').toLowerCase().includes(q)))
+      : bodyAll;
+    const LIMITE = 500;
+    const visibles = filtradas.slice(0, LIMITE);
+    if (metaEl) {
+      metaEl.textContent = `Mostrando ${visibles.length} de ${filtradas.length} filas${q ? ` (total sin filtro: ${bodyAll.length})` : ''}${filtradas.length > LIMITE ? ' · Descargá el archivo para ver todas' : ''}`;
+    }
+    const maxCols = Math.max(headers.length, ...visibles.slice(0, 50).map((r) => r.length));
+    const ths = Array.from({ length: maxCols }, (_, i) => `<th>${_esc(headers[i] || `Col ${i + 1}`)}</th>`).join('');
+    const trs = !visibles.length
+      ? `<tr><td colspan="${maxCols}" style="text-align:center;color:var(--text-muted,#64748b);padding:14px;">Sin filas que coincidan con el filtro.</td></tr>`
+      : visibles.map((row) => `<tr>${Array.from({ length: maxCols }, (_, i) => `<td>${_esc(row[i] || '')}</td>`).join('')}</tr>`).join('');
+    wrap.innerHTML = `
+      <div class="mpmvp-table-wrap" style="max-height:540px;overflow-y:auto;">
+        <table class="mpmvp-table">
+          <thead><tr>${ths}</tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function _renderLanzadorPreview() {
+    const panel = document.getElementById('fedemLanzadorPreviewPanel');
+    if (!panel) return;
+    const p = state.lanzadorPreview;
+    if (!p) {
+      panel.innerHTML = '';
+      return;
+    }
+
+    const badgeTipo = p.tipoPreview === 'pdf'
+      ? '📄 PDF Online'
+      : (p.tipoPreview === 'tabla' ? '📊 Planilla Online' : (p.tipoPreview === 'imagen' ? '🖼️ Imagen Online' : (p.tipoPreview === 'texto' ? '📝 Texto / XML' : '🔗 Enlace Externo')));
+
+    let bodyHtml = '';
+    if (p.tipoPreview === 'pdf') {
+      bodyHtml = `
+        <iframe id="iframeFedemLanzPdf" title="Vista previa PDF ${_esc(p.filename)}" src="${_esc(p.blobUrl)}#view=FitH" style="width:100%;height:680px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;background:#ffffff;"></iframe>
+      `;
+    } else if (p.tipoPreview === 'imagen') {
+      bodyHtml = `
+        <div style="text-align:center;padding:12px;background:var(--bg-subtle,#f8fafc);border-radius:10px;border:1px solid var(--border-color,#e2e8f0);">
+          <img src="${_esc(p.blobUrl)}" alt="Vista previa ${_esc(p.filename)}" style="max-width:100%;max-height:660px;border-radius:8px;"/>
+        </div>
+      `;
+    } else if (p.tipoPreview === 'tabla') {
+      const sheetTabs = p.hojas.length > 1 ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          ${p.hojas.map((h, i) => `
+            <button type="button" onclick="window.cambiarHojaPreviewLanzadorFedem && window.cambiarHojaPreviewLanzadorFedem(${i})" style="min-height:30px;padding:0.2rem 0.65rem;border-radius:7px;border:1px solid ${i === p.hojaActiva ? '#135596' : 'var(--border-color,#cbd5e1)'};background:${i === p.hojaActiva ? '#135596' : 'var(--bg-surface,#ffffff)'};color:${i === p.hojaActiva ? '#ffffff' : 'var(--text-main,#0f172a)'};font-size:0.74rem;font-weight:700;cursor:pointer;">📑 ${_esc(h.nombre)} (${Math.max(0, h.filas.length - 1)})</button>
+          `).join('')}
+        </div>
+      ` : '';
+      bodyHtml = `
+        ${sheetTabs}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+          <input type="search" id="inpFedemLanzPreviewFiltro" aria-label="Filtrar filas de la vista previa" value="${_esc(p.filtroTexto)}" oninput="window.filtrarPreviewLanzadorFedem && window.filtrarPreviewLanzadorFedem(this.value)" placeholder="🔎 Buscar dentro de la tabla (DNI, nombre, importe, estado)..." style="flex:1;min-width:220px;min-height:34px;padding:0.35rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;"/>
+          <span id="fedemLanzadorPreviewMeta" class="tabular-nums" style="font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);"></span>
+        </div>
+        <div id="fedemLanzadorPreviewTablaWrap"></div>
+      `;
+    } else if (p.tipoPreview === 'texto') {
+      const snippet = p.textoPlano.slice(0, 60000);
+      bodyHtml = `
+        <pre style="margin:0;padding:12px;max-height:540px;overflow:auto;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);font-family:var(--font-mono,monospace);font-size:0.76rem;white-space:pre-wrap;word-break:break-word;">${_esc(snippet)}${p.textoPlano.length > 60000 ? '\n\n... (vista previa truncada; usá "Descargar Archivo" para ver el archivo completo)' : ''}</pre>
+      `;
+    } else if (p.tipoPreview === 'url_externa' && p.urlPublica) {
+      bodyHtml = `
+        <div style="padding:14px;border-radius:10px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e40af;font-size:0.82rem;">
+          Este reporte está alojado en almacenamiento externo de FEDEM y no permitió previsualización embebida directa. Usá <strong>↗️ Abrir en Pestaña Nueva</strong> o <strong>⬇️ Descargar Archivo</strong> arriba.
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div style="padding:14px;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.82rem;color:var(--text-muted,#475569);">
+          Formato binario (${_esc(p.filename)}). Presioná <strong>⬇️ Descargar Archivo</strong> arriba si deseás guardarlo en tu equipo.
+        </div>
+      `;
+    }
+
+    panel.innerHTML = `
+      <div id="fedemLanzadorPreviewCard" style="border:2px solid #135596;border-radius:14px;padding:14px;background:var(--bg-surface,#ffffff);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-color,#e2e8f0);">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.9rem;color:var(--text-main,#0f172a);">👁️ Vista Previa Online — ${_esc(p.descripcion)}</strong>
+              <span style="padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.71rem;font-weight:700;">${badgeTipo}</span>
+            </div>
+            <div class="tabular-nums" style="font-size:0.74rem;color:var(--text-muted,#475569);margin-top:3px;">Archivo: <strong>${_esc(p.filename)}</strong>${p.tamanoKb ? ` · ${p.tamanoKb} KB` : ''} · Solo lectura en pantalla (no se descarga automáticamente)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btnFedemLanzDescargarPreview" onclick="window.descargarPreviewLanzadorFedem && window.descargarPreviewLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:700;cursor:pointer;">⬇️ Descargar Archivo</button>
+            <button type="button" onclick="window.abrirPreviewLanzadorNuevaPestana && window.abrirPreviewLanzadorNuevaPestana()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.78rem;font-weight:700;cursor:pointer;">↗️ Pestaña Nueva</button>
+            <button type="button" onclick="window.cerrarPreviewLanzadorFedem && window.cerrarPreviewLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
+          </div>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+
+    if (p.tipoPreview === 'tabla') _renderLanzadorPreviewTablaBody();
+  }
+
   async function ejecutarConsultaLanzadorFedem(confirmadoEscritura) {
     const c = state.consultaActiva;
     if (!c) return;
@@ -3283,7 +3657,7 @@
       valor: String(el.value || '').trim()
     }));
 
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Ejecutando en FEDEM...'; }
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Generando vista previa...'; }
     try {
       const res = await _apiFedem('/lanzador/ejecutar', {
         method: 'POST',
@@ -3298,45 +3672,34 @@
           esEscritura: Boolean(c.es_escritura),
           confirmado: Boolean(confirmadoEscritura)
         })
-      }, 90000);
+      }, 95000);
 
       const confBox = document.getElementById('fedemLanzConfirmBox');
       if (confBox) confBox.style.display = 'none';
 
-      if (res.tipo_resultado === 'url_externa' && res.url_publica) {
-        if (out) {
-          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;font-size:0.82rem;">✅ Reporte generado. <a href="${_esc(res.url_publica)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:#065f46;text-decoration:underline;">Abrir / Descargar Archivo</a></div>`;
+      if ((res.tipo_resultado === 'archivo_base64' && res.archivo_base64) || (res.tipo_resultado === 'url_externa' && (res.archivo_base64 || res.url_publica))) {
+        await _construirPreviewLanzador(c, fmt, res);
+        _renderLanzadorPreview();
+        const prevPanel = document.getElementById('fedemLanzadorPreviewPanel');
+        if (prevPanel && typeof prevPanel.scrollIntoView === 'function') {
+          prevPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
-        window.open(res.url_publica, '_blank', 'noopener,noreferrer');
-      } else if (res.tipo_resultado === 'archivo_base64' && res.archivo_base64) {
-        const binStr = atob(res.archivo_base64);
-        const bytes = new Uint8Array(binStr.length);
-        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-        const blob = new Blob([bytes], { type: res.mime_type || 'application/octet-stream' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = res.filename || `fedem_${c.codigo_consulta}.${fmt.toLowerCase()}`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
         if (out) {
-          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;font-size:0.82rem;">✅ Archivo <strong>${_esc(a.download)}</strong> descargado correctamente.</div>`;
+          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;font-size:0.82rem;">✅ Vista previa online lista abajo (<strong>${_esc((state.lanzadorPreview && state.lanzadorPreview.filename) || fmt)}</strong>). Podés revisarlo online o presionar <strong>⬇️ Descargar Archivo</strong>.</div>`;
         }
       } else {
         if (out) {
           out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e40af;font-size:0.82rem;">ℹ️ ${_esc(res.mensaje || JSON.stringify(res.resultado || res))}</div>`;
         }
       }
-      _toast('✅ Consulta ejecutada en FEDEM.');
+      _toast('✅ Reporte listo en vista previa online.');
     } catch (err) {
       if (out) {
         out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.82rem;">❌ ${_esc((err && err.message) || 'Error ejecutando consulta')}</div>`;
       }
       _toast('❌ Error en Lanzador FEDEM: ' + ((err && err.message) || 'Error'));
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = c.es_escritura ? '⚠️ Confirmar y Ejecutar Proceso' : '📥 Ejecutar y Descargar Reporte'; }
+      if (btn) { btn.disabled = false; btn.textContent = c.es_escritura ? '⚠️ Confirmar y Ejecutar Proceso' : '👁️ Ejecutar y Previsualizar Online'; }
     }
   }
 
@@ -3434,6 +3797,12 @@
   global.seleccionarConsultaLanzadorFedem = seleccionarConsultaLanzadorFedem;
   global.pasoConfirmarLanzadorFedem = pasoConfirmarLanzadorFedem;
   global.ejecutarConsultaLanzadorFedem = ejecutarConsultaLanzadorFedem;
+  global.descargarPreviewLanzadorFedem = descargarPreviewLanzadorFedem;
+  global.abrirPreviewLanzadorNuevaPestana = abrirPreviewLanzadorNuevaPestana;
+  global.cerrarPreviewLanzadorFedem = cerrarPreviewLanzadorFedem;
+  global.cambiarHojaPreviewLanzadorFedem = cambiarHojaPreviewLanzadorFedem;
+  global.filtrarPreviewLanzadorFedem = filtrarPreviewLanzadorFedem;
+  global.parsearTablaCsvLanzadorFedem = parsearTablaCsvLanzadorFedem;
   global.irACalculadorFedemConDni = irACalculadorFedemConDni;
   global.irADocumentosFedemConDni = irADocumentosFedemConDni;
   global.normalizarSnapshotAuditoriaDesdeApi = normalizarSnapshotAuditoriaDesdeApi;

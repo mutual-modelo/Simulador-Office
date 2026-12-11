@@ -2591,6 +2591,7 @@
           idProcesador: idProc || null,
           esRefinanciacion: esRefi,
           prestamosRefinanciar: prestamosRefi.length ? prestamosRefi : null,
+          filename: state.archivoNombre || null,
           confirmado: true
         })
       }, 90000);

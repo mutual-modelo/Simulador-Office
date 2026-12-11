@@ -326,6 +326,69 @@
     };
   }
 
+  function normalizarSnapshotAuditoriaDesdeApi(rawResp, meta = {}) {
+    if (!rawResp || typeof rawResp !== 'object') return null;
+    const root = rawResp.auditoria || rawResp.resultado || rawResp.data || rawResp;
+    if (!root || typeof root !== 'object') return null;
+    const r = root.resumenDecision || root.reciboSueldo || root.liquidacion || root;
+    const d = root.detalleCompletoRecibo || root.reciboSueldo || root;
+    const rec = root.reciboSueldo || {};
+    const am = root.analisisMargen || {};
+    const tot = (d && typeof d.totales === 'object' && d.totales) ? d.totales : {};
+
+    const rawConceptos = Array.isArray(d.conceptos)
+      ? d.conceptos
+      : (Array.isArray(rec.conceptos) ? rec.conceptos : (Array.isArray(root.conceptos) ? root.conceptos : []));
+
+    const conceptos = rawConceptos
+      .filter((c) => c && typeof c === 'object')
+      .map((c) => {
+        const hab = Math.abs(_parseMontoFedem(c.haberes ?? c.haber ?? c.remunerativo ?? c.montoHaber) || 0);
+        const desc = Math.abs(_parseMontoFedem(c.descuentos ?? c.descuento ?? c.retencion ?? c.montoDescuento) || 0);
+        return {
+          codigo: String(c.codigo ?? c.cod ?? '').trim(),
+          descripcion: String(c.descripcion ?? c.concepto ?? c.nombre ?? '').trim(),
+          haberes: hab,
+          descuentos: desc,
+          clasificacion: String(c.clasificacion || '').trim()
+        };
+      })
+      .filter((c) => c.haberes > 0 || c.descuentos > 0 || c.codigo || c.descripcion);
+
+    const sumHab = _round2(conceptos.reduce((acc, c) => acc + (c.haberes || 0), 0));
+    const sumDesc = _round2(conceptos.reduce((acc, c) => acc + (c.descuentos || 0), 0));
+    const bruto = _parseMontoFedem(am.totalHaberes ?? r.sueldoBrutoTotal ?? r.sueldoBruto ?? root.sueldoBrutoTotal ?? tot.totalHaberes ?? rec.sueldoBruto) ?? sumHab;
+    const descuentosRaw = _parseMontoFedem(am.totalDescuentos ?? r.totalDescuentos ?? r.totalDescuentosRecibo ?? root.totalDescuentos ?? tot.totalDescuentos ?? rec.totalDescuentosRecibo);
+    const descuentos = Math.abs(descuentosRaw != null ? descuentosRaw : sumDesc);
+    const liquidoParsed = _parseMontoFedem(am.netoLiquido ?? r.sueldoLiquido ?? r.sueldoNeto ?? root.sueldoLiquido ?? tot.liquidoAPagar ?? rec.sueldoNeto);
+    const liquido = liquidoParsed != null ? liquidoParsed : _round2(bruto - descuentos);
+
+    if (bruto <= 0 && liquido <= 0 && !conceptos.length) return null;
+
+    const embMonto = Math.abs(_parseMontoFedem(rec.embargoMonto ?? r.embargoMonto ?? root.embargoMonto) || 0);
+    const embDetect = Boolean(r.embargosJudiciales || root.embargosJudiciales || rec.embargoDetectado || embMonto > 0);
+
+    return {
+      capturadoEn: new Date().toISOString(),
+      dni: _soloDigitos(r.dni || rec.dni || d.dni || root.dni || meta.dni || ''),
+      titular: String(r.titular || rec.titular || d.nombre || root.titular || '').trim(),
+      organismo: String(r.organismo || r.empleador || rec.organismo || root.organismo || '').trim(),
+      regimen: String(am.tipoBeneficiario || r.tipoRecibo || rec.tipoRecibo || r.regimen || '').trim(),
+      periodo: String(d.periodo || rec.periodo || r.periodo || root.periodo || '').trim(),
+      bruto: _round2(bruto),
+      descuentos: _round2(descuentos),
+      liquido: _round2(liquido),
+      embargoDetectado: embDetect,
+      embargoMonto: _round2(embMonto),
+      conceptos,
+      archivo: meta.dataUrl ? {
+        nombre: meta.nombre || 'recibo_sueldo.pdf',
+        mimeType: meta.mimeType || 'application/pdf',
+        dataUrl: meta.dataUrl
+      } : null
+    };
+  }
+
   function _fmtPesos(val) {
     if (val === null || val === undefined || val === '') return '—';
     const num = Number(val);
@@ -1991,7 +2054,7 @@
               <input type="text" id="inpFedemDocDni" value="${_esc(state.docDniInput)}" oninput="window._syncFedemDocDni && window._syncFedemDocDni(this.value)" class="tabular-nums" inputmode="numeric" placeholder="Ej: 25684014" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
             </div>
             <div>
-              <label for="selFedemDocTipo" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Tipo de Recibo / Documento *</label>
+              <label for="selFedemDocTipo" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Clasificación / Tipo de Recibo *</label>
               <select id="selFedemDocTipo" onchange="window._syncFedemDocTipo && window._syncFedemDocTipo(this.value)" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">${tiposOpts}</select>
             </div>
           </div>
@@ -2000,12 +2063,18 @@
             <input type="file" id="inpFedemDocArchivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onchange="window.seleccionarArchivoDocFedem && window.seleccionarArchivoDocFedem(this)" style="width:100%;padding:0.35rem;border-radius:8px;border:1px dashed var(--border-color,#94a3b8);background:var(--bg-subtle,#f8fafc);font-size:0.8rem;"/>
             <div id="fedemDocArchivoInfo" style="margin-top:4px;font-size:0.75rem;color:var(--text-muted,#64748b);">${state.archivoNombre ? '📎 ' + _esc(state.archivoNombre) + ' (listo para analizar)' : 'Ningún archivo seleccionado.'}</div>
           </div>
+          <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle,#f0f9ff);border:1px solid #bae6fd;">
+            <label style="display:flex;align-items:center;gap:7px;font-size:0.77rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
+              <input type="checkbox" id="chkFedemDualAuditoria" checked/>
+              🧠 Analizar también con Auditoría IA (AMMER) en paralelo y auto-completar ítems (MODIFIQUE)
+            </label>
+          </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;">
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:600;cursor:pointer;">
               <input type="checkbox" id="chkFedemDocRefi" onchange="window.toggleRefiDocFedem && window.toggleRefiDocFedem(this.checked)"/>
               Es Refinanciación
             </label>
-            <button type="button" onclick="window.pasoConfirmarAnalizarDocFedem && window.pasoConfirmarAnalizarDocFedem()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🤖 Analizar Recibo en FEDEM IA →</button>
+            <button type="button" onclick="window.pasoConfirmarAnalizarDocFedem && window.pasoConfirmarAnalizarDocFedem()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🤖 Analizar Recibo (FEDEM + AMMER IA) →</button>
           </div>
           <div id="fedemDocRefiBox" style="margin-top:8px;"></div>
           <div id="fedemDocAnalizarConfirm" style="display:none;margin-top:12px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
@@ -2571,17 +2640,75 @@
     `;
   }
 
+  async function _analizarEnAuditoriaIaAmmer(dni) {
+    const raw = String(state.archivoB64 || '').trim();
+    if (!raw) return null;
+    // Si ya tenemos en memoria el análisis exacto de este mismo archivo, reutilizar sin re-consumir cuota IA
+    const prev = _getAuditSnap();
+    if (prev && prev.archivo && prev.archivo.dataUrl === raw && Array.isArray(prev.conceptos) && prev.conceptos.length > 0) {
+      return prev;
+    }
+    const pureB64 = raw.includes(',') ? (raw.split(',', 2)[1] || '').trim() : raw;
+    const fname = state.archivoNombre || `recibo_${dni || 'asociado'}.pdf`;
+    const mime = state.archivoMime || 'application/pdf';
+    const url = (typeof global.AUDITOR_API_URL === 'string' && global.AUDITOR_API_URL.startsWith('http'))
+      ? global.AUDITOR_API_URL
+      : `${_apiBase()}/api/auditar-recibo`;
+    const body = {
+      archivos: [{
+        nombre: fname,
+        fileName: fname,
+        nombreArchivo: fname,
+        mimeType: mime,
+        tipoMime: mime,
+        base64: pureB64,
+        fileBase64: pureB64,
+        base64Archivo: pureB64
+      }],
+      fileBase64: pureB64,
+      base64Archivo: pureB64,
+      base64: pureB64,
+      fileName: fname,
+      nombreArchivo: fname,
+      mimeType: mime,
+      tipoMime: mime
+    };
+    const fetcher = typeof global.fetchConTimeout === 'function'
+      ? (u, o) => global.fetchConTimeout(u, o, 90000)
+      : (u, o) => fetch(u, o);
+    const resp = await fetcher(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data) return null;
+    const snap = normalizarSnapshotAuditoriaDesdeApi(data, { dni, nombre: fname, mimeType: mime, dataUrl: raw });
+    if (snap) {
+      global._ultimoReciboAuditoriaIA = snap;
+    }
+    return snap;
+  }
+
   async function confirmarAnalizarDocFedem() {
     const dni = _soloDigitos(document.getElementById('inpFedemDocDni')?.value || state.docDniInput);
     const sel = document.getElementById('selFedemDocTipo');
     const cod = sel ? sel.value : state.docTipoSel;
     const idProc = sel && sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].getAttribute('data-proc') : null;
     const esRefi = Boolean(document.getElementById('chkFedemDocRefi')?.checked);
+    const usarDualAmmer = document.getElementById('chkFedemDualAuditoria')
+      ? Boolean(document.getElementById('chkFedemDualAuditoria').checked)
+      : true;
     const prestamosRefi = Array.from(document.querySelectorAll('.chk-fedem-refi-item:checked')).map((el) => el.value).filter(Boolean);
     const btn = document.getElementById('btnFedemConfirmAnalizar');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando en FEDEM IA...'; }
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = usarDualAmmer
+        ? '⏳ Analizando en FEDEM IA + Auditoría IA (AMMER)...'
+        : '⏳ Analizando en FEDEM IA...';
+    }
     try {
-      const res = await _apiFedem('/documentos/analizar', {
+      const promFedem = _apiFedem('/documentos/analizar', {
         method: 'POST',
         body: JSON.stringify({
           dni,
@@ -2594,12 +2721,35 @@
           filename: state.archivoNombre || null,
           confirmado: true
         })
-      }, 90000);
+      }, 95000);
+      const promAmmer = usarDualAmmer
+        ? _analizarEnAuditoriaIaAmmer(dni).catch((e) => { console.warn('[FEDEM Dual IA]', e); return null; })
+        : Promise.resolve(null);
+
+      const [res, snapAmmer] = await Promise.all([promFedem, promAmmer]);
       _sincronizarEstadoDetalleDoc(res, cod, dni);
+
+      // Si Auditoría IA (AMMER) obtuvo conceptos y FEDEM dejó ítems en (MODIFIQUE), auto-completar al instante
+      let autoCompletados = 0;
+      const snapFinal = snapAmmer || _getAuditSnap();
+      if (snapFinal && Array.isArray(snapFinal.conceptos) && snapFinal.conceptos.length && _contarPendientesEdit() > 0) {
+        const auto = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snapFinal.conceptos);
+        state.docRenglonesEdit = auto.renglonesActualizados;
+        auto.indicesAutocompletados.forEach((i) => state.docEditadosIdx.add(i));
+        state.docAutoMatchInfo = auto;
+        autoCompletados = auto.coincidencias.length;
+      }
+
       const box = document.getElementById('fedemDocAnalizarConfirm');
       if (box) box.style.display = 'none';
-      _renderDetalleDoc();
-      _toast(`✅ Recibo analizado en FEDEM IA (${res.total_renglones || 0} renglones${res.pendientes_modificar ? `, ${res.pendientes_modificar} pendientes` : ''}).`);
+      _renderSubtabDocumentos();
+      if (autoCompletados > 0) {
+        _toast(`✅ Recibo analizado en FEDEM + Auditoría IA: ${autoCompletados} ítem(s) (MODIFIQUE) auto-completados y listos para Reprocesar.`);
+      } else if (snapAmmer) {
+        _toast(`✅ Recibo analizado en FEDEM IA + Auditoría IA (${res.total_renglones || 0} renglones · comparador listo).`);
+      } else {
+        _toast(`✅ Recibo analizado en FEDEM IA (${res.total_renglones || 0} renglones${res.pendientes_modificar ? `, ${res.pendientes_modificar} pendientes` : ''}).`);
+      }
       listarDocsFedem(dni);
     } catch (err) {
       _toast('❌ Error analizando recibo en FEDEM: ' + ((err && err.message) || 'Error'));
@@ -3286,4 +3436,5 @@
   global.ejecutarConsultaLanzadorFedem = ejecutarConsultaLanzadorFedem;
   global.irACalculadorFedemConDni = irACalculadorFedemConDni;
   global.irADocumentosFedemConDni = irADocumentosFedemConDni;
+  global.normalizarSnapshotAuditoriaDesdeApi = normalizarSnapshotAuditoriaDesdeApi;
 })(typeof window !== 'undefined' ? window : globalThis);

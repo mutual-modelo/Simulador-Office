@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=6'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=7'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=6/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=7/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -216,4 +216,26 @@ test('Evaluaciones FEDEM: puente Auditoría IA (sugerencia de tipo, comparador y
   assert.equal(auto.conceptosAmmerFaltantes.length, 1);
   assert.equal(auto.conceptosAmmerFaltantes[0].codigo, '815');
   assert.equal(auto.conceptosAmmerFaltantes[0].monto, -54000);
+
+  // Análisis dual sincronizado (FEDEM IA + Auditoría IA en paralelo)
+  assert.match(fedemJs, /id="chkFedemDualAuditoria" checked/);
+  assert.match(fedemJs, /\/api\/auditar-recibo/);
+  const snapNorm = sandbox.normalizarSnapshotAuditoriaDesdeApi({
+    auditoria: {
+      resumenDecision: { titular: 'PEREZ MARIA', dni: '25.684.014', organismo: 'CGE Entre Ríos', sueldoBrutoTotal: 1500000, totalDescuentos: 500000, sueldoLiquido: 1000000 },
+      detalleCompletoRecibo: {
+        periodo: '11/2026',
+        conceptos: [
+          { codigo: '001', descripcion: 'BASICO', haberes: 1500000, descuentos: 0 },
+          { codigo: '742', descripcion: 'MUTUAL MODELO', haberes: 0, descuentos: 500000 },
+        ],
+      },
+    },
+  }, { nombre: 'recibo.pdf', mimeType: 'application/pdf', dataUrl: 'data:application/pdf;base64,JVBERi0=' });
+  assert.equal(snapNorm.dni, '25684014');
+  assert.equal(snapNorm.bruto, 1500000);
+  assert.equal(snapNorm.descuentos, 500000);
+  assert.equal(snapNorm.liquido, 1000000);
+  assert.equal(snapNorm.conceptos.length, 2);
+  assert.equal(snapNorm.conceptos[1].codigo, '742');
 });

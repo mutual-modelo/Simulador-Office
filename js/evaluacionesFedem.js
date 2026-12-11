@@ -110,6 +110,9 @@
       norm = cleaned.replace(/,/g, '');
     } else if (lastComma !== -1 && lastDot === -1) {
       norm = cleaned.replace(',', '.');
+    } else if (lastDot !== -1 && /^-?\d{1,3}(?:\.\d{3})+$/.test(cleaned)) {
+      // Formato pesos argentinos sin decimales (ej: "$133.544", "$20.388", "$1.250.000")
+      norm = cleaned.replace(/\./g, '');
     }
     const n = Number(norm);
     return Number.isFinite(n) ? n : null;
@@ -2220,6 +2223,287 @@
     `;
   }
 
+  function extraerResumenDisponibleFedemUi(renglones) {
+    const lista = Array.isArray(renglones) ? renglones : [];
+    let disponibleCuota = null;
+    let disponibleLabel = '';
+    let disponiblePrioridad = 99;
+    const extrasDisponible = [];
+    const alertasValidacion = [];
+    const planesMap = new Map(); // cuotas -> { cuotas, montoOferta, valorCuota, montoMax, textoOferta }
+
+    const ensurePlan = (n) => {
+      const key = Number(n);
+      if (!planesMap.has(key)) {
+        planesMap.set(key, { cuotas: key, montoOferta: null, valorCuota: null, montoMax: null, textoOferta: '' });
+      }
+      return planesMap.get(key);
+    };
+
+    for (const r of lista) {
+      if (!r || typeof r !== 'object') continue;
+      const seccion = _normTxt(r.dato3 || '');
+      const campoRaw = String(r.campo || '').trim();
+      const campoNorm = _normTxt(campoRaw);
+      const valRaw = String(r.renglon == null ? '' : r.renglon).trim();
+      const valNorm = _normTxt(valRaw);
+
+      // 1) DISPONIBLE para Cuota (con gastos / sin gastos / genérico)
+      const esDispCampo = campoNorm.includes('DISPONIBLE');
+      const esDispVal = !esDispCampo && valNorm.includes('DISPONIBLE') && /\d/.test(valRaw);
+      if (esDispCampo || esDispVal) {
+        let num = valRaw.includes('=') ? _parseMontoFedem(valRaw.split('=').pop()) : _parseMontoFedem(valRaw);
+        if (num == null) {
+          num = _parseMontoFedem(valRaw);
+        }
+        if (num != null) {
+          const txtRef = esDispCampo ? campoNorm : valNorm;
+          let prio = 5;
+          if (txtRef.includes('CUOTA') && txtRef.includes('GASTO')) prio = 1;
+          else if (txtRef.includes('CUOTA')) prio = 2;
+          else if (txtRef === 'DISPONIBLE') prio = 3;
+          const lbl = esDispCampo ? campoRaw : valRaw.split('=')[0].trim();
+          if (prio < disponiblePrioridad || (prio === disponiblePrioridad && disponibleCuota == null)) {
+            if (disponibleCuota != null && disponibleLabel) {
+              extrasDisponible.push({ label: disponibleLabel, valor: disponibleCuota });
+            }
+            disponibleCuota = num;
+            disponibleLabel = lbl || 'DISPONIBLE para Cuota';
+            disponiblePrioridad = prio;
+          } else {
+            extrasDisponible.push({ label: lbl, valor: num });
+          }
+          continue;
+        }
+      }
+
+      // 2) Oferta en N (ej: "Oferta en 12" -> "$133.544 en 12 cuotas fijas de $20.388")
+      const mOf = campoNorm.match(/^OFERTA(?:\s+EN)?\s+(\d{1,3})\b/);
+      if (mOf) {
+        const cuotas = parseInt(mOf[1], 10);
+        if (cuotas > 0 && cuotas <= 120) {
+          const plan = ensurePlan(cuotas);
+          plan.textoOferta = valRaw;
+          const mDet = valRaw.match(/\$\s*([\d.,]+)\s+en\s+(\d{1,3})\s+cuotas?(?:\s+fijas?)?\s+de\s+\$\s*([\d.,]+)/i);
+          if (mDet) {
+            plan.montoOferta = _parseMontoFedem(mDet[1]);
+            plan.valorCuota = _parseMontoFedem(mDet[3]);
+          } else {
+            const montos = valRaw.match(/\$\s*[\d.,]+/g) || [];
+            if (montos[0]) plan.montoOferta = _parseMontoFedem(montos[0]);
+            if (montos[1]) plan.valorCuota = _parseMontoFedem(montos[1]);
+          }
+          continue;
+        }
+      }
+
+      // 3) Monto MAX en N (ej: "Monto MAX en 12" -> "$266.784")
+      const mMax = campoNorm.match(/^MONTO\s+MAX(?:IMO)?(?:\s+EN)?\s+(\d{1,3})\b/);
+      if (mMax) {
+        const cuotas = parseInt(mMax[1], 10);
+        if (cuotas > 0 && cuotas <= 120) {
+          const plan = ensurePlan(cuotas);
+          const numMax = _parseMontoFedem(valRaw);
+          if (numMax != null) plan.montoMax = numMax;
+          continue;
+        }
+      }
+
+      // 4) Otras filas de Validacion relevantes (mensajes, topes, rechazos)
+      if (seccion.includes('VALIDACION') && (campoRaw || valRaw)) {
+        alertasValidacion.push({ campo: campoRaw, valor: valRaw });
+      }
+    }
+
+    const ofertas = Array.from(planesMap.values()).sort((a, b) => a.cuotas - b.cuotas);
+    const ofertasConMonto = ofertas.filter((o) => o.montoOferta != null && o.montoOferta > 0);
+    const mejorOferta = ofertasConMonto.length
+      ? ofertasConMonto.reduce((best, cur) => (cur.montoOferta > best.montoOferta ? cur : best), ofertasConMonto[0])
+      : null;
+    const maximos = ofertas.map((o) => o.montoMax).filter((v) => v != null && v > 0);
+    const montoMaxGlobal = maximos.length ? Math.max(...maximos) : null;
+
+    const tieneDatos = disponibleCuota != null || ofertas.length > 0 || alertasValidacion.length > 0;
+    return {
+      tieneDatos,
+      tieneDisponible: disponibleCuota != null ? disponibleCuota > 0 : ofertasConMonto.length > 0,
+      disponibleCuota,
+      disponibleLabel: disponibleLabel || 'DISPONIBLE para Cuota',
+      extrasDisponible,
+      ofertas,
+      mejorOferta,
+      montoMaxGlobal,
+      alertasValidacion
+    };
+  }
+
+  function _renderResumenDisponibleFedemHtml(renglones, dni) {
+    const res = extraerResumenDisponibleFedemUi(renglones);
+    if (!res.tieneDatos) return '';
+    const okDisp = res.tieneDisponible;
+    const borderCol = okDisp ? '#10b981' : '#ef4444';
+    const bgHero = okDisp ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)';
+    const badgeBg = okDisp ? '#dcfce7' : '#fee2e2';
+    const badgeCol = okDisp ? '#166534' : '#991b1b';
+    const dispNum = res.disponibleCuota;
+    const dniClean = _soloDigitos(dni || state.docDniDetalle || '');
+
+    const cardsHtml = res.ofertas.length ? `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px;">
+        ${res.ofertas.map((o) => {
+          const esMejor = res.mejorOferta && res.mejorOferta.cuotas === o.cuotas;
+          const pctUso = (dispNum != null && dispNum > 0 && o.valorCuota != null)
+            ? Math.min(100, Math.round((o.valorCuota / dispNum) * 100))
+            : null;
+          const montoBtn = o.montoOferta != null ? o.montoOferta : (o.montoMax || 0);
+          return `
+            <div style="position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:12px;border-radius:11px;border:${esMejor ? '2px solid #059669' : '1px solid var(--border-color,#cbd5e1)'};background:var(--bg-surface,#ffffff);">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+                  <span style="padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.72rem;font-weight:800;">${_esc(o.cuotas)} CUOTAS</span>
+                  ${esMejor ? '<span style="padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.66rem;font-weight:800;">★ MAYOR MONTO</span>' : ''}
+                </div>
+                <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Oferta Disponible</div>
+                <div class="tabular-nums" style="font-size:1.18rem;font-weight:900;color:${o.montoOferta > 0 ? '#059669' : 'var(--text-main,#0f172a)'};margin-top:1px;">
+                  ${o.montoOferta != null ? _esc(_fmtPesos(o.montoOferta)) : (o.textoOferta ? _esc(o.textoOferta) : '—')}
+                </div>
+                ${o.valorCuota != null ? `
+                  <div class="tabular-nums" style="font-size:0.78rem;font-weight:700;color:var(--text-main,#0f172a);margin-top:4px;">
+                    ${_esc(o.cuotas)}x fijas de <strong style="color:#135596;">${_esc(_fmtPesos(o.valorCuota))}</strong>
+                  </div>
+                ` : ''}
+                ${pctUso != null ? `
+                  <div style="margin-top:6px;">
+                    <div style="height:5px;border-radius:999px;background:var(--border-color,#e2e8f0);overflow:hidden;">
+                      <div style="width:${pctUso}%;height:100%;background:${pctUso >= 95 ? '#059669' : '#135596'};border-radius:999px;"></div>
+                    </div>
+                    <div class="tabular-nums" style="font-size:0.66rem;color:var(--text-muted,#64748b);margin-top:2px;">Usa ${pctUso}% de la cuota disponible</div>
+                  </div>
+                ` : ''}
+                ${o.montoMax != null ? `
+                  <div class="tabular-nums" style="font-size:0.71rem;color:var(--text-muted,#475569);margin-top:5px;padding-top:5px;border-top:1px dashed var(--border-color,#e2e8f0);">
+                    Tope Máx. línea: <strong>${_esc(_fmtPesos(o.montoMax))}</strong>
+                  </div>
+                ` : ''}
+              </div>
+              ${montoBtn > 0 ? `
+                <button type="button" onclick="window.llevarOfertaFedemAlCalculador && window.llevarOfertaFedemAlCalculador('${_esc(dniClean)}', ${Number(o.cuotas)}, ${Number(montoBtn)}, ${Number(dispNum || 0)})" style="margin-top:9px;width:100%;min-height:32px;padding:0.25rem 0.5rem;border-radius:8px;border:1px solid #135596;background:var(--bg-subtle,#f8fafc);color:#135596;font-size:0.73rem;font-weight:700;cursor:pointer;">🧮 Simular ${o.cuotas} ctas</button>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : '';
+
+    const extrasHtml = (res.extrasDisponible.length || res.alertasValidacion.length) ? `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--border-color,#e2e8f0);">
+        ${res.extrasDisponible.map((e) => `
+          <span class="tabular-nums" style="padding:3px 9px;border-radius:999px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);font-size:0.72rem;font-weight:700;color:var(--text-main,#0f172a);">${_esc(e.label)}: ${_esc(_fmtPesos(e.valor))}</span>
+        `).join('')}
+        ${res.alertasValidacion.slice(0, 6).map((a) => `
+          <span style="padding:3px 9px;border-radius:999px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);font-size:0.72rem;color:var(--text-muted,#475569);"><strong>${_esc(a.campo)}${a.campo && a.valor ? ': ' : ''}</strong>${_esc(a.valor)}</span>
+        `).join('')}
+      </div>
+    ` : '';
+
+    return `
+      <div id="fedemResumenDisponibleCard" style="margin-bottom:12px;padding:14px;border-radius:12px;border:2px solid ${borderCol};background:${bgHero};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:var(--text-muted,#475569);letter-spacing:0.03em;">💰 ${_esc(res.disponibleLabel)}</span>
+                <span style="padding:2px 9px;border-radius:999px;background:${badgeBg};color:${badgeCol};font-size:0.7rem;font-weight:800;">${okDisp ? '✅ CON DISPONIBLE' : '⛔ SIN DISPONIBLE'}</span>
+              </div>
+              <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:${okDisp ? '#059669' : '#dc2626'};line-height:1.15;margin-top:3px;">
+                ${dispNum != null ? _esc(_fmtPesos(dispNum)) : (okDisp ? 'Ofertas habilitadas' : '$ 0,00')}
+              </div>
+            </div>
+            ${res.mejorOferta ? `
+              <div style="padding:8px 12px;border-radius:10px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);">
+                <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Oferta Hasta (${_esc(res.mejorOferta.cuotas)} ctas)</div>
+                <div class="tabular-nums" style="font-size:1.08rem;font-weight:900;color:#135596;">${_esc(_fmtPesos(res.mejorOferta.montoOferta))}</div>
+              </div>
+            ` : ''}
+            ${res.montoMaxGlobal ? `
+              <div style="padding:8px 12px;border-radius:10px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);">
+                <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Monto Máx. Línea</div>
+                <div class="tabular-nums" style="font-size:1.02rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(_fmtPesos(res.montoMaxGlobal))}</div>
+              </div>
+            ` : ''}
+          </div>
+          ${res.ofertas.length ? `
+            <button type="button" id="btnFedemCopiarOfertasWa" onclick="window.copiarOfertasFedemWhatsApp && window.copiarOfertasFedemWhatsApp()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid #059669;background:var(--bg-surface,#ffffff);color:#047857;font-size:0.78rem;font-weight:700;cursor:pointer;">📋 Copiar Ofertas (WhatsApp)</button>
+          ` : ''}
+        </div>
+        ${cardsHtml}
+        ${extrasHtml}
+      </div>
+    `;
+  }
+
+  function copiarOfertasFedemWhatsApp() {
+    const det = state.docDetalle;
+    if (!det) return;
+    const res = extraerResumenDisponibleFedemUi(state.docRenglonesEdit);
+    if (!res.tieneDatos) { _toast('No hay ofertas disponibles para copiar.'); return; }
+    const cab = det.cabecera || {};
+    const nombre = cab.nombre || '';
+    const dni = state.docDniDetalle || cab.numero_dni || '';
+    const lineas = [
+      `🏛️ *Propuesta Ayuda Económica — Mutual Modelo*`,
+      nombre ? `Asociado: ${nombre}${dni ? ` (DNI ${dni})` : ''}` : (dni ? `DNI: ${dni}` : ''),
+      res.disponibleCuota != null ? `💰 Cuota disponible: *${_fmtPesos(res.disponibleCuota)}*` : '',
+      res.ofertas.length ? '\n*Opciones disponibles:*' : ''
+    ].filter(Boolean);
+    for (const o of res.ofertas) {
+      if (o.montoOferta != null && o.valorCuota != null) {
+        lineas.push(`• *${o.cuotas} cuotas:* ${_fmtPesos(o.montoOferta)} en ${o.cuotas} cuotas fijas de ${_fmtPesos(o.valorCuota)}`);
+      } else if (o.textoOferta) {
+        lineas.push(`• *${o.cuotas} cuotas:* ${o.textoOferta}`);
+      }
+    }
+    const txt = lineas.join('\n');
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(txt)
+        .then(() => _toast('📋 Ofertas copiadas al portapapeles listas para WhatsApp.'))
+        .catch(() => _toast('No se pudo copiar automáticamente.'));
+    } else {
+      _toast('Portapapeles no disponible en este navegador.');
+    }
+  }
+
+  async function llevarOfertaFedemAlCalculador(dni, cuotas, monto, disponibleCuota) {
+    cambiarSubtabFedem('ayudas');
+    if (!state.lineasCargadas) {
+      await cargarLineasAyudaFedem();
+    }
+    const nCtas = parseInt(cuotas, 10) || 12;
+    // Seleccionar la mejor línea activa que admita la cantidad de cuotas elegida
+    const lineaMatch = (state.lineas || []).find((l) => {
+      const minC = parseInt(l.cantidadMinimaCuotas || 1, 10);
+      const maxC = parseInt(l.cantidadMaximaCuotas || 120, 10);
+      return nCtas >= minC && nCtas <= maxC;
+    });
+    if (lineaMatch) {
+      state.lineaActiva = lineaMatch;
+      const sel = document.getElementById('selFedemLineaAyuda');
+      if (sel) sel.value = String(lineaMatch.codigoLinea);
+    }
+    const selModo = document.getElementById('selFedemModoCalc');
+    const inpMonto = document.getElementById('inpFedemMontoCalc');
+    const inpCtas = document.getElementById('inpFedemCuotasCalc');
+    const inpDni = document.getElementById('inpFedemAyudaDni');
+    const inpCupo = document.getElementById('inpFedemAyudaCupo');
+    if (selModo) selModo.value = 'neto_a_entregar';
+    if (inpMonto && Number(monto) > 0) inpMonto.value = String(Math.round(Number(monto)));
+    if (inpCtas) inpCtas.value = String(nCtas);
+    if (inpDni && dni) inpDni.value = _soloDigitos(dni);
+    if (inpCupo && Number(disponibleCuota) > 0) inpCupo.value = String(_round2(disponibleCuota));
+    recalcularAyudaFedem();
+    _toast(`🧮 Oferta de ${nCtas} cuotas cargada en el Calculador FEDEM.`);
+  }
+
   function _renderDetalleDoc() {
     const box = document.getElementById('fedemDocDetalleBox');
     if (!box) return;
@@ -2252,6 +2536,8 @@
           </div>
           <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
         </div>
+
+        ${_renderResumenDisponibleFedemHtml(renglones, state.docDniDetalle || cab.numero_dni)}
 
         ${snap ? _renderComparadorAuditoriaHtml(det, snap) : ''}
 
@@ -3809,4 +4095,7 @@
   global.irACalculadorFedemConDni = irACalculadorFedemConDni;
   global.irADocumentosFedemConDni = irADocumentosFedemConDni;
   global.normalizarSnapshotAuditoriaDesdeApi = normalizarSnapshotAuditoriaDesdeApi;
+  global.extraerResumenDisponibleFedemUi = extraerResumenDisponibleFedemUi;
+  global.copiarOfertasFedemWhatsApp = copiarOfertasFedemWhatsApp;
+  global.llevarOfertaFedemAlCalculador = llevarOfertaFedemAlCalculador;
 })(typeof window !== 'undefined' ? window : globalThis);

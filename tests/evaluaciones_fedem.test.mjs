@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=9'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=10'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=9/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=10/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -251,3 +251,55 @@ test('Evaluaciones FEDEM: puente Auditoría IA (sugerencia de tipo, comparador y
   assert.deepEqual(Array.from(filasCsv[0]), ['DNI', 'Apellido', 'Monto']);
   assert.deepEqual(Array.from(filasCsv[1]), ['25684014', 'PEREZ, MARIA', '152672.25']);
 });
+
+test('Evaluaciones FEDEM: tarjeta visual de Disponible y Ofertas parsea cuotas, montos argentinos y topes máximos', () => {
+  assert.match(fedemJs, /id="fedemResumenDisponibleCard"/);
+  assert.match(fedemJs, /id="btnFedemCopiarOfertasWa"/);
+  assert.match(fedemJs, /llevarOfertaFedemAlCalculador/);
+
+  const sandbox = { window: {}, globalThis: {}, console };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  assert.equal(typeof sandbox.extraerResumenDisponibleFedemUi, 'function');
+  assert.equal(typeof sandbox.copiarOfertasFedemWhatsApp, 'function');
+  assert.equal(typeof sandbox.llevarOfertaFedemAlCalculador, 'function');
+
+  const renglones = [
+    { dato3: 'Validacion', codigo: '', campo: '', renglon: 'DISPONIBLE para Cuota con gastos = 20431.09' },
+    { dato3: 'Validacion', codigo: '', campo: 'Oferta en 12', renglon: '$133.544 en 12 cuotas fijas de $20.388' },
+    { dato3: 'Validacion', codigo: '', campo: 'Oferta en 18', renglon: '$163.314 en 18 cuotas fijas de $20.345' },
+    { dato3: 'Validacion', codigo: '', campo: 'Oferta en 24', renglon: '$182.149 en 24 cuotas fijas de $20.323' },
+    { dato3: 'Validacion', codigo: '', campo: 'Oferta en 36', renglon: '$201.807 en 36 cuotas fijas de $20.295' },
+    { dato3: 'Validacion', codigo: '', campo: 'Oferta en 48', renglon: '$210.029 en 48 cuotas fijas de $20.283' },
+    { dato3: 'Validacion', codigo: '', campo: 'Monto MAX en 12', renglon: '$266.784' },
+    { dato3: 'Validacion', codigo: '', campo: 'Monto MAX en 18', renglon: '$266.784' },
+    { dato3: 'Validacion', codigo: '', campo: 'Monto MAX en 24', renglon: '$266.784' },
+    { dato3: 'Validacion', codigo: '', campo: 'Monto MAX en 36', renglon: '$266.784' },
+    { dato3: 'Validacion', codigo: '', campo: 'Monto MAX en 48', renglon: '$266.784' },
+  ];
+
+  const res = sandbox.extraerResumenDisponibleFedemUi(renglones);
+  assert.equal(res.tieneDatos, true);
+  assert.equal(res.tieneDisponible, true);
+  assert.equal(res.disponibleCuota, 20431.09);
+  assert.equal(res.ofertas.length, 5);
+  assert.equal(res.ofertas[0].cuotas, 12);
+  assert.equal(res.ofertas[0].montoOferta, 133544);
+  assert.equal(res.ofertas[0].valorCuota, 20388);
+  assert.equal(res.ofertas[0].montoMax, 266784);
+  assert.equal(res.mejorOferta.cuotas, 48);
+  assert.equal(res.mejorOferta.montoOferta, 210029);
+  assert.equal(res.mejorOferta.valorCuota, 20283);
+  assert.equal(res.montoMaxGlobal, 266784);
+
+  // Caso sin disponible (valor 0 o negativo)
+  const sinDisp = sandbox.extraerResumenDisponibleFedemUi([
+    { dato3: 'Validacion', codigo: '', campo: 'DISPONIBLE para Cuota con gastos', renglon: '0.00' },
+  ]);
+  assert.equal(sinDisp.tieneDatos, true);
+  assert.equal(sinDisp.tieneDisponible, false);
+  assert.equal(sinDisp.disponibleCuota, 0);
+});
+

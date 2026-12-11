@@ -1027,7 +1027,7 @@
             </label>
             <label class="mpmvp-field">
               <span>Ubicación</span>
-              <input type="text" id="inpMpMvpRecUbic" value="${esc(rEdit.ubicacion || '')}" placeholder="Ej: Sede Central · Paraná" />
+              <input type="text" id="inpMpMvpRecUbic" value="${esc(rEdit.ubicacion || '')}" placeholder="Ej: Sede Social · Paraná" />
             </label>
             <label class="mpmvp-field">
               <span>Capacidad (Salones)</span>

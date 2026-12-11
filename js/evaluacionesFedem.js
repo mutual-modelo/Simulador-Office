@@ -63,7 +63,9 @@
     temas: [],
     consultas: [],
     consultaActiva: null,
-    lanzadorPreview: null
+    lanzadorPreview: null,
+    lanzadorFavoritos: [],
+    lanzadorSoloFavs: false
   };
 
   function _apiBase() {
@@ -3492,9 +3494,129 @@
   // --------------------------------------------------------------------------
   // SUB-TAB 4: LANZADOR DE CONSULTAS (`LANZADOR_MUTUAL`)
   // --------------------------------------------------------------------------
+  const LANZADOR_FAVS_STORAGE_KEY = 'ammer_fedem_lanzador_favs_v1';
+
+  function _cargarFavoritosLanzador() {
+    try {
+      const raw = typeof global.localStorage !== 'undefined' && global.localStorage
+        ? global.localStorage.getItem(LANZADOR_FAVS_STORAGE_KEY)
+        : null;
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return Array.from(new Set(arr.map((x) => String(x || '').trim()).filter(Boolean)));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function _guardarFavoritosLanzador(lista) {
+    try {
+      if (typeof global.localStorage !== 'undefined' && global.localStorage) {
+        global.localStorage.setItem(LANZADOR_FAVS_STORAGE_KEY, JSON.stringify(lista));
+      }
+    } catch (_) {
+      // Ignorar si el almacenamiento local no está disponible
+    }
+  }
+
+  function _asegurarFavoritosCargados() {
+    if (!state._lanzadorFavsInit) {
+      state.lanzadorFavoritos = _cargarFavoritosLanzador();
+      state._lanzadorFavsInit = true;
+    }
+  }
+
+  function ordenarConsultasLanzadorConFavoritosUi(consultas, favoritos) {
+    const lista = Array.isArray(consultas) ? consultas : [];
+    const favOrder = new Map();
+    (Array.isArray(favoritos) ? favoritos : []).forEach((cod, idx) => {
+      const k = String(cod || '').trim();
+      if (k && !favOrder.has(k)) favOrder.set(k, idx);
+    });
+    if (!favOrder.size) return lista.slice();
+    const favs = [];
+    const resto = [];
+    for (const c of lista) {
+      const k = String((c && c.codigo_consulta) || '').trim();
+      if (favOrder.has(k)) favs.push(c);
+      else resto.push(c);
+    }
+    favs.sort((a, b) => favOrder.get(String(a.codigo_consulta).trim()) - favOrder.get(String(b.codigo_consulta).trim()));
+    return favs.concat(resto);
+  }
+
+  function _renderBarraFavoritosLanzador() {
+    const bar = document.getElementById('fedemLanzadorFavoritosBar');
+    if (!bar) return;
+    _asegurarFavoritosCargados();
+    const favMap = new Map(state.consultas.map((c) => [String(c.codigo_consulta), c]));
+    const favConsultas = state.lanzadorFavoritos.map((cod) => favMap.get(String(cod))).filter(Boolean);
+
+    const btnSolo = document.getElementById('btnFedemLanzSoloFavs');
+    if (btnSolo) {
+      btnSolo.textContent = state.lanzadorSoloFavs
+        ? `⭐ Favoritas (${favConsultas.length})`
+        : `☆ Favoritas (${favConsultas.length})`;
+      btnSolo.style.background = state.lanzadorSoloFavs ? '#fef3c7' : 'var(--bg-surface,#ffffff)';
+      btnSolo.style.borderColor = state.lanzadorSoloFavs ? '#f59e0b' : 'var(--border-color,#cbd5e1)';
+      btnSolo.style.color = state.lanzadorSoloFavs ? '#92400e' : 'var(--text-main,#0f172a)';
+    }
+
+    if (!favConsultas.length) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      return;
+    }
+
+    bar.style.display = 'block';
+    bar.innerHTML = `
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;">
+        <span style="font-size:0.72rem;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:0.02em;margin-right:2px;">⭐ Fijadas (${favConsultas.length}):</span>
+        ${favConsultas.map((c) => {
+          const act = state.consultaActiva && String(state.consultaActiva.codigo_consulta) === String(c.codigo_consulta);
+          return `
+            <span style="display:inline-flex;align-items:center;border-radius:999px;border:1px solid ${act ? '#135596' : '#fcd34d'};background:${act ? '#135596' : '#ffffff'};overflow:hidden;">
+              <button type="button" onclick="window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(c.codigo_consulta)}')" style="border:none;background:transparent;color:${act ? '#ffffff' : '#78350f'};padding:4px 9px;font-size:0.75rem;font-weight:700;cursor:pointer;line-height:1.2;" title="Abrir ${_esc(c.descripcion)}">${_esc(c.descripcion)}</button>
+              <button type="button" onclick="window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(c.codigo_consulta)}')" aria-label="Quitar ${_esc(c.descripcion)} de favoritos" title="Quitar de favoritos" style="border:none;border-left:1px solid ${act ? 'rgba(255,255,255,0.25)' : '#fde68a'};background:transparent;color:${act ? '#fde68a' : '#b45309'};padding:4px 7px;font-size:0.7rem;font-weight:800;cursor:pointer;line-height:1.2;">✕</button>
+            </span>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function toggleFavoritoLanzadorFedem(codigo) {
+    _asegurarFavoritosCargados();
+    const k = String(codigo || '').trim();
+    if (!k) return;
+    const idx = state.lanzadorFavoritos.indexOf(k);
+    if (idx >= 0) {
+      state.lanzadorFavoritos.splice(idx, 1);
+      _guardarFavoritosLanzador(state.lanzadorFavoritos);
+      _toast('☆ Consulta quitada de favoritos.');
+    } else {
+      state.lanzadorFavoritos.push(k);
+      _guardarFavoritosLanzador(state.lanzadorFavoritos);
+      _toast('⭐ Consulta fijada en favoritos arriba del listado.');
+    }
+    _renderBarraFavoritosLanzador();
+    filtrarLanzadorFedem();
+    if (state.consultaActiva && String(state.consultaActiva.codigo_consulta) === k) {
+      seleccionarConsultaLanzadorFedem(k);
+    }
+  }
+
+  function toggleSoloFavoritosLanzadorFedem() {
+    state.lanzadorSoloFavs = !state.lanzadorSoloFavs;
+    _renderBarraFavoritosLanzador();
+    filtrarLanzadorFedem();
+  }
+
   function _renderSubtabLanzador() {
     const pan = document.getElementById('fedemPanel_lanzador');
     if (!pan) return;
+    _asegurarFavoritosCargados();
     const temasOpts = [
       '<option value="TODOS">Todos los Temas</option>',
       ...state.temas.map((t) => `<option value="${_esc(t.codigo)}">${_esc(t.tema)} (${_esc(t.codigo)})</option>`)
@@ -3506,14 +3628,17 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <div>
               <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">📊 Lanzador de Consultas FEDEM (<span id="fedemLanzCount">${state.consultas.length}</span> consultas habilitadas)</h4>
-              <div style="font-size:0.76rem;color:var(--text-muted,#64748b);margin-top:2px;">Reportes oficiales XLS/CSV/PDF y procesos administrativos con confirmación en 2 pasos.</div>
+              <div style="font-size:0.76rem;color:var(--text-muted,#64748b);margin-top:2px;">Reportes oficiales XLS/CSV/PDF y procesos administrativos. Tocá <strong>☆</strong> para fijar tus consultas frecuentes arriba.</div>
             </div>
             <button type="button" onclick="window.cargarCatalogoLanzadorFedem && window.cargarCatalogoLanzadorFedem()" style="min-height:34px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Actualizar Catálogo</button>
           </div>
 
+          <div id="fedemLanzadorFavoritosBar" style="display:none;margin-bottom:10px;"></div>
+
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <select id="selFedemLanzTema" aria-label="Filtrar consultas por tema" onchange="window.filtrarLanzadorFedem && window.filtrarLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">${temasOpts}</select>
-            <input type="search" id="inpFedemLanzBuscar" aria-label="Buscar consulta en lanzador FEDEM" oninput="window.filtrarLanzadorFedem && window.filtrarLanzadorFedem()" placeholder="Buscar reporte, código o palabra clave (ej: Padrón, Vikingo, DNI, Saldos)..." style="flex:1;min-width:220px;min-height:36px;padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;"/>
+            <input type="search" id="inpFedemLanzBuscar" aria-label="Buscar consulta en lanzador FEDEM" oninput="window.filtrarLanzadorFedem && window.filtrarLanzadorFedem()" placeholder="Buscar reporte, código o palabra clave (ej: Padrón, Vikingo, DNI, Saldos)..." style="flex:1;min-width:200px;min-height:36px;padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;"/>
+            <button type="button" id="btnFedemLanzSoloFavs" onclick="window.toggleSoloFavoritosLanzadorFedem && window.toggleSoloFavoritosLanzadorFedem()" style="min-height:36px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">☆ Favoritas (0)</button>
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;">
@@ -3521,6 +3646,7 @@
               <table style="width:100%;border-collapse:collapse;text-align:left;">
                 <thead>
                   <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.72rem;color:var(--text-muted,#475569);text-transform:uppercase;">
+                    <th style="padding:7px 4px 7px 8px;width:30px;text-align:center;" title="Favoritos">⭐</th>
                     <th style="padding:7px 8px;">Consulta</th>
                     <th style="padding:7px 8px;">Formato</th>
                     <th style="padding:7px 8px;text-align:right;">Abrir</th>
@@ -3542,6 +3668,7 @@
       const cnt = document.getElementById('fedemLanzCount');
       if (cnt) cnt.textContent = String(state.consultas.length);
     }
+    _renderBarraFavoritosLanzador();
     filtrarLanzadorFedem();
     _renderLanzadorPreview();
   }
@@ -3561,9 +3688,12 @@
   function filtrarLanzadorFedem() {
     const tbody = document.getElementById('tbodyFedemLanzador');
     if (!tbody) return;
+    _asegurarFavoritosCargados();
+    const favSet = new Set(state.lanzadorFavoritos.map((x) => String(x)));
     const tema = document.getElementById('selFedemLanzTema')?.value || 'TODOS';
     const q = String(document.getElementById('inpFedemLanzBuscar')?.value || '').trim().toLowerCase();
-    const lista = state.consultas.filter((c) => {
+    const filtradas = state.consultas.filter((c) => {
+      if (state.lanzadorSoloFavs && !favSet.has(String(c.codigo_consulta))) return false;
       if (tema !== 'TODOS' && String(c.codigo_tema || '') !== String(tema)) return false;
       if (q) {
         const hay = `${c.codigo_consulta} ${c.descripcion} ${c.tema_nombre}`.toLowerCase();
@@ -3572,18 +3702,26 @@
       return true;
     });
 
+    const lista = ordenarConsultasLanzadorConFavoritosUi(filtradas, state.lanzadorFavoritos);
+
     if (!lista.length) {
-      tbody.innerHTML = '<tr><td colspan="3" style="padding:16px;text-align:center;color:var(--text-muted,#64748b);font-size:0.82rem;">No se encontraron consultas con ese filtro.</td></tr>';
+      tbody.innerHTML = `<tr><td colspan="4" style="padding:16px;text-align:center;color:var(--text-muted,#64748b);font-size:0.82rem;">${state.lanzadorSoloFavs ? 'Todavía no fijaste consultas en favoritos. Tocá ☆ en cualquier consulta para fijarla arriba.' : 'No se encontraron consultas con ese filtro.'}</td></tr>`;
       return;
     }
 
     tbody.innerHTML = lista.map((c) => {
-      const act = state.consultaActiva && state.consultaActiva.codigo_consulta === c.codigo_consulta;
+      const cod = String(c.codigo_consulta);
+      const act = state.consultaActiva && String(state.consultaActiva.codigo_consulta) === cod;
+      const esFav = favSet.has(cod);
+      const rowBg = act ? 'background:rgba(19,85,150,0.09);' : (esFav ? 'background:rgba(245,158,11,0.08);' : '');
       return `
-        <tr onclick="window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(c.codigo_consulta)}')" style="cursor:pointer;border-bottom:1px solid var(--border-color,#e2e8f0);${act ? 'background:rgba(19,85,150,0.09);' : ''}">
+        <tr onclick="window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(cod)}')" style="cursor:pointer;border-bottom:1px solid var(--border-color,#e2e8f0);${rowBg}">
+          <td style="padding:7px 4px 7px 8px;text-align:center;vertical-align:middle;">
+            <button type="button" onclick="event.stopPropagation();window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(cod)}')" aria-label="${esFav ? 'Quitar de favoritos' : 'Fijar en favoritos'}" title="${esFav ? 'Quitar de favoritos' : 'Fijar en favoritos'}" style="border:none;background:transparent;font-size:1rem;line-height:1;cursor:pointer;padding:2px;color:${esFav ? '#f59e0b' : '#94a3b8'};">${esFav ? '★' : '☆'}</button>
+          </td>
           <td style="padding:7px 8px;">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-main,#0f172a);">${_esc(c.descripcion)}</div>
-            <div class="tabular-nums" style="font-size:0.71rem;color:var(--text-muted,#64748b);">${_esc(c.tema_nombre)} · Cód. ${_esc(c.codigo_consulta)}</div>
+            <div class="tabular-nums" style="font-size:0.71rem;color:var(--text-muted,#64748b);">${esFav ? '<span style="color:#b45309;font-weight:700;">★ Fijada</span> · ' : ''}${_esc(c.tema_nombre)} · Cód. ${_esc(cod)}</div>
           </td>
           <td style="padding:7px 8px;white-space:nowrap;">
             ${c.es_escritura
@@ -3591,7 +3729,7 @@
               : `<span style="padding:2px 7px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.68rem;font-weight:700;">${_esc(c.formato_exportacion)}</span>`}
           </td>
           <td style="padding:7px 8px;text-align:right;">
-            <button type="button" onclick="event.stopPropagation();window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(c.codigo_consulta)}')" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid ${act ? '#135596' : 'var(--border-color,#cbd5e1)'};background:${act ? '#135596' : 'var(--bg-surface,#ffffff)'};color:${act ? '#ffffff' : 'var(--text-main,#0f172a)'};font-size:0.72rem;font-weight:700;cursor:pointer;">Elegir</button>
+            <button type="button" onclick="event.stopPropagation();window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(cod)}')" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid ${act ? '#135596' : 'var(--border-color,#cbd5e1)'};background:${act ? '#135596' : 'var(--bg-surface,#ffffff)'};color:${act ? '#ffffff' : 'var(--text-main,#0f172a)'};font-size:0.72rem;font-weight:700;cursor:pointer;">Elegir</button>
           </td>
         </tr>
       `;
@@ -3601,11 +3739,14 @@
   function seleccionarConsultaLanzadorFedem(codigo) {
     const c = state.consultas.find((x) => String(x.codigo_consulta) === String(codigo));
     if (!c) return;
+    _asegurarFavoritosCargados();
     state.consultaActiva = c;
+    _renderBarraFavoritosLanzador();
     filtrarLanzadorFedem();
     const box = document.getElementById('fedemLanzadorDetalle');
     if (!box) return;
 
+    const esFav = state.lanzadorFavoritos.includes(String(c.codigo_consulta));
     const vars = Array.isArray(c.variables) ? c.variables : [];
     const tieneFechaDesde = vars.some((v) => String(v.referencia || '').toLowerCase() === '<<fechadesde>>');
     const tieneFechaHasta = vars.some((v) => String(v.referencia || '').toLowerCase() === '<<fechahasta>>');
@@ -3616,7 +3757,10 @@
     const inpSt = 'width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;';
 
     box.innerHTML = `
-      <h5 style="margin:0 0 4px;font-size:0.92rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(c.descripcion)}</h5>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
+        <h5 style="margin:0;font-size:0.92rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(c.descripcion)}</h5>
+        <button type="button" onclick="window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(c.codigo_consulta)}')" style="min-height:28px;padding:0.2rem 0.65rem;border-radius:999px;border:1px solid ${esFav ? '#f59e0b' : 'var(--border-color,#cbd5e1)'};background:${esFav ? '#fef3c7' : 'var(--bg-surface,#ffffff)'};color:${esFav ? '#92400e' : 'var(--text-main,#0f172a)'};font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap;">${esFav ? '★ Fijada' : '☆ Fijar'}</button>
+      </div>
       <div class="tabular-nums" style="font-size:0.75rem;color:var(--text-muted,#475569);margin-bottom:10px;">Código: <strong>${_esc(c.codigo_consulta)}</strong> · Tema: <strong>${_esc(c.tema_nombre)}</strong> · Formato: <strong>${_esc(c.formato_exportacion)}</strong></div>
 
       ${c.es_escritura ? '<div style="margin-bottom:10px;padding:9px 11px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.78rem;font-weight:700;">⚠️ ATENCIÓN: Esta consulta ejecuta un proceso que MODIFICA DATOS en FEDEM. Requiere confirmación en 2 pasos.</div>' : ''}
@@ -4209,4 +4353,7 @@
   global.copiarOfertasFedemWhatsApp = copiarOfertasFedemWhatsApp;
   global.llevarOfertaFedemAlCalculador = llevarOfertaFedemAlCalculador;
   global.debeAutoreprocesarDocFedemUi = debeAutoreprocesarDocFedemUi;
+  global.toggleFavoritoLanzadorFedem = toggleFavoritoLanzadorFedem;
+  global.toggleSoloFavoritosLanzadorFedem = toggleSoloFavoritosLanzadorFedem;
+  global.ordenarConsultasLanzadorConFavoritosUi = ordenarConsultasLanzadorConFavoritosUi;
 })(typeof window !== 'undefined' ? window : globalThis);

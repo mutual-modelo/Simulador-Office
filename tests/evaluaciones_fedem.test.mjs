@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=11'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=12'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=11/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=12/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -323,6 +323,26 @@ test('Evaluaciones FEDEM: tarjeta visual de Disponible y Ofertas parsea cuotas, 
   assert.equal(
     sandbox.debeAutoreprocesarDocFedemUi({ pendientesIniciales: 2, autoCompletados: 2, puedeReprocesar: true, codigoOriginal: '' }),
     false
+  );
+
+  // Favoritos fijados arriba en Lanzador de Consultas FEDEM
+  assert.match(fedemJs, /id="fedemLanzadorFavoritosBar"/);
+  assert.match(fedemJs, /id="btnFedemLanzSoloFavs"/);
+  assert.match(fedemJs, /ammer_fedem_lanzador_favs_v1/);
+  assert.equal(typeof sandbox.toggleFavoritoLanzadorFedem, 'function');
+  assert.equal(typeof sandbox.toggleSoloFavoritosLanzadorFedem, 'function');
+  assert.equal(typeof sandbox.ordenarConsultasLanzadorConFavoritosUi, 'function');
+
+  const consultasMock = [
+    { codigo_consulta: '101', descripcion: 'Padrón General' },
+    { codigo_consulta: '205', descripcion: 'Saldos de Convenios' },
+    { codigo_consulta: '310', descripcion: 'Listado Vikingo' },
+    { codigo_consulta: '412', descripcion: 'Cuotas Impagas' },
+  ];
+  const ordenadas = Array.from(sandbox.ordenarConsultasLanzadorConFavoritosUi(consultasMock, ['412', '205']));
+  assert.deepEqual(
+    ordenadas.map((c) => c.codigo_consulta),
+    ['412', '205', '101', '310']
   );
 });
 

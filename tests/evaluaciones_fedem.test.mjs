@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=4'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=5'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=4/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=5/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -22,17 +22,38 @@ test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP pa
   assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem'\]/);
 });
 
-test('Evaluaciones FEDEM: 4 sub-pestañas, endpoints /api/fedem-gya, puente Auditoría IA, comparador y confirmaciones de 2 pasos', () => {
+test('Evaluaciones FEDEM: 4 sub-pestañas, Ficha 360° (6 pestañas), endpoints /api/fedem-gya, puente Auditoría IA y confirmaciones de 2 pasos', () => {
   // 4 sub-pestañas del hub
   assert.match(fedemJs, /id:\s*'asociados'/);
   assert.match(fedemJs, /id:\s*'documentos'/);
   assert.match(fedemJs, /id:\s*'ayudas'/);
   assert.match(fedemJs, /id:\s*'lanzador'/);
 
-  // Endpoints backend FEDEM GyA (incluyendo reprocesar)
+  // 6 pestañas internas de Ficha 360° FEDEM
+  assert.match(fedemJs, /id:\s*'datos'/);
+  assert.match(fedemJs, /id:\s*'contactos'/);
+  assert.match(fedemJs, /id:\s*'crm'/);
+  assert.match(fedemJs, /id:\s*'prestamos'/);
+  assert.match(fedemJs, /id:\s*'ctacte'/);
+  assert.match(fedemJs, /id:\s*'documentos'/);
+  assert.match(fedemJs, /id="btnFedemSincronizarLocal"/);
+  assert.match(fedemJs, /id="btnFedemToggleAltaAsoc"/);
+
+  // Endpoints backend FEDEM GyA (incluyendo reprocesar y Ficha 360°)
   assert.match(fedemJs, /\/api\/fedem-gya/);
   assert.match(fedemJs, /\/consultar-asociado/);
   assert.match(fedemJs, /\/consultar-lote/);
+  assert.match(fedemJs, /\/ficha-360/);
+  assert.match(fedemJs, /\/modificar/);
+  assert.match(fedemJs, /\/asociados\/crear/);
+  assert.match(fedemJs, /\/contactos/);
+  assert.match(fedemJs, /\/crm\/calificaciones\//);
+  assert.match(fedemJs, /\/crm`/);
+  assert.match(fedemJs, /\/cuotas`/);
+  assert.match(fedemJs, /\/cambiar-estado`/);
+  assert.match(fedemJs, /\/documentos\/subir`/);
+  assert.match(fedemJs, /\/descargar`/);
+  assert.match(fedemJs, /\/sincronizar-local`/);
   assert.match(fedemJs, /\/documentos\/catalogo/);
   assert.match(fedemJs, /\/documentos\/listar/);
   assert.match(fedemJs, /\/documentos\/analizar/);
@@ -54,7 +75,13 @@ test('Evaluaciones FEDEM: 4 sub-pestañas, endpoints /api/fedem-gya, puente Audi
   assert.doesNotMatch(fedemJs, /Cotizar en FEDEM con Cuota AMMER/i);
   assert.doesNotMatch(auditRecJs, /Cotizar en FEDEM con Cuota AMMER/i);
 
-  // Confirmaciones obligatorias de 2 pasos en todas las acciones de escritura
+  // Confirmaciones obligatorias de 2 pasos en todas las acciones de escritura (incluye Ficha 360°)
+  assert.match(fedemJs, /id="fedemAltaAsocConfirmBox"/);
+  assert.match(fedemJs, /id="fedemModAsocConfirmBox"/);
+  assert.match(fedemJs, /id="fedemContactoConfirmBox"/);
+  assert.match(fedemJs, /id="fedemCrmConfirmBox"/);
+  assert.match(fedemJs, /id="fedemEstadoConvConfirmBox"/);
+  assert.match(fedemJs, /id="fedemDocAsocConfirmBox"/);
   assert.match(fedemJs, /id="fedemDocAnalizarConfirm"/);
   assert.match(fedemJs, /id="fedemDocReprocesarConfirm"/);
   assert.match(fedemJs, /id="fedemDocProcesarConfirm"/);

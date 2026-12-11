@@ -11,9 +11,22 @@
 
   const state = {
     subtab: 'asociados', // asociados | documentos | ayudas | lanzador
-    // 1. Asociados
+    // 1. Asociados + Ficha 360° FEDEM
     asociadoActual: null,
     loteResultados: [],
+    ficha360: null,
+    ficha360Tab: 'datos', // datos | contactos | crm | prestamos | ctacte | documentos
+    ficha360Loading: false,
+    ficha360Error: '',
+    altaAsocAbierto: false,
+    convenioCuotasMap: {}, // idConvenio -> { loading, abierto, cuotas, error }
+    convenioCambioEstado: null, // { idConvenio, codigoEstado, descripcion, esAnalisisLegal, validado, mensaje }
+    crmCalificaciones: [],
+    crmAccionSel: '',
+    contactoPendiente: null, // { accion, label, datos }
+    docAsocB64: '',
+    docAsocNombre: '',
+    docAsocMime: 'application/pdf',
     // 2. Documentos IA
     docsCatalogoCargado: false,
     tiposDocumento: [],
@@ -553,7 +566,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // SUB-TAB 1: ASOCIADOS MUTUAL MODELO
+  // SUB-TAB 1: ASOCIADOS MUTUAL MODELO + FICHA 360° FEDEM
   // --------------------------------------------------------------------------
   function _renderSubtabAsociados() {
     const pan = document.getElementById('fedemPanel_asociados');
@@ -561,7 +574,11 @@
     if (!pan.querySelector('#inpFedemBuscarDni')) {
       pan.innerHTML = `
         <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;margin-bottom:16px;">
-          <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Consulta Individual en FEDEM (Solo ASOCIACION MUTUAL MODELO DE ENTRE RIOS)</h4>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Consulta Individual y Ficha 360° FEDEM (Solo ASOCIACION MUTUAL MODELO DE ENTRE RIOS)</h4>
+            <button type="button" id="btnFedemToggleAltaAsoc" onclick="window.toggleAltaAsociadoFedem && window.toggleAltaAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:9px;border:1px solid #059669;background:var(--bg-surface,#ffffff);color:#047857;font-size:0.8rem;font-weight:700;cursor:pointer;">➕ Alta Nuevo Asociado en FEDEM</button>
+          </div>
+          <div id="fedemAltaAsocWrap"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
             <div style="flex:1;min-width:190px;">
               <label for="inpFedemBuscarDni" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
@@ -590,8 +607,120 @@
         </details>
       `;
     }
+    _renderAltaAsociadoPanel();
     _renderAsociadoCard();
     _renderLoteResultados();
+  }
+
+  function toggleAltaAsociadoFedem(forzar) {
+    state.altaAsocAbierto = typeof forzar === 'boolean' ? forzar : !state.altaAsocAbierto;
+    _renderAltaAsociadoPanel();
+  }
+
+  function _renderAltaAsociadoPanel() {
+    const wrap = document.getElementById('fedemAltaAsocWrap');
+    const btn = document.getElementById('btnFedemToggleAltaAsoc');
+    if (btn) btn.textContent = state.altaAsocAbierto ? '✕ Cerrar Alta de Asociado' : '➕ Alta Nuevo Asociado en FEDEM';
+    if (!wrap) return;
+    if (!state.altaAsocAbierto) {
+      wrap.innerHTML = '';
+      return;
+    }
+    const inpSt = 'width:100%;min-height:36px;padding:0.38rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;';
+    const lblSt = 'display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;';
+    wrap.innerHTML = `
+      <div id="fedemAltaAsocPanel" style="margin-bottom:14px;padding:14px;border-radius:12px;border:1px solid #059669;background:var(--bg-subtle,#f8fafc);">
+        <div style="font-size:0.88rem;font-weight:800;color:var(--text-main,#0f172a);margin-bottom:10px;">➕ Alta de Nuevo Asociado en FEDEM (Sucursal 15230 · Mutual Modelo)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+          <div><label for="inpFedemAltaDni" style="${lblSt}">DNI *</label><input id="inpFedemAltaDni" class="tabular-nums" inputmode="numeric" placeholder="Ej: 35111222" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaCuit" style="${lblSt}">CUIT / CUIL *</label><input id="inpFedemAltaCuit" class="tabular-nums" inputmode="numeric" placeholder="Ej: 20351112224" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaApellido" style="${lblSt}">Apellido *</label><input id="inpFedemAltaApellido" placeholder="APELLIDO" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaNombre" style="${lblSt}">Nombre *</label><input id="inpFedemAltaNombre" placeholder="NOMBRE" style="${inpSt}"/></div>
+          <div>
+            <label for="selFedemAltaSexo" style="${lblSt}">Sexo</label>
+            <select id="selFedemAltaSexo" style="${inpSt}"><option value="M">Masculino (M)</option><option value="F">Femenino (F)</option></select>
+          </div>
+          <div><label for="inpFedemAltaFechaNac" style="${lblSt}">Fecha Nacimiento</label><input id="inpFedemAltaFechaNac" type="date" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaNroAfil" style="${lblSt}">Nro. Afiliado</label><input id="inpFedemAltaNroAfil" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaLegajo" style="${lblSt}">Nro. Legajo</label><input id="inpFedemAltaLegajo" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaDep" style="${lblSt}">Dependencia</label><input id="inpFedemAltaDep" placeholder="Ministerio / Organismo" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaRep" style="${lblSt}">Repartición Laboral</label><input id="inpFedemAltaRep" placeholder="Escuela / Hospital / Área" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaBanco" style="${lblSt}">Banco</label><input id="inpFedemAltaBanco" placeholder="Ej: BANCO BERSA" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaCbu" style="${lblSt}">CBU / Alias</label><input id="inpFedemAltaCbu" class="tabular-nums" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaCuenta" style="${lblSt}">Nro. Cuenta Bancaria</label><input id="inpFedemAltaCuenta" class="tabular-nums" style="${inpSt}"/></div>
+          <div><label for="inpFedemAltaObs" style="${lblSt}">Observaciones</label><input id="inpFedemAltaObs" style="${inpSt}"/></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <button type="button" onclick="window.toggleAltaAsociadoFedem && window.toggleAltaAsociadoFedem(false)" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
+          <button type="button" onclick="window.pasoConfirmarAltaAsociadoFedem && window.pasoConfirmarAltaAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.95rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">💾 Dar de Alta en FEDEM →</button>
+        </div>
+        <div id="fedemAltaAsocConfirmBox" style="display:none;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+      </div>
+    `;
+  }
+
+  function _recolectarAltaAsociadoForm() {
+    const val = (id) => {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    };
+    return {
+      documento: _soloDigitos(val('inpFedemAltaDni')),
+      cuit: _soloDigitos(val('inpFedemAltaCuit')),
+      apellido: val('inpFedemAltaApellido').toUpperCase(),
+      nombre: val('inpFedemAltaNombre').toUpperCase(),
+      sexo: val('selFedemAltaSexo') || 'M',
+      fechaNacimiento: val('inpFedemAltaFechaNac') ? `${val('inpFedemAltaFechaNac')}T03:00:00Z` : null,
+      numeroAfiliado: val('inpFedemAltaNroAfil') || null,
+      numeroLegajo: val('inpFedemAltaLegajo') || null,
+      dependencia: val('inpFedemAltaDep') || null,
+      reparticionLaboral: val('inpFedemAltaRep') || null,
+      banco: val('inpFedemAltaBanco') || null,
+      cbuAlias: val('inpFedemAltaCbu') || null,
+      numeroCuentaBancaria: val('inpFedemAltaCuenta') || null,
+      observaciones: val('inpFedemAltaObs') || null
+    };
+  }
+
+  function pasoConfirmarAltaAsociadoFedem() {
+    const d = _recolectarAltaAsociadoForm();
+    if (d.documento.length < 6 || !d.cuit || !d.apellido || !d.nombre) {
+      _toast('Completá DNI, CUIT, Apellido y Nombre para dar de alta al asociado.');
+      return;
+    }
+    const box = document.getElementById('fedemAltaAsocConfirmBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Alta de Asociado en FEDEM (Mutual Modelo 15230)</div>
+      <div style="font-size:0.78rem;margin-bottom:8px;">
+        Se dará de alta a <strong>${_esc(d.apellido)}, ${_esc(d.nombre)}</strong> · DNI <strong class="tabular-nums">${_esc(d.documento)}</strong> · CUIT <strong class="tabular-nums">${_esc(d.cuit)}</strong>${d.banco ? ` · Banco ${_esc(d.banco)}` : ''}.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnFedemConfirmAltaAsoc" onclick="window.confirmarAltaAsociadoFedem && window.confirmarAltaAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Crear Asociado en FEDEM</button>
+        <button type="button" onclick="const b=document.getElementById('fedemAltaAsocConfirmBox');if(b)b.style.display='none';" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.79rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function confirmarAltaAsociadoFedem() {
+    const d = _recolectarAltaAsociadoForm();
+    const btn = document.getElementById('btnFedemConfirmAltaAsoc');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Creando en FEDEM...'; }
+    try {
+      const res = await _apiFedem('/asociados/crear', {
+        method: 'POST',
+        body: JSON.stringify(Object.assign({}, d, { confirmado: true }))
+      }, 60000);
+      _toast('✅ ' + (res.mensaje || 'Asociado creado en FEDEM.'));
+      state.altaAsocAbierto = false;
+      _renderAltaAsociadoPanel();
+      buscarAsociadoFedem(d.documento);
+    } catch (err) {
+      _toast('❌ Error dando de alta en FEDEM: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Sí, Crear Asociado en FEDEM'; }
+    }
   }
 
   function _renderAsociadoCard() {
@@ -607,7 +736,6 @@
       return;
     }
 
-    const convs = Array.isArray(r.convenios) ? r.convenios : [];
     const badgesRiesgo = [
       r.es_incobrable === true ? '<span style="padding:2px 9px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;">⛔ Incobrable</span>' : '',
       r.en_analisis_legal === true ? '<span style="padding:2px 9px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;">⚖️ En Análisis Legal</span>' : '',
@@ -617,19 +745,7 @@
         : ''
     ].filter(Boolean).join(' ');
 
-    const convRows = !convs.length
-      ? '<tr><td colspan="7" style="padding:12px;text-align:center;color:var(--text-muted,#64748b);font-size:0.8rem;">Sin convenios/préstamos registrados en Mutual Modelo.</td></tr>'
-      : convs.map((c) => `
-        <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
-          <td class="tabular-nums" style="padding:7px 8px;font-family:var(--font-mono,monospace);font-weight:700;font-size:0.8rem;">#${_esc(c.id_convenio_pago || '—')}</td>
-          <td style="padding:7px 8px;font-size:0.8rem;">${_esc(c.linea_convenio || '—')}</td>
-          <td style="padding:7px 8px;font-size:0.76rem;"><span style="padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-weight:700;">${_esc(c.estado || '—')}</span></td>
-          <td class="tabular-nums" style="padding:7px 8px;text-align:center;font-size:0.8rem;">${c.cant_cuotas != null ? _esc(c.cant_cuotas) : '—'}</td>
-          <td class="tabular-nums" style="padding:7px 8px;text-align:right;font-size:0.8rem;">${_esc(_fmtPesos(c.monto_cuota))}</td>
-          <td class="tabular-nums" style="padding:7px 8px;text-align:right;font-size:0.8rem;">${_esc(_fmtPesos(c.neto_entregado))}</td>
-          <td class="tabular-nums" style="padding:7px 8px;text-align:right;font-weight:700;font-size:0.8rem;">${_esc(_fmtPesos(c.saldo != null ? c.saldo : c.importe_convenio))}</td>
-        </tr>
-      `).join('');
+    const cc = state.ficha360 && state.ficha360.cuenta_corriente ? state.ficha360.cuenta_corriente : null;
 
     box.innerHTML = `
       <div style="border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;background:var(--bg-subtle,#f8fafc);">
@@ -656,44 +772,995 @@
             ${r.ultimo_crm && r.ultimo_crm.resumen ? `<div style="font-size:0.76rem;color:var(--text-muted,#475569);margin-top:4px;">💬 Último CRM: ${_esc(r.ultimo_crm.resumen)}</div>` : ''}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${r.codigo_cliente ? `<button type="button" id="btnFedemSincronizarLocal" onclick="window.sincronizarFichaLocalDesdeFedem && window.sincronizarFichaLocalDesdeFedem('${_esc(r.codigo_cliente)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">🔄 Sincronizar a Ficha Local AMMER</button>` : ''}
+            ${r.codigo_cliente ? `<button type="button" onclick="window.cargarFicha360Fedem && window.cargarFicha360Fedem('${_esc(r.codigo_cliente)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.78rem;font-weight:700;cursor:pointer;">📂 Recargar Ficha 360°</button>` : ''}
             <button type="button" onclick="window.irACalculadorFedemConDni && window.irACalculadorFedemConDni('${_esc(r.documento)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">🧮 Simular / Crear Ayuda</button>
             <button type="button" onclick="window.irADocumentosFedemConDni && window.irADocumentosFedemConDni('${_esc(r.documento)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">📄 Ver Recibos IA</button>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px;">
           <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:10px;">
             <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Préstamos Activos</div>
-            <div class="tabular-nums" style="font-size:1.15rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(r.cantidad_prestamos_activos || 0)}</div>
+            <div class="tabular-nums" style="font-size:1.12rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(r.cantidad_prestamos_activos || 0)}</div>
           </div>
           <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:10px;">
             <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Monto Activos</div>
-            <div class="tabular-nums" style="font-size:1.1rem;font-weight:800;color:#135596;">${_esc(_fmtPesos(r.monto_prestamos_activos))}</div>
+            <div class="tabular-nums" style="font-size:1.08rem;font-weight:800;color:#135596;">${_esc(_fmtPesos(r.monto_prestamos_activos))}</div>
           </div>
           <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:10px;">
             <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Neto Activos</div>
-            <div class="tabular-nums" style="font-size:1.1rem;font-weight:800;color:#059669;">${_esc(_fmtPesos(r.monto_neto_prestamos_activos))}</div>
+            <div class="tabular-nums" style="font-size:1.08rem;font-weight:800;color:#059669;">${_esc(_fmtPesos(r.monto_neto_prestamos_activos))}</div>
+          </div>
+          ${cc ? `
+            <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:10px;">
+              <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Mora / Atraso</div>
+              <div class="tabular-nums" style="font-size:1.02rem;font-weight:800;color:${Number(cc.monto_atraso) > 0 ? '#dc2626' : '#059669'};">${Number(cc.dias_atraso || 0)} d · ${_esc(_fmtPesos(cc.monto_atraso))}</div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div id="fedemFicha360Container" style="margin-top:14px;"></div>
+      </div>
+    `;
+    _renderFicha360Panel();
+  }
+
+  async function cargarFicha360Fedem(codigoCliente) {
+    const cod = String(codigoCliente || (state.asociadoActual && state.asociadoActual.codigo_cliente) || '').trim();
+    if (!cod) return;
+    state.ficha360Loading = true;
+    state.ficha360Error = '';
+    _renderFicha360Panel();
+    try {
+      const data = await _apiFedem(`/asociados/${encodeURIComponent(cod)}/ficha-360`, {}, 60000);
+      state.ficha360 = data;
+      state.convenioCambioEstado = null;
+      state.contactoPendiente = null;
+      _renderAsociadoCard();
+    } catch (err) {
+      state.ficha360Error = (err && err.message) || 'No se pudo cargar la Ficha 360° en FEDEM.';
+      _renderFicha360Panel();
+    } finally {
+      state.ficha360Loading = false;
+      _renderFicha360Panel();
+    }
+  }
+
+  function cambiarTabFicha360Fedem(tabId) {
+    const valid = ['datos', 'contactos', 'crm', 'prestamos', 'ctacte', 'documentos'];
+    state.ficha360Tab = valid.includes(tabId) ? tabId : 'datos';
+    _renderFicha360Panel();
+  }
+
+  async function sincronizarFichaLocalDesdeFedem(codigoCliente) {
+    const cod = String(codigoCliente || (state.asociadoActual && state.asociadoActual.codigo_cliente) || '').trim();
+    if (!cod) return;
+    const btn = document.getElementById('btnFedemSincronizarLocal');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Sincronizando...'; }
+    try {
+      const res = await _apiFedem(`/asociados/${encodeURIComponent(cod)}/sincronizar-local`, {
+        method: 'POST',
+        body: JSON.stringify({})
+      }, 60000);
+      _toast('✅ ' + (res.mensaje || 'Datos sincronizados a la Ficha Local AMMER.'));
+    } catch (err) {
+      _toast('❌ Error sincronizando a Ficha Local: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔄 Sincronizar a Ficha Local AMMER'; }
+    }
+  }
+
+  function _renderFicha360Panel() {
+    const wrap = document.getElementById('fedemFicha360Container');
+    if (!wrap) return;
+    if (state.ficha360Loading && !state.ficha360) {
+      wrap.innerHTML = `<div style="padding:14px;border-radius:10px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);font-size:0.82rem;color:var(--text-muted,#475569);">⏳ Cargando Ficha 360° completa desde FEDEM (Datos laborales, CBU, Contactos, CRM, Préstamos, Cuenta Corriente y Documentos)...</div>`;
+      return;
+    }
+    if (state.ficha360Error && !state.ficha360) {
+      wrap.innerHTML = `<div style="padding:12px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.82rem;">❌ ${_esc(state.ficha360Error)}</div>`;
+      return;
+    }
+    const f = state.ficha360;
+    if (!f || !f.datos_principales) return;
+
+    const cCont = ((f.contactos && f.contactos.telefonos_mails) || []).length + ((f.contactos && f.contactos.domicilios) || []).length;
+    const cCrm = (f.crm || []).length;
+    const cPrest = (f.prestamos || []).length;
+    const cDocs = (f.documentos || []).length;
+    const innerTabs = [
+      { id: 'datos', label: '🧾 Datos, Laboral y CBU' },
+      { id: 'contactos', label: `📞 Contactos y Domicilios (${cCont})` },
+      { id: 'crm', label: `💬 CRM Detalle (${cCrm})` },
+      { id: 'prestamos', label: `💰 Préstamos y Cuotas (${cPrest})` },
+      { id: 'ctacte', label: '📒 Cta. Cte. y Comprobantes' },
+      { id: 'documentos', label: `📎 Documentos (${cDocs})` }
+    ];
+
+    let bodyHtml = '';
+    if (state.ficha360Tab === 'datos') bodyHtml = _renderF360TabDatos(f);
+    else if (state.ficha360Tab === 'contactos') bodyHtml = _renderF360TabContactos(f);
+    else if (state.ficha360Tab === 'crm') bodyHtml = _renderF360TabCrm(f);
+    else if (state.ficha360Tab === 'prestamos') bodyHtml = _renderF360TabPrestamos(f);
+    else if (state.ficha360Tab === 'ctacte') bodyHtml = _renderF360TabCtaCte(f);
+    else if (state.ficha360Tab === 'documentos') bodyHtml = _renderF360TabDocumentos(f);
+
+    wrap.innerHTML = `
+      <div id="fedemFicha360Card" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="font-size:0.88rem;font-weight:800;color:var(--text-main,#0f172a);">📂 Ficha 360° FEDEM — Gestión Integral del Asociado #${_esc(f.codigo_cliente)}</div>
+          ${state.ficha360Loading ? '<span style="font-size:0.74rem;color:#135596;font-weight:700;">⏳ Actualizando...</span>' : ''}
+        </div>
+        <div role="tablist" aria-label="Pestañas Ficha 360 FEDEM" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding:5px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);">
+          ${innerTabs.map((t) => {
+            const act = state.ficha360Tab === t.id;
+            return `<button type="button" role="tab" id="btnFedemF360Tab_${t.id}" aria-selected="${act ? 'true' : 'false'}" onclick="window.cambiarTabFicha360Fedem && window.cambiarTabFicha360Fedem('${t.id}')" style="min-height:34px;padding:0.35rem 0.75rem;border-radius:8px;border:${act ? 'none' : '1px solid var(--border-color,#cbd5e1)'};background:${act ? '#135596' : 'var(--bg-surface,#ffffff)'};color:${act ? '#ffffff' : 'var(--text-main,#0f172a)'};font-size:0.76rem;font-weight:700;cursor:pointer;">${t.label}</button>`;
+          }).join('')}
+        </div>
+        <div id="fedemFicha360Body">${bodyHtml}</div>
+      </div>
+    `;
+  }
+
+  // --- PESTAÑA 1: DATOS PRINCIPALES, LABORALES Y BANCARIOS ---
+  function _renderF360TabDatos(f) {
+    const dp = f.datos_principales || {};
+    const inpSt = 'width:100%;min-height:36px;padding:0.36rem 0.58rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.81rem;';
+    const lblSt = 'display:block;font-size:0.71rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;';
+    const fnacIso = dp.fechaNacimiento ? String(dp.fechaNacimiento).slice(0, 10) : '';
+    return `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;">
+        <div><label for="inpF360Apellido" style="${lblSt}">Apellido</label><input id="inpF360Apellido" value="${_esc(dp.apellido)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Nombre" style="${lblSt}">Nombre</label><input id="inpF360Nombre" value="${_esc(dp.nombre)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Cuit" style="${lblSt}">CUIT / CUIL</label><input id="inpF360Cuit" class="tabular-nums" value="${_esc(dp.cuit)}" style="${inpSt}"/></div>
+        <div>
+          <label for="selF360Sexo" style="${lblSt}">Sexo</label>
+          <select id="selF360Sexo" style="${inpSt}">
+            <option value="M" ${String(dp.sexo).toUpperCase() === 'M' ? 'selected' : ''}>Masculino (M)</option>
+            <option value="F" ${String(dp.sexo).toUpperCase() === 'F' ? 'selected' : ''}>Femenino (F)</option>
+          </select>
+        </div>
+        <div><label for="inpF360FechaNac" style="${lblSt}">Fecha Nacimiento</label><input id="inpF360FechaNac" type="date" value="${_esc(fnacIso)}" style="${inpSt}"/></div>
+        <div><label for="inpF360NroAfil" style="${lblSt}">Nro. Afiliado</label><input id="inpF360NroAfil" class="tabular-nums" value="${_esc(dp.numeroAfiliado)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Legajo" style="${lblSt}">Nro. Legajo</label><input id="inpF360Legajo" class="tabular-nums" value="${_esc(dp.numeroLegajo)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Dependencia" style="${lblSt}">Dependencia</label><input id="inpF360Dependencia" value="${_esc(dp.dependencia)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Reparticion" style="${lblSt}">Repartición Laboral</label><input id="inpF360Reparticion" value="${_esc(dp.reparticionLaboral)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Banco" style="${lblSt}">Banco</label><input id="inpF360Banco" value="${_esc(dp.banco)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Cbu" style="${lblSt}">CBU / Alias</label><input id="inpF360Cbu" class="tabular-nums" value="${_esc(dp.cbuAlias)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Cuenta" style="${lblSt}">Nro. Cuenta Bancaria</label><input id="inpF360Cuenta" class="tabular-nums" value="${_esc(dp.numeroCuentaBancaria)}" style="${inpSt}"/></div>
+        <div><label for="inpF360Conyugue" style="${lblSt}">Cónyuge (Nombre)</label><input id="inpF360Conyugue" value="${_esc(dp.nombreYApellidoConyugue)}" style="${inpSt}"/></div>
+        <div><label for="inpF360DniConyugue" style="${lblSt}">DNI Cónyuge</label><input id="inpF360DniConyugue" class="tabular-nums" value="${_esc(dp.numeroDocumentoConyugue)}" style="${inpSt}"/></div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="txtF360Obs" style="${lblSt}">Observaciones de Ficha FEDEM</label>
+        <textarea id="txtF360Obs" rows="2" style="width:100%;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.81rem;">${_esc(dp.observaciones)}</textarea>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--border-color,#e2e8f0);">
+        <div style="font-size:0.74rem;color:var(--text-muted,#475569);">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--text-main,#0f172a);margin-right:12px;cursor:pointer;">
+            <input type="checkbox" id="chkF360Activo" ${dp.activo ? 'checked' : ''}/> Asociado Activo
+          </label>
+          ${dp.condicionIva ? `IVA: <strong>${_esc(dp.condicionIva)}</strong> · ` : ''}
+          ${dp.fechaAlta ? `Alta: <strong>${_esc(_fmtFechaCorta(dp.fechaAlta))}</strong>` : ''}
+          ${dp.usuarioAlta ? ` · Usuario: <strong>${_esc(dp.usuarioAlta)}</strong>` : ''}
+        </div>
+        <button type="button" onclick="window.pasoConfirmarModificarAsociadoFedem && window.pasoConfirmarModificarAsociadoFedem()" style="min-height:36px;padding:0.42rem 0.95rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">💾 Guardar Cambios en FEDEM →</button>
+      </div>
+      <div id="fedemModAsocConfirmBox" style="display:none;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+    `;
+  }
+
+  function _recolectarModAsociadoForm() {
+    const val = (id) => {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    };
+    const chk = document.getElementById('chkF360Activo');
+    const fnac = val('inpF360FechaNac');
+    return {
+      apellido: val('inpF360Apellido').toUpperCase(),
+      nombre: val('inpF360Nombre').toUpperCase(),
+      cuit: _soloDigitos(val('inpF360Cuit')),
+      sexo: val('selF360Sexo') || 'M',
+      fechaNacimiento: fnac ? `${fnac}T03:00:00Z` : undefined,
+      numeroAfiliado: val('inpF360NroAfil'),
+      numeroLegajo: val('inpF360Legajo'),
+      dependencia: val('inpF360Dependencia'),
+      reparticionLaboral: val('inpF360Reparticion'),
+      banco: val('inpF360Banco'),
+      cbuAlias: val('inpF360Cbu'),
+      numeroCuentaBancaria: val('inpF360Cuenta'),
+      nombreYApellidoConyugue: val('inpF360Conyugue'),
+      numeroDocumentoConyugue: val('inpF360DniConyugue'),
+      observaciones: val('txtF360Obs'),
+      activo: chk ? Boolean(chk.checked) : true
+    };
+  }
+
+  function pasoConfirmarModificarAsociadoFedem() {
+    if (!state.ficha360) return;
+    const c = _recolectarModAsociadoForm();
+    const box = document.getElementById('fedemModAsocConfirmBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Modificación en FEDEM</div>
+      <div style="font-size:0.78rem;margin-bottom:8px;">
+        Se actualizará la ficha FEDEM #<strong>${_esc(state.ficha360.codigo_cliente)}</strong> (${_esc(c.apellido)} ${_esc(c.nombre)} · Banco: ${_esc(c.banco || '—')} · CBU/Alias: ${_esc(c.cbuAlias || '—')} · Legajo: ${_esc(c.numeroLegajo || '—')}).
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnFedemConfirmModAsoc" onclick="window.confirmarModificarAsociadoFedem && window.confirmarModificarAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Grabar Cambios en FEDEM</button>
+        <button type="button" onclick="const b=document.getElementById('fedemModAsocConfirmBox');if(b)b.style.display='none';" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.79rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function confirmarModificarAsociadoFedem() {
+    if (!state.ficha360) return;
+    const cod = state.ficha360.codigo_cliente;
+    const cambios = _recolectarModAsociadoForm();
+    Object.keys(cambios).forEach((k) => { if (cambios[k] === undefined) delete cambios[k]; });
+    const btn = document.getElementById('btnFedemConfirmModAsoc');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando en FEDEM...'; }
+    try {
+      const res = await _apiFedem(`/asociados/${encodeURIComponent(cod)}/modificar`, {
+        method: 'POST',
+        body: JSON.stringify({ cambios, confirmado: true })
+      }, 60000);
+      _toast('✅ ' + (res.mensaje || 'Cambios guardados en FEDEM.'));
+      await cargarFicha360Fedem(cod);
+    } catch (err) {
+      _toast('❌ Error modificando en FEDEM: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Sí, Grabar Cambios en FEDEM'; }
+    }
+  }
+
+  // --- PESTAÑA 2: DOMICILIOS, TELÉFONOS Y EMAILS ---
+  function _renderF360TabContactos(f) {
+    const tels = (f.contactos && f.contactos.telefonos_mails) || [];
+    const doms = (f.contactos && f.contactos.domicilios) || [];
+    const inpSt = 'width:100%;min-height:36px;padding:0.35rem 0.55rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;';
+
+    const telRows = !tels.length
+      ? '<tr><td colspan="4" style="padding:10px;text-align:center;color:var(--text-muted,#64748b);font-size:0.78rem;">Sin teléfonos ni emails registrados.</td></tr>'
+      : tels.map((t) => {
+          const isObj = t && typeof t === 'object';
+          const idTe = isObj ? (t.idTelefonoEmail || t.id || '') : '';
+          const val = isObj ? (t.valor || '') : String(t || '');
+          const esTel = isObj ? Boolean(t.esTelefono) : !val.includes('@');
+          const obs = isObj ? (t.observaciones || '') : '';
+          return `
+            <tr>
+              <td>${esTel ? '📞 Teléfono' : '✉️ Email'}</td>
+              <td style="font-weight:700;">${_esc(val)}</td>
+              <td>${_esc(obs || '—')}</td>
+              <td style="text-align:right;">
+                ${idTe ? `<button type="button" onclick="window.pasoConfirmarContactoFedem && window.pasoConfirmarContactoFedem('eliminar_telefono_email', { idTelefonoEmail: '${_esc(idTe)}', valor: '${_esc(val)}' })" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.73rem;font-weight:700;cursor:pointer;">🗑️ Quitar</button>` : '—'}
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    const domRows = !doms.length
+      ? '<tr><td colspan="2" style="padding:10px;text-align:center;color:var(--text-muted,#64748b);font-size:0.78rem;">Sin domicilios cargados en FEDEM.</td></tr>'
+      : doms.map((d) => {
+          const desc = (d && (d.descripcion || d.descripcionPrincipal)) || (typeof d === 'string' ? d : '—');
+          const loc = (d && d.departamentoProvincia && (d.departamentoProvincia.Nombre || d.departamentoProvincia.nombre)) || '—';
+          return `<tr><td style="font-weight:600;">${_esc(desc)}</td><td>${_esc(loc)}</td></tr>`;
+        }).join('');
+
+    return `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
+        <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);">
+          <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">📞 Teléfonos y Emails</div>
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead><tr><th>Tipo</th><th>Dato</th><th>Obs.</th><th style="text-align:right;">Acción</th></tr></thead>
+              <tbody>${telRows}</tbody>
+            </table>
+          </div>
+          <div style="display:grid;grid-template-columns:110px 1fr;gap:8px;margin-top:10px;">
+            <select id="selF360ContactoTipo" aria-label="Tipo de contacto" style="${inpSt}"><option value="tel">📞 Teléfono</option><option value="mail">✉️ Email</option></select>
+            <input id="inpF360ContactoValor" aria-label="Teléfono o email" placeholder="3434551122 o correo@dominio.com" style="${inpSt}"/>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <input id="inpF360ContactoObs" aria-label="Observación contacto" placeholder="Observación (opcional)" style="${inpSt}"/>
+            <button type="button" onclick="window.pasoConfirmarContactoFedem && window.pasoConfirmarContactoFedem('alta_telefono_email')" style="min-height:36px;padding:0.35rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">➕ Agregar</button>
           </div>
         </div>
 
-        <div style="margin-top:12px;overflow-x:auto;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:10px;">
-          <table style="width:100%;border-collapse:collapse;text-align:left;">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.72rem;color:var(--text-muted,#475569);text-transform:uppercase;">
-                <th style="padding:7px 8px;">ID</th>
-                <th style="padding:7px 8px;">Línea</th>
-                <th style="padding:7px 8px;">Estado</th>
-                <th style="padding:7px 8px;text-align:center;">Cuotas</th>
-                <th style="padding:7px 8px;text-align:right;">Cuota</th>
-                <th style="padding:7px 8px;text-align:right;">Neto</th>
-                <th style="padding:7px 8px;text-align:right;">Saldo / Total</th>
-              </tr>
-            </thead>
-            <tbody>${convRows}</tbody>
-          </table>
+        <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);">
+          <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">📍 Domicilios</div>
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead><tr><th>Dirección</th><th>Localidad / Provincia</th></tr></thead>
+              <tbody>${domRows}</tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <input id="inpF360DomicilioDesc" aria-label="Nuevo domicilio" placeholder="Calle, número, piso/depto, localidad..." style="${inpSt}"/>
+            <button type="button" onclick="window.pasoConfirmarContactoFedem && window.pasoConfirmarContactoFedem('alta_domicilio')" style="min-height:36px;padding:0.35rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">➕ Agregar</button>
+          </div>
         </div>
       </div>
+      <div id="fedemContactoConfirmBox" style="display:none;margin-top:12px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
     `;
+  }
+
+  function pasoConfirmarContactoFedem(accion, extra) {
+    if (!state.ficha360) return;
+    let datos = {};
+    let label = '';
+    if (accion === 'alta_telefono_email') {
+      const tipo = (document.getElementById('selF360ContactoTipo') || {}).value || 'tel';
+      const valor = String((document.getElementById('inpF360ContactoValor') || {}).value || '').trim();
+      const obs = String((document.getElementById('inpF360ContactoObs') || {}).value || '').trim();
+      if (!valor) { _toast('Ingresá un teléfono o email válido.'); return; }
+      const esTel = tipo === 'tel';
+      datos = { valor, esTelefono: esTel, observaciones: obs };
+      label = `Agregar ${esTel ? 'teléfono' : 'email'} "${valor}" en FEDEM`;
+    } else if (accion === 'eliminar_telefono_email') {
+      datos = { idTelefonoEmail: extra && extra.idTelefonoEmail };
+      label = `Eliminar contacto "${(extra && extra.valor) || datos.idTelefonoEmail}" de FEDEM`;
+    } else if (accion === 'alta_domicilio') {
+      const desc = String((document.getElementById('inpF360DomicilioDesc') || {}).value || '').trim();
+      if (!desc) { _toast('Ingresá la dirección del nuevo domicilio.'); return; }
+      datos = { descripcion: desc };
+      label = `Agregar domicilio "${desc}" en FEDEM`;
+    } else {
+      return;
+    }
+    state.contactoPendiente = { accion, label, datos };
+    const box = document.getElementById('fedemContactoConfirmBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Acción de Contacto en FEDEM</div>
+      <div style="font-size:0.78rem;margin-bottom:8px;">${_esc(label)} para el asociado #<strong>${_esc(state.ficha360.codigo_cliente)}</strong>.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnFedemConfirmContacto" onclick="window.confirmarContactoFedem && window.confirmarContactoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Ejecutar en FEDEM</button>
+        <button type="button" onclick="const b=document.getElementById('fedemContactoConfirmBox');if(b)b.style.display='none';" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.79rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function confirmarContactoFedem() {
+    if (!state.ficha360 || !state.contactoPendiente) return;
+    const cod = state.ficha360.codigo_cliente;
+    const codPer = state.ficha360.codigo_persona || cod;
+    const p = state.contactoPendiente;
+    const btn = document.getElementById('btnFedemConfirmContacto');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Ejecutando...'; }
+    try {
+      await _apiFedem(`/asociados/${encodeURIComponent(cod)}/contactos`, {
+        method: 'POST',
+        body: JSON.stringify({ accion: p.accion, codigoPersona: codPer, datos: p.datos, confirmado: true })
+      }, 45000);
+      _toast('✅ Contacto actualizado en FEDEM.');
+      state.contactoPendiente = null;
+      await cargarFicha360Fedem(cod);
+    } catch (err) {
+      _toast('❌ Error actualizando contacto en FEDEM: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Sí, Ejecutar en FEDEM'; }
+    }
+  }
+
+  // --- PESTAÑA 3: CRM DETALLE (GESTIONES Y NOTAS) ---
+  function _renderF360TabCrm(f) {
+    const items = Array.isArray(f.crm) ? f.crm : [];
+    const acciones = (f.catalogos && Array.isArray(f.catalogos.crm_acciones)) ? f.catalogos.crm_acciones : [];
+    const inpSt = 'width:100%;min-height:36px;padding:0.35rem 0.55rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;';
+    const lblSt = 'display:block;font-size:0.71rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;';
+
+    const accOpts = ['<option value="">Seleccionar acción CRM...</option>']
+      .concat(acciones.map((a) => {
+        const cod = a.codigoAccion || a.codigo || '';
+        const desc = a.descripcion || a.nombre || cod;
+        return `<option value="${_esc(cod)}" ${String(state.crmAccionSel) === String(cod) ? 'selected' : ''}>${_esc(desc)}</option>`;
+      })).join('');
+
+    const calOpts = ['<option value="">(Sin calificación / Opcional)</option>']
+      .concat((state.crmCalificaciones || []).map((c) => {
+        const cod = c.codigoCalificacion || c.codigo || '';
+        const desc = c.descripcion || c.nombre || cod;
+        return `<option value="${_esc(cod)}">${_esc(desc)}</option>`;
+      })).join('');
+
+    const rows = !items.length
+      ? '<tr><td colspan="5" style="padding:12px;text-align:center;color:var(--text-muted,#64748b);font-size:0.8rem;">Sin registros CRM cargados en FEDEM.</td></tr>'
+      : items.map((m) => `
+        <tr>
+          <td class="tabular-nums">${_esc(_fmtFecha(m.fecha || m.Fecha))}</td>
+          <td>${_esc(m.usuario || m.Usuario || '—')}</td>
+          <td style="font-weight:700;">${_esc(m.accion || m.Accion || '—')}</td>
+          <td>${_esc(m.calificacion || m.Calificacion || '—')}</td>
+          <td>${_esc(m.observaciones || m.Observaciones || '—')}</td>
+        </tr>
+      `).join('');
+
+    return `
+      <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);margin-bottom:12px;">
+        <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">💬 Registrar Nueva Gestión / Nota en CRM FEDEM</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+          <div>
+            <label for="selF360CrmAccion" style="${lblSt}">Acción CRM *</label>
+            <select id="selF360CrmAccion" onchange="window.cargarCalificacionesCrmFedem && window.cargarCalificacionesCrmFedem(this.value)" style="${inpSt}">${accOpts}</select>
+          </div>
+          <div>
+            <label for="selF360CrmCalif" style="${lblSt}">Calificación</label>
+            <select id="selF360CrmCalif" style="${inpSt}">${calOpts}</select>
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <label for="txtF360CrmObs" style="${lblSt}">Observaciones de la gestión *</label>
+          <textarea id="txtF360CrmObs" rows="2" placeholder="Detalle del contacto, acuerdo o seguimiento..." style="width:100%;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;"></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button type="button" onclick="window.pasoConfirmarCrearCrmFedem && window.pasoConfirmarCrearCrmFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.79rem;font-weight:700;cursor:pointer;">💬 Registrar Gestión CRM →</button>
+        </div>
+        <div id="fedemCrmConfirmBox" style="display:none;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+      </div>
+
+      <div class="mpmvp-table-wrap">
+        <table class="mpmvp-table">
+          <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Calificación</th><th>Observaciones</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function cargarCalificacionesCrmFedem(codigoAccion) {
+    state.crmAccionSel = String(codigoAccion || '').trim();
+    state.crmCalificaciones = [];
+    const sel = document.getElementById('selF360CrmCalif');
+    if (sel) sel.innerHTML = '<option value="">Cargando calificaciones...</option>';
+    if (!state.crmAccionSel) {
+      if (sel) sel.innerHTML = '<option value="">(Sin calificación / Opcional)</option>';
+      return;
+    }
+    try {
+      const res = await _apiFedem(`/crm/calificaciones/${encodeURIComponent(state.crmAccionSel)}`);
+      state.crmCalificaciones = Array.isArray(res.calificaciones) ? res.calificaciones : [];
+      if (sel) {
+        sel.innerHTML = ['<option value="">(Sin calificación / Opcional)</option>']
+          .concat(state.crmCalificaciones.map((c) => {
+            const cod = c.codigoCalificacion || c.codigo || '';
+            const desc = c.descripcion || c.nombre || cod;
+            return `<option value="${_esc(cod)}">${_esc(desc)}</option>`;
+          })).join('');
+      }
+    } catch (err) {
+      if (sel) sel.innerHTML = '<option value="">(Error cargando calificaciones)</option>';
+    }
+  }
+
+  function pasoConfirmarCrearCrmFedem() {
+    if (!state.ficha360) return;
+    const acc = String((document.getElementById('selF360CrmAccion') || {}).value || '').trim();
+    const obs = String((document.getElementById('txtF360CrmObs') || {}).value || '').trim();
+    if (!acc || !obs) {
+      _toast('Seleccioná una Acción CRM y escribí las observaciones.');
+      return;
+    }
+    const box = document.getElementById('fedemCrmConfirmBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Registro en CRM FEDEM</div>
+      <div style="font-size:0.78rem;margin-bottom:8px;">Se grabará una nueva nota CRM en la ficha #<strong>${_esc(state.ficha360.codigo_cliente)}</strong>: "${_esc(obs.slice(0, 140))}".</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnFedemConfirmCrm" onclick="window.confirmarCrearCrmFedem && window.confirmarCrearCrmFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Grabar en CRM FEDEM</button>
+        <button type="button" onclick="const b=document.getElementById('fedemCrmConfirmBox');if(b)b.style.display='none';" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.79rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function confirmarCrearCrmFedem() {
+    if (!state.ficha360) return;
+    const cod = state.ficha360.codigo_cliente;
+    const acc = String((document.getElementById('selF360CrmAccion') || {}).value || '').trim();
+    const cal = String((document.getElementById('selF360CrmCalif') || {}).value || '').trim() || null;
+    const obs = String((document.getElementById('txtF360CrmObs') || {}).value || '').trim();
+    const btn = document.getElementById('btnFedemConfirmCrm');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Grabando CRM...'; }
+    try {
+      await _apiFedem(`/asociados/${encodeURIComponent(cod)}/crm`, {
+        method: 'POST',
+        body: JSON.stringify({ codigoAccion: acc, codigoCalificacion: cal, observaciones: obs, confirmado: true })
+      }, 45000);
+      _toast('✅ Gestión CRM registrada en FEDEM.');
+      await cargarFicha360Fedem(cod);
+    } catch (err) {
+      _toast('❌ Error grabando CRM en FEDEM: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Sí, Grabar en CRM FEDEM'; }
+    }
+  }
+
+  // --- PESTAÑA 4: PRÉSTAMOS, CUOTAS Y CAMBIO DE ESTADO ---
+  function _renderF360TabPrestamos(f) {
+    const rawConvs = Array.isArray(f.prestamos) && f.prestamos.length
+      ? f.prestamos
+      : ((state.asociadoActual && state.asociadoActual.convenios) || []);
+    const convs = rawConvs.filter((c) => {
+      const m = c && (c.Mutual || c.mutual);
+      if (!m) return true;
+      const cm = String(m.codigoMutual || '').trim();
+      return !cm || cm === '15230';
+    });
+    const estadosCat = (f.catalogos && Array.isArray(f.catalogos.estados_convenio)) ? f.catalogos.estados_convenio : [];
+
+    const rowsHtml = !convs.length
+      ? '<tr><td colspan="8" style="padding:12px;text-align:center;color:var(--text-muted,#64748b);font-size:0.8rem;">Sin préstamos/convenios en Mutual Modelo.</td></tr>'
+      : convs.map((c) => {
+          const id = c.IdConvenioPago || c.id_convenio_pago || 0;
+          const linea = c.LineaConvenio || c.linea_convenio || '—';
+          const estDesc = (c.EstadoConvenio && c.EstadoConvenio.Descripcion) || c.estado || '—';
+          const cuotas = c.CantCuotas != null ? c.CantCuotas : (c.cant_cuotas != null ? c.cant_cuotas : '—');
+          const mCuota = c.MontoCuota != null ? c.MontoCuota : c.monto_cuota;
+          const neto = c.NetoEntregado != null ? c.NetoEntregado : c.neto_entregado;
+          const saldo = c.Saldo != null ? c.Saldo : (c.saldo != null ? c.saldo : (c.ImporteConvenio || c.importe_convenio));
+          const cMap = state.convenioCuotasMap[String(id)];
+          let subRow = '';
+          if (cMap && cMap.abierto) {
+            if (cMap.loading) {
+              subRow = `<tr><td colspan="8" style="padding:10px;background:var(--bg-subtle,#f8fafc);font-size:0.78rem;">⏳ Cargando cronograma de cuotas del convenio #${_esc(id)}...</td></tr>`;
+            } else if (cMap.error) {
+              subRow = `<tr><td colspan="8" style="padding:10px;background:#fef2f2;color:#991b1b;font-size:0.78rem;">❌ ${_esc(cMap.error)}</td></tr>`;
+            } else {
+              const listaC = Array.isArray(cMap.cuotas) ? cMap.cuotas : [];
+              subRow = `
+                <tr>
+                  <td colspan="8" style="padding:10px;background:var(--bg-subtle,#f8fafc);">
+                    <div style="font-size:0.76rem;font-weight:800;margin-bottom:6px;color:var(--text-main,#0f172a);">📅 Cronograma Real de Cuotas — Convenio #${_esc(id)} (${listaC.length} cuotas)</div>
+                    <div class="mpmvp-table-wrap">
+                      <table class="mpmvp-table">
+                        <thead><tr><th>Cuota</th><th>Vencimiento</th><th>Comprobante</th><th style="text-align:center;">Días Atraso</th><th style="text-align:right;">Importe</th><th style="text-align:right;">Saldo</th></tr></thead>
+                        <tbody>
+                          ${!listaC.length ? '<tr><td colspan="6" style="text-align:center;">Sin cuotas detalladas.</td></tr>' : listaC.map((q) => `
+                            <tr>
+                              <td class="tabular-nums" style="font-weight:700;">${_esc(q.cuota != null ? q.cuota : (q.numeroCuota || '—'))}</td>
+                              <td class="tabular-nums">${_esc(_fmtFechaCorta(q.fechaVencimiento || q.vencimiento))}</td>
+                              <td class="tabular-nums">${_esc(q.numeroComprobante || q.idMvto || '—')}</td>
+                              <td class="tabular-nums" style="text-align:center;color:${Number(q.diasAtraso || 0) > 0 ? '#dc2626' : '#059669'};font-weight:700;">${_esc(q.diasAtraso || 0)}</td>
+                              <td class="tabular-nums" style="text-align:right;">${_esc(_fmtPesos(q.importe))}</td>
+                              <td class="tabular-nums" style="text-align:right;font-weight:700;">${_esc(_fmtPesos(q.saldo))}</td>
+                            </tr>
+                          `).join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }
+          }
+          return `
+            <tr>
+              <td class="tabular-nums" style="font-family:var(--font-mono,monospace);font-weight:700;">#${_esc(id)}</td>
+              <td>${_esc(linea)}</td>
+              <td><span style="padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-weight:700;font-size:0.72rem;">${_esc(estDesc)}</span></td>
+              <td class="tabular-nums" style="text-align:center;">${_esc(cuotas)}</td>
+              <td class="tabular-nums" style="text-align:right;">${_esc(_fmtPesos(mCuota))}</td>
+              <td class="tabular-nums" style="text-align:right;">${_esc(_fmtPesos(neto))}</td>
+              <td class="tabular-nums" style="text-align:right;font-weight:700;">${_esc(_fmtPesos(saldo))}</td>
+              <td>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+                  <button type="button" onclick="window.toggleCuotasConvenioFedem && window.toggleCuotasConvenioFedem(${Number(id)})" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.72rem;font-weight:700;cursor:pointer;">${cMap && cMap.abierto ? '▲ Ocultar' : '📅 Ver Cuotas'}</button>
+                  <button type="button" onclick="window.abrirCambioEstadoConvenioFedem && window.abrirCambioEstadoConvenioFedem(${Number(id)})" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.72rem;font-weight:700;cursor:pointer;">🔁 Estado</button>
+                </div>
+              </td>
+            </tr>
+            ${subRow}
+          `;
+        }).join('');
+
+    const chg = state.convenioCambioEstado;
+    const chgHtml = chg ? `
+      <div style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid #135596;background:var(--bg-subtle,#f8fafc);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:0.83rem;">🔁 Cambiar Estado del Convenio #${_esc(chg.idConvenio)} en FEDEM</strong>
+          <button type="button" onclick="window.cerrarCambioEstadoConvenioFedem && window.cerrarCambioEstadoConvenioFedem()" style="min-height:28px;padding:0.15rem 0.5rem;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);font-size:0.72rem;cursor:pointer;">✕</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+          <div style="flex:1;min-width:200px;">
+            <label for="selF360NuevoEstadoConv" style="display:block;font-size:0.71rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Nuevo Estado de Convenio</label>
+            <select id="selF360NuevoEstadoConv" style="width:100%;min-height:36px;padding:0.35rem 0.55rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;">
+              <option value="">Seleccionar estado...</option>
+              ${estadosCat.map((e) => {
+                const cod = e.CodigoEstado || e.codigoEstado || '';
+                const desc = e.Descripcion || e.descripcion || cod;
+                const leg = e.AnalisisLegal || e.analisisLegal ? '1' : '0';
+                return `<option value="${_esc(cod)}" data-legal="${leg}" ${String(chg.codigoEstado) === String(cod) ? 'selected' : ''}>${_esc(desc)} (${_esc(cod)})</option>`;
+              }).join('')}
+            </select>
+          </div>
+          <button type="button" id="btnF360ValidarEstConv" onclick="window.validarCambioEstadoConvenioFedem && window.validarCambioEstadoConvenioFedem()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">🔍 1. Validar Cambio en FEDEM</button>
+        </div>
+        <div id="fedemEstadoConvConfirmBox" style="display:${chg.validado ? 'block' : 'none'};margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;">
+          ${chg.validado ? `
+            <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Cambio de Estado en FEDEM</div>
+            <div style="font-size:0.78rem;margin-bottom:8px;">✅ ${_esc(chg.mensaje || 'Validación aprobada.')} Se pasará el convenio #<strong>${_esc(chg.idConvenio)}</strong> al estado <strong>${_esc(chg.descripcion || chg.codigoEstado)}</strong>.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnF360ConfirmEstConv" onclick="window.confirmarCambioEstadoConvenioFedem && window.confirmarCambioEstadoConvenioFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Cambiar Estado en FEDEM</button>
+              <button type="button" onclick="window.cerrarCambioEstadoConvenioFedem && window.cerrarCambioEstadoConvenioFedem()" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.79rem;font-weight:700;cursor:pointer;">Cancelar</button>
+            </div>
+          ` : ''}
+        </div>
+        ${chg.mensaje && !chg.validado ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.78rem;">⛔ ${_esc(chg.mensaje)}</div>` : ''}
+      </div>
+    ` : '<div id="fedemEstadoConvConfirmBox" style="display:none;"></div>';
+
+    return `
+      <div class="mpmvp-table-wrap">
+        <table class="mpmvp-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Línea</th>
+              <th>Estado</th>
+              <th style="text-align:center;">Cuotas</th>
+              <th style="text-align:right;">Cuota</th>
+              <th style="text-align:right;">Neto</th>
+              <th style="text-align:right;">Saldo</th>
+              <th style="text-align:right;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      ${chgHtml}
+    `;
+  }
+
+  async function toggleCuotasConvenioFedem(idConvenio) {
+    const key = String(idConvenio);
+    const cur = state.convenioCuotasMap[key];
+    if (cur && cur.abierto) {
+      cur.abierto = false;
+      _renderFicha360Panel();
+      return;
+    }
+    if (cur && Array.isArray(cur.cuotas)) {
+      cur.abierto = true;
+      _renderFicha360Panel();
+      return;
+    }
+    state.convenioCuotasMap[key] = { loading: true, abierto: true, cuotas: null, error: '' };
+    _renderFicha360Panel();
+    try {
+      const res = await _apiFedem(`/convenios/${encodeURIComponent(key)}/cuotas`);
+      state.convenioCuotasMap[key] = { loading: false, abierto: true, cuotas: Array.isArray(res.cuotas) ? res.cuotas : [], error: '' };
+    } catch (err) {
+      state.convenioCuotasMap[key] = { loading: false, abierto: true, cuotas: null, error: (err && err.message) || 'Error cargando cuotas' };
+    }
+    _renderFicha360Panel();
+  }
+
+  function abrirCambioEstadoConvenioFedem(idConvenio) {
+    state.convenioCambioEstado = { idConvenio: Number(idConvenio), codigoEstado: '', descripcion: '', esAnalisisLegal: false, validado: false, mensaje: '' };
+    _renderFicha360Panel();
+  }
+
+  function cerrarCambioEstadoConvenioFedem() {
+    state.convenioCambioEstado = null;
+    _renderFicha360Panel();
+  }
+
+  async function validarCambioEstadoConvenioFedem() {
+    if (!state.ficha360 || !state.convenioCambioEstado) return;
+    const sel = document.getElementById('selF360NuevoEstadoConv');
+    const codEst = sel ? String(sel.value || '').trim() : '';
+    if (!codEst) { _toast('Seleccioná un estado destino.'); return; }
+    const opt = sel && sel.options[sel.selectedIndex];
+    const esLegal = opt ? opt.getAttribute('data-legal') === '1' : false;
+    const desc = opt ? opt.textContent : codEst;
+    const btn = document.getElementById('btnF360ValidarEstConv');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Validando...'; }
+    try {
+      const dp = state.ficha360.datos_principales || {};
+      const res = await _apiFedem(`/convenios/${state.convenioCambioEstado.idConvenio}/cambiar-estado`, {
+        method: 'POST',
+        body: JSON.stringify({
+          codigoCliente: state.ficha360.codigo_cliente,
+          codigoEstado: codEst,
+          dni: dp.documento || (state.asociadoActual && state.asociadoActual.documento) || '',
+          esAnalisisLegal: esLegal,
+          validarSolo: true,
+          confirmado: false
+        })
+      }, 45000);
+      state.convenioCambioEstado = Object.assign({}, state.convenioCambioEstado, {
+        codigoEstado: codEst,
+        descripcion: desc,
+        esAnalisisLegal: esLegal,
+        validado: Boolean(res.validado),
+        mensaje: res.mensaje || ''
+      });
+      _renderFicha360Panel();
+    } catch (err) {
+      state.convenioCambioEstado.validado = false;
+      state.convenioCambioEstado.mensaje = (err && err.message) || 'Error validando estado';
+      _renderFicha360Panel();
+    }
+  }
+
+  async function confirmarCambioEstadoConvenioFedem() {
+    if (!state.ficha360 || !state.convenioCambioEstado || !state.convenioCambioEstado.validado) return;
+    const chg = state.convenioCambioEstado;
+    const dp = state.ficha360.datos_principales || {};
+    const btn = document.getElementById('btnF360ConfirmEstConv');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Aplicando cambio...'; }
+    try {
+      const res = await _apiFedem(`/convenios/${chg.idConvenio}/cambiar-estado`, {
+        method: 'POST',
+        body: JSON.stringify({
+          codigoCliente: state.ficha360.codigo_cliente,
+          codigoEstado: chg.codigoEstado,
+          dni: dp.documento || (state.asociadoActual && state.asociadoActual.documento) || '',
+          esAnalisisLegal: chg.esAnalisisLegal,
+          validarSolo: false,
+          confirmado: true
+        })
+      }, 45000);
+      _toast('✅ ' + (res.mensaje || 'Estado actualizado en FEDEM.'));
+      state.convenioCambioEstado = null;
+      await cargarFicha360Fedem(state.ficha360.codigo_cliente);
+    } catch (err) {
+      _toast('❌ Error cambiando estado: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Sí, Cambiar Estado en FEDEM'; }
+    }
+  }
+
+  // --- PESTAÑA 5: CUENTA CORRIENTE Y COMPROBANTES ---
+  function _renderF360TabCtaCte(f) {
+    const cc = f.cuenta_corriente || {};
+    const mvtos = Array.isArray(cc.movimientos) ? cc.movimientos : [];
+    const adeu = Array.isArray(f.comprobantes_adeudados) ? f.comprobantes_adeudados : [];
+    const emit = Array.isArray(f.comprobantes_emitidos) ? f.comprobantes_emitidos : [];
+
+    return `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;">
+        <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:9px;">
+          <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Saldo Actual</div>
+          <div class="tabular-nums" style="font-size:1rem;font-weight:800;color:#135596;">${_esc(_fmtPesos(cc.saldo_actual))}</div>
+        </div>
+        <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:9px;">
+          <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Saldo a Hoy</div>
+          <div class="tabular-nums" style="font-size:1rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(_fmtPesos(cc.saldo_hoy))}</div>
+        </div>
+        <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:9px;">
+          <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Monto Atraso</div>
+          <div class="tabular-nums" style="font-size:1rem;font-weight:800;color:${Number(cc.monto_atraso) > 0 ? '#dc2626' : '#059669'};">${_esc(_fmtPesos(cc.monto_atraso))}</div>
+        </div>
+        <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:9px;">
+          <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Días / Cuotas Mora</div>
+          <div class="tabular-nums" style="font-size:1rem;font-weight:800;color:${Number(cc.dias_atraso) > 0 ? '#dc2626' : '#059669'};">${_esc(cc.dias_atraso || 0)} d / ${_esc(cc.cantidad_cuotas_atrasadas || 0)} ctas</div>
+        </div>
+        <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:9px;">
+          <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Total Entregas</div>
+          <div class="tabular-nums" style="font-size:1rem;font-weight:800;color:#059669;">${_esc(_fmtPesos(cc.total_entregas))}</div>
+        </div>
+      </div>
+
+      <div style="font-size:0.8rem;font-weight:800;margin-bottom:6px;">Movimientos de Cuenta Corriente (${mvtos.length})</div>
+      <div class="mpmvp-table-wrap" style="margin-bottom:12px;">
+        <table class="mpmvp-table">
+          <thead><tr><th>Fecha</th><th>Comprobante / Concepto</th><th style="text-align:right;">Debe</th><th style="text-align:right;">Haber</th><th style="text-align:right;">Saldo</th></tr></thead>
+          <tbody>
+            ${!mvtos.length ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#64748b);">Sin movimientos recientes en Cuenta Corriente.</td></tr>' : mvtos.slice(0, 40).map((m) => `
+              <tr>
+                <td class="tabular-nums">${_esc(_fmtFechaCorta(m.fecha || m.fechaEmision || m.fechaVencimiento))}</td>
+                <td>${_esc(m.concepto || m.descripcion || m.tipoComprobante || m.numeroComprobante || '—')}</td>
+                <td class="tabular-nums" style="text-align:right;">${_esc(_fmtPesos(m.debe != null ? m.debe : m.importe))}</td>
+                <td class="tabular-nums" style="text-align:right;">${_esc(_fmtPesos(m.haber != null ? m.haber : 0))}</td>
+                <td class="tabular-nums" style="text-align:right;font-weight:700;">${_esc(_fmtPesos(m.saldo))}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <details class="ui-accordion" ${adeu.length ? 'open' : ''} style="border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:8px 10px;margin-bottom:8px;">
+        <summary style="font-size:0.8rem;font-weight:700;cursor:pointer;">⚠️ Comprobantes Adeudados (${adeu.length})</summary>
+        <div class="ui-accordion-body mpmvp-table-wrap" style="margin-top:8px;">
+          <table class="mpmvp-table">
+            <thead><tr><th>Comprobante</th><th>Vencimiento</th><th style="text-align:right;">Importe</th><th style="text-align:right;">Saldo Adeudado</th></tr></thead>
+            <tbody>
+              ${!adeu.length ? '<tr><td colspan="4" style="text-align:center;color:var(--text-muted,#64748b);">Sin comprobantes adeudados.</td></tr>' : adeu.map((a) => `
+                <tr>
+                  <td class="tabular-nums" style="font-weight:700;">${_esc(a.numero || a.numeroComprobante || a.comprobante || a.idComprobante || '—')}</td>
+                  <td class="tabular-nums">${_esc(_fmtFechaCorta(a.fechaVencimiento || a.vencimiento || a.fecha))}</td>
+                  <td class="tabular-nums" style="text-align:right;">${_esc(_fmtPesos(a.importe))}</td>
+                  <td class="tabular-nums" style="text-align:right;font-weight:700;color:#dc2626;">${_esc(_fmtPesos(a.saldo != null ? a.saldo : a.importe))}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="ui-accordion" style="border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:8px 10px;">
+        <summary style="font-size:0.8rem;font-weight:700;cursor:pointer;">🧾 Comprobantes Emitidos (${emit.length})</summary>
+        <div class="ui-accordion-body mpmvp-table-wrap" style="margin-top:8px;">
+          <table class="mpmvp-table">
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Número</th><th>Estado</th><th style="text-align:right;">Importe</th></tr></thead>
+            <tbody>
+              ${!emit.length ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#64748b);">Sin comprobantes emitidos.</td></tr>' : emit.map((e) => `
+                <tr>
+                  <td class="tabular-nums">${_esc(_fmtFechaCorta(e.fecha))}</td>
+                  <td>${_esc(e.tipoComprobante || '—')}</td>
+                  <td class="tabular-nums" style="font-weight:700;">${_esc(e.numero || e.idOperacion || '—')}</td>
+                  <td>${_esc(e.estado || '—')}</td>
+                  <td class="tabular-nums" style="text-align:right;font-weight:700;">${_esc(_fmtPesos(e.importe))}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    `;
+  }
+
+  // --- PESTAÑA 6: DOCUMENTOS ASOCIADOS ---
+  function _renderF360TabDocumentos(f) {
+    const docs = Array.isArray(f.documentos) ? f.documentos : [];
+    const tipos = (f.catalogos && Array.isArray(f.catalogos.tipos_documento)) ? f.catalogos.tipos_documento : [];
+    const inpSt = 'width:100%;min-height:36px;padding:0.35rem 0.55rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;';
+    const lblSt = 'display:block;font-size:0.71rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;';
+
+    const tiposOpts = tipos.length
+      ? tipos.map((t) => `<option value="${_esc(t.codigo || t.codigoDefinicionesVariasDetalle || '1')}">${_esc(t.descripcion || t.nombre || t.codigo)}</option>`).join('')
+      : '<option value="1">Documento Asociado</option>';
+
+    const rows = !docs.length
+      ? '<tr><td colspan="4" style="padding:12px;text-align:center;color:var(--text-muted,#64748b);font-size:0.8rem;">Sin documentos adjuntos en la ficha FEDEM.</td></tr>'
+      : docs.map((d) => {
+          const id = d.idDatosAdicMvtoDetalle || d.id || 0;
+          const desc = d.descripcion || d.descripcionTipoDato || 'Documento';
+          const nom = d.valor || d.nombreArchivo || `doc_${id}.pdf`;
+          return `
+            <tr>
+              <td class="tabular-nums" style="font-family:var(--font-mono,monospace);font-weight:700;">#${_esc(id)}</td>
+              <td style="font-weight:600;">${_esc(desc)}</td>
+              <td>${_esc(nom)}</td>
+              <td style="text-align:right;">
+                ${id ? `<button type="button" onclick="window.descargarDocAsociadoFedem && window.descargarDocAsociadoFedem(${Number(id)}, '${_esc(nom)}')" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.73rem;font-weight:700;cursor:pointer;">⬇️ Descargar / Ver</button>` : '—'}
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    return `
+      <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);margin-bottom:12px;">
+        <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">📤 Subir Nuevo Documento a la Ficha FEDEM</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end;">
+          <div>
+            <label for="selF360DocTipo" style="${lblSt}">Tipo de Documento</label>
+            <select id="selF360DocTipo" style="${inpSt}">${tiposOpts}</select>
+          </div>
+          <div>
+            <label for="inpF360DocArchivo" style="${lblSt}">Archivo (PDF / JPG / PNG)</label>
+            <input type="file" id="inpF360DocArchivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onchange="window.seleccionarDocAsociadoFedem && window.seleccionarDocAsociadoFedem(this)" style="width:100%;padding:0.3rem;border-radius:8px;border:1px dashed var(--border-color,#94a3b8);background:var(--bg-surface,#ffffff);font-size:0.78rem;"/>
+          </div>
+          <div>
+            <label for="inpF360DocObs" style="${lblSt}">Observación</label>
+            <input id="inpF360DocObs" placeholder="Ej: DNI actualizado / CBU" style="${inpSt}"/>
+          </div>
+          <div>
+            <button type="button" onclick="window.pasoConfirmarSubirDocAsociadoFedem && window.pasoConfirmarSubirDocAsociadoFedem()" style="width:100%;min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">📤 Adjuntar a FEDEM →</button>
+          </div>
+        </div>
+        <div id="fedemDocAsocInfo" style="margin-top:6px;font-size:0.74rem;color:var(--text-muted,#475569);">${state.docAsocNombre ? `📎 ${_esc(state.docAsocNombre)} (listo para subir)` : 'Seleccioná un archivo para adjuntar.'}</div>
+        <div id="fedemDocAsocConfirmBox" style="display:none;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+      </div>
+
+      <div class="mpmvp-table-wrap">
+        <table class="mpmvp-table">
+          <thead><tr><th>ID</th><th>Tipo / Descripción</th><th>Archivo</th><th style="text-align:right;">Acción</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function seleccionarDocAsociadoFedem(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    state.docAsocNombre = file.name || 'documento.pdf';
+    state.docAsocMime = file.type || 'application/pdf';
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.docAsocB64 = String(reader.result || '');
+      const info = document.getElementById('fedemDocAsocInfo');
+      if (info) info.textContent = `📎 ${state.docAsocNombre} (${Math.round(file.size / 1024)} KB) listo para adjuntar.`;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function pasoConfirmarSubirDocAsociadoFedem() {
+    if (!state.ficha360) return;
+    if (!state.docAsocB64) {
+      _toast('Seleccioná primero un archivo (PDF, JPG o PNG).');
+      return;
+    }
+    const box = document.getElementById('fedemDocAsocConfirmBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Subida de Documento a FEDEM</div>
+      <div style="font-size:0.78rem;margin-bottom:8px;">Se adjuntará <strong>${_esc(state.docAsocNombre)}</strong> a la ficha FEDEM #<strong>${_esc(state.ficha360.codigo_cliente)}</strong>.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnFedemConfirmSubirDocAsoc" onclick="window.confirmarSubirDocAsociadoFedem && window.confirmarSubirDocAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Subir Documento a FEDEM</button>
+        <button type="button" onclick="const b=document.getElementById('fedemDocAsocConfirmBox');if(b)b.style.display='none';" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.79rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function confirmarSubirDocAsociadoFedem() {
+    if (!state.ficha360 || !state.docAsocB64) return;
+    const cod = state.ficha360.codigo_cliente;
+    const tipo = String((document.getElementById('selF360DocTipo') || {}).value || '1');
+    const obs = String((document.getElementById('inpF360DocObs') || {}).value || '').trim();
+    const btn = document.getElementById('btnFedemConfirmSubirDocAsoc');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Subiendo a FEDEM...'; }
+    try {
+      const res = await _apiFedem(`/asociados/${encodeURIComponent(cod)}/documentos/subir`, {
+        method: 'POST',
+        body: JSON.stringify({
+          codigoTipoDoc: tipo,
+          filename: state.docAsocNombre,
+          mimeType: state.docAsocMime,
+          contentBase64: state.docAsocB64,
+          observacion: obs,
+          confirmado: true
+        })
+      }, 60000);
+      state.docAsocB64 = '';
+      state.docAsocNombre = '';
+      _toast('✅ ' + (res.mensaje || 'Documento adjuntado en FEDEM.'));
+      await cargarFicha360Fedem(cod);
+    } catch (err) {
+      _toast('❌ Error subiendo documento a FEDEM: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Sí, Subir Documento a FEDEM'; }
+    }
+  }
+
+  async function descargarDocAsociadoFedem(idDetalle, nombreArchivo) {
+    _toast('⏳ Descargando documento desde FEDEM...');
+    try {
+      const res = await _apiFedem(`/asociados/documentos/${encodeURIComponent(String(idDetalle))}/descargar`, {}, 60000);
+      const rawB64 = String(res.content_base64 || '').trim();
+      if (!rawB64) {
+        _toast('ℹ️ FEDEM devolvió el documento vacío.');
+        return;
+      }
+      const cleanB64 = rawB64.includes(',') ? rawB64.split(',', 2)[1] : rawB64;
+      const fname = nombreArchivo || `fedem_doc_${idDetalle}.pdf`;
+      const ext = fname.split('.').pop().toLowerCase();
+      const mime = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'application/pdf');
+      const binStr = atob(cleanB64);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+      const blob = new Blob([bytes], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      _toast(`✅ Documento "${fname}" descargado.`);
+    } catch (err) {
+      _toast('❌ Error descargando documento: ' + ((err && err.message) || 'Error'));
+    }
   }
 
   async function buscarAsociadoFedem(dniOverride) {
@@ -707,6 +1774,10 @@
     }
     if (inp && dniOverride !== undefined) inp.value = dni;
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Consultando FEDEM...'; }
+    state.ficha360 = null;
+    state.ficha360Error = '';
+    state.convenioCuotasMap = {};
+    state.convenioCambioEstado = null;
     try {
       const data = await _apiFedem('/consultar-asociado', {
         method: 'POST',
@@ -715,6 +1786,9 @@
       state.asociadoActual = data;
       _renderAsociadoCard();
       _toast(data.encontrado ? `✅ Asociado encontrado en Mutual Modelo: ${data.apellido_nombre}` : `ℹ️ ${data.mensaje}`);
+      if (data.encontrado && data.codigo_cliente) {
+        cargarFicha360Fedem(data.codigo_cliente);
+      }
     } catch (err) {
       _toast('❌ Error consultando FEDEM: ' + ((err && err.message) || 'Error de conexión'));
     } finally {
@@ -730,27 +1804,27 @@
       return;
     }
     wrap.innerHTML = `
-      <div style="overflow-x:auto;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;">
-        <table style="width:100%;border-collapse:collapse;text-align:left;">
+      <div class="mpmvp-table-wrap">
+        <table class="mpmvp-table">
           <thead>
-            <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.72rem;color:var(--text-muted,#475569);text-transform:uppercase;">
-              <th style="padding:7px 8px;">DNI</th>
-              <th style="padding:7px 8px;">Apellido y Nombre</th>
-              <th style="padding:7px 8px;">Estado</th>
-              <th style="padding:7px 8px;text-align:center;">Prést. Activos</th>
-              <th style="padding:7px 8px;text-align:right;">Monto Activos</th>
-              <th style="padding:7px 8px;">Contacto</th>
+            <tr>
+              <th>DNI</th>
+              <th>Apellido y Nombre</th>
+              <th>Estado</th>
+              <th style="text-align:center;">Prést. Activos</th>
+              <th style="text-align:right;">Monto Activos</th>
+              <th>Contacto</th>
             </tr>
           </thead>
           <tbody>
             ${state.loteResultados.map((r) => `
-              <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
-                <td class="tabular-nums" style="padding:7px 8px;font-family:var(--font-mono,monospace);font-weight:700;font-size:0.8rem;">${_esc(r.dni_consultado || r.documento)}</td>
-                <td style="padding:7px 8px;font-size:0.82rem;font-weight:600;">${_esc(r.apellido_nombre || '—')}</td>
-                <td style="padding:7px 8px;font-size:0.76rem;">${_esc(r.estado)}</td>
-                <td class="tabular-nums" style="padding:7px 8px;text-align:center;font-size:0.8rem;">${_esc(r.cantidad_prestamos_activos || 0)}</td>
-                <td class="tabular-nums" style="padding:7px 8px;text-align:right;font-size:0.8rem;">${_esc(_fmtPesos(r.monto_prestamos_activos))}</td>
-                <td style="padding:7px 8px;font-size:0.76rem;">${_esc((r.telefonos || []).concat(r.emails || []).slice(0, 2).join(' · ') || '—')}</td>
+              <tr>
+                <td class="tabular-nums" style="font-family:var(--font-mono,monospace);font-weight:700;">${_esc(r.dni_consultado || r.documento)}</td>
+                <td style="font-weight:600;">${_esc(r.apellido_nombre || '—')}</td>
+                <td>${_esc(r.estado)}</td>
+                <td class="tabular-nums" style="text-align:center;">${_esc(r.cantidad_prestamos_activos || 0)}</td>
+                <td class="tabular-nums" style="text-align:right;">${_esc(_fmtPesos(r.monto_prestamos_activos))}</td>
+                <td>${_esc((r.telefonos || []).concat(r.emails || []).slice(0, 2).join(' · ') || '—')}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -2164,6 +3238,28 @@
   global.pasoConfirmarReprocesarDocFedem = pasoConfirmarReprocesarDocFedem;
   global.confirmarReprocesarDocFedem = confirmarReprocesarDocFedem;
   global.buscarAsociadoFedem = buscarAsociadoFedem;
+  global.toggleAltaAsociadoFedem = toggleAltaAsociadoFedem;
+  global.pasoConfirmarAltaAsociadoFedem = pasoConfirmarAltaAsociadoFedem;
+  global.confirmarAltaAsociadoFedem = confirmarAltaAsociadoFedem;
+  global.cargarFicha360Fedem = cargarFicha360Fedem;
+  global.cambiarTabFicha360Fedem = cambiarTabFicha360Fedem;
+  global.sincronizarFichaLocalDesdeFedem = sincronizarFichaLocalDesdeFedem;
+  global.pasoConfirmarModificarAsociadoFedem = pasoConfirmarModificarAsociadoFedem;
+  global.confirmarModificarAsociadoFedem = confirmarModificarAsociadoFedem;
+  global.pasoConfirmarContactoFedem = pasoConfirmarContactoFedem;
+  global.confirmarContactoFedem = confirmarContactoFedem;
+  global.cargarCalificacionesCrmFedem = cargarCalificacionesCrmFedem;
+  global.pasoConfirmarCrearCrmFedem = pasoConfirmarCrearCrmFedem;
+  global.confirmarCrearCrmFedem = confirmarCrearCrmFedem;
+  global.toggleCuotasConvenioFedem = toggleCuotasConvenioFedem;
+  global.abrirCambioEstadoConvenioFedem = abrirCambioEstadoConvenioFedem;
+  global.cerrarCambioEstadoConvenioFedem = cerrarCambioEstadoConvenioFedem;
+  global.validarCambioEstadoConvenioFedem = validarCambioEstadoConvenioFedem;
+  global.confirmarCambioEstadoConvenioFedem = confirmarCambioEstadoConvenioFedem;
+  global.seleccionarDocAsociadoFedem = seleccionarDocAsociadoFedem;
+  global.pasoConfirmarSubirDocAsociadoFedem = pasoConfirmarSubirDocAsociadoFedem;
+  global.confirmarSubirDocAsociadoFedem = confirmarSubirDocAsociadoFedem;
+  global.descargarDocAsociadoFedem = descargarDocAsociadoFedem;
   global.ejecutarLoteFedem = ejecutarLoteFedem;
   global.exportarLoteCsvFedem = exportarLoteCsvFedem;
   global.cargarCatalogoYDocsFedem = cargarCatalogoYDocsFedem;

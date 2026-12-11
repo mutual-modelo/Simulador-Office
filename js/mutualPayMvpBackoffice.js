@@ -233,9 +233,9 @@
 
   function tabsPermitidosMvp() {
     if (esAdminMvp()) {
-      return ['asociados', 'lineas', 'solicitudes', 'comercios', 'promociones', 'ventas', 'ctacte', 'liquidaciones', 'reservas', 'evaluaciones_cuad', 'notificaciones'];
+      return ['asociados', 'lineas', 'solicitudes', 'comercios', 'promociones', 'ventas', 'ctacte', 'liquidaciones', 'reservas', 'evaluaciones_cuad', 'evaluaciones_fedem', 'notificaciones'];
     }
-    return ['asociados', 'lineas', 'solicitudes', 'comercios', 'ventas', 'reservas', 'evaluaciones_cuad'];
+    return ['asociados', 'lineas', 'solicitudes', 'comercios', 'ventas', 'reservas', 'evaluaciones_cuad', 'evaluaciones_fedem'];
   }
 
   async function apiMvp(path, opts = {}) {
@@ -373,6 +373,7 @@
       { id: 'liquidaciones', defaultSub: 'liquidaciones', members: ['liquidaciones'], label: '💸 Liquidaciones', adminOnly: true },
       { id: 'reservas', defaultSub: 'reservas', members: ['reservas'], label: '📅 Reservas' },
       { id: 'evaluaciones_cuad', defaultSub: 'evaluaciones_cuad', members: ['evaluaciones_cuad'], label: '📊 Evaluaciones CUAD' },
+      { id: 'evaluaciones_fedem', defaultSub: 'evaluaciones_fedem', members: ['evaluaciones_fedem'], label: '🏛️ Evaluaciones FEDEM' },
       { id: 'notificaciones', defaultSub: 'notificaciones', members: ['notificaciones'], label: '🔔 Notificaciones', adminOnly: true },
     ].filter((t) => isAdmin || !t.adminOnly);
 
@@ -656,6 +657,7 @@
       liquidaciones: ['liquidaciones'],
       reservas: ['reservas'],
       evaluaciones_cuad: ['evaluaciones_cuad'],
+      evaluaciones_fedem: ['evaluaciones_fedem'],
       notificaciones: ['notificaciones'],
     };
     Object.keys(topGroups).forEach((gid) => {
@@ -673,7 +675,7 @@
       }
     });
 
-    ['asociados', 'lineas', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones', 'reservas', 'evaluaciones_cuad'].forEach((t) => {
+    ['asociados', 'lineas', 'comercios', 'promociones', 'ventas', 'ctacte', 'solicitudes', 'notificaciones', 'liquidaciones', 'reservas', 'evaluaciones_cuad', 'evaluaciones_fedem'].forEach((t) => {
       const pan = document.getElementById(`mpMvpPanel_${t}`);
       if (pan) pan.classList.toggle('active', t === safeTab);
     });
@@ -705,6 +707,25 @@
         }).catch((err) => {
           if (panCuad) {
             panCuad.innerHTML = `<div class="mpmvp-empty">⚠️ No se pudo cargar Evaluaciones CUAD: ${esc(err && err.message || 'Error de red')}</div>`;
+          }
+        });
+      }
+    }
+    if (safeTab === 'evaluaciones_fedem') {
+      const panFedem = document.getElementById('mpMvpPanel_evaluaciones_fedem');
+      if (typeof global.mountEvaluacionesFedemPanel === 'function') {
+        global.mountEvaluacionesFedemPanel(panFedem || 'mpMvpPanel_evaluaciones_fedem');
+      } else if (typeof global.cargarModuloOnDemand === 'function') {
+        if (panFedem && !panFedem.innerHTML.trim()) {
+          panFedem.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text-muted,#64748b);">⏳ Cargando Evaluaciones FEDEM...</div>';
+        }
+        global.cargarModuloOnDemand('evaluacionesFedem').then(() => {
+          if (typeof global.mountEvaluacionesFedemPanel === 'function') {
+            global.mountEvaluacionesFedemPanel('mpMvpPanel_evaluaciones_fedem');
+          }
+        }).catch((err) => {
+          if (panFedem) {
+            panFedem.innerHTML = `<div class="mpmvp-empty">⚠️ No se pudo cargar Evaluaciones FEDEM: ${esc(err && err.message || 'Error de red')}</div>`;
           }
         });
       }

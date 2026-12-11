@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=8'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=9'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=8/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=9/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -244,6 +244,8 @@ test('Evaluaciones FEDEM: puente Auditoría IA (sugerencia de tipo, comparador y
   assert.match(fedemJs, /id="iframeFedemLanzPdf"/);
   assert.match(fedemJs, /id="btnFedemLanzDescargarPreview"/);
   assert.match(fedemJs, /id="inpFedemLanzPreviewFiltro"/);
+  assert.match(fedemJs, /<details id="fedemDocsListaAccordion" class="ui-accordion"[^>]*>/);
+  assert.doesNotMatch(fedemJs, /<details id="fedemDocsListaAccordion"[^>]*\bopen\b/);
   const filasCsv = sandbox.parsearTablaCsvLanzadorFedem('\uFEFFDNI;Apellido;Monto\n25684014;"PEREZ, MARIA";152672.25\n');
   assert.equal(filasCsv.length, 2);
   assert.deepEqual(Array.from(filasCsv[0]), ['DNI', 'Apellido', 'Monto']);

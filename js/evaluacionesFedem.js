@@ -2101,26 +2101,29 @@
         </div>
       </div>
 
-      <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
-        <div style="font-size:0.82rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:8px;">Mostrando ${state.docsLista.length} de ${state.docsTotal} documentos escaneados en FEDEM</div>
-        <div style="overflow-x:auto;max-height:300px;overflow-y:auto;">
-          <table style="width:100%;border-collapse:collapse;text-align:left;">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.72rem;color:var(--text-muted,#475569);text-transform:uppercase;">
-                <th style="padding:7px 8px;text-align:center;">Sel.</th>
-                <th style="padding:7px 8px;">ID</th>
-                <th style="padding:7px 8px;">DNI</th>
-                <th style="padding:7px 8px;">Tipo de Recibo</th>
-                <th style="padding:7px 8px;">Fecha</th>
-                <th style="padding:7px 8px;">Observaciones IA</th>
-                <th style="padding:7px 8px;text-align:right;">Detalle</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyFedemDocsLista"></tbody>
-          </table>
+      <div id="fedemDocDetalleBox" style="margin-bottom:14px;"></div>
+
+      <details id="fedemDocsListaAccordion" class="ui-accordion" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:12px 16px;">
+        <summary style="font-size:0.86rem;font-weight:800;cursor:pointer;color:var(--text-main,#0f172a);">📂 Mostrando ${state.docsLista.length} de ${state.docsTotal} documentos escaneados en FEDEM</summary>
+        <div class="ui-accordion-body" style="margin-top:10px;">
+          <div class="mpmvp-table-wrap" style="max-height:340px;overflow-y:auto;">
+            <table class="mpmvp-table">
+              <thead>
+                <tr>
+                  <th style="text-align:center;">Sel.</th>
+                  <th>ID</th>
+                  <th>DNI</th>
+                  <th>Tipo de Recibo</th>
+                  <th>Fecha</th>
+                  <th>Observaciones IA</th>
+                  <th style="text-align:right;">Detalle</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyFedemDocsLista"></tbody>
+            </table>
+          </div>
         </div>
-        <div id="fedemDocDetalleBox" style="margin-top:14px;"></div>
-      </div>
+      </details>
     `;
     _renderTablaDocs();
     _renderDetalleDoc();

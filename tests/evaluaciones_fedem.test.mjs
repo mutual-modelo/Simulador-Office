@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=10'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=11'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=10/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=11/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -301,5 +301,28 @@ test('Evaluaciones FEDEM: tarjeta visual de Disponible y Ofertas parsea cuotas, 
   assert.equal(sinDisp.tieneDatos, true);
   assert.equal(sinDisp.tieneDisponible, false);
   assert.equal(sinDisp.disponibleCuota, 0);
+
+  // Auto-reproceso FEDEM cuando hay ítems (MODIFIQUE) corregidos mediante Auditoría IA + leyenda visible
+  assert.match(fedemJs, /id="fedemAutoReprocesoBanner"/);
+  assert.match(fedemJs, /id="badgeFedemAutoReprocesado"/);
+  assert.match(fedemJs, /Documento reprocesado automáticamente en FEDEM/);
+  assert.match(fedemJs, /mediante <strong>"Auditoría IA"<\/strong>/);
+  assert.equal(typeof sandbox.debeAutoreprocesarDocFedemUi, 'function');
+  assert.equal(
+    sandbox.debeAutoreprocesarDocFedemUi({ pendientesIniciales: 3, autoCompletados: 2, puedeReprocesar: true, codigoOriginal: '31000' }),
+    true
+  );
+  assert.equal(
+    sandbox.debeAutoreprocesarDocFedemUi({ pendientesIniciales: 0, autoCompletados: 0, puedeReprocesar: true, codigoOriginal: '31000' }),
+    false
+  );
+  assert.equal(
+    sandbox.debeAutoreprocesarDocFedemUi({ pendientesIniciales: 2, autoCompletados: 0, puedeReprocesar: true, codigoOriginal: '31000' }),
+    false
+  );
+  assert.equal(
+    sandbox.debeAutoreprocesarDocFedemUi({ pendientesIniciales: 2, autoCompletados: 2, puedeReprocesar: true, codigoOriginal: '' }),
+    false
+  );
 });
 

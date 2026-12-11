@@ -38,6 +38,7 @@
     docRenglonesEdit: [],
     docEditadosIdx: new Set(),
     docAutoMatchInfo: null,
+    docAutoReprocesoInfo: null,
     docCodigoOriginal: '',
     docCodigoReproceso: '',
     docPuedeReprocesar: false,
@@ -1964,8 +1965,19 @@
       : null;
   }
 
+  function debeAutoreprocesarDocFedemUi(opts) {
+    const o = opts || {};
+    return Boolean(
+      Number(o.pendientesIniciales) > 0 &&
+      Number(o.autoCompletados) > 0 &&
+      o.puedeReprocesar &&
+      String(o.codigoOriginal || '').trim()
+    );
+  }
+
   function _sincronizarEstadoDetalleDoc(det, codOrigOverride, dniOverride) {
     state.docDetalle = det || null;
+    state.docAutoReprocesoInfo = null;
     if (!det) {
       state.docRenglonesEdit = [];
       state.docEditadosIdx = new Set();
@@ -2070,7 +2082,7 @@
           <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle,#f0f9ff);border:1px solid #bae6fd;">
             <label style="display:flex;align-items:center;gap:7px;font-size:0.77rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
               <input type="checkbox" id="chkFedemDualAuditoria" checked/>
-              🧠 Analizar también con Auditoría IA (AMMER) en paralelo y auto-completar ítems (MODIFIQUE)
+              🧠 Analizar con Auditoría IA (AMMER) en paralelo, auto-completar ítems (MODIFIQUE) y reprocesar automáticamente en FEDEM
             </label>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;">
@@ -2532,10 +2544,28 @@
             ${pendientesAhora > 0
               ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fee2e2;color:#991b1b;">⚠️ ${pendientesAhora} ítem(s) sin código (MODIFIQUE)</span>`
               : `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;">✅ Todos los ítems con código</span>`}
+            ${state.docAutoReprocesoInfo && state.docAutoReprocesoInfo.ok
+              ? `<span id="badgeFedemAutoReprocesado" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;">🔄 Reprocesado vía Auditoría IA</span>`
+              : (state.docAutoReprocesoInfo && !state.docAutoReprocesoInfo.ok
+                ? `<span style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">⚠️ Auto-reproceso falló — reintentá abajo</span>`
+                : '')}
             ${state.docCodigoReproceso ? `<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#075985;">Reproceso #${_esc(state.docCodigoReproceso)}</span>` : ''}
           </div>
           <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
         </div>
+
+        ${state.docAutoReprocesoInfo && state.docAutoReprocesoInfo.ok ? `
+          <div id="fedemAutoReprocesoBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #6ee7b7;background:#ecfdf5;color:#065f46;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong>🔄 Documento reprocesado automáticamente en FEDEM:</strong>
+              se corrigieron <strong>${_esc(state.docAutoReprocesoInfo.autoCompletados)}</strong> campo(s) <code>(MODIFIQUE)</code> mediante <strong>"Auditoría IA"</strong>${state.docAutoReprocesoInfo.idNuevo ? ` · Nueva Transacción <strong>#${_esc(state.docAutoReprocesoInfo.idNuevo)}</strong>` : ''}${state.docAutoReprocesoInfo.pendientesDespues > 0 ? ` (quedan ${state.docAutoReprocesoInfo.pendientesDespues} pendiente(s) manuales)` : ' · Disponible y ofertas ya recalculados'}.
+            </div>
+          </div>
+        ` : (state.docAutoReprocesoInfo && !state.docAutoReprocesoInfo.ok ? `
+          <div id="fedemAutoReprocesoBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:0.8rem;">
+            <strong>⚠️ Se corrigieron ${_esc(state.docAutoReprocesoInfo.autoCompletados)} campo(s) <code>(MODIFIQUE)</code> mediante "Auditoría IA"</strong>, pero falló el reproceso automático en FEDEM (${_esc(state.docAutoReprocesoInfo.error || 'Error')}). Podés reintentar con <strong>"🔄 Reprocesar en FEDEM"</strong>.
+          </div>
+        ` : '')}
 
         ${_renderResumenDisponibleFedemHtml(renglones, state.docDniDetalle || cab.numero_dni)}
 
@@ -2677,22 +2707,57 @@
     _renderDetalleDoc();
   }
 
-  function aplicarAutocompletadoAuditoriaFedem() {
+  async function aplicarAutocompletadoAuditoriaFedem() {
     const snap = _getAuditSnap();
     if (!snap || !Array.isArray(snap.conceptos) || !snap.conceptos.length) {
       _toast('No hay conceptos disponibles en Auditoría IA para auto-completar.');
       return;
     }
+    const pendientesAntes = _contarPendientesEdit();
     const res = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snap.conceptos);
     state.docRenglonesEdit = res.renglonesActualizados;
     res.indicesAutocompletados.forEach((i) => state.docEditadosIdx.add(i));
     state.docAutoMatchInfo = res;
     _renderDetalleDoc();
-    if (res.coincidencias.length > 0) {
-      _toast(`✨ ${res.coincidencias.length} código(s) completados desde Auditoría IA. Revisá y presioná "Reprocesar en FEDEM".`);
-    } else {
+    const autoCompletados = res.coincidencias.length;
+    if (autoCompletados <= 0) {
       _toast('No se encontraron coincidencias nuevas por importe con Auditoría IA (podés editar o agregar renglones manualmente).');
+      return;
     }
+    const codOrig = state.docCodigoOriginal || (document.getElementById('selFedemDocTipo')?.value || '');
+    const dni = state.docDniDetalle || state.docDniInput || '';
+    if (debeAutoreprocesarDocFedemUi({
+      pendientesIniciales: pendientesAntes,
+      autoCompletados,
+      puedeReprocesar: state.docPuedeReprocesar,
+      codigoOriginal: codOrig
+    })) {
+      const btn = document.getElementById('btnFedemAutoCompletarAuditoria');
+      if (btn) { btn.disabled = true; btn.textContent = `⏳ Auto-reprocesando ${autoCompletados} ítem(s) en FEDEM...`; }
+      try {
+        const resReproc = await _ejecutarReprocesoDocFedem({ codOrig, dni });
+        _sincronizarEstadoDetalleDoc(resReproc, codOrig, dni);
+        state.docAutoReprocesoInfo = {
+          ok: true,
+          autoCompletados,
+          idOrigen: resReproc.id_transaccion_origen || null,
+          idNuevo: resReproc.id_transaccion || null,
+          pendientesAntes,
+          pendientesDespues: _contarPendientesEdit()
+        };
+        _renderDetalleDoc();
+        _toast(`✅ ${autoCompletados} ítem(s) (MODIFIQUE) completados y auto-reprocesados en FEDEM → Transacción #${resReproc.id_transaccion || 'OK'}.`);
+        listarDocsFedem(dni || undefined);
+      } catch (err) {
+        state.docAutoReprocesoInfo = { ok: false, autoCompletados, error: (err && err.message) || 'Error' };
+        _renderDetalleDoc();
+        _toast(`⚠️ ${autoCompletados} ítem(s) completados, pero falló el reproceso automático: ${(err && err.message) || 'Error'}. Podés presionar "🔄 Reprocesar en FEDEM".`);
+      } finally {
+        if (btn) { btn.disabled = false; }
+      }
+      return;
+    }
+    _toast(`✨ ${autoCompletados} código(s) completados desde Auditoría IA. Revisá y presioná "Reprocesar en FEDEM".`);
   }
 
   function toggleFormNuevoRenglonFedem() {
@@ -2779,23 +2844,29 @@
     `;
   }
 
+  async function _ejecutarReprocesoDocFedem(opts) {
+    const codOrig = (opts && opts.codOrig) || state.docCodigoOriginal || (document.getElementById('selFedemDocTipo')?.value || '');
+    const dni = (opts && opts.dni) || state.docDniDetalle || state.docDniInput || null;
+    return _apiFedem('/documentos/reprocesar', {
+      method: 'POST',
+      body: JSON.stringify({
+        documentoReprocesar: state.docRenglonesEdit,
+        codigoOriginal: codOrig,
+        codigoReprocesar: state.docCodigoReproceso || null,
+        dni: dni || null,
+        idTransaccionOrigen: state.docIdOrigen || null,
+        vincularArchivo: true,
+        confirmado: true
+      })
+    }, 90000);
+  }
+
   async function confirmarReprocesarDocFedem() {
     const codOrig = state.docCodigoOriginal || (document.getElementById('selFedemDocTipo')?.value || '');
     const btn = document.getElementById('btnFedemConfirmReprocesar');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Reprocesando en FEDEM...'; }
     try {
-      const res = await _apiFedem('/documentos/reprocesar', {
-        method: 'POST',
-        body: JSON.stringify({
-          documentoReprocesar: state.docRenglonesEdit,
-          codigoOriginal: codOrig,
-          codigoReprocesar: state.docCodigoReproceso || null,
-          dni: state.docDniDetalle || state.docDniInput || null,
-          idTransaccionOrigen: state.docIdOrigen || null,
-          vincularArchivo: true,
-          confirmado: true
-        })
-      }, 90000);
+      const res = await _ejecutarReprocesoDocFedem({ codOrig, dni: state.docDniDetalle || state.docDniInput || null });
       _sincronizarEstadoDetalleDoc(res, codOrig, state.docDniDetalle);
       const box = document.getElementById('fedemDocReprocesarConfirm');
       if (box) box.style.display = 'none';
@@ -3019,21 +3090,60 @@
       const [res, snapAmmer] = await Promise.all([promFedem, promAmmer]);
       _sincronizarEstadoDetalleDoc(res, cod, dni);
 
-      // Si Auditoría IA (AMMER) obtuvo conceptos y FEDEM dejó ítems en (MODIFIQUE), auto-completar al instante
+      // Si Auditoría IA (AMMER) obtuvo conceptos y FEDEM dejó ítems en (MODIFIQUE), auto-completar y reprocesar automáticamente en FEDEM
       let autoCompletados = 0;
+      let autoReprocesadoOk = false;
+      let autoReprocesoErr = '';
+      const pendientesAntes = _contarPendientesEdit();
       const snapFinal = snapAmmer || _getAuditSnap();
-      if (snapFinal && Array.isArray(snapFinal.conceptos) && snapFinal.conceptos.length && _contarPendientesEdit() > 0) {
+      if (snapFinal && Array.isArray(snapFinal.conceptos) && snapFinal.conceptos.length && pendientesAntes > 0) {
         const auto = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snapFinal.conceptos);
         state.docRenglonesEdit = auto.renglonesActualizados;
         auto.indicesAutocompletados.forEach((i) => state.docEditadosIdx.add(i));
         state.docAutoMatchInfo = auto;
         autoCompletados = auto.coincidencias.length;
+
+        const codOrigReproc = state.docCodigoOriginal || cod;
+        if (debeAutoreprocesarDocFedemUi({
+          pendientesIniciales: pendientesAntes,
+          autoCompletados,
+          puedeReprocesar: state.docPuedeReprocesar,
+          codigoOriginal: codOrigReproc
+        })) {
+          if (btn) {
+            btn.textContent = `⏳ Auto-reprocesando ${autoCompletados} campo(s) corregidos en FEDEM...`;
+          }
+          try {
+            const resReproc = await _ejecutarReprocesoDocFedem({ codOrig: codOrigReproc, dni });
+            _sincronizarEstadoDetalleDoc(resReproc, codOrigReproc, dni);
+            state.docAutoReprocesoInfo = {
+              ok: true,
+              autoCompletados,
+              idOrigen: res.id_transaccion || null,
+              idNuevo: resReproc.id_transaccion || null,
+              pendientesAntes,
+              pendientesDespues: _contarPendientesEdit()
+            };
+            autoReprocesadoOk = true;
+          } catch (errReproc) {
+            autoReprocesoErr = (errReproc && errReproc.message) || 'Error';
+            state.docAutoReprocesoInfo = {
+              ok: false,
+              autoCompletados,
+              error: autoReprocesoErr
+            };
+          }
+        }
       }
 
       const box = document.getElementById('fedemDocAnalizarConfirm');
       if (box) box.style.display = 'none';
       _renderSubtabDocumentos();
-      if (autoCompletados > 0) {
+      if (autoReprocesadoOk) {
+        _toast(`🔄 Documento reprocesado automáticamente en FEDEM: se corrigieron ${autoCompletados} campo(s) mediante "Auditoría IA".`);
+      } else if (autoCompletados > 0 && autoReprocesoErr) {
+        _toast(`⚠️ Se corrigieron ${autoCompletados} campo(s) mediante "Auditoría IA", pero falló el reproceso automático (${autoReprocesoErr}). Podés presionar "🔄 Reprocesar en FEDEM".`);
+      } else if (autoCompletados > 0) {
         _toast(`✅ Recibo analizado en FEDEM + Auditoría IA: ${autoCompletados} ítem(s) (MODIFIQUE) auto-completados y listos para Reprocesar.`);
       } else if (snapAmmer) {
         _toast(`✅ Recibo analizado en FEDEM IA + Auditoría IA (${res.total_renglones || 0} renglones · comparador listo).`);
@@ -4098,4 +4208,5 @@
   global.extraerResumenDisponibleFedemUi = extraerResumenDisponibleFedemUi;
   global.copiarOfertasFedemWhatsApp = copiarOfertasFedemWhatsApp;
   global.llevarOfertaFedemAlCalculador = llevarOfertaFedemAlCalculador;
+  global.debeAutoreprocesarDocFedemUi = debeAutoreprocesarDocFedemUi;
 })(typeof window !== 'undefined' ? window : globalThis);

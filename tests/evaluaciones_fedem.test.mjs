@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=15'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=16'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=15/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=16/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -361,5 +361,21 @@ test('Evaluaciones FEDEM: tarjeta visual de Disponible y Ofertas parsea cuotas, 
   // Observaciones de cada consulta en Lanzador FEDEM
   assert.match(fedemJs, /id="fedemLanzObservacionesBox"/);
   assert.match(fedemJs, /Observaciones de la consulta/);
+
+  // Auto-reparación de cabecera total_haberes = 0 e ítems en 0 (caso real IAFAS)
+  assert.match(fedemJs, /id="fedemAutoReprocesoBackendBanner"/);
+  const autoCab = sandbox.autocompletarRenglonesDesdeAuditoriaUi(
+    [
+      { dato3: 'cabecera', codigo: '', campo: 'total_haberes', renglon: '0', permite_editar: 1, marca: 1 },
+      { dato3: 'haber_item', codigo: '1', campo: 'SUELDO BASICO', renglon: '3.335.355,61', permite_editar: 1, marca: 0 },
+      { dato3: 'haber_item', codigo: '6', campo: 'ADICIONAL DTO. 7459/04', renglon: '0', permite_editar: 1, marca: 1 },
+      { dato3: 'descuento_item', codigo: '502', campo: 'APORTE JUBILATORIO', renglon: '-2.375.132,61', permite_editar: 1, marca: 0 },
+    ],
+    [],
+    null
+  );
+  assert.equal(autoCab.renglonesActualizados[2].renglon, '0,01');
+  assert.equal(autoCab.renglonesActualizados[0].renglon, '3.335.355,62');
+  assert.equal(autoCab.coincidencias.length, 2);
 });
 

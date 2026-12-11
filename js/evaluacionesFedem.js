@@ -39,6 +39,7 @@
     docEditadosIdx: new Set(),
     docAutoMatchInfo: null,
     docAutoReprocesoInfo: null,
+    docAutoReprocesoBackendInfo: null,
     docSanearIafas: true,
     docSaneamientoInfo: null,
     docCodigoOriginal: '',
@@ -234,7 +235,16 @@
     };
   }
 
-  function autocompletarRenglonesDesdeAuditoriaUi(renglonesFedem, conceptosAuditoria) {
+  function _fmtMontoArFedemUi(val) {
+    const n = Number(val || 0);
+    if (!Number.isFinite(n)) return '0,00';
+    const neg = n < 0;
+    const parts = Math.abs(n).toFixed(2).split('.');
+    const ent = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${neg ? '-' : ''}${ent},${parts[1]}`;
+  }
+
+  function autocompletarRenglonesDesdeAuditoriaUi(renglonesFedem, conceptosAuditoria, auditSnap) {
     const base = Array.isArray(renglonesFedem) ? renglonesFedem.map((r) => Object.assign({}, r)) : [];
     const pool = (Array.isArray(conceptosAuditoria) ? conceptosAuditoria : [])
       .filter((c) => c && typeof c === 'object')
@@ -276,6 +286,42 @@
     const coincidencias = [];
     let pendientesSinMatch = 0;
 
+    // 1) Normalizar ítems editables en 0 / 0,00 -> 0,01 antes de sumar totales
+    for (let i = 0; i < base.length; i++) {
+      const r = base[i];
+      const dato3 = String(r.dato3 || '').trim().toLowerCase();
+      const perm = String(r.permite_editar || '0') === '1' || r.permite_editar === true;
+      if (!perm || (dato3 !== 'haber_item' && dato3 !== 'descuento_item')) continue;
+      const rawVal = String(r.renglon == null ? '' : r.renglon).trim();
+      if (/^-?0([.,]0{1,2})?$/.test(rawVal)) {
+        r.renglon = dato3 === 'descuento_item' ? '-0,01' : '0,01';
+        r.marca = 0;
+        if (!indicesAutocompletados.includes(i)) indicesAutocompletados.push(i);
+        coincidencias.push({
+          indice: i,
+          tipo: dato3,
+          monto: dato3 === 'descuento_item' ? -0.01 : 0.01,
+          codigo: String(r.codigo || '').trim(),
+          campo: String(r.campo || '').trim()
+        });
+      }
+    }
+
+    // Calcular sumas exactas desde los propios ítems de FEDEM (para reparar totales de cabecera en 0)
+    let sumaHab = 0;
+    let nHab = 0;
+    let sumaDesc = 0;
+    let nDesc = 0;
+    for (const r of base) {
+      const dato3 = String(r.dato3 || '').trim().toLowerCase();
+      const m = _parseMontoFedem(r.renglon);
+      if (m == null) continue;
+      if (dato3 === 'haber_item') { sumaHab += m; nHab += 1; }
+      else if (dato3 === 'descuento_item') { sumaDesc += m; nDesc += 1; }
+    }
+    const brutoRef = (nHab > 0 && sumaHab > 0) ? _round2(sumaHab) : (auditSnap && Number(auditSnap.bruto) > 0 ? Number(auditSnap.bruto) : 0);
+    const descRef = (nDesc > 0 && Math.abs(sumaDesc) > 0) ? _round2(sumaDesc) : (auditSnap && Number(auditSnap.descuentos) > 0 ? -Math.abs(Number(auditSnap.descuentos)) : 0);
+
     for (let i = 0; i < base.length; i++) {
       const r = base[i];
       const dato3 = String(r.dato3 || '').trim().toLowerCase();
@@ -285,6 +331,38 @@
       const cmp = String(r.campo || '').trim().toUpperCase();
       const esPendiente = perm && (marca || !cod || cmp === '(MODIFIQUE)');
       if (!esPendiente) continue;
+
+      // Caso especial: totales de cabecera en 0 o vacíos (ej. total_haberes = 0 en IAFAS)
+      if (dato3 === 'cabecera') {
+        const mCab = _parseMontoFedem(r.renglon);
+        const estaCero = mCab == null || Math.abs(mCab) < 0.01;
+        if (estaCero && (cmp === 'TOTAL_HABERES' || cmp === 'TOTAL_HABER' || cmp === 'BRUTO') && brutoRef > 0) {
+          r.renglon = _fmtMontoArFedemUi(brutoRef);
+          r.marca = 0;
+          if (!indicesAutocompletados.includes(i)) indicesAutocompletados.push(i);
+          coincidencias.push({ indice: i, tipo: 'cabecera', monto: brutoRef, codigo: '', campo: r.campo || 'total_haberes' });
+          continue;
+        }
+        if (estaCero && (cmp === 'TOTAL_DESCUENTOS' || cmp === 'TOTAL_DESCUENTO') && Math.abs(descRef) > 0) {
+          r.renglon = _fmtMontoArFedemUi(descRef);
+          r.marca = 0;
+          if (!indicesAutocompletados.includes(i)) indicesAutocompletados.push(i);
+          coincidencias.push({ indice: i, tipo: 'cabecera', monto: descRef, codigo: '', campo: r.campo || 'total_descuentos' });
+          continue;
+        }
+        if (estaCero && (cmp === 'LIQUIDO_A_PAGAR' || cmp === 'LIQUIDO' || cmp === 'NETO') && brutoRef > 0) {
+          const liqRef = _round2(brutoRef - Math.abs(descRef));
+          if (liqRef > 0) {
+            r.renglon = _fmtMontoArFedemUi(liqRef);
+            r.marca = 0;
+            if (!indicesAutocompletados.includes(i)) indicesAutocompletados.push(i);
+            coincidencias.push({ indice: i, tipo: 'cabecera', monto: liqRef, codigo: '', campo: r.campo || 'liquido_a_pagar' });
+            continue;
+          }
+        }
+        pendientesSinMatch += 1;
+        continue;
+      }
 
       const mFed = _parseMontoFedem(r.renglon);
       if (mFed == null) {
@@ -305,7 +383,7 @@
         r.codigo = match.codigo || r.codigo || '';
         r.campo = match.descripcion || r.campo || '';
         r.marca = 0;
-        indicesAutocompletados.push(i);
+        if (!indicesAutocompletados.includes(i)) indicesAutocompletados.push(i);
         coincidencias.push({
           indice: i,
           tipo: tipoEsperado,
@@ -2029,6 +2107,7 @@
       state.docEditadosIdx = new Set();
       state.docAutoMatchInfo = null;
       state.docSaneamientoInfo = null;
+      state.docAutoReprocesoBackendInfo = null;
       state.docCodigoOriginal = '';
       state.docCodigoReproceso = '';
       state.docPuedeReprocesar = false;
@@ -2580,7 +2659,7 @@
     const renglones = state.docRenglonesEdit;
     const pendientesAhora = _contarPendientesEdit();
     const snap = _getAuditSnap();
-    const previewMatch = snap ? autocompletarRenglonesDesdeAuditoriaUi(renglones, snap.conceptos || []) : null;
+    const previewMatch = autocompletarRenglonesDesdeAuditoriaUi(renglones, (snap && snap.conceptos) || [], snap);
     const faltantesAmmer = state.docAutoMatchInfo
       ? state.docAutoMatchInfo.conceptosAmmerFaltantes
       : (previewMatch ? previewMatch.conceptosAmmerFaltantes : []);
@@ -2611,18 +2690,26 @@
         ${state.docSaneamientoInfo && state.docSaneamientoInfo.aplicado ? `
           <div id="fedemSaneamientoIafasBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #5eead4;background:#f0fdfa;color:#115e59;font-size:0.79rem;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div style="flex:1;min-width:220px;">
-              <strong>🧹 ${_esc(state.docSaneamientoInfo.resumen || 'Pre-procesamiento IAFAS aplicado antes del análisis en FEDEM')}</strong>
+              <strong>🧹 ${_esc(state.docSaneamientoInfo.resumen || 'Pre-procesamiento IAFAS aplicado y enviado automáticamente a FEDEM')}</strong>
               ${Array.isArray(state.docSaneamientoInfo.items_cero_corregidos) && state.docSaneamientoInfo.items_cero_corregidos.length > 1
                 ? `<div style="margin-top:4px;font-size:0.74rem;color:#0f766e;">${state.docSaneamientoInfo.items_cero_corregidos.map((it) => `• ${_esc(it)}`).join(' &nbsp; ')}</div>`
                 : ''}
-              <div style="margin-top:3px;font-size:0.72rem;color:#0f766e;">El recibo original del asociado permanece intacto; esta versión limpia se generó solo para el motor OCR de FEDEM.</div>
+              <div style="margin-top:3px;font-size:0.72rem;color:#0f766e;">✅ Ya fue enviado y analizado automáticamente en FEDEM (no necesitás descargarlo ni resubirlo). El original del asociado queda intacto.</div>
             </div>
             ${state.docSaneamientoInfo.pdf_saneado_base64 ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" onclick="window.verPdfSaneadoFedem && window.verPdfSaneadoFedem()" style="min-height:32px;padding:0.28rem 0.7rem;border-radius:8px;border:1px solid #14b8a6;background:#ffffff;color:#0f766e;font-size:0.74rem;font-weight:700;cursor:pointer;">👁️ Ver PDF saneado</button>
-                <button type="button" onclick="window.descargarPdfSaneadoFedem && window.descargarPdfSaneadoFedem()" style="min-height:32px;padding:0.28rem 0.7rem;border-radius:8px;border:none;background:#0f766e;color:#ffffff;font-size:0.74rem;font-weight:700;cursor:pointer;">⬇ Descargar</button>
+                <button type="button" onclick="window.verPdfSaneadoFedem && window.verPdfSaneadoFedem()" style="min-height:30px;padding:0.24rem 0.65rem;border-radius:8px;border:1px solid #14b8a6;background:#ffffff;color:#0f766e;font-size:0.72rem;font-weight:700;cursor:pointer;">👁️ Ver PDF enviado</button>
+                <button type="button" onclick="window.descargarPdfSaneadoFedem && window.descargarPdfSaneadoFedem()" style="min-height:30px;padding:0.24rem 0.65rem;border-radius:8px;border:1px solid #14b8a6;background:#ffffff;color:#0f766e;font-size:0.72rem;font-weight:700;cursor:pointer;">⬇ Copia</button>
               </div>
             ` : ''}
+          </div>
+        ` : ''}
+
+        ${state.docAutoReprocesoBackendInfo && state.docAutoReprocesoBackendInfo.ok ? `
+          <div id="fedemAutoReprocesoBackendBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.79rem;">
+            <strong>⚡ Totales / ítems en cero reparados y reprocesados automáticamente en FEDEM:</strong>
+            ${Array.isArray(state.docAutoReprocesoBackendInfo.correcciones) ? state.docAutoReprocesoBackendInfo.correcciones.map((c) => `<span>• ${_esc(c)}</span>`).join(' &nbsp; ') : ''}
+            ${state.docAutoReprocesoBackendInfo.id_nuevo ? ` · Transacción recalculada <strong>#${_esc(state.docAutoReprocesoBackendInfo.id_nuevo)}</strong>` : ''}.
           </div>
         ` : ''}
 
@@ -2781,12 +2868,9 @@
 
   async function aplicarAutocompletadoAuditoriaFedem() {
     const snap = _getAuditSnap();
-    if (!snap || !Array.isArray(snap.conceptos) || !snap.conceptos.length) {
-      _toast('No hay conceptos disponibles en Auditoría IA para auto-completar.');
-      return;
-    }
+    const conceptos = (snap && Array.isArray(snap.conceptos)) ? snap.conceptos : [];
     const pendientesAntes = _contarPendientesEdit();
-    const res = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snap.conceptos);
+    const res = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, conceptos, snap);
     state.docRenglonesEdit = res.renglonesActualizados;
     res.indicesAutocompletados.forEach((i) => state.docEditadosIdx.add(i));
     state.docAutoMatchInfo = res;
@@ -3169,15 +3253,19 @@
       state.docSaneamientoInfo = (res && res.saneamiento_pdf && res.saneamiento_pdf.aplicado)
         ? res.saneamiento_pdf
         : null;
+      state.docAutoReprocesoBackendInfo = (res && res.auto_reproceso_backend)
+        ? res.auto_reproceso_backend
+        : null;
 
-      // Si Auditoría IA (AMMER) obtuvo conceptos y FEDEM dejó ítems en (MODIFIQUE), auto-completar y reprocesar automáticamente en FEDEM
+      // Si quedaron ítems pendientes (MODIFIQUE, 0,00 o totales de cabecera en 0), auto-completar y reprocesar automáticamente en FEDEM
       let autoCompletados = 0;
       let autoReprocesadoOk = false;
       let autoReprocesoErr = '';
       const pendientesAntes = _contarPendientesEdit();
       const snapFinal = snapAmmer || _getAuditSnap();
-      if (snapFinal && Array.isArray(snapFinal.conceptos) && snapFinal.conceptos.length && pendientesAntes > 0) {
-        const auto = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snapFinal.conceptos);
+      const conceptosAmmer = (snapFinal && Array.isArray(snapFinal.conceptos)) ? snapFinal.conceptos : [];
+      if (pendientesAntes > 0) {
+        const auto = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, conceptosAmmer, snapFinal);
         state.docRenglonesEdit = auto.renglonesActualizados;
         auto.indicesAutocompletados.forEach((i) => state.docEditadosIdx.add(i));
         state.docAutoMatchInfo = auto;

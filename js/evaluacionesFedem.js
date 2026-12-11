@@ -1608,7 +1608,7 @@
           <button type="button" onclick="window.cargarLineasAyudaFedem && window.cargarLineasAyudaFedem()" style="min-height:34px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Recargar Tasas FEDEM</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;">
           <div style="grid-column:span 2;min-width:260px;">
             <label for="selFedemLineaAyuda" style="${lblSt}">Línea de Ayuda Económica (FEDEM Mutual Modelo)</label>
             <select id="selFedemLineaAyuda" onchange="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}">${lineasOpts}</select>
@@ -1630,7 +1630,7 @@
             <input type="number" id="inpFedemCuotasCalc" class="tabular-nums" min="1" max="120" step="1" value="12" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
           </div>
           <div>
-            <label for="inpFedemAyudaDni" style="${lblSt}">DNI Asociado (para validar / crear convenio)</label>
+            <label for="inpFedemAyudaDni" style="${lblSt}">DNI Asociado (para crear convenio)</label>
             <input type="text" id="inpFedemAyudaDni" class="tabular-nums" inputmode="numeric" value="${_esc((state.asociadoActual && state.asociadoActual.documento) || '')}" placeholder="Ej: 25684014" style="${inpSt}"/>
           </div>
           <div>

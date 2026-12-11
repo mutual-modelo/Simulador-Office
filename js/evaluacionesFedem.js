@@ -22,6 +22,19 @@
     docsTotal: 0,
     docsSeleccionados: new Map(), // id -> obj
     docDetalle: null,
+    docRenglonesEdit: [],
+    docEditadosIdx: new Set(),
+    docAutoMatchInfo: null,
+    docCodigoOriginal: '',
+    docCodigoReproceso: '',
+    docPuedeReprocesar: false,
+    docIdOrigen: null,
+    docDniDetalle: '',
+    docDniInput: '',
+    docTipoSel: '',
+    docDesdeAuditoriaMsg: '',
+    mostrarFormNuevoRenglon: false,
+    pendienteImportarAuditoria: false,
     archivoB64: '',
     archivoMime: 'application/pdf',
     archivoNombre: '',
@@ -66,6 +79,238 @@
   function _round2(n) {
     const num = Number(n);
     return Number.isFinite(num) ? Math.round(num * 100) / 100 : 0;
+  }
+
+  function _parseMontoFedem(val) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+    const raw = String(val == null ? '' : val).trim();
+    if (!raw) return null;
+    const cleaned = raw.replace(/[^\d.,-]/g, '');
+    if (!cleaned || cleaned === '-') return null;
+    const lastComma = cleaned.lastIndexOf(',');
+    const lastDot = cleaned.lastIndexOf('.');
+    let norm = cleaned;
+    if (lastComma > lastDot) {
+      norm = cleaned.replace(/\./g, '').replace(',', '.');
+    } else if (lastDot > lastComma && lastComma !== -1) {
+      norm = cleaned.replace(/,/g, '');
+    } else if (lastComma !== -1 && lastDot === -1) {
+      norm = cleaned.replace(',', '.');
+    }
+    const n = Number(norm);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function _normTxt(val) {
+    return String(val == null ? '' : val)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .trim();
+  }
+
+  function sugerirTipoDocFedemDesdeAuditoria(tiposDoc, auditSnap) {
+    const lista = Array.isArray(tiposDoc) ? tiposDoc : [];
+    if (!lista.length) return '';
+    const ctx = _normTxt(
+      `${(auditSnap && auditSnap.organismo) || ''} ${(auditSnap && auditSnap.regimen) || ''} ${(auditSnap && auditSnap.titular) || ''}`
+    );
+    const findFirst = (preds) => {
+      for (const pred of preds) {
+        const hit = lista.find((t) => pred(_normTxt((t && t.descripcion) || (t && t.codigo) || '')));
+        if (hit && hit.codigo != null) return String(hit.codigo);
+      }
+      return '';
+    };
+    if (ctx.includes('PASIVO') || ctx.includes('JUBIL') || ctx.includes('PENSION') || ctx.includes('CAJA')) {
+      const m = findFirst([
+        (d) => d.includes('JUBIL') || d.includes('PENSION') || d.includes('PASIV') || d.includes('CAJA'),
+        (d) => d.includes('HABER') || d.includes('RECIBO')
+      ]);
+      if (m) return m;
+    }
+    if (ctx.includes('MUNICIP')) {
+      const m = findFirst([
+        (d) => d.includes('MUNICIP'),
+        (d) => d.includes('SUELDO') || d.includes('RECIBO')
+      ]);
+      if (m) return m;
+    }
+    if (ctx.includes('DOCENTE') || ctx.includes('CGE') || ctx.includes('EDUCACION')) {
+      const m = findFirst([
+        (d) => d.includes('DOCENT') || d.includes('CGE'),
+        (d) => d.includes('2025') && d.includes('SUELDO'),
+        (d) => d.includes('SUELDO')
+      ]);
+      if (m) return m;
+    }
+    return findFirst([
+      (d) => d.includes('2025') && d.includes('SUELDO'),
+      (d) => d.includes('SUELDO') && !d.includes('JUBIL') && !d.includes('PASIV'),
+      (d) => d.includes('RECIBO'),
+      () => true
+    ]);
+  }
+
+  function compararAuditoriaConFedemUi(docDetalle, auditSnap) {
+    if (!docDetalle || !auditSnap) return null;
+    const cab = docDetalle.cabecera || {};
+    const renglones = Array.isArray(docDetalle.renglones) ? docDetalle.renglones : [];
+    const dniFedem = _soloDigitos(cab.numero_dni || docDetalle.dni || '');
+    const dniAmmer = _soloDigitos(auditSnap.dni || '');
+    const dniCoincide = Boolean(dniFedem && dniAmmer && dniFedem === dniAmmer);
+
+    const fBruto = _parseMontoFedem(cab.total_haberes);
+    const fDescRaw = _parseMontoFedem(cab.total_descuentos);
+    const fDesc = fDescRaw != null ? Math.abs(fDescRaw) : null;
+    const fLiq = _parseMontoFedem(cab.liquido);
+
+    const aBruto = Number(auditSnap.bruto || 0);
+    const aDesc = Math.abs(Number(auditSnap.descuentos || 0));
+    const aLiq = Number(auditSnap.liquido || 0);
+
+    const mkNumRow = (campo, ammerVal, fedemVal) => {
+      if (fedemVal == null) {
+        return { campo, ammer: ammerVal, fedem: null, diferencia: null, estado: 'SIN_DATO' };
+      }
+      const diff = _round2(fedemVal - ammerVal);
+      return {
+        campo,
+        ammer: ammerVal,
+        fedem: fedemVal,
+        diferencia: diff,
+        estado: Math.abs(diff) <= 1.0 ? 'OK' : 'DIFERENCIA'
+      };
+    };
+
+    const filas = [
+      mkNumRow('Total Haberes (Bruto)', aBruto, fBruto),
+      mkNumRow('Total Descuentos', aDesc, fDesc),
+      mkNumRow('Líquido a Pagar', aLiq, fLiq)
+    ];
+
+    const pendientesFedem = renglones.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      const perm = String(r.permite_editar || '0') === '1' || r.permite_editar === true;
+      const marca = String(r.marca || '0') === '1' || r.marca === true;
+      const cod = String(r.codigo || '').trim();
+      const cmp = String(r.campo || '').trim().toUpperCase();
+      return perm && (marca || !cod || cmp === '(MODIFIQUE)');
+    }).length;
+
+    return {
+      dniFedem,
+      dniAmmer,
+      dniCoincide,
+      periodoFedem: String(cab.periodo_de_pago || '').trim(),
+      periodoAmmer: String(auditSnap.periodo || '').trim(),
+      embargoAmmer: Boolean(auditSnap.embargoDetectado),
+      embargoMontoAmmer: Number(auditSnap.embargoMonto || 0),
+      pendientesFedem,
+      filas,
+      tieneDiferencias: filas.some((f) => f.estado === 'DIFERENCIA') || pendientesFedem > 0
+    };
+  }
+
+  function autocompletarRenglonesDesdeAuditoriaUi(renglonesFedem, conceptosAuditoria) {
+    const base = Array.isArray(renglonesFedem) ? renglonesFedem.map((r) => Object.assign({}, r)) : [];
+    const pool = (Array.isArray(conceptosAuditoria) ? conceptosAuditoria : [])
+      .filter((c) => c && typeof c === 'object')
+      .map((c, idx) => {
+        const hab = Math.abs(Number(c.haberes || 0) || 0);
+        const desc = Math.abs(Number(c.descuentos || 0) || 0);
+        return {
+          idx,
+          codigo: String(c.codigo || '').trim(),
+          descripcion: String(c.descripcion || '').trim(),
+          tipo: desc > 0 && hab <= 0 ? 'descuento_item' : (hab > 0 ? 'haber_item' : 'descuento_item'),
+          monto: desc > 0 && hab <= 0 ? desc : hab,
+          clasificacion: String(c.clasificacion || '').trim(),
+          usado: false
+        };
+      })
+      .filter((c) => c.monto > 0 && (c.codigo || c.descripcion));
+
+    // Marcar primero los ítems que FEDEM ya identificó con código válido + mismo importe
+    for (const r of base) {
+      const dato3 = String(r.dato3 || '').trim().toLowerCase();
+      if (dato3 !== 'haber_item' && dato3 !== 'descuento_item') continue;
+      const cod = String(r.codigo || '').trim();
+      const marca = String(r.marca || '0') === '1' || r.marca === true;
+      if (!cod || marca) continue;
+      const mFed = _parseMontoFedem(r.renglon);
+      if (mFed == null) continue;
+      const mAbs = Math.abs(mFed);
+      const hit = pool.find((c) =>
+        !c.usado &&
+        c.tipo === dato3 &&
+        Math.abs(c.monto - mAbs) <= 0.05 &&
+        (!c.codigo || c.codigo === cod)
+      );
+      if (hit) hit.usado = true;
+    }
+
+    const indicesAutocompletados = [];
+    const coincidencias = [];
+    let pendientesSinMatch = 0;
+
+    for (let i = 0; i < base.length; i++) {
+      const r = base[i];
+      const dato3 = String(r.dato3 || '').trim().toLowerCase();
+      const perm = String(r.permite_editar || '0') === '1' || r.permite_editar === true;
+      const marca = String(r.marca || '0') === '1' || r.marca === true;
+      const cod = String(r.codigo || '').trim();
+      const cmp = String(r.campo || '').trim().toUpperCase();
+      const esPendiente = perm && (marca || !cod || cmp === '(MODIFIQUE)');
+      if (!esPendiente) continue;
+
+      const mFed = _parseMontoFedem(r.renglon);
+      if (mFed == null) {
+        pendientesSinMatch += 1;
+        continue;
+      }
+      const mAbs = Math.abs(mFed);
+      const tipoEsperado = (dato3 === 'haber_item' || dato3 === 'descuento_item')
+        ? dato3
+        : (mFed < 0 ? 'descuento_item' : 'haber_item');
+
+      let match = pool.find((c) => !c.usado && c.tipo === tipoEsperado && c.codigo && Math.abs(c.monto - mAbs) <= 0.05);
+      if (!match) {
+        match = pool.find((c) => !c.usado && c.tipo === tipoEsperado && Math.abs(c.monto - mAbs) <= 0.05);
+      }
+      if (match) {
+        match.usado = true;
+        r.codigo = match.codigo || r.codigo || '';
+        r.campo = match.descripcion || r.campo || '';
+        r.marca = 0;
+        indicesAutocompletados.push(i);
+        coincidencias.push({
+          indice: i,
+          tipo: tipoEsperado,
+          monto: mFed,
+          codigo: r.codigo,
+          campo: r.campo
+        });
+      } else {
+        pendientesSinMatch += 1;
+      }
+    }
+
+    const conceptosAmmerFaltantes = pool.filter((c) => !c.usado && c.codigo).map((c) => ({
+      codigo: c.codigo,
+      descripcion: c.descripcion,
+      tipo: c.tipo,
+      monto: c.tipo === 'descuento_item' ? -c.monto : c.monto,
+      clasificacion: c.clasificacion
+    }));
+
+    return {
+      renglonesActualizados: base,
+      indicesAutocompletados,
+      coincidencias,
+      pendientesSinMatch,
+      conceptosAmmerFaltantes
+    };
   }
 
   function _fmtPesos(val) {
@@ -570,36 +815,116 @@
   }
 
   // --------------------------------------------------------------------------
-  // SUB-TAB 2: ANÁLISIS DE RECIBOS IA
+  // SUB-TAB 2: ANÁLISIS DE RECIBOS IA (+ PUENTE AUDITORÍA IA & REPROCESO)
   // --------------------------------------------------------------------------
+  function _getAuditSnap() {
+    return (global && global._ultimoReciboAuditoriaIA && typeof global._ultimoReciboAuditoriaIA === 'object')
+      ? global._ultimoReciboAuditoriaIA
+      : null;
+  }
+
+  function _sincronizarEstadoDetalleDoc(det, codOrigOverride, dniOverride) {
+    state.docDetalle = det || null;
+    if (!det) {
+      state.docRenglonesEdit = [];
+      state.docEditadosIdx = new Set();
+      state.docAutoMatchInfo = null;
+      state.docCodigoOriginal = '';
+      state.docCodigoReproceso = '';
+      state.docPuedeReprocesar = false;
+      state.docIdOrigen = null;
+      state.docDniDetalle = '';
+      state.mostrarFormNuevoRenglon = false;
+      return;
+    }
+    const renglones = Array.isArray(det.renglones) ? det.renglones : [];
+    state.docRenglonesEdit = renglones.map((r) => Object.assign({}, r));
+    state.docEditadosIdx = new Set();
+    state.docAutoMatchInfo = null;
+    state.docCodigoOriginal = String(det.codigo_original || codOrigOverride || '').trim();
+    state.docCodigoReproceso = String(det.codigo_reproceso || '').trim();
+    state.docPuedeReprocesar = Boolean(det.puede_reprocesar || state.docCodigoReproceso || state.docCodigoOriginal);
+    state.docIdOrigen = det.id_transaccion || null;
+    const cab = det.cabecera || {};
+    state.docDniDetalle = _soloDigitos(dniOverride || det.dni || cab.numero_dni || '');
+    state.mostrarFormNuevoRenglon = false;
+  }
+
+  function importarDesdeAuditoriaIaFedem() {
+    const snap = _getAuditSnap();
+    if (!snap) {
+      _toast('No hay ningún recibo analizado recientemente en Auditoría IA.');
+      return;
+    }
+    state.pendienteImportarAuditoria = false;
+    if (snap.dni) state.docDniInput = _soloDigitos(snap.dni);
+    if (snap.archivo && snap.archivo.dataUrl) {
+      state.archivoB64 = snap.archivo.dataUrl;
+      state.archivoMime = snap.archivo.mimeType || 'application/pdf';
+      state.archivoNombre = snap.archivo.nombre || 'recibo_auditoria_ia.pdf';
+    }
+    if (state.tiposDocumento.length) {
+      const sug = sugerirTipoDocFedemDesdeAuditoria(state.tiposDocumento, snap);
+      if (sug) state.docTipoSel = sug;
+    } else {
+      state.pendienteImportarAuditoria = true;
+    }
+    const cantConc = Array.isArray(snap.conceptos) ? snap.conceptos.length : 0;
+    state.docDesdeAuditoriaMsg = `✅ Precargado desde Auditoría IA: ${snap.titular || 'Asociado'} (DNI ${snap.dni || '—'} · ${cantConc} conceptos). Revisá el tipo de recibo y confirmá.`;
+    _renderSubtabDocumentos();
+    if (snap.dni) {
+      const inpFilt = document.getElementById('inpFedemDocsFiltroDni');
+      if (inpFilt && !inpFilt.value) inpFilt.value = _soloDigitos(snap.dni);
+    }
+    _toast('✅ Recibo y DNI traídos desde Auditoría IA. Listo para enviar a FEDEM IA.');
+  }
+
   function _renderSubtabDocumentos() {
     const pan = document.getElementById('fedemPanel_documentos');
     if (!pan) return;
+    const snap = _getAuditSnap();
     const tiposOpts = state.tiposDocumento.length
-      ? state.tiposDocumento.map((t) => `<option value="${_esc(t.codigo)}" data-proc="${_esc(t.idProcesador || '')}">${_esc(t.descripcion || t.codigo)}</option>`).join('')
+      ? state.tiposDocumento.map((t) => `<option value="${_esc(t.codigo)}" data-proc="${_esc(t.idProcesador || '')}" ${String(state.docTipoSel) === String(t.codigo) ? 'selected' : ''}>${_esc(t.descripcion || t.codigo)}</option>`).join('')
       : '<option value="">Cargando tipos de recibo desde FEDEM...</option>';
     const opsOpts = state.tiposOperacion.length
       ? state.tiposOperacion.map((o) => `<option value="${_esc(o.codigo)}">${_esc(o.descripcion || o.codigo)}</option>`).join('')
       : '<option value="58">Alta de afiliado con DNI</option>';
 
+    const bannerAuditoriaHtml = snap
+      ? `<div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid #0284c7;background:var(--bg-subtle,#f0f9ff);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div style="font-size:0.8rem;color:var(--text-main,#0f172a);">
+            <strong>🧠 Recibo disponible desde Auditoría IA (AMMER):</strong>
+            ${_esc(snap.titular || 'Asociado')} · DNI <strong class="tabular-nums">${_esc(snap.dni || '—')}</strong> ·
+            ${_esc(snap.organismo || 'Organismo')} · <strong>${Array.isArray(snap.conceptos) ? snap.conceptos.length : 0} conceptos</strong>
+            ${snap.archivo ? ` · 📎 ${_esc(snap.archivo.nombre)}` : ' · (sin archivo adjunto en memoria)'}
+          </div>
+          <button type="button" id="btnFedemTraerAuditoriaIa" onclick="window.importarDesdeAuditoriaIaFedem && window.importarDesdeAuditoriaIaFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:9px;border:none;background:#0369a1;color:#ffffff;font-size:0.79rem;font-weight:700;cursor:pointer;">📥 Traer último recibo de Auditoría IA</button>
+        </div>`
+      : `<div style="margin-bottom:14px;padding:10px 14px;border-radius:12px;border:1px dashed var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:0.78rem;color:var(--text-muted,#475569);">💡 Tip: Si primero escaneás el recibo en <strong>Auditoría IA</strong>, podés traerlo acá en 1 clic y auto-completar códigos que el OCR de FEDEM deje en <code>(MODIFIQUE)</code>.</span>
+          <button type="button" id="btnFedemTraerAuditoriaIa" onclick="window.importarDesdeAuditoriaIaFedem && window.importarDesdeAuditoriaIaFedem()" style="min-height:34px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">📥 Traer último recibo de Auditoría IA</button>
+        </div>`;
+
     pan.innerHTML = `
+      ${bannerAuditoriaHtml}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px;">
         <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
           <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">📤 Subir y Analizar Recibo de Sueldo en FEDEM IA</h4>
+          ${state.docDesdeAuditoriaMsg ? `<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:0.76rem;font-weight:600;">${_esc(state.docDesdeAuditoriaMsg)}</div>` : ''}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
             <div>
               <label for="inpFedemDocDni" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado *</label>
-              <input type="text" id="inpFedemDocDni" class="tabular-nums" inputmode="numeric" placeholder="Ej: 25684014" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
+              <input type="text" id="inpFedemDocDni" value="${_esc(state.docDniInput)}" oninput="window._syncFedemDocDni && window._syncFedemDocDni(this.value)" class="tabular-nums" inputmode="numeric" placeholder="Ej: 25684014" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
             </div>
             <div>
               <label for="selFedemDocTipo" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Tipo de Recibo / Documento *</label>
-              <select id="selFedemDocTipo" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">${tiposOpts}</select>
+              <select id="selFedemDocTipo" onchange="window._syncFedemDocTipo && window._syncFedemDocTipo(this.value)" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">${tiposOpts}</select>
             </div>
           </div>
           <div style="margin-top:10px;">
             <label for="inpFedemDocArchivo" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Archivo del Recibo (PDF, JPG o PNG)</label>
             <input type="file" id="inpFedemDocArchivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onchange="window.seleccionarArchivoDocFedem && window.seleccionarArchivoDocFedem(this)" style="width:100%;padding:0.35rem;border-radius:8px;border:1px dashed var(--border-color,#94a3b8);background:var(--bg-subtle,#f8fafc);font-size:0.8rem;"/>
-            <div id="fedemDocArchivoInfo" style="margin-top:4px;font-size:0.75rem;color:var(--text-muted,#64748b);">${state.archivoNombre ? '📎 ' + _esc(state.archivoNombre) : 'Ningún archivo seleccionado.'}</div>
+            <div id="fedemDocArchivoInfo" style="margin-top:4px;font-size:0.75rem;color:var(--text-muted,#64748b);">${state.archivoNombre ? '📎 ' + _esc(state.archivoNombre) + ' (listo para analizar)' : 'Ningún archivo seleccionado.'}</div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;">
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:600;cursor:pointer;">
@@ -667,11 +992,13 @@
     tbody.innerHTML = state.docsLista.map((d) => {
       const id = d.Id != null ? d.Id : d.id;
       const checked = state.docsSeleccionados.has(String(id));
-      const tipoDesc = (d.DatosAdiDefVariasDetalle && d.DatosAdiDefVariasDetalle.Descripcion) || d.CodScr || '—';
+      const codScr = String(d.CodScr || '').trim();
+      const numDoc = _soloDigitos(d.NumDoc || '');
+      const tipoDesc = (d.DatosAdiDefVariasDetalle && d.DatosAdiDefVariasDetalle.Descripcion) || codScr || '—';
       return `
         <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
           <td style="padding:7px 8px;text-align:center;">
-            <input type="checkbox" aria-label="Seleccionar documento ${ _esc(id) }" ${checked ? 'checked' : ''} onchange="window.toggleSelDocFedem && window.toggleSelDocFedem('${_esc(id)}', this.checked)"/>
+            <input type="checkbox" aria-label="Seleccionar documento ${_esc(id)}" ${checked ? 'checked' : ''} onchange="window.toggleSelDocFedem && window.toggleSelDocFedem('${_esc(id)}', this.checked)"/>
           </td>
           <td class="tabular-nums" style="padding:7px 8px;font-family:var(--font-mono,monospace);font-weight:700;font-size:0.8rem;">#${_esc(id)}</td>
           <td class="tabular-nums" style="padding:7px 8px;font-family:var(--font-mono,monospace);font-size:0.8rem;">${_esc(d.NumDoc || '—')}</td>
@@ -679,11 +1006,71 @@
           <td class="tabular-nums" style="padding:7px 8px;font-size:0.76rem;color:var(--text-muted,#475569);">${_esc(_fmtFecha(d.FechaYHora))}</td>
           <td style="padding:7px 8px;font-size:0.75rem;color:var(--text-muted,#475569);max-width:280px;">${_esc(String(d.Observaciones || 'Sin observaciones').slice(0, 140))}</td>
           <td style="padding:7px 8px;text-align:right;">
-            <button type="button" onclick="window.verResultadoDocFedem && window.verResultadoDocFedem(${Number(id)})" style="min-height:32px;padding:0.25rem 0.65rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">🔎 Ver Análisis</button>
+            <button type="button" onclick="window.verResultadoDocFedem && window.verResultadoDocFedem(${Number(id)}, '${_esc(codScr)}', '${_esc(numDoc)}')" style="min-height:32px;padding:0.25rem 0.65rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">🔎 Ver / Corregir</button>
           </td>
         </tr>
       `;
     }).join('');
+  }
+
+  function _contarPendientesEdit() {
+    return state.docRenglonesEdit.filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      const perm = String(r.permite_editar || '0') === '1' || r.permite_editar === true;
+      const marca = String(r.marca || '0') === '1' || r.marca === true;
+      const cod = String(r.codigo || '').trim();
+      const cmp = String(r.campo || '').trim().toUpperCase();
+      return perm && (marca || !cod || cmp === '(MODIFIQUE)');
+    }).length;
+  }
+
+  function _renderComparadorAuditoriaHtml(det, snap) {
+    const cmp = compararAuditoriaConFedemUi(det, snap);
+    if (!cmp) return '';
+    const previewMatch = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snap.conceptos || []);
+    return `
+      <div id="fedemComparadorAuditoriaBox" style="margin-bottom:12px;padding:12px;border-radius:10px;border:1px solid ${cmp.dniCoincide ? '#0284c7' : '#f59e0b'};background:var(--bg-surface,#ffffff);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div style="font-size:0.82rem;font-weight:800;color:var(--text-main,#0f172a);">⚖️ Comparador Lado a Lado: Auditoría IA (AMMER) vs. FEDEM IA</div>
+          <span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:${cmp.dniCoincide ? '#dcfce7' : '#fef3c7'};color:${cmp.dniCoincide ? '#166534' : '#92400e'};">
+            ${cmp.dniCoincide ? `✅ Mismo DNI (${_esc(cmp.dniFedem)})` : `⚠️ DNI Auditoría (${_esc(cmp.dniAmmer || '—')}) ≠ FEDEM (${_esc(cmp.dniFedem || '—')})`}
+          </span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);color:var(--text-muted,#475569);">
+                <th style="padding:5px 6px;">Concepto Cabecera</th>
+                <th style="padding:5px 6px;text-align:right;">Auditoría IA (AMMER)</th>
+                <th style="padding:5px 6px;text-align:right;">FEDEM IA (OCR)</th>
+                <th style="padding:5px 6px;text-align:right;">Diferencia</th>
+                <th style="padding:5px 6px;">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cmp.filas.map((f) => `
+                <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                  <td style="padding:5px 6px;font-weight:600;">${_esc(f.campo)}</td>
+                  <td class="tabular-nums" style="padding:5px 6px;text-align:right;font-family:var(--font-mono,monospace);">${_esc(_fmtPesos(f.ammer))}</td>
+                  <td class="tabular-nums" style="padding:5px 6px;text-align:right;font-family:var(--font-mono,monospace);">${f.fedem != null ? _esc(_fmtPesos(f.fedem)) : '—'}</td>
+                  <td class="tabular-nums" style="padding:5px 6px;text-align:right;font-family:var(--font-mono,monospace);color:${f.estado === 'DIFERENCIA' ? '#b91c1c' : '#15803d'};font-weight:700;">${f.diferencia != null ? _esc(_fmtPesos(f.diferencia)) : '—'}</td>
+                  <td style="padding:5px 6px;">${f.estado === 'OK' ? '<span style="color:#15803d;font-weight:700;">✅ Coincide</span>' : (f.estado === 'DIFERENCIA' ? '<span style="color:#b91c1c;font-weight:700;">⚠️ Discrepancia</span>' : '<span style="color:#64748b;">Sin dato</span>')}</td>
+                </tr>
+              `).join('')}
+              <tr>
+                <td style="padding:5px 6px;font-weight:600;">Embargos / Período</td>
+                <td style="padding:5px 6px;text-align:right;">${cmp.embargoAmmer ? `<span style="color:#b91c1c;font-weight:700;">⚠️ Embargo ${_esc(_fmtPesos(cmp.embargoMontoAmmer))}</span>` : 'Sin embargo'} · ${_esc(cmp.periodoAmmer || '—')}</td>
+                <td style="padding:5px 6px;text-align:right;">Período: ${_esc(cmp.periodoFedem || '—')}</td>
+                <td colspan="2" style="padding:5px 6px;font-size:0.74rem;color:var(--text-muted,#475569);">
+                  Ítems <code>(MODIFIQUE)</code> en FEDEM: <strong style="color:${cmp.pendientesFedem ? '#b91c1c' : '#15803d'};">${cmp.pendientesFedem}</strong>
+                  ${previewMatch.coincidencias.length ? ` · <strong>${previewMatch.coincidencias.length}</strong> coinciden 1-a-1 por importe con Auditoría IA` : ''}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
   }
 
   function _renderDetalleDoc() {
@@ -696,15 +1083,33 @@
     }
     const cab = det.cabecera || {};
     const cabKeys = Object.keys(cab);
-    const renglones = Array.isArray(det.renglones) ? det.renglones : [];
+    const renglones = state.docRenglonesEdit;
+    const pendientesAhora = _contarPendientesEdit();
+    const snap = _getAuditSnap();
+    const previewMatch = snap ? autocompletarRenglonesDesdeAuditoriaUi(renglones, snap.conceptos || []) : null;
+    const faltantesAmmer = state.docAutoMatchInfo
+      ? state.docAutoMatchInfo.conceptosAmmerFaltantes
+      : (previewMatch ? previewMatch.conceptosAmmerFaltantes : []);
+    const autoCount = previewMatch ? previewMatch.coincidencias.length : 0;
+    const abrirAcordeon = pendientesAhora > 0 || state.docEditadosIdx.size > 0 || state.mostrarFormNuevoRenglon;
+
     box.innerHTML = `
       <div style="border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;background:var(--bg-subtle,#f8fafc);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <h5 style="margin:0;font-size:0.9rem;font-weight:800;color:var(--text-main,#0f172a);">📊 Resultado de Análisis IA — Transacción #${_esc(det.id_transaccion || 'Nueva')} (${renglones.length} renglones)</h5>
-          <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);font-size:0.74rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h5 style="margin:0;font-size:0.9rem;font-weight:800;color:var(--text-main,#0f172a);">📊 Resultado de Análisis IA — Transacción #${_esc(det.id_transaccion || 'Nueva')} (${renglones.length} renglones)</h5>
+            ${pendientesAhora > 0
+              ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fee2e2;color:#991b1b;">⚠️ ${pendientesAhora} ítem(s) sin código (MODIFIQUE)</span>`
+              : `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;">✅ Todos los ítems con código</span>`}
+            ${state.docCodigoReproceso ? `<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#075985;">Reproceso #${_esc(state.docCodigoReproceso)}</span>` : ''}
+          </div>
+          <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
         </div>
+
+        ${snap ? _renderComparadorAuditoriaHtml(det, snap) : ''}
+
         ${cabKeys.length ? `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin-bottom:12px;">
             ${cabKeys.map((k) => `
               <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:8px;padding:8px;">
                 <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">${_esc(k.replace(/_/g, ' '))}</div>
@@ -713,35 +1118,262 @@
             `).join('')}
           </div>
         ` : ''}
-        <details class="ui-accordion" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:8px 10px;">
-          <summary style="font-size:0.8rem;font-weight:700;cursor:pointer;">Ver desglose completo de ítems del recibo (${renglones.length} filas)</summary>
-          <div class="ui-accordion-body" style="margin-top:8px;max-height:240px;overflow-y:auto;">
-            <table style="width:100%;border-collapse:collapse;text-align:left;font-size:0.78rem;">
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px;border-radius:10px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${snap ? `
+              <button type="button" id="btnFedemAutoCompletarAuditoria" onclick="window.aplicarAutocompletadoAuditoriaFedem && window.aplicarAutocompletadoAuditoriaFedem()" style="min-height:36px;padding:0.38rem 0.85rem;border-radius:8px;border:none;background:#0369a1;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">✨ Auto-completar códigos desde Auditoría IA${autoCount ? ` (${autoCount})` : ''}</button>
+            ` : ''}
+            <button type="button" onclick="window.toggleFormNuevoRenglonFedem && window.toggleFormNuevoRenglonFedem()" style="min-height:36px;padding:0.38rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">➕ Agregar renglón</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${state.docEditadosIdx.size > 0 ? `<span style="font-size:0.74rem;font-weight:700;color:#0369a1;">📝 ${state.docEditadosIdx.size} renglón(es) modificado(s)</span>` : ''}
+            <button type="button" id="btnFedemReprocesarDoc" onclick="window.pasoConfirmarReprocesarDocFedem && window.pasoConfirmarReprocesarDocFedem()" style="min-height:36px;padding:0.38rem 0.95rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">🔄 Reprocesar en FEDEM →</button>
+          </div>
+        </div>
+
+        ${state.docAutoMatchInfo ? `
+          <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:0.76rem;font-weight:600;">
+            ✨ Auto-completado aplicado: <strong>${state.docAutoMatchInfo.coincidencias.length}</strong> ítem(s) completados con código y descripción de Auditoría IA${state.docAutoMatchInfo.pendientesSinMatch ? ` · quedan <strong>${state.docAutoMatchInfo.pendientesSinMatch}</strong> sin coincidencia exacta (podés editarlos manualmente abajo)` : ' · ¡0 pendientes! Revisá y presioná "Reprocesar en FEDEM"'}.
+          </div>
+        ` : ''}
+
+        ${state.mostrarFormNuevoRenglon ? `
+          <div style="margin-bottom:10px;padding:12px;border-radius:10px;border:1px solid #0284c7;background:var(--bg-surface,#ffffff);">
+            <div style="font-size:0.78rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">➕ Agregar renglón al documento para reproceso</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;">
+              <div>
+                <label for="inpFedemNewSeccion" style="display:block;font-size:0.7rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Sección</label>
+                <select id="inpFedemNewSeccion" style="width:100%;min-height:36px;padding:0.3rem 0.5rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;">
+                  <option value="descuento_item">descuento_item (negativo)</option>
+                  <option value="haber_item">haber_item (positivo)</option>
+                </select>
+              </div>
+              <div>
+                <label for="inpFedemNewCodigo" style="display:block;font-size:0.7rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Código *</label>
+                <input type="text" id="inpFedemNewCodigo" placeholder="Ej: 502" style="width:100%;min-height:36px;padding:0.3rem 0.5rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;"/>
+              </div>
+              <div>
+                <label for="inpFedemNewCampo" style="display:block;font-size:0.7rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Descripción *</label>
+                <input type="text" id="inpFedemNewCampo" placeholder="Ej: MUTUAL MODELO" style="width:100%;min-height:36px;padding:0.3rem 0.5rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;"/>
+              </div>
+              <div>
+                <label for="inpFedemNewImporte" style="display:block;font-size:0.7rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Importe *</label>
+                <input type="text" id="inpFedemNewImporte" class="tabular-nums" placeholder="-27316.45" style="width:100%;min-height:36px;padding:0.3rem 0.5rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;"/>
+              </div>
+              <div>
+                <button type="button" onclick="window.agregarRenglonDocFedem && window.agregarRenglonDocFedem()" style="width:100%;min-height:36px;padding:0.35rem 0.7rem;border-radius:7px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">✅ Agregar</button>
+              </div>
+            </div>
+            ${faltantesAmmer.length ? `
+              <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-color,#cbd5e1);">
+                <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:5px;">Conceptos de Auditoría IA sin emparejar en FEDEM (clic para agregar):</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${faltantesAmmer.slice(0, 12).map((c, idx) => `
+                    <button type="button" onclick="window.agregarConceptoAmmerAFedem && window.agregarConceptoAmmerAFedem(${idx})" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:999px;border:1px solid #0284c7;background:#f0f9ff;color:#075985;font-size:0.72rem;font-weight:700;cursor:pointer;">+ [${_esc(c.codigo)}] ${_esc(c.descripcion.slice(0, 22))} (${_esc(Number(c.monto).toFixed(2))})</button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+
+        <div id="fedemDocReprocesarConfirm" style="display:none;margin-bottom:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+
+        <details class="ui-accordion" ${abrirAcordeon ? 'open' : ''} style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:9px;padding:8px 10px;">
+          <summary style="font-size:0.8rem;font-weight:700;cursor:pointer;">Ver y editar renglones del recibo (${renglones.length} filas${pendientesAhora ? ` · ${pendientesAhora} pendientes` : ''})</summary>
+          <div class="ui-accordion-body" style="margin-top:8px;max-height:360px;overflow-y:auto;">
+            <table style="width:100%;border-collapse:collapse;text-align:left;font-size:0.76rem;">
               <thead>
                 <tr style="border-bottom:1px solid var(--border-color,#cbd5e1);color:var(--text-muted,#475569);">
                   <th style="padding:5px 6px;">Sección</th>
-                  <th style="padding:5px 6px;">Código</th>
-                  <th style="padding:5px 6px;">Campo</th>
-                  <th style="padding:5px 6px;">Valor / Renglón</th>
+                  <th style="padding:5px 6px;width:92px;">Código</th>
+                  <th style="padding:5px 6px;">Campo / Concepto</th>
+                  <th style="padding:5px 6px;width:120px;">Valor / Renglón</th>
                   <th style="padding:5px 6px;">Clasif.</th>
                 </tr>
               </thead>
               <tbody>
-                ${renglones.map((r) => `
-                  <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
-                    <td style="padding:5px 6px;">${_esc(r.dato3 || '')}</td>
-                    <td class="tabular-nums" style="padding:5px 6px;font-family:var(--font-mono,monospace);">${_esc(r.codigo || '')}</td>
-                    <td style="padding:5px 6px;font-weight:600;">${_esc(r.campo || '')}</td>
-                    <td class="tabular-nums" style="padding:5px 6px;">${_esc(r.renglon || '')}</td>
-                    <td style="padding:5px 6px;">${_esc(r.clasificacion || '')}</td>
-                  </tr>
-                `).join('')}
+                ${renglones.map((r, idx) => {
+                  const perm = String(r.permite_editar || '0') === '1' || r.permite_editar === true;
+                  const marca = String(r.marca || '0') === '1' || r.marca === true;
+                  const cod = String(r.codigo || '').trim();
+                  const cmp = String(r.campo || '').trim();
+                  const esPend = perm && (marca || !cod || cmp.toUpperCase() === '(MODIFIQUE)');
+                  const fueEdit = state.docEditadosIdx.has(idx);
+                  const rowBg = esPend ? 'background:#fef2f2;' : (fueEdit ? 'background:#ecfdf5;' : '');
+                  const inpMini = 'width:100%;min-height:30px;padding:2px 6px;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.75rem;';
+                  return `
+                    <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);${rowBg}">
+                      <td style="padding:4px 6px;white-space:nowrap;">${_esc(r.dato3 || '')}${esPend ? ' <span title="Sin código asignado" style="color:#b91c1c;font-weight:800;">●</span>' : (fueEdit ? ' <span title="Editado" style="color:#059669;font-weight:800;">✓</span>' : '')}</td>
+                      <td class="tabular-nums" style="padding:4px 6px;font-family:var(--font-mono,monospace);">
+                        ${perm ? `<input type="text" aria-label="Código renglón ${idx + 1}" value="${_esc(cod)}" onchange="window.editarRenglonDocFedem && window.editarRenglonDocFedem(${idx}, 'codigo', this.value)" style="${inpMini}"/>` : _esc(cod)}
+                      </td>
+                      <td style="padding:4px 6px;font-weight:600;">
+                        ${perm ? `<input type="text" aria-label="Campo renglón ${idx + 1}" value="${_esc(cmp)}" onchange="window.editarRenglonDocFedem && window.editarRenglonDocFedem(${idx}, 'campo', this.value)" style="${inpMini}"/>` : _esc(cmp)}
+                      </td>
+                      <td class="tabular-nums" style="padding:4px 6px;font-family:var(--font-mono,monospace);">
+                        ${perm ? `<input type="text" aria-label="Valor renglón ${idx + 1}" value="${_esc(r.renglon || '')}" onchange="window.editarRenglonDocFedem && window.editarRenglonDocFedem(${idx}, 'renglon', this.value)" style="${inpMini}"/>` : _esc(r.renglon || '')}
+                      </td>
+                      <td style="padding:4px 6px;">${_esc(r.clasificacion || '')}</td>
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
           </div>
         </details>
       </div>
     `;
+  }
+
+  function _syncFedemDocDni(val) {
+    state.docDniInput = _soloDigitos(val);
+  }
+
+  function _syncFedemDocTipo(val) {
+    state.docTipoSel = String(val || '');
+  }
+
+  function editarRenglonDocFedem(idx, field, value) {
+    const r = state.docRenglonesEdit[idx];
+    if (!r) return;
+    r[field] = String(value == null ? '' : value).trim();
+    r.marca = 0;
+    state.docEditadosIdx.add(idx);
+    _renderDetalleDoc();
+  }
+
+  function aplicarAutocompletadoAuditoriaFedem() {
+    const snap = _getAuditSnap();
+    if (!snap || !Array.isArray(snap.conceptos) || !snap.conceptos.length) {
+      _toast('No hay conceptos disponibles en Auditoría IA para auto-completar.');
+      return;
+    }
+    const res = autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snap.conceptos);
+    state.docRenglonesEdit = res.renglonesActualizados;
+    res.indicesAutocompletados.forEach((i) => state.docEditadosIdx.add(i));
+    state.docAutoMatchInfo = res;
+    _renderDetalleDoc();
+    if (res.coincidencias.length > 0) {
+      _toast(`✨ ${res.coincidencias.length} código(s) completados desde Auditoría IA. Revisá y presioná "Reprocesar en FEDEM".`);
+    } else {
+      _toast('No se encontraron coincidencias nuevas por importe con Auditoría IA (podés editar o agregar renglones manualmente).');
+    }
+  }
+
+  function toggleFormNuevoRenglonFedem() {
+    state.mostrarFormNuevoRenglon = !state.mostrarFormNuevoRenglon;
+    _renderDetalleDoc();
+  }
+
+  function agregarRenglonDocFedem() {
+    const sec = document.getElementById('inpFedemNewSeccion')?.value || 'descuento_item';
+    const cod = String(document.getElementById('inpFedemNewCodigo')?.value || '').trim();
+    const cmp = String(document.getElementById('inpFedemNewCampo')?.value || '').trim();
+    const impRaw = String(document.getElementById('inpFedemNewImporte')?.value || '').trim();
+    const impNum = _parseMontoFedem(impRaw);
+    if (!cod || !cmp || impNum == null) {
+      _toast('Completá código, descripción e importe numérico válido.');
+      return;
+    }
+    const impNorm = sec === 'descuento_item' ? -Math.abs(impNum) : Math.abs(impNum);
+    state.docRenglonesEdit.push({
+      codigo: cod,
+      campo: cmp,
+      renglon: impNorm.toFixed(2),
+      dato1: '',
+      dato2: '',
+      dato3: sec,
+      marca: 0,
+      permite_editar: 1
+    });
+    state.docEditadosIdx.add(state.docRenglonesEdit.length - 1);
+    state.mostrarFormNuevoRenglon = false;
+    _renderDetalleDoc();
+    _toast(`➕ Renglón [${cod}] ${cmp} agregado.`);
+  }
+
+  function agregarConceptoAmmerAFedem(faltanteIdx) {
+    const snap = _getAuditSnap();
+    if (!snap) return;
+    const info = state.docAutoMatchInfo || autocompletarRenglonesDesdeAuditoriaUi(state.docRenglonesEdit, snap.conceptos || []);
+    const c = info.conceptosAmmerFaltantes && info.conceptosAmmerFaltantes[faltanteIdx];
+    if (!c) return;
+    state.docRenglonesEdit.push({
+      codigo: c.codigo,
+      campo: c.descripcion,
+      renglon: Number(c.monto).toFixed(2),
+      dato1: '',
+      dato2: c.clasificacion || '',
+      dato3: c.tipo || 'descuento_item',
+      marca: 0,
+      permite_editar: 1
+    });
+    state.docEditadosIdx.add(state.docRenglonesEdit.length - 1);
+    if (state.docAutoMatchInfo && Array.isArray(state.docAutoMatchInfo.conceptosAmmerFaltantes)) {
+      state.docAutoMatchInfo.conceptosAmmerFaltantes.splice(faltanteIdx, 1);
+    }
+    _renderDetalleDoc();
+    _toast(`➕ Concepto AMMER [${c.codigo}] agregado para reproceso.`);
+  }
+
+  function pasoConfirmarReprocesarDocFedem() {
+    if (!state.docRenglonesEdit.length) {
+      _toast('No hay renglones cargados para reprocesar.');
+      return;
+    }
+    const codOrig = state.docCodigoOriginal || (document.getElementById('selFedemDocTipo')?.value || '');
+    if (!codOrig) {
+      _toast('Falta identificar el tipo de documento original (CodScr). Seleccioná el tipo de recibo arriba o abrí el documento desde la tabla.');
+      return;
+    }
+    const box = document.getElementById('fedemDocReprocesarConfirm');
+    if (!box) return;
+    const pend = _contarPendientesEdit();
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.86rem;">⚠️ Paso 2 de 2 — Confirmar Reprocesamiento en FEDEM GyA</div>
+      <div style="font-size:0.79rem;margin-top:4px;">
+        Transacción origen <strong>#${_esc(state.docIdOrigen || '—')}</strong> · Script <strong>${_esc(codOrig)}</strong>${state.docCodigoReproceso ? ` · Reproceso <strong>#${_esc(state.docCodigoReproceso)}</strong>` : ''} ·
+        <strong>${state.docRenglonesEdit.length}</strong> renglones (${state.docEditadosIdx.size} editados/agregados${pend ? `, ⚠️ ${pend} aún pendientes` : ', 0 pendientes'}).
+        FEDEM generará una nueva transacción recalculada con disponible y propuestas actualizadas.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button type="button" onclick="document.getElementById('fedemDocReprocesarConfirm').style.display='none'" style="min-height:34px;padding:0.3rem 0.75rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.78rem;font-weight:700;cursor:pointer;">Cancelar</button>
+        <button type="button" id="btnFedemConfirmReprocesar" onclick="window.confirmarReprocesarDocFedem && window.confirmarReprocesarDocFedem()" style="min-height:34px;padding:0.3rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:pointer;">✅ Confirmar y Reprocesar en FEDEM</button>
+      </div>
+    `;
+  }
+
+  async function confirmarReprocesarDocFedem() {
+    const codOrig = state.docCodigoOriginal || (document.getElementById('selFedemDocTipo')?.value || '');
+    const btn = document.getElementById('btnFedemConfirmReprocesar');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Reprocesando en FEDEM...'; }
+    try {
+      const res = await _apiFedem('/documentos/reprocesar', {
+        method: 'POST',
+        body: JSON.stringify({
+          documentoReprocesar: state.docRenglonesEdit,
+          codigoOriginal: codOrig,
+          codigoReprocesar: state.docCodigoReproceso || null,
+          dni: state.docDniDetalle || state.docDniInput || null,
+          idTransaccionOrigen: state.docIdOrigen || null,
+          vincularArchivo: true,
+          confirmado: true
+        })
+      }, 90000);
+      _sincronizarEstadoDetalleDoc(res, codOrig, state.docDniDetalle);
+      const box = document.getElementById('fedemDocReprocesarConfirm');
+      if (box) box.style.display = 'none';
+      _renderDetalleDoc();
+      _toast(`✅ Documento reprocesado en FEDEM → Nueva Transacción #${res.id_transaccion || 'OK'} (${res.pendientes_modificar || 0} pendientes).`);
+      listarDocsFedem(state.docDniDetalle || undefined);
+    } catch (err) {
+      _toast('❌ Error reprocesando documento en FEDEM: ' + ((err && err.message) || 'Error'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Confirmar y Reprocesar en FEDEM'; }
+    }
   }
 
   async function cargarCatalogoYDocsFedem() {
@@ -755,6 +1387,11 @@
       state.docsLista = Array.isArray(lista.items) ? lista.items : [];
       state.docsTotal = Number(lista.total || state.docsLista.length);
       state.docsCatalogoCargado = true;
+      if (state.pendienteImportarAuditoria && _getAuditSnap()) {
+        const sug = sugerirTipoDocFedemDesdeAuditoria(state.tiposDocumento, _getAuditSnap());
+        if (sug) state.docTipoSel = sug;
+        state.pendienteImportarAuditoria = false;
+      }
       _renderSubtabDocumentos();
     } catch (err) {
       _toast('❌ Error cargando Documentos IA FEDEM: ' + ((err && err.message) || 'Error'));
@@ -782,11 +1419,12 @@
     }
   }
 
-  async function verResultadoDocFedem(idTx) {
+  async function verResultadoDocFedem(idTx, codScr, dniDoc) {
     try {
       _toast(`⏳ Cargando análisis #${idTx}...`);
-      const data = await _apiFedem(`/documentos/${encodeURIComponent(idTx)}/resultado`);
-      state.docDetalle = data;
+      const qs = codScr ? `?codigo_script=${encodeURIComponent(codScr)}` : '';
+      const data = await _apiFedem(`/documentos/${encodeURIComponent(idTx)}/resultado${qs}`);
+      _sincronizarEstadoDetalleDoc(data, codScr, dniDoc);
       _renderDetalleDoc();
     } catch (err) {
       _toast('❌ Error obteniendo resultado IA: ' + ((err && err.message) || 'Error'));
@@ -804,6 +1442,7 @@
     }
     state.archivoNombre = file.name;
     state.archivoMime = file.type || 'application/pdf';
+    state.docDesdeAuditoriaMsg = '';
     const reader = new FileReader();
     reader.onload = () => {
       state.archivoB64 = String(reader.result || '');
@@ -838,9 +1477,9 @@
   }
 
   function pasoConfirmarAnalizarDocFedem() {
-    const dni = _soloDigitos(document.getElementById('inpFedemDocDni')?.value);
+    const dni = _soloDigitos(document.getElementById('inpFedemDocDni')?.value || state.docDniInput);
     const sel = document.getElementById('selFedemDocTipo');
-    const cod = sel ? sel.value : '';
+    const cod = sel ? sel.value : state.docTipoSel;
     const desc = sel && sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : cod;
     if (!dni) { _toast('Ingresá el DNI del asociado.'); return; }
     if (!cod) { _toast('Seleccioná el tipo de recibo.'); return; }
@@ -859,9 +1498,9 @@
   }
 
   async function confirmarAnalizarDocFedem() {
-    const dni = _soloDigitos(document.getElementById('inpFedemDocDni')?.value);
+    const dni = _soloDigitos(document.getElementById('inpFedemDocDni')?.value || state.docDniInput);
     const sel = document.getElementById('selFedemDocTipo');
-    const cod = sel ? sel.value : '';
+    const cod = sel ? sel.value : state.docTipoSel;
     const idProc = sel && sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].getAttribute('data-proc') : null;
     const esRefi = Boolean(document.getElementById('chkFedemDocRefi')?.checked);
     const prestamosRefi = Array.from(document.querySelectorAll('.chk-fedem-refi-item:checked')).map((el) => el.value).filter(Boolean);
@@ -881,11 +1520,11 @@
           confirmado: true
         })
       }, 90000);
-      state.docDetalle = res;
+      _sincronizarEstadoDetalleDoc(res, cod, dni);
       const box = document.getElementById('fedemDocAnalizarConfirm');
       if (box) box.style.display = 'none';
       _renderDetalleDoc();
-      _toast(`✅ Recibo analizado en FEDEM IA (${res.total_renglones || 0} renglones).`);
+      _toast(`✅ Recibo analizado en FEDEM IA (${res.total_renglones || 0} renglones${res.pendientes_modificar ? `, ${res.pendientes_modificar} pendientes` : ''}).`);
       listarDocsFedem(dni);
     } catch (err) {
       _toast('❌ Error analizando recibo en FEDEM: ' + ((err && err.message) || 'Error'));
@@ -1456,7 +2095,7 @@
   }
 
   function cerrarDetalleDocFedem() {
-    state.docDetalle = null;
+    _sincronizarEstadoDetalleDoc(null);
     _renderDetalleDoc();
   }
 
@@ -1474,6 +2113,19 @@
   global.mountEvaluacionesFedemPanel = mountEvaluacionesFedemPanel;
   global.cambiarSubtabFedem = cambiarSubtabFedem;
   global.calcularAyudaFedemUi = calcularAyudaFedemUi;
+  global.sugerirTipoDocFedemDesdeAuditoria = sugerirTipoDocFedemDesdeAuditoria;
+  global.compararAuditoriaConFedemUi = compararAuditoriaConFedemUi;
+  global.autocompletarRenglonesDesdeAuditoriaUi = autocompletarRenglonesDesdeAuditoriaUi;
+  global.importarDesdeAuditoriaIaFedem = importarDesdeAuditoriaIaFedem;
+  global._syncFedemDocDni = _syncFedemDocDni;
+  global._syncFedemDocTipo = _syncFedemDocTipo;
+  global.editarRenglonDocFedem = editarRenglonDocFedem;
+  global.aplicarAutocompletadoAuditoriaFedem = aplicarAutocompletadoAuditoriaFedem;
+  global.toggleFormNuevoRenglonFedem = toggleFormNuevoRenglonFedem;
+  global.agregarRenglonDocFedem = agregarRenglonDocFedem;
+  global.agregarConceptoAmmerAFedem = agregarConceptoAmmerAFedem;
+  global.pasoConfirmarReprocesarDocFedem = pasoConfirmarReprocesarDocFedem;
+  global.confirmarReprocesarDocFedem = confirmarReprocesarDocFedem;
   global.buscarAsociadoFedem = buscarAsociadoFedem;
   global.ejecutarLoteFedem = ejecutarLoteFedem;
   global.exportarLoteCsvFedem = exportarLoteCsvFedem;

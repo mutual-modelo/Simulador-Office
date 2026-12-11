@@ -5228,9 +5228,58 @@
         '</tr>';
       }
 
+      // Snapshot consolidado para puente 1-clic hacia Evaluaciones FEDEM (Análisis de Recibos IA)
+      try {
+        const dniSnap = String(r.dni || rec.dni || d.dni || payload.dni || '').replace(/\D/g, '').trim();
+        const titSnap = String(r.titular || rec.titular || d.nombre || payload.titular || '').trim();
+        const perSnap = String(d.periodo || rec.periodo || r.periodo || payload.periodo || '').trim();
+        const regSnap = String(am.tipoBeneficiario || r.tipoRecibo || rec.tipoRecibo || r.regimen || '').trim();
+        const archCola = (Array.isArray(archivosAuditoriaCola) && archivosAuditoriaCola.length > 0 && archivosAuditoriaCola[0])
+          ? archivosAuditoriaCola[0]
+          : (window.stateArchivosAdjuntos && Array.isArray(window.stateArchivosAdjuntos.fileRecibo) && window.stateArchivosAdjuntos.fileRecibo[0]) || null;
+        const mimeSnap = (archCola && (archCola.mimeType || archCola.tipoMime || archCola.type)) || 'application/pdf';
+        const b64Raw = (archCola && archCola.base64) ? String(archCola.base64) : '';
+        const dataUrlSnap = (archCola && archCola.dataUrl)
+          ? String(archCola.dataUrl)
+          : (b64Raw ? (b64Raw.startsWith('data:') ? b64Raw : ('data:' + mimeSnap + ';base64,' + b64Raw)) : '');
+        window._ultimoReciboAuditoriaIA = {
+          capturadoEn: new Date().toISOString(),
+          dni: dniSnap,
+          titular: titSnap,
+          organismo: organismo,
+          regimen: regSnap,
+          periodo: perSnap,
+          bruto: bruto,
+          descuentos: descuentos,
+          liquido: liquido,
+          embargoDetectado: embargoDetectado,
+          embargoMonto: embargoMonto,
+          conceptos: conceptos.map((c) => ({
+            codigo: String(c.codigo || '').trim(),
+            descripcion: String(c.descripcion || '').trim(),
+            haberes: Number(c.haberes || 0) || 0,
+            descuentos: Number(c.descuentos || 0) || 0,
+            clasificacion: String(c.clasificacion || '').trim()
+          })),
+          archivo: archCola && dataUrlSnap ? {
+            nombre: archCola.nombre || archCola.name || 'recibo_sueldo_auditado.pdf',
+            mimeType: mimeSnap,
+            dataUrl: dataUrlSnap
+          } : null
+        };
+      } catch (_) {}
+
+      const rolSessAud = (typeof getSession === 'function' && getSession() && getSession().rol)
+        ? String(getSession().rol).toLowerCase()
+        : '';
+      const puedeEnviarAFedem = esAdmin || rolSessAud.includes('analista') || rolSessAud.includes('asesor mutual');
+
       const accionesExpedienteHtml =
         '<div class="pt-3 mt-4 border-t border-slate-200">' +
           '<div class="flex flex-wrap justify-end gap-2">' +
+            (puedeEnviarAFedem
+              ? '<button type="button" id="btnEnviarReciboAuditoriaAFedem" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-150 cursor-pointer" onclick="enviarReciboAuditoriaAFedem()">🏛️ Enviar recibo a FEDEM IA</button>'
+              : '') +
             (idExpedienteAuditadoActivo
               ? '<button type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-150 cursor-pointer" onclick="aplicarDatosExtraidosAlExpediente()">Aplicar Datos al Expediente</button>'
               : '') +
@@ -5486,6 +5535,36 @@
     function renderResultadosAuditoria(rawJSON) {
       return renderizarAuditoriaYSimulador(rawJSON);
     }
+
+    function enviarReciboAuditoriaAFedem() {
+      const snap = window._ultimoReciboAuditoriaIA;
+      if (!snap) {
+        if (typeof showToast === 'function') showToast('Escaneá primero un recibo de sueldo en Auditoría IA.');
+        return;
+      }
+      if (typeof cambiarVistaPrincipal === 'function') {
+        cambiarVistaPrincipal('mutual-pay');
+      }
+      const intentarAbrir = (intentos) => {
+        if (typeof window.abrirEvaluacionesFedemMpMvp === 'function') {
+          window.abrirEvaluacionesFedemMpMvp('documentos', { importarAuditoria: true });
+          return;
+        }
+        if (intentos <= 0) {
+          if (typeof showToast === 'function') showToast('Abrí la pestaña 🏛️ Evaluaciones FEDEM → Análisis de Recibos IA y presioná "Traer último recibo de Auditoría IA".');
+          return;
+        }
+        setTimeout(() => intentarAbrir(intentos - 1), 220);
+      };
+      if (typeof window.cargarModuloOnDemand === 'function' && typeof window.abrirEvaluacionesFedemMpMvp !== 'function') {
+        window.cargarModuloOnDemand('mutualPay')
+          .then(() => intentarAbrir(10))
+          .catch(() => intentarAbrir(10));
+      } else {
+        intentarAbrir(10);
+      }
+    }
+    window.enviarReciboAuditoriaAFedem = enviarReciboAuditoriaAFedem;
 
     function mostrarLoaderAuditoria(mensaje = 'Analizando recibo oficial de Entre Ríos...') {
       const loadBar = document.getElementById('aiAuditLoadingBar');

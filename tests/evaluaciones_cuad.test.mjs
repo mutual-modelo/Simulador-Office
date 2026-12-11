@@ -12,7 +12,7 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (sin botón lateral separado)', () => {
   assert.doesNotMatch(indexHtml, /id="btnNavEvaluacionesCuad"/, 'No debe quedar botón lateral separado');
   assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=3/);
-  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=42/);
+  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=43/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_cuad'[\s\S]*?Evaluaciones CUAD/);
   assert.match(mpMvpJs, /mountEvaluacionesCuadPanel/);
   assert.match(mpMvpJs, /abrirAltaCuadDesdeVentaMpMvp/);

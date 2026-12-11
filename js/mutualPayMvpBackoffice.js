@@ -7871,7 +7871,29 @@
     });
   }
 
+  function abrirEvaluacionesFedemMpMvp(subtab, opts) {
+    const targetSub = subtab || 'documentos';
+    cambiarSubtabMpMvp('evaluaciones_fedem');
+    const ejecutar = () => {
+      if (typeof global.mountEvaluacionesFedemPanel === 'function') {
+        global.mountEvaluacionesFedemPanel('mpMvpPanel_evaluaciones_fedem');
+      }
+      if (typeof global.cambiarSubtabFedem === 'function') {
+        global.cambiarSubtabFedem(targetSub);
+      }
+      if (opts && opts.importarAuditoria && typeof global.importarDesdeAuditoriaIaFedem === 'function') {
+        global.importarDesdeAuditoriaIaFedem();
+      }
+    };
+    if (typeof global.mountEvaluacionesFedemPanel === 'function') {
+      ejecutar();
+    } else if (typeof global.cargarModuloOnDemand === 'function') {
+      global.cargarModuloOnDemand('evaluacionesFedem').then(ejecutar).catch(() => toast('⚠️ Error cargando Evaluaciones FEDEM.'));
+    }
+  }
+
   global.guardarGestionSolicitudAyudaMpMvp = guardarGestionSolicitudAyudaMpMvp;
   global.abrirAltaCuadDesdeVentaMpMvp = abrirAltaCuadDesdeVentaMpMvp;
   global.abrirAltaCuadDesdeAyudaMpMvp = abrirAltaCuadDesdeAyudaMpMvp;
+  global.abrirEvaluacionesFedemMpMvp = abrirEvaluacionesFedemMpMvp;
 })(window);

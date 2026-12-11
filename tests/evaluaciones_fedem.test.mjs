@@ -8,31 +8,35 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const fedemJs = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesFedem.js'), 'utf8');
 const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js'), 'utf8');
+const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=1'/);
-  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=42/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=1/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=2'/);
+  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=43/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=2/);
+  assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
+  assert.match(mpMvpJs, /abrirEvaluacionesFedemMpMvp/);
   assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem',\s*'notificaciones'/);
   assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem'\]/);
 });
 
-test('Evaluaciones FEDEM: 4 sub-pestañas, endpoints /api/fedem-gya y confirmaciones de 2 pasos presentes', () => {
+test('Evaluaciones FEDEM: 4 sub-pestañas, endpoints /api/fedem-gya, puente Auditoría IA, comparador y confirmaciones de 2 pasos', () => {
   // 4 sub-pestañas del hub
   assert.match(fedemJs, /id:\s*'asociados'/);
   assert.match(fedemJs, /id:\s*'documentos'/);
   assert.match(fedemJs, /id:\s*'ayudas'/);
   assert.match(fedemJs, /id:\s*'lanzador'/);
 
-  // Endpoints backend FEDEM GyA
+  // Endpoints backend FEDEM GyA (incluyendo reprocesar)
   assert.match(fedemJs, /\/api\/fedem-gya/);
   assert.match(fedemJs, /\/consultar-asociado/);
   assert.match(fedemJs, /\/consultar-lote/);
   assert.match(fedemJs, /\/documentos\/catalogo/);
   assert.match(fedemJs, /\/documentos\/listar/);
   assert.match(fedemJs, /\/documentos\/analizar/);
+  assert.match(fedemJs, /\/documentos\/reprocesar/);
   assert.match(fedemJs, /\/documentos\/procesar/);
   assert.match(fedemJs, /\/ayudas\/lineas/);
   assert.match(fedemJs, /\/ayudas\/validar/);
@@ -40,8 +44,19 @@ test('Evaluaciones FEDEM: 4 sub-pestañas, endpoints /api/fedem-gya y confirmaci
   assert.match(fedemJs, /\/lanzador\/catalogo/);
   assert.match(fedemJs, /\/lanzador\/ejecutar/);
 
-  // Confirmaciones obligatorias de 2 pasos en acciones de escritura
+  // Puente 1-clic Auditoría IA -> FEDEM IA + Comparador + Auto-completado
+  assert.match(auditRecJs, /window\._ultimoReciboAuditoriaIA\s*=/);
+  assert.match(auditRecJs, /id="btnEnviarReciboAuditoriaAFedem"/);
+  assert.match(auditRecJs, /function enviarReciboAuditoriaAFedem/);
+  assert.match(fedemJs, /id="btnFedemTraerAuditoriaIa"/);
+  assert.match(fedemJs, /id="fedemComparadorAuditoriaBox"/);
+  assert.match(fedemJs, /id="btnFedemAutoCompletarAuditoria"/);
+  assert.doesNotMatch(fedemJs, /Cotizar en FEDEM con Cuota AMMER/i);
+  assert.doesNotMatch(auditRecJs, /Cotizar en FEDEM con Cuota AMMER/i);
+
+  // Confirmaciones obligatorias de 2 pasos en todas las acciones de escritura
   assert.match(fedemJs, /id="fedemDocAnalizarConfirm"/);
+  assert.match(fedemJs, /id="fedemDocReprocesarConfirm"/);
   assert.match(fedemJs, /id="fedemDocProcesarConfirm"/);
   assert.match(fedemJs, /id="fedemAyudaConfirmBox"/);
   assert.match(fedemJs, /id="fedemLanzConfirmBox"/);
@@ -91,4 +106,87 @@ test('Evaluaciones FEDEM: calcularAyudaFedemUi cubre los 3 modos de cálculo fra
   assert.equal(rFuera.fueraRango, true);
   assert.equal(rFuera.minCuotas, 6);
   assert.equal(rFuera.maxCuotas, 24);
+});
+
+test('Evaluaciones FEDEM: puente Auditoría IA (sugerencia de tipo, comparador y auto-completado 1-a-1 de códigos)', () => {
+  const sandbox = { window: {}, globalThis: {}, console };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  const tipos = [
+    { codigo: '31000', descripcion: 'Ultimo recibo SUELDO - Formato 2025' },
+    { codigo: '31005', descripcion: 'Recibo JUBILACION Caja Provincial' },
+    { codigo: '31010', descripcion: 'Recibo MUNICIPALIDAD Parana' },
+  ];
+
+  assert.equal(
+    sandbox.sugerirTipoDocFedemDesdeAuditoria(tipos, { organismo: 'Caja de Jubilaciones ER', regimen: 'PASIVO' }),
+    '31005'
+  );
+  assert.equal(
+    sandbox.sugerirTipoDocFedemDesdeAuditoria(tipos, { organismo: 'Municipalidad de Paraná', regimen: 'ACTIVO' }),
+    '31010'
+  );
+  assert.equal(
+    sandbox.sugerirTipoDocFedemDesdeAuditoria(tipos, { organismo: 'Cons. Prov. Niño Adolesc.', regimen: 'ACTIVO' }),
+    '31000'
+  );
+
+  const docFedem = {
+    id_transaccion: 100863,
+    cabecera: {
+      numero_dni: '42241553',
+      total_haberes: '1.824.417,29',
+      total_descuentos: '1.468.182,43',
+      liquido: '356.234,86',
+      periodo_de_pago: '11/2026',
+    },
+    renglones: [
+      { codigo: '', campo: 'nombre', renglon: 'PEREZ CAROLINA', dato3: 'cabecera', permite_editar: 0, marca: 0 },
+      { codigo: '502', campo: 'APORTE JUB. PERSONAL', renglon: '-259506.27', dato3: 'descuento_item', permite_editar: 1, marca: 0 },
+      { codigo: '', campo: '(MODIFIQUE)', renglon: '-27316.45', dato3: 'descuento_item', permite_editar: 1, marca: 1 },
+      { codigo: '', campo: '(MODIFIQUE)', renglon: '-27316.45', dato3: 'descuento_item', permite_editar: 1, marca: 1 },
+      { codigo: '', campo: '(MODIFIQUE)', renglon: '112488.00', dato3: 'haber_item', permite_editar: 1, marca: 1 },
+    ],
+  };
+
+  const snapAmmer = {
+    dni: '42241553',
+    bruto: 1824417.29,
+    descuentos: 1468182.43,
+    liquido: 356234.86,
+    periodo: '11/2026',
+    embargoDetectado: false,
+    embargoMonto: 0,
+    conceptos: [
+      { codigo: '001', descripcion: 'SUELDO BASICO', haberes: 112488.0, descuentos: 0, clasificacion: 'COMPUTABLE' },
+      { codigo: '502', descripcion: 'APORTE JUBILATORIO', haberes: 0, descuentos: 259506.27, clasificacion: 'SUBTOTAL_1' },
+      { codigo: '742', descripcion: 'MUTUAL MODELO CUOTA 1', haberes: 0, descuentos: 27316.45, clasificacion: 'AFECTADO' },
+      { codigo: '743', descripcion: 'MUTUAL MODELO CUOTA 2', haberes: 0, descuentos: 27316.45, clasificacion: 'AFECTADO' },
+      { codigo: '815', descripcion: 'SIDECREER TARJETA', haberes: 0, descuentos: 54000.0, clasificacion: 'AFECTADO' },
+    ],
+  };
+
+  const cmp = sandbox.compararAuditoriaConFedemUi(docFedem, snapAmmer);
+  assert.equal(cmp.dniCoincide, true);
+  assert.equal(cmp.pendientesFedem, 3);
+  assert.equal(cmp.filas[0].estado, 'OK');
+  assert.equal(cmp.filas[1].estado, 'OK');
+  assert.equal(cmp.filas[2].estado, 'OK');
+
+  const auto = sandbox.autocompletarRenglonesDesdeAuditoriaUi(docFedem.renglones, snapAmmer.conceptos);
+  assert.equal(auto.coincidencias.length, 3);
+  assert.equal(auto.pendientesSinMatch, 0);
+  // Verifica matching 1-a-1 incluso con importes duplicados (-27316.45 x2)
+  assert.equal(auto.renglonesActualizados[2].codigo, '742');
+  assert.equal(auto.renglonesActualizados[2].marca, 0);
+  assert.equal(auto.renglonesActualizados[3].codigo, '743');
+  assert.equal(auto.renglonesActualizados[3].marca, 0);
+  assert.equal(auto.renglonesActualizados[4].codigo, '001');
+  assert.equal(auto.renglonesActualizados[4].campo, 'SUELDO BASICO');
+  // Concepto AMMER faltante que FEDEM no trajo en sus renglones
+  assert.equal(auto.conceptosAmmerFaltantes.length, 1);
+  assert.equal(auto.conceptosAmmerFaltantes[0].codigo, '815');
+  assert.equal(auto.conceptosAmmerFaltantes[0].monto, -54000);
 });

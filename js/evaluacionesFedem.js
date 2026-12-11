@@ -1591,15 +1591,52 @@
   // --------------------------------------------------------------------------
   // SUB-TAB 3: CALCULADOR AYUDA ECONÓMICA Y ALTA DE CONVENIO
   // --------------------------------------------------------------------------
+  function _buildLineasAyudaOptgroups(lineas, activa) {
+    if (!Array.isArray(lineas) || !lineas.length) {
+      return '<option value="">Cargando líneas activas de Mutual Modelo...</option>';
+    }
+    const ordenadas = lineas.slice().sort((a, b) => {
+      const minA = Number(a.cantidadMinimaCuotas || 0);
+      const minB = Number(b.cantidadMinimaCuotas || 0);
+      if (minA !== minB) return minA - minB;
+      const maxA = Number(a.cantidadMaximaCuotas || 0);
+      const maxB = Number(b.cantidadMaximaCuotas || 0);
+      if (maxA !== maxB) return maxA - maxB;
+      return String(a.descripcion || '').localeCompare(String(b.descripcion || ''), 'es');
+    });
+    const grupos = new Map();
+    for (const l of ordenadas) {
+      const minC = Number(l.cantidadMinimaCuotas || 0);
+      const maxC = Number(l.cantidadMaximaCuotas || 0);
+      const grpLabel = minC && maxC
+        ? (minC === maxC ? `${minC} cuota${minC === 1 ? '' : 's'}` : `${minC} a ${maxC} cuotas`)
+        : 'Otros plazos';
+      if (!grupos.has(grpLabel)) grupos.set(grpLabel, []);
+      grupos.get(grpLabel).push(l);
+    }
+    const codAct = activa ? String(activa.codigoLinea) : '';
+    let html = '';
+    grupos.forEach((items, grpLabel) => {
+      html += `<optgroup label="📅 ${ _esc(grpLabel) } (${items.length})">`;
+      html += items.map((l) => {
+        const minC = l.cantidadMinimaCuotas;
+        const maxC = l.cantidadMaximaCuotas;
+        const rango = minC === maxC ? `${minC} cta` : `${minC}-${maxC} ctas`;
+        const sel = codAct && String(l.codigoLinea) === codAct ? 'selected' : '';
+        return `<option value="${_esc(l.codigoLinea)}" ${sel}>[${_esc(rango)}] ${_esc(l.descripcion)} · TNA ${_esc(l.tasaNominalAnual)}%</option>`;
+      }).join('');
+      html += '</optgroup>';
+    });
+    return html;
+  }
+
   function _renderSubtabAyudas() {
     const pan = document.getElementById('fedemPanel_ayudas');
     if (!pan) return;
-    const lineasOpts = state.lineas.length
-      ? state.lineas.map((l) => `<option value="${_esc(l.codigoLinea)}" ${state.lineaActiva && String(state.lineaActiva.codigoLinea) === String(l.codigoLinea) ? 'selected' : ''}>${_esc(l.descripcion)} (${_esc(l.cantidadMinimaCuotas)}-${_esc(l.cantidadMaximaCuotas)} ctas · TNA ${_esc(l.tasaNominalAnual)}%)</option>`).join('')
-      : '<option value="">Cargando líneas activas de Mutual Modelo...</option>';
+    const lineasOpts = _buildLineasAyudaOptgroups(state.lineas, state.lineaActiva);
 
-    const inpSt = 'width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;';
-    const lblSt = 'display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;';
+    const inpSt = 'width:100%;min-height:38px;padding:0.4rem 0.58rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;box-sizing:border-box;';
+    const lblSt = 'display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
 
     pan.innerHTML = `
       <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
@@ -1608,12 +1645,12 @@
           <button type="button" onclick="window.cargarLineasAyudaFedem && window.cargarLineasAyudaFedem()" style="min-height:34px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Recargar Tasas FEDEM</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;">
-          <div style="grid-column:span 2;min-width:260px;">
-            <label for="selFedemLineaAyuda" style="${lblSt}">Línea de Ayuda Económica (FEDEM Mutual Modelo)</label>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+          <div style="flex:2.4 1 240px;min-width:220px;">
+            <label for="selFedemLineaAyuda" style="${lblSt}" title="Línea de Ayuda Económica (FEDEM Mutual Modelo) agrupada por cuotas">Línea de Ayuda (agrupada por cuotas)</label>
             <select id="selFedemLineaAyuda" onchange="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}">${lineasOpts}</select>
           </div>
-          <div>
+          <div style="flex:1.1 1 130px;min-width:120px;">
             <label for="selFedemModoCalc" style="${lblSt}">Calcular en base a</label>
             <select id="selFedemModoCalc" onchange="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}">
               <option value="neto_a_entregar">Neto a Entregar ($)</option>
@@ -1621,20 +1658,20 @@
               <option value="valor_cuota">Valor de Cuota ($)</option>
             </select>
           </div>
-          <div>
-            <label for="inpFedemMontoCalc" style="${lblSt}">Monto Ingresado ($)</label>
+          <div style="flex:1 1 115px;min-width:105px;">
+            <label for="inpFedemMontoCalc" style="${lblSt}">Monto ($)</label>
             <input type="number" id="inpFedemMontoCalc" class="tabular-nums" min="1" step="100" value="500000" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
           </div>
-          <div>
-            <label for="inpFedemCuotasCalc" style="${lblSt}">Cantidad de Cuotas</label>
+          <div style="flex:0.65 1 78px;min-width:72px;">
+            <label for="inpFedemCuotasCalc" style="${lblSt}">Cuotas</label>
             <input type="number" id="inpFedemCuotasCalc" class="tabular-nums" min="1" max="120" step="1" value="12" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
           </div>
-          <div>
-            <label for="inpFedemAyudaDni" style="${lblSt}">DNI Asociado (para crear convenio)</label>
+          <div style="flex:1 1 130px;min-width:115px;">
+            <label for="inpFedemAyudaDni" style="${lblSt}" title="DNI Asociado (para crear convenio)">DNI Asociado</label>
             <input type="text" id="inpFedemAyudaDni" class="tabular-nums" inputmode="numeric" value="${_esc((state.asociadoActual && state.asociadoActual.documento) || '')}" placeholder="Ej: 25684014" style="${inpSt}"/>
           </div>
-          <div>
-            <label for="inpFedemAyudaCupo" style="${lblSt}">Cupo Disponible ($ opcional)</label>
+          <div style="flex:1 1 120px;min-width:110px;">
+            <label for="inpFedemAyudaCupo" style="${lblSt}" title="Cupo Disponible ($ opcional)">Cupo Disp. ($ opc.)</label>
             <input type="number" id="inpFedemAyudaCupo" class="tabular-nums" min="0" step="100" value="0" style="${inpSt}"/>
           </div>
         </div>

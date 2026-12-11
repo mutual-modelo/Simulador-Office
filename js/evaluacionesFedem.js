@@ -3738,7 +3738,7 @@
       if (state.lanzadorSoloFavs && !favSet.has(String(c.codigo_consulta))) return false;
       if (tema !== 'TODOS' && String(c.codigo_tema || '') !== String(tema)) return false;
       if (q) {
-        const hay = `${c.codigo_consulta} ${c.descripcion} ${c.tema_nombre}`.toLowerCase();
+        const hay = `${c.codigo_consulta} ${c.descripcion} ${c.tema_nombre} ${c.observaciones || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -3756,14 +3756,16 @@
       const act = state.consultaActiva && String(state.consultaActiva.codigo_consulta) === cod;
       const esFav = favSet.has(cod);
       const rowBg = act ? 'background:rgba(19,85,150,0.09);' : (esFav ? 'background:rgba(245,158,11,0.08);' : '');
+      const obsResumen = String(c.observaciones || '').trim();
       return `
-        <tr onclick="window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(cod)}')" style="cursor:pointer;border-bottom:1px solid var(--border-color,#e2e8f0);${rowBg}">
+        <tr onclick="window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(cod)}')" style="cursor:pointer;border-bottom:1px solid var(--border-color,#e2e8f0);${rowBg}"${obsResumen ? ` title="${_esc(obsResumen)}"` : ''}>
           <td style="padding:7px 4px 7px 8px;text-align:center;vertical-align:middle;">
             <button type="button" onclick="event.stopPropagation();window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(cod)}')" aria-label="${esFav ? 'Quitar de favoritos' : 'Fijar en favoritos'}" title="${esFav ? 'Quitar de favoritos' : 'Fijar en favoritos'}" style="border:none;background:transparent;font-size:1rem;line-height:1;cursor:pointer;padding:2px;color:${esFav ? '#f59e0b' : '#94a3b8'};">${esFav ? '★' : '☆'}</button>
           </td>
           <td style="padding:7px 8px;">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-main,#0f172a);">${_esc(c.descripcion)}</div>
             <div class="tabular-nums" style="font-size:0.71rem;color:var(--text-muted,#64748b);">${esFav ? '<span style="color:#b45309;font-weight:700;">★ Fijada</span> · ' : ''}${_esc(c.tema_nombre)} · Cód. ${_esc(cod)}</div>
+            ${obsResumen ? `<div style="font-size:0.71rem;color:#1e40af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;">📝 ${_esc(obsResumen)}</div>` : ''}
           </td>
           <td style="padding:7px 8px;white-space:nowrap;">
             ${c.es_escritura
@@ -3789,6 +3791,7 @@
     if (!box) return;
 
     const esFav = state.lanzadorFavoritos.includes(String(c.codigo_consulta));
+    const obsTxt = String(c.observaciones || '').trim();
     const vars = Array.isArray(c.variables) ? c.variables : [];
     const tieneFechaDesde = vars.some((v) => String(v.referencia || '').toLowerCase() === '<<fechadesde>>');
     const tieneFechaHasta = vars.some((v) => String(v.referencia || '').toLowerCase() === '<<fechahasta>>');
@@ -3805,6 +3808,13 @@
       </div>
       <div class="tabular-nums" style="font-size:0.75rem;color:var(--text-muted,#475569);margin-bottom:10px;">Código: <strong>${_esc(c.codigo_consulta)}</strong> · Tema: <strong>${_esc(c.tema_nombre)}</strong> · Formato: <strong>${_esc(c.formato_exportacion)}</strong></div>
 
+      ${obsTxt ? `
+        <div id="fedemLanzObservacionesBox" style="margin-bottom:10px;padding:9px 12px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;font-size:0.79rem;line-height:1.45;">
+          <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.03em;color:#1d4ed8;margin-bottom:2px;">📝 Observaciones de la consulta</div>
+          <div style="white-space:pre-line;">${_esc(obsTxt)}</div>
+        </div>
+      ` : ''}
+
       ${c.es_escritura ? '<div style="margin-bottom:10px;padding:9px 11px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.78rem;font-weight:700;">⚠️ ATENCIÓN: Esta consulta ejecuta un proceso que MODIFICA DATOS en FEDEM. Requiere confirmación en 2 pasos.</div>' : ''}
 
       <div style="display:flex;flex-direction:column;gap:10px;">
@@ -3815,6 +3825,7 @@
           <div>
             <label for="inpFedemLanzVar_${idx}" style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:3px;">${_esc(v.nombre || v.referencia)}</label>
             <input type="text" id="inpFedemLanzVar_${idx}" class="inp-fedem-lanz-var tabular-nums" data-ref="${_esc(v.referencia || '')}" data-nombre="${_esc(v.nombre || v.referencia || '')}" value="${_esc(v.valor_defecto || '')}" placeholder="Ingresar ${_esc(v.nombre || v.referencia)}" style="${inpSt}"/>
+            ${v.observacion ? `<div style="font-size:0.71rem;color:#1e40af;margin-top:3px;">ℹ️ ${_esc(v.observacion)}</div>` : ''}
           </div>
         `).join('')}
         ${!c.es_escritura ? `

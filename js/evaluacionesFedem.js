@@ -39,6 +39,8 @@
     docEditadosIdx: new Set(),
     docAutoMatchInfo: null,
     docAutoReprocesoInfo: null,
+    docSanearIafas: true,
+    docSaneamientoInfo: null,
     docCodigoOriginal: '',
     docCodigoReproceso: '',
     docPuedeReprocesar: false,
@@ -2026,6 +2028,7 @@
       state.docRenglonesEdit = [];
       state.docEditadosIdx = new Set();
       state.docAutoMatchInfo = null;
+      state.docSaneamientoInfo = null;
       state.docCodigoOriginal = '';
       state.docCodigoReproceso = '';
       state.docPuedeReprocesar = false;
@@ -2123,10 +2126,14 @@
             <input type="file" id="inpFedemDocArchivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onchange="window.seleccionarArchivoDocFedem && window.seleccionarArchivoDocFedem(this)" style="width:100%;padding:0.35rem;border-radius:8px;border:1px dashed var(--border-color,#94a3b8);background:var(--bg-subtle,#f8fafc);font-size:0.8rem;"/>
             <div id="fedemDocArchivoInfo" style="margin-top:4px;font-size:0.75rem;color:var(--text-muted,#64748b);">${state.archivoNombre ? '📎 ' + _esc(state.archivoNombre) + ' (listo para analizar)' : 'Ningún archivo seleccionado.'}</div>
           </div>
-          <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle,#f0f9ff);border:1px solid #bae6fd;">
+          <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle,#f0f9ff);border:1px solid #bae6fd;display:flex;flex-direction:column;gap:6px;">
             <label style="display:flex;align-items:center;gap:7px;font-size:0.77rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
               <input type="checkbox" id="chkFedemDualAuditoria" checked/>
               🧠 Analizar con Auditoría IA (AMMER) en paralelo, auto-completar ítems (MODIFIQUE) y reprocesar automáticamente en FEDEM
+            </label>
+            <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
+              <input type="checkbox" id="chkFedemSanearIafas" ${state.docSanearIafas ? 'checked' : ''} onchange="window._syncFedemSanearIafas && window._syncFedemSanearIafas(this.checked)"/>
+              🧹 Pre-procesar recibos IAFAS automáticamente (quitar marca de agua y ajustar ítems en 0,00 → 0,01 para FEDEM)
             </label>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;">
@@ -2593,10 +2600,31 @@
               : (state.docAutoReprocesoInfo && !state.docAutoReprocesoInfo.ok
                 ? `<span style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">⚠️ Auto-reproceso falló — reintentá abajo</span>`
                 : '')}
+            ${state.docSaneamientoInfo && state.docSaneamientoInfo.aplicado
+              ? `<span id="badgeFedemSaneadoIafas" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#115e59;border:1px solid #5eead4;">🧹 Pre-procesado IAFAS</span>`
+              : ''}
             ${state.docCodigoReproceso ? `<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#075985;">Reproceso #${_esc(state.docCodigoReproceso)}</span>` : ''}
           </div>
           <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
         </div>
+
+        ${state.docSaneamientoInfo && state.docSaneamientoInfo.aplicado ? `
+          <div id="fedemSaneamientoIafasBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #5eead4;background:#f0fdfa;color:#115e59;font-size:0.79rem;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:220px;">
+              <strong>🧹 ${_esc(state.docSaneamientoInfo.resumen || 'Pre-procesamiento IAFAS aplicado antes del análisis en FEDEM')}</strong>
+              ${Array.isArray(state.docSaneamientoInfo.items_cero_corregidos) && state.docSaneamientoInfo.items_cero_corregidos.length > 1
+                ? `<div style="margin-top:4px;font-size:0.74rem;color:#0f766e;">${state.docSaneamientoInfo.items_cero_corregidos.map((it) => `• ${_esc(it)}`).join(' &nbsp; ')}</div>`
+                : ''}
+              <div style="margin-top:3px;font-size:0.72rem;color:#0f766e;">El recibo original del asociado permanece intacto; esta versión limpia se generó solo para el motor OCR de FEDEM.</div>
+            </div>
+            ${state.docSaneamientoInfo.pdf_saneado_base64 ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" onclick="window.verPdfSaneadoFedem && window.verPdfSaneadoFedem()" style="min-height:32px;padding:0.28rem 0.7rem;border-radius:8px;border:1px solid #14b8a6;background:#ffffff;color:#0f766e;font-size:0.74rem;font-weight:700;cursor:pointer;">👁️ Ver PDF saneado</button>
+                <button type="button" onclick="window.descargarPdfSaneadoFedem && window.descargarPdfSaneadoFedem()" style="min-height:32px;padding:0.28rem 0.7rem;border-radius:8px;border:none;background:#0f766e;color:#ffffff;font-size:0.74rem;font-weight:700;cursor:pointer;">⬇ Descargar</button>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
 
         ${state.docAutoReprocesoInfo && state.docAutoReprocesoInfo.ok ? `
           <div id="fedemAutoReprocesoBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #6ee7b7;background:#ecfdf5;color:#065f46;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -3104,6 +3132,10 @@
     const usarDualAmmer = document.getElementById('chkFedemDualAuditoria')
       ? Boolean(document.getElementById('chkFedemDualAuditoria').checked)
       : true;
+    const usarSanearIafas = document.getElementById('chkFedemSanearIafas')
+      ? Boolean(document.getElementById('chkFedemSanearIafas').checked)
+      : Boolean(state.docSanearIafas);
+    state.docSanearIafas = usarSanearIafas;
     const prestamosRefi = Array.from(document.querySelectorAll('.chk-fedem-refi-item:checked')).map((el) => el.value).filter(Boolean);
     const btn = document.getElementById('btnFedemConfirmAnalizar');
     if (btn) {
@@ -3124,6 +3156,7 @@
           esRefinanciacion: esRefi,
           prestamosRefinanciar: prestamosRefi.length ? prestamosRefi : null,
           filename: state.archivoNombre || null,
+          sanearIafasAuto: usarSanearIafas,
           confirmado: true
         })
       }, 95000);
@@ -3133,6 +3166,9 @@
 
       const [res, snapAmmer] = await Promise.all([promFedem, promAmmer]);
       _sincronizarEstadoDetalleDoc(res, cod, dni);
+      state.docSaneamientoInfo = (res && res.saneamiento_pdf && res.saneamiento_pdf.aplicado)
+        ? res.saneamiento_pdf
+        : null;
 
       // Si Auditoría IA (AMMER) obtuvo conceptos y FEDEM dejó ítems en (MODIFIQUE), auto-completar y reprocesar automáticamente en FEDEM
       let autoCompletados = 0;
@@ -4315,6 +4351,46 @@
     listarDocsFedem(dClean);
   }
 
+  function _syncFedemSanearIafas(checked) {
+    state.docSanearIafas = Boolean(checked);
+  }
+
+  function _blobPdfSaneadoFedem() {
+    const info = state.docSaneamientoInfo;
+    if (!info || !info.pdf_saneado_base64) return null;
+    try {
+      const bin = atob(String(info.pdf_saneado_base64).replace(/\s+/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const mime = info.pdf_saneado_mime || 'application/pdf';
+      const filename = info.pdf_saneado_filename || 'recibo_iafas_saneado.pdf';
+      return { blob: new Blob([bytes], { type: mime }), filename };
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function verPdfSaneadoFedem() {
+    const pack = _blobPdfSaneadoFedem();
+    if (!pack) { _toast('No hay PDF saneado disponible para previsualizar.'); return; }
+    const url = URL.createObjectURL(pack.blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 60000);
+  }
+
+  function descargarPdfSaneadoFedem() {
+    const pack = _blobPdfSaneadoFedem();
+    if (!pack) { _toast('No hay PDF saneado disponible para descargar.'); return; }
+    const url = URL.createObjectURL(pack.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = pack.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 5000);
+  }
+
   function cerrarDetalleDocFedem() {
     _sincronizarEstadoDetalleDoc(null);
     _renderDetalleDoc();
@@ -4340,6 +4416,9 @@
   global.importarDesdeAuditoriaIaFedem = importarDesdeAuditoriaIaFedem;
   global._syncFedemDocDni = _syncFedemDocDni;
   global._syncFedemDocTipo = _syncFedemDocTipo;
+  global._syncFedemSanearIafas = _syncFedemSanearIafas;
+  global.verPdfSaneadoFedem = verPdfSaneadoFedem;
+  global.descargarPdfSaneadoFedem = descargarPdfSaneadoFedem;
   global.editarRenglonDocFedem = editarRenglonDocFedem;
   global.aplicarAutocompletadoAuditoriaFedem = aplicarAutocompletadoAuditoriaFedem;
   global.toggleFormNuevoRenglonFedem = toggleFormNuevoRenglonFedem;

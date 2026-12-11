@@ -11,15 +11,22 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=14'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=15'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=14/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=15/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
   assert.match(mpMvpJs, /abrirEvaluacionesFedemMpMvp/);
   assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem',\s*'notificaciones'/);
   assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem'\]/);
+  // Pre-procesamiento automático IAFAS (marca de agua + 0,00 -> 0,01)
+  assert.match(fedemJs, /docSanearIafas:\s*true/);
+  assert.match(fedemJs, /id="chkFedemSanearIafas"/);
+  assert.match(fedemJs, /sanearIafasAuto:\s*usarSanearIafas/);
+  assert.match(fedemJs, /id="fedemSaneamientoIafasBanner"/);
+  assert.match(fedemJs, /verPdfSaneadoFedem/);
+  assert.match(fedemJs, /descargarPdfSaneadoFedem/);
 });
 
 test('Evaluaciones FEDEM: 4 sub-pestañas, Ficha 360° (6 pestañas), endpoints /api/fedem-gya, puente Auditoría IA y confirmaciones de 2 pasos', () => {

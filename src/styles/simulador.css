@@ -2026,7 +2026,7 @@ body::before {
 /* ========================================================================
    MUTUAL PAY BACKOFFICE ADMIN — CONSOLA UNIFICADA Y CRUCE AMMER
    ======================================================================== */
-.workspace-inner-container:has(#view-mutual-pay.active){max-width:1500px}
+.workspace-inner-container:has(#view-mutual-pay.active){max-width:100%}
 .mp-hub-shell{max-width:100%;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:0.9rem}
 .mp-hub-hero{background:#ffffff;color:#0f2744;border-radius:16px;padding:1.1rem 1.4rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;box-shadow:0 2px 10px rgba(15,23,42,0.04);border:1px solid #e2e8f0}
 .mp-hub-hero-title{font-size:1.15rem;font-weight:800;letter-spacing:-0.015em;display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:#0f2744}
@@ -9578,30 +9578,37 @@ details.ui-accordion > .ui-accordion-body {
   padding: 0;
 }
 .mpmvp-table-wrap {
-  overflow-x: auto;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
 }
 .mpmvp-table {
   width: 100%;
+  max-width: 100%;
   border-collapse: collapse;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
+  table-layout: auto;
 }
 .mpmvp-table th {
   text-align: left;
-  padding: 0.6rem 0.75rem;
+  padding: 0.55rem 0.58rem;
   background: #f8fafc;
   color: #475569;
-  font-size: 0.71rem;
+  font-size: 0.7rem;
+  line-height: 1.25;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.025em;
   border-bottom: 1px solid #e2e8f0;
-  white-space: nowrap;
+  white-space: normal;
 }
 .mpmvp-table td {
-  padding: 0.65rem 0.75rem;
+  padding: 0.58rem 0.58rem;
   border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .mpmvp-cell-main {
   font-weight: 700;
@@ -9617,7 +9624,8 @@ details.ui-accordion > .ui-accordion-body {
 }
 .mpmvp-bar {
   margin-top: 4px;
-  width: 120px;
+  width: 100%;
+  max-width: 120px;
   height: 5px;
   border-radius: 9999px;
   background: #e2e8f0;
@@ -9665,13 +9673,13 @@ details.ui-accordion > .ui-accordion-body {
 }
 .mpmvp-actions-cell {
   white-space: normal;
-  min-width: 210px;
+  min-width: 0;
 }
 .mpmvp-action-group {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .mpmvp-btn-ghost,
 .mpmvp-btn-sm {

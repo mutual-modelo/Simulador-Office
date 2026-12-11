@@ -1525,12 +1525,12 @@
                   : ''}
                 ${onbBadge}
               </td>
-              <td class="mpmvp-actions-cell" style="white-space:nowrap;">
-                <div class="mpmvp-action-group" style="display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;">
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" style="white-space:nowrap;" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="white-space:nowrap;" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="white-space:nowrap;" title="Solicitar o reiniciar validación (Firmas AMMER o MetaMap)" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
-                  ${esAdminMvp() ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="white-space:nowrap;" title="Eliminar asociado de Mutual Modelo APP" onclick="window.eliminarAsociadoMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}', '${esc(a.dni)}')">🗑️ Eliminar</button>` : ''}
+              <td class="mpmvp-actions-cell">
+                <div class="mpmvp-action-group">
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarAsociadoMpMvp('${esc(a.id)}')">✏️ Editar</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" title="Activar, desactivar o ajustar líneas de ayuda económica de este asociado" onclick="window.irAGestionarLineasAsociadoMpMvp('${esc(a.id)}')">🏦 Líneas</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" title="Solicitar o reiniciar validación (Firmas AMMER o MetaMap)" onclick="window.accionOnboardingAsociadoMpMvp('${esc(a.id)}', '${a.requiere_onboarding && a.onboarding_completado ? 'REVALIDAR' : 'EXIGIR'}', '${esc(a.apellido_nombre)}')">🛡️ ${a.requiere_onboarding && a.onboarding_completado ? 'Re-validar' : 'Pedir Firma'}</button>
+                  ${esAdminMvp() ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" title="Eliminar asociado de Mutual Modelo APP" onclick="window.eliminarAsociadoMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}', '${esc(a.dni)}')">🗑️ Eliminar</button>` : ''}
                 </div>
               </td>
             </tr>
@@ -5750,25 +5750,11 @@
     const panel = document.getElementById('mpMvpPanel_ctacte');
     if (!panel) return;
 
-    const modoCtacte = typeof global.getCtacteModoMpMvp === 'function' ? global.getCtacteModoMpMvp() : 'cuotas_fifo';
-    const switcherHtml = `
-      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.85rem;">
-        <button type="button" class="${modoCtacte === 'orden_madre' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" onclick="window.cambiarModoCtacteMpMvp('orden_madre')">📋 Por Asociado · Orden Madre (Acordeón)</button>
-        <button type="button" class="${modoCtacte === 'cuotas_fifo' ? 'mp-btn mp-btn-primary' : 'mpmvp-btn-ghost'}" onclick="window.cambiarModoCtacteMpMvp('cuotas_fifo')">📅 Cuotas y Conciliación (FIFO)</button>
-      </div>
-    `;
-
-    if (modoCtacte === 'orden_madre' && typeof global.renderCtaCteOrdenMadreEnMpMvp === 'function') {
-      panel.innerHTML = `${switcherHtml}<div id="mpMvpCtacteOrdenMadreBox"></div>`;
-      global.renderCtaCteOrdenMadreEnMpMvp('mpMvpCtacteOrdenMadreBox');
-      return;
-    }
-
     const k = state.ctacteKpis || { total_cuotas: 0, saldo_pendiente: 0, saldo_mora: 0, total_cobrado: 0 };
     const prox = state.ctacteProximoCierre;
 
     const rowsHtml = state.ctacteCuotas.length === 0
-      ? `<tr><td colspan="8" class="mpmvp-empty-cell">No hay cuotas registradas con el filtro actual. Si ya tenés ventas aprobadas anteriores a Fase 3, tocá <strong>🔄 Sincronizar Cuotas</strong> para generar el calendario automáticamente.</td></tr>`
+      ? `<tr><td colspan="8" class="mpmvp-empty-cell">No hay cuotas registradas con el filtro actual. Si ya tenés ventas aprobadas anteriores a Fase 3, tocá <strong>🔄 Sincronizar</strong> para generar el calendario automáticamente.</td></tr>`
       : state.ctacteCuotas.map((c) => {
           const est = c.estado || 'PENDIENTE';
           const badgeCls = est === 'CONCILIADA'
@@ -5814,7 +5800,6 @@
         }).join('');
 
     panel.innerHTML = `
-      ${switcherHtml}
       <div class="mpmvp-kpi-grid" style="margin-bottom:0.85rem;">
         <div class="mpmvp-kpi-card">
           <span class="mpmvp-kpi-lbl">Saldo Pendiente a Cobrar</span>
@@ -5841,7 +5826,8 @@
       <div class="mpmvp-card">
         <div class="mpmvp-toolbar">
           <div class="mpmvp-filters">
-            <input type="month" id="inpMpMvpCtactePeriodo" value="${esc(state.filtroCtacte.periodo_vencimiento)}" title="Filtrar por mes de vencimiento" onchange="window.aplicarFiltrosCtacteMpMvp()" />
+            <input type="text" id="inpMpMvpCtacteQ" value="${esc(state.filtroCtacte.q)}" placeholder="Asociado, DNI, N° Orden Madre, Comprobante..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosCtacteMpMvp();}" />
+            <input type="month" id="inpMpMvpCtactePeriodo" value="${esc(state.filtroCtacte.periodo_vencimiento)}" title="Filtrar cuotas por mes de vencimiento" onchange="window.aplicarFiltrosCtacteMpMvp()" />
             <select id="selMpMvpCtacteEstado" onchange="window.aplicarFiltrosCtacteMpMvp()">
               <option value="TODAS" ${state.filtroCtacte.estado === 'TODAS' ? 'selected' : ''}>Estado cuota: Todas</option>
               <option value="PENDIENTE" ${state.filtroCtacte.estado === 'PENDIENTE' ? 'selected' : ''}>⏳ Pendientes</option>
@@ -5850,7 +5836,6 @@
               <option value="CONCILIADA" ${state.filtroCtacte.estado === 'CONCILIADA' ? 'selected' : ''}>✅ Conciliadas</option>
               <option value="ANULADA" ${state.filtroCtacte.estado === 'ANULADA' ? 'selected' : ''}>⛔ Anuladas</option>
             </select>
-            <input type="text" id="inpMpMvpCtacteQ" value="${esc(state.filtroCtacte.q)}" placeholder="DNI, Asociado, N° OC, Comprobante..." onkeydown="if(event.key==='Enter'){window.aplicarFiltrosCtacteMpMvp();}" />
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosCtacteMpMvp()">🔍 Filtrar</button>
           </div>
           <div class="mpmvp-toolbar-actions" style="flex-wrap:wrap;">
@@ -5865,32 +5850,47 @@
         ${renderPanelCiclosCtacte()}
         ${renderPanelConciliacionFifo()}
 
-        <div class="mpmvp-table-wrap">
-          <table class="mpmvp-table">
-            <thead>
-              <tr>
-                <th>Vencimiento / Cierre</th>
-                <th>Asociado</th>
-                <th>N° OC / Comprobante</th>
-                <th>Comercio</th>
-                <th>Cuota</th>
-                <th>Importe / Cobrado / Saldo</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-        </div>
+        <div id="mpMvpCtacteOrdenMadreBox" data-embebido="1"></div>
+
+        <details class="ui-accordion" style="margin-top:0.9rem;border:1px solid #e2e8f0;border-radius:10px;padding:0.55rem 0.75rem;background:#f8fafc;">
+          <summary style="cursor:pointer;font-size:0.82rem;font-weight:800;color:#0f2744;">📅 Libro Detallado de Cuotas Individuales (${esc(state.ctacteCuotas.length)} cuotas)</summary>
+          <div class="ui-accordion-body" style="margin-top:0.65rem;">
+            <div class="mpmvp-table-wrap" style="background:#fff;">
+              <table class="mpmvp-table">
+                <thead>
+                  <tr>
+                    <th>Vencimiento / Cierre</th>
+                    <th>Asociado</th>
+                    <th>N° OC / Comprobante</th>
+                    <th>Comercio</th>
+                    <th>Cuota</th>
+                    <th>Importe / Cobrado / Saldo</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        </details>
       </div>
     `;
+
+    if (typeof global.renderCtaCteOrdenMadreEnMpMvp === 'function') {
+      global.renderCtaCteOrdenMadreEnMpMvp('mpMvpCtacteOrdenMadreBox', { embebido: true });
+    }
   }
 
   function aplicarFiltrosCtacteMpMvp() {
     state.filtroCtacte.periodo_vencimiento = document.getElementById('inpMpMvpCtactePeriodo')?.value || '';
     state.filtroCtacte.estado = document.getElementById('selMpMvpCtacteEstado')?.value || 'TODAS';
     state.filtroCtacte.q = (document.getElementById('inpMpMvpCtacteQ')?.value || '').trim();
-    cargarCuentasCorrientes().catch((err) => toast(`⚠️ ${err.message}`));
+    const tareas = [cargarCuentasCorrientes()];
+    if (typeof global.cargarCtaCteOrdenMadreMpMvp === 'function') {
+      tareas.push(global.cargarCtaCteOrdenMadreMpMvp(state.filtroCtacte.q));
+    }
+    Promise.all(tareas).catch((err) => toast(`⚠️ ${err.message}`));
   }
 
   function togglePanelCiclosCtacteMpMvp(force) {
@@ -5946,7 +5946,10 @@
     try {
       const res = await apiMvp('/admin/cuentas-corrientes/sincronizar', { method: 'POST' });
       toast(`✅ Sincronización completada: ${res.cuotas_aseguradas || 0} cuota(s) aseguradas sobre ${res.ventas_procesadas || 0} ventas.`);
-      await cargarCuentasCorrientes();
+      await Promise.all([
+        cargarCuentasCorrientes(),
+        typeof global.cargarCtaCteOrdenMadreMpMvp === 'function' ? global.cargarCtaCteOrdenMadreMpMvp() : Promise.resolve(),
+      ]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -5957,7 +5960,12 @@
     try {
       const res = await apiMvp('/admin/cuentas-corrientes/marcar-mora', { method: 'POST' });
       toast(`⚠️ Mora actualizada: ${res.cuotas_marcadas_mora || 0} cuota(s) vencidas · ${res.asociados_en_mora || 0} asociado(s) con deuda.`);
-      await Promise.all([cargarCuentasCorrientes(), cargarAsociados(), cargarResumen()]);
+      await Promise.all([
+        cargarCuentasCorrientes(),
+        typeof global.cargarCtaCteOrdenMadreMpMvp === 'function' ? global.cargarCtaCteOrdenMadreMpMvp() : Promise.resolve(),
+        cargarAsociados(),
+        cargarResumen(),
+      ]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }
@@ -6006,7 +6014,13 @@
         state.ctacteConcPreview = null;
         state.ctacteLastSource = null;
         toast(`✅ Conciliación aplicada: ${res.cuotas_conciliadas || 0} cuotas conciliadas y ${fmtArs(res.cupo_total_liberado)} de cupo liberado.`);
-        await Promise.all([cargarCuentasCorrientes(), cargarAsociados(), cargarResumen(), cargarNotificaciones()]);
+        await Promise.all([
+          cargarCuentasCorrientes(),
+          typeof global.cargarCtaCteOrdenMadreMpMvp === 'function' ? global.cargarCtaCteOrdenMadreMpMvp() : Promise.resolve(),
+          cargarAsociados(),
+          cargarResumen(),
+          cargarNotificaciones(),
+        ]);
       }
     } catch (err) {
       toast(`⚠️ ${err.message}`);
@@ -6031,7 +6045,13 @@
         body: JSON.stringify({ importe: monto, observacion: obs }),
       });
       toast(`✅ Cobro registrado (${fmtArs(monto)}). Cupo liberado: ${fmtArs(res.cupo_liberado || 0)}.`);
-      await Promise.all([cargarCuentasCorrientes(), cargarAsociados(), cargarResumen(), cargarNotificaciones()]);
+      await Promise.all([
+        cargarCuentasCorrientes(),
+        typeof global.cargarCtaCteOrdenMadreMpMvp === 'function' ? global.cargarCtaCteOrdenMadreMpMvp() : Promise.resolve(),
+        cargarAsociados(),
+        cargarResumen(),
+        cargarNotificaciones(),
+      ]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     }

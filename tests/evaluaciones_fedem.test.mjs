@@ -12,7 +12,7 @@ const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'),
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
   assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=2'/);
-  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=43/);
+  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
   assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=2/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);

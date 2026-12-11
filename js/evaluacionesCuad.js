@@ -415,11 +415,12 @@
             <div style="margin-top:4px;">${_badgeEstadoHtml(r.estado)}</div>
           </td>
           <td class="tabular-nums" style="padding:0.7rem 0.75rem;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(_formatFechaAr(r.ultima_consulta_en))}</td>
-          <td style="padding:0.7rem 0.75rem;text-align:right;white-space:nowrap;">
+          <td style="padding:0.7rem 0.75rem;text-align:right;">
             <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               ${puedeOp ? `<button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNomAttr}'})" title="Dar de Alta Ayuda Económica / Orden de Compra en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;">➕ Alta CUAD</button>` : ''}
               ${puedeOp ? `<button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${safeDni}','${safeNomAttr}')" title="Ver órdenes MODELO por Clave y cancelar cuotas en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">🧾 Órdenes</button>` : ''}
               <button type="button" onclick="window.reconsultarAsociadoCuad('${safeDni}','${safeNomAttr}')" title="Volver a consultar en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">↻ Reconsultar</button>
+              ${puedeOp ? `<button type="button" onclick="window.eliminarAsociadoEvaluadoCuad && window.eliminarAsociadoEvaluadoCuad('${safeDni}','${safeNomAttr}')" title="Eliminar asociado de la Base de Evaluados CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:0.76rem;font-weight:700;cursor:pointer;">🗑️ Eliminar</button>` : ''}
             </div>
           </td>
         </tr>
@@ -571,6 +572,33 @@
     const inpDni = document.getElementById('inpCuadDniIndividual');
     if (inpDni) inpDni.value = dni;
     ejecutarEvaluacionIndividualCuad(dni, apellidoNombre || '');
+  }
+
+  async function eliminarAsociadoEvaluadoCuad(dni, apellidoNombre) {
+    const dniClean = _soloDigitos(dni);
+    if (!dniClean) return;
+    const label = apellidoNombre ? `${apellidoNombre} (DNI ${dniClean})` : `DNI ${dniClean}`;
+    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      const ok = window.confirm(`¿Eliminar a ${label} de la Base de Asociados Evaluados en CUAD?`);
+      if (!ok) return;
+    }
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/evaluaciones/${encodeURIComponent(dniClean)}`,
+        { method: 'DELETE' },
+        30000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || data.mensaje || ('HTTP ' + resp.status));
+      }
+      state.evaluaciones = state.evaluaciones.filter((r) => _soloDigitos(r.dni) !== dniClean);
+      _guardarCacheLocal();
+      renderTablaEvaluacionesCuad();
+      _toast(`🗑️ ${label} eliminado de la base de Evaluaciones CUAD.`);
+    } catch (err) {
+      _toast('❌ Error eliminando asociado de CUAD: ' + (err && err.message || 'Error de conexión'));
+    }
   }
 
   async function manejarSeleccionArchivoCsvCuad(inputEl) {
@@ -818,7 +846,7 @@
           </div>
         </div>
 
-        <div class="mpmvp-table-wrap" style="overflow-x:auto;">
+        <div class="mpmvp-table-wrap">
           <table class="mpmvp-table" style="width:100%;border-collapse:collapse;text-align:left;">
             <thead>
               <tr style="border-bottom:2px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);">
@@ -1893,6 +1921,7 @@
   global.ejecutarEvaluacionLoteCuad = ejecutarEvaluacionLoteCuad;
   global.detenerEvaluacionLoteCuad = detenerEvaluacionLoteCuad;
   global.reconsultarAsociadoCuad = reconsultarAsociadoCuad;
+  global.eliminarAsociadoEvaluadoCuad = eliminarAsociadoEvaluadoCuad;
   global.filtrarTablaEvaluacionesCuad = renderTablaEvaluacionesCuad;
   global.parsearCsvAsociadosCuad = parsearCsvAsociadosCuad;
   global.parsearFilasMatrizCuad = parsearFilasMatrizCuad;

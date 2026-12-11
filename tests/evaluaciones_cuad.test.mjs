@@ -9,10 +9,13 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const cuadJs = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesCuad.js'), 'utf8');
 const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js'), 'utf8');
 
+const cssSim = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'simulador.css'), 'utf8');
+
 test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (sin botón lateral separado)', () => {
   assert.doesNotMatch(indexHtml, /id="btnNavEvaluacionesCuad"/, 'No debe quedar botón lateral separado');
-  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=3/);
-  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=43/);
+  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=4/);
+  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
+  assert.match(indexHtml, /src\/styles\/simulador\.css\?v=17/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_cuad'[\s\S]*?Evaluaciones CUAD/);
   assert.match(mpMvpJs, /mountEvaluacionesCuadPanel/);
   assert.match(mpMvpJs, /abrirAltaCuadDesdeVentaMpMvp/);
@@ -25,12 +28,24 @@ test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (si
   assert.match(cuadJs, /id="tbodyEvaluacionesCuad"/);
   assert.match(cuadJs, /abrirModalAltaCuad/);
   assert.match(cuadJs, /abrirModalOrdenesCuad/);
+  assert.match(cuadJs, /eliminarAsociadoEvaluadoCuad/);
+  assert.match(cuadJs, /\/api\/cuad\/evaluaciones\/\$\{encodeURIComponent/);
   assert.match(cuadJs, /\/api\/cuad\/alta\/preparar/);
   assert.match(cuadJs, /\/api\/cuad\/alta\/registrar/);
   assert.match(cuadJs, /\/api\/cuad\/ordenes/);
   assert.match(cuadJs, /\/api\/cuad\/cuotas\/cancelar/);
   assert.match(cuadJs, /id="cuadAltaConfirmBox"/);
   assert.match(cuadJs, /id="cuadCancelConfirmBox"/);
+
+  // Sin scroll horizontal en Mutual Modelo APP (ancho 100% + wrap en tablas)
+  assert.match(cssSim, /\.workspace-inner-container:has\(#view-mutual-pay\.active\)\{max-width:100%\}/);
+  assert.match(cssSim, /\.mpmvp-table-wrap\s*\{[\s\S]*?overflow-x:\s*hidden;/);
+  assert.doesNotMatch(mpMvpJs, /flex-wrap:nowrap/);
+
+  // Cuentas Corrientes unificada: Orden Madre + FIFO en una sola vista (sin botón separado)
+  assert.doesNotMatch(mpMvpJs, /📅 Cuotas y Conciliación \(FIFO\)/);
+  assert.match(mpMvpJs, /id="mpMvpCtacteOrdenMadreBox"\s+data-embebido="1"/);
+  assert.match(mpMvpJs, /togglePanelConcCtacteMpMvp\(\)/);
 });
 
 test('Evaluaciones CUAD: parsearCsvAsociadosCuad, parsearFilasMatrizCuad y calcularAperturaCuotasUi', () => {

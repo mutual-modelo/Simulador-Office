@@ -22,7 +22,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css?v=16"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=17"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -8219,7 +8219,7 @@
       fichas: { src: 'js/fichasAsociados.js?v=13', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=77', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
-      evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=3', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
+      evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=4', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
       evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=2', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
@@ -8227,8 +8227,8 @@
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
       mutualPay: {
-        src: 'js/mutualPayMvpBackoffice.js?v=43',
-        extraSrcs: ['js/mutualPayBackoffice.js?v=6', 'js/mutualPayMvpEcosistema.js?v=3', 'js/evaluacionesCuad.js?v=3', 'js/evaluacionesFedem.js?v=2'],
+        src: 'js/mutualPayMvpBackoffice.js?v=44',
+        extraSrcs: ['js/mutualPayBackoffice.js?v=6', 'js/mutualPayMvpEcosistema.js?v=4', 'js/evaluacionesCuad.js?v=4', 'js/evaluacionesFedem.js?v=2'],
         check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.initMutualPayBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function' && typeof window.mountEvaluacionesCuadPanel === 'function' && typeof window.mountEvaluacionesFedemPanel === 'function'
       }
     };

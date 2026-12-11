@@ -341,9 +341,10 @@
     }
   }
 
-  function renderCtaCteOrdenMadreEn(targetId) {
+  function renderCtaCteOrdenMadreEn(targetId, opts) {
     const box = document.getElementById(targetId || 'mpMvpCtacteOrdenMadreBox');
     if (!box) return;
+    const embebido = Boolean(opts && opts.embebido) || box.getAttribute('data-embebido') === '1';
     const t = ecoState.omTotales || { asociados: 0, debe: 0, haber: 0, saldo: 0 };
 
     const itemsHtml = ecoState.omLoading && ecoState.omAsociados.length === 0
@@ -386,7 +387,7 @@
                             </div>
                           ` : ''}
                           ${cuotas.length === 0
-                            ? `<div style="font-size:0.76rem;color:#64748b;">Sin cuotas generadas para esta venta (usá <strong>🔄 Sincronizar</strong> en la vista Cuotas/FIFO si es histórica).</div>`
+                            ? `<div style="font-size:0.76rem;color:#64748b;">Sin cuotas generadas para esta venta (usá <strong>🔄 Sincronizar</strong> arriba si es histórica).</div>`
                             : `
                               <table class="mpmvp-table" style="font-size:0.76rem;">
                                 <thead>
@@ -396,6 +397,7 @@
                                     <th>Debe (Cuota)</th>
                                     <th>Haber (Pagado)</th>
                                     <th>Estado</th>
+                                    <th>Acción</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -403,13 +405,21 @@
                                     const estC = String(c.estado || 'PENDIENTE').toUpperCase();
                                     const pag = estC === 'PAGADA' || estC === 'COBRADA' || estC === 'CONCILIADA' || estC === 'CANCELADA';
                                     const badgeC = pag ? 'mpmvp-badge--ok' : (estC === 'MORA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn');
+                                    const saldoC = c.saldo != null ? Number(c.saldo) : (pag ? 0 : Number(c.importe || 0));
+                                    const cobradoC = c.importe_cobrado != null ? Number(c.importe_cobrado) : (pag ? Number(c.importe || 0) : 0);
+                                    const puedeCobrar = !pag && estC !== 'ANULADA' && Boolean(c.id);
                                     return `
                                       <tr>
                                         <td><strong>${esc(c.nro_cuota)} / ${esc(c.total_cuotas)}</strong></td>
                                         <td class="mpmvp-mono">${esc(c.vencimiento || c.periodo || '—')}</td>
                                         <td class="mpmvp-mono">${esc(fmtArs(c.importe))}</td>
-                                        <td class="mpmvp-mono" style="color:#15803d;">${esc(fmtArs(pag ? c.importe : 0))}</td>
+                                        <td class="mpmvp-mono" style="color:#15803d;">${esc(fmtArs(cobradoC))}</td>
                                         <td><span class="mpmvp-badge ${badgeC}">${esc(estC)}</span></td>
+                                        <td>
+                                          ${puedeCobrar
+                                            ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.conciliarCuotaManualMpMvp && window.conciliarCuotaManualMpMvp('${esc(c.id)}', ${saldoC}, '${esc(a.apellido_nombre || '')} (${esc(c.nro_cuota)}/${esc(c.total_cuotas)})')">✅ Cobro Manual</button>`
+                                            : '<span class="mpmvp-cell-sub">—</span>'}
+                                        </td>
                                       </tr>
                                     `;
                                   }).join('')}
@@ -425,7 +435,7 @@
             return `
               <div style="border:1px solid ${open ? '#93c5fd' : '#e2e8f0'};border-radius:12px;margin-bottom:0.65rem;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(15,39,68,0.04);">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:0.75rem 1rem;background:${open ? '#eff6ff' : '#fff'};cursor:pointer;" onclick="window.toggleAcordeonOrdenMadreMpMvp('${esc(a.asociado_id)}')">
-                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:240px;">
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:220px;">
                     <span style="font-size:0.85rem;color:#135596;font-weight:800;">${open ? '▼' : '▶'}</span>
                     <div>
                       <div style="font-weight:800;font-size:0.88rem;color:#0f2744;">
@@ -463,6 +473,23 @@
               </div>
             `;
           }).join('');
+
+    if (embebido) {
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0.55rem 0 0.65rem;padding:0.55rem 0.75rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.78rem;">
+          <strong style="color:#0f2744;">📋 Por Asociado · Orden Madre (${esc(t.asociados || ecoState.omAsociados.length)} asociado/s)</strong>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;">
+            <span>Debe: <strong class="mpmvp-mono">${esc(fmtArs(t.debe))}</strong></span>
+            <span>Haber: <strong class="mpmvp-mono" style="color:#15803d;">${esc(fmtArs(t.haber))}</strong></span>
+            <span>Saldo: <strong class="mpmvp-mono" style="color:${Number(t.saldo || 0) > 0.01 ? '#b45309' : '#15803d'};">${esc(fmtArs(t.saldo))}</strong></span>
+          </div>
+        </div>
+        <div style="padding:0.15rem 0;">
+          ${itemsHtml}
+        </div>
+      `;
+      return;
+    }
 
     box.innerHTML = `
       <div class="mpmvp-kpi-grid" style="margin-bottom:0.85rem;">

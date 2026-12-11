@@ -793,6 +793,48 @@
     }
   }
 
+  function _renderNoEncontradoAsociadoFedemHtml(r) {
+    const dniTxt = _soloDigitos((r && (r.dni_consultado || r.documento)) || '');
+    const mutualObj = (r && r.mutual_nombre) || 'ASOCIACION MUTUAL MODELO DE ENTRE RIOS';
+    const otrasRaw = Array.isArray(r && r.otras_mutuales) ? r.otras_mutuales : [];
+    const otrasNombres = Array.isArray(r && r.otras_mutuales_nombres) ? r.otras_mutuales_nombres : [];
+    const otras = otrasRaw.length
+      ? otrasRaw
+      : otrasNombres.map((nom) => ({ nombre: nom, activo: null, codigo: null }));
+    const esDeOtra = Boolean((r && r.es_asociado_otras_mutuales) || otras.length > 0);
+    const refNom = String((r && r.apellido_nombre_referencia) || '').trim();
+
+    return `
+      <div id="fedemNoEncontradoCard" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="padding:11px 14px;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.84rem;font-weight:700;">
+          ℹ️ No aparece como asociado de <strong>${_esc(mutualObj)}</strong>${dniTxt ? ` <span class="tabular-nums">(DNI ${_esc(dniTxt)})</span>` : ''}.
+        </div>
+        ${esDeOtra ? `
+          <div id="fedemOtrasMutualesBox" style="padding:11px 14px;border-radius:10px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;font-size:0.83rem;">
+            <div style="font-weight:800;margin-bottom:6px;">
+              🏛️ Es asociado de otra(s) mutual(es) en FEDEM${refNom ? ` — <span style="color:#0f172a;">${_esc(refNom)}</span>` : ''}:
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${otras.map((m) => {
+                const nom = String((m && m.nombre) || '').trim();
+                const estTag = m && m.activo === true
+                  ? ' <span style="margin-left:4px;padding:1px 6px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.68rem;font-weight:800;">ACTIVO</span>'
+                  : (m && m.activo === false
+                    ? ' <span style="margin-left:4px;padding:1px 6px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:0.68rem;font-weight:800;">INACTIVO</span>'
+                    : '');
+                return `<span style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1e40af;font-size:0.78rem;font-weight:700;">${_esc(nom)}${estTag}</span>`;
+              }).join('')}
+            </div>
+          </div>
+        ` : `
+          <div id="fedemOtrasMutualesBox" style="padding:9px 14px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);color:var(--text-muted,#475569);font-size:0.8rem;">
+            🏛️ Tampoco figura como asociado en otras mutuales dentro de FEDEM.
+          </div>
+        `}
+      </div>
+    `;
+  }
+
   function _renderAsociadoCard() {
     const box = document.getElementById('fedemAsociadoResultado');
     if (!box) return;
@@ -802,7 +844,7 @@
       return;
     }
     if (!r.encontrado) {
-      box.innerHTML = `<div style="padding:12px 14px;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.84rem;">ℹ️ ${_esc(r.mensaje || 'No se encontró asociado en ASOCIACION MUTUAL MODELO DE ENTRE RIOS.')}</div>`;
+      box.innerHTML = _renderNoEncontradoAsociadoFedemHtml(r);
       return;
     }
 

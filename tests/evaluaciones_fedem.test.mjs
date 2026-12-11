@@ -11,9 +11,9 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=12'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=13'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=12/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=13/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
@@ -344,5 +344,11 @@ test('Evaluaciones FEDEM: tarjeta visual de Disponible y Ofertas parsea cuotas, 
     ordenadas.map((c) => c.codigo_consulta),
     ['412', '205', '101', '310']
   );
+
+  // Leyendas cuando no es asociado de Mutual Modelo y detección de otras mutuales en FEDEM
+  assert.match(fedemJs, /id="fedemNoEncontradoCard"/);
+  assert.match(fedemJs, /id="fedemOtrasMutualesBox"/);
+  assert.match(fedemJs, /No aparece como asociado de/);
+  assert.match(fedemJs, /Es asociado de otra\(s\) mutual\(es\) en FEDEM/);
 });
 

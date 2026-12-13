@@ -57,7 +57,7 @@
     pushEstado: null,
     pushSuscriptos: [],
     pushSubtab: 'crear', // crear | campanas | suscriptos | campanita
-    filtroPushSub: { q: '', plataforma: 'TODAS', solo_activos: false },
+    filtroPushSub: { q: '', plataforma: 'TODAS', solo_activos: true },
     pushCampanaDetalle: null,
     pushDraft: null,
     pushPreview: null,
@@ -4957,8 +4957,11 @@
       contenidoSubtab = `
         <div class="mpmvp-card">
           <div class="mpmvp-form-head" style="margin-bottom:0.75rem;">
-            <h4>👥 Asociados y Dispositivos con Notificaciones Push (${esc(activosCount)} activos / ${esc(suscriptosAll.length)} total)</h4>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar padrón</button>
+            <h4>👥 Asociados y Dispositivos con Notificaciones Push (${esc(activosCount)} activos vigentes / ${esc(suscriptosAll.length)} registrados)</h4>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--warn" onclick="window.limpiarSesionesAntiguasPushMpMvp()" title="Desactivar y purgar sesiones antiguas o duplicadas de dispositivos">🧹 Depurar sesiones antiguas</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">🔄 Actualizar padrón</button>
+            </div>
           </div>
           <div class="mpmvp-toolbar" style="margin-bottom:0.85rem;">
             <div class="mpmvp-filters">
@@ -5321,6 +5324,19 @@
     try {
       await apiMvp(`/admin/push/suscriptos/${encodeURIComponent(subId)}`, { method: 'DELETE' });
       toast('🗑️ Suscripción eliminada.');
+      await cargarNotificaciones();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function limpiarSesionesAntiguasPushMpMvp() {
+    if (!window.confirm('¿Depurar sesiones Push antiguas, duplicadas o inactivas? Se conservará únicamente la sesión vigente de cada dispositivo activo.')) return;
+    try {
+      const res = await apiMvp('/admin/push/limpiar-antiguas?eliminar_inactivas=true', { method: 'POST' });
+      toast(
+        `✅ Padrón depurado: ${res.vigentes || 0} dispositivos vigentes · ${res.eliminadas_inactivas || 0} sesiones antiguas eliminadas.`
+      );
       await cargarNotificaciones();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
@@ -6867,6 +6883,7 @@
   global.enviarPushPruebaSuscriptoMpMvp = enviarPushPruebaSuscriptoMpMvp;
   global.prepararCampanaParaDniMpMvp = prepararCampanaParaDniMpMvp;
   global.eliminarSuscripcionPushMpMvp = eliminarSuscripcionPushMpMvp;
+  global.limpiarSesionesAntiguasPushMpMvp = limpiarSesionesAntiguasPushMpMvp;
   global.abrirDetalleCampanaPushMpMvp = abrirDetalleCampanaPushMpMvp;
   global.cerrarDetalleCampanaPushMpMvp = cerrarDetalleCampanaPushMpMvp;
   global.duplicarCampanaPushMpMvp = duplicarCampanaPushMpMvp;

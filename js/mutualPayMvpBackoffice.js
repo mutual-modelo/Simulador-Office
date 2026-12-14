@@ -3567,6 +3567,63 @@
           </div>
         </div>
 
+        ${s.cuad_alta ? (() => {
+          const ca = s.cuad_alta;
+          const rev = s.cuad_reversion || null;
+          return `
+            <div style="margin-bottom:0.75rem;padding:0.75rem;border-radius:10px;border:1px solid ${rev ? '#fecaca' : '#99f6e4'};background:${rev ? '#fef2f2' : '#f0fdfa'};font-size:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <strong style="color:${rev ? '#991b1b' : '#115e59'};">
+                  ${rev ? '↩️ Alta CUAD Revertida' : '✅ Alta CUAD Confirmada Automáticamente'}
+                </strong>
+                <span style="font-weight:800;color:#0f2744;">
+                  Comprobante #${esc(ca.trc_id || '-')} · Clave ${esc(ca.clave || '-')}
+                </span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;color:#334155;font-size:11.5px;">
+                <div><strong>A entregar (depósito):</strong> ${esc(fmtArs(ca.monto_a_entregar || s.propuesta_neto || s.monto_solicitado))}</div>
+                <div><strong>Plan:</strong> ${esc(ca.cuotas || s.propuesta_cuotas)} cuotas de ${esc(fmtArs(ca.importe_cuota || s.propuesta_valor_cuota))}</div>
+                <div><strong>Capital QUAD:</strong> ${esc(fmtArs(ca.capital_quad || 0))}</div>
+                <div><strong>TNA CUAD:</strong> ${esc(ca.tna_cuad != null ? `${ca.tna_cuad}%` : '-')} · Sellado/Gastos: $0</div>
+                <div><strong>Período inicio:</strong> ${esc(ca.periodo_desc || ca.fecha_inicio || '-')}</div>
+                <div><strong>Total a pagar:</strong> ${esc(fmtArs(ca.total_a_pagar || s.propuesta_monto || 0))}</div>
+              </div>
+              ${rev ? `
+                <div style="margin-top:6px;padding-top:6px;border-top:1px solid #fecaca;color:#991b1b;font-size:11.5px;">
+                  <strong>Revertida por ${esc(rev.operador || 'Analista')} (${esc(rev.revertido_en || '')}):</strong> ${esc(rev.motivo || '')}
+                  ${rev.trc_id ? ` · Comp. cancelación CUAD #${esc(rev.trc_id)}` : ''}
+                </div>
+              ` : `
+                <details style="margin-top:8px;padding-top:6px;border-top:1px solid #99f6e4;">
+                  <summary style="cursor:pointer;font-weight:800;color:#b91c1c;font-size:11.5px;">↩️ Revertir Ayuda Económica y anular orden en CUAD</summary>
+                  <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end;">
+                    <label class="mpmvp-field">
+                      <span>Estado luego de revertir</span>
+                      <select id="selMpMvpRevCuadEst">
+                        <option value="DENEGADA">⛔ Anulada / No aprobada</option>
+                        <option value="EN_ANALISIS">🔍 Volver a En proceso de análisis (para modificar)</option>
+                      </select>
+                    </label>
+                    <label class="mpmvp-field" style="grid-column:span 2;">
+                      <span>Motivo de la reversión (visible para el asociado por Push y Email) *</span>
+                      <input type="text" id="inpMpMvpRevCuadMotivo" placeholder="Ej: Se ajustaron las condiciones a pedido del asociado / error en CBU..." />
+                    </label>
+                    <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#0f2744;">
+                      <input type="checkbox" id="chkMpMvpRevCuadCancelar" checked />
+                      Cancelar cuotas de Clave ${esc(ca.clave || '')} en CUAD
+                    </label>
+                    <div style="text-align:right;">
+                      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.revertirSolicitudAyudaCuadMpMvp('${esc(s.id)}')">
+                        ↩️ Confirmar Reversión y Notificar
+                      </button>
+                    </div>
+                  </div>
+                </details>
+              `}
+            </div>
+          `;
+        })() : ''}
+
         ${s.comentarios_asociado ? `<p style="font-size:12px;margin:0 0 0.6rem;color:#334155;"><strong>Detalle / Comentario del asociado:</strong> ${esc(s.comentarios_asociado)}</p>` : ''}
         <div style="margin-bottom:0.75rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
           <strong style="font-size:11.5px;color:#0f2744;">Adjuntos (Recibos / Docs):</strong> ${adjHtml}
@@ -3580,13 +3637,13 @@
                 <option value="EN_ANALISIS" ${s.estado === 'EN_ANALISIS' || s.estado === 'RECIBIDA' ? 'selected' : ''}>🔍 En proceso de análisis</option>
                 <option value="MAS_DOCUMENTACION" ${s.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>📎 Aprobado · Pendiente doc. adicional / validación de identidad</option>
                 <option value="PROPUESTA_ENVIADA" ${s.estado === 'PROPUESTA_ENVIADA' ? 'selected' : ''}>✨ Enviar Propuesta al Asociado (Aceptar / Declinar)</option>
-                <option value="ACEPTADA" ${s.estado === 'ACEPTADA' ? 'selected' : ''}>⏳ Pendiente de depósito</option>
+                <option value="ACEPTADA" ${s.estado === 'ACEPTADA' ? 'selected' : ''}>⏳ Aprobado · Pendiente de depósito</option>
                 <option value="DESEMBOLSADA" ${s.estado === 'DESEMBOLSADA' ? 'selected' : ''}>✅ Aprobado y depositado (pasa a Ayudas Vigentes)</option>
                 <option value="DENEGADA" ${s.estado === 'DENEGADA' ? 'selected' : ''}>⛔ No aprobada / Denegada</option>
               </select>
             </label>
             <label class="mpmvp-field">
-              <span>Monto Propuesta ($)</span>
+              <span>Total a Pagar / Monto Propuesta ($)</span>
               <input type="number" step="0.01" id="inpMpMvpAyudaMonto" value="${esc(s.propuesta_monto ?? s.monto_solicitado ?? '')}" />
             </label>
             <label class="mpmvp-field">
@@ -3598,7 +3655,7 @@
               <input type="number" step="0.01" id="inpMpMvpAyudaValCuota" value="${esc(s.propuesta_valor_cuota ?? '')}" placeholder="Calcula auto si vacío" />
             </label>
             <label class="mpmvp-field">
-              <span>Neto a Acreditar ($) (opc.)</span>
+              <span>Monto a Depositar / Neto ($) (opc.)</span>
               <input type="number" step="0.01" id="inpMpMvpAyudaNeto" value="${esc(s.propuesta_neto ?? '')}" />
             </label>
             <label class="mpmvp-field">
@@ -3607,7 +3664,7 @@
             </label>
             <label class="mpmvp-field" style="grid-column:1/-1;">
               <span>Mensaje / Resultado visible para el Asociado (se envía por Push y Email)</span>
-              <textarea rows="2" id="inpMpMvpAyudaResp" placeholder="Ej: Evaluamos tu recibo y aprobamos la siguiente propuesta...">${esc(s.respuesta_analista || '')}</textarea>
+              <textarea rows="2" id="inpMpMvpAyudaResp" placeholder="Ej: Evaluamos tu solicitud y actualizamos las condiciones...">${esc(s.respuesta_analista || '')}</textarea>
             </label>
             <label class="mpmvp-field" style="grid-column:1/-1;">
               <span>Detalle de condiciones de la propuesta (visible para el asociado)</span>
@@ -3620,7 +3677,7 @@
           </div>
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAyudaMpMvp()">Cancelar</button>
-            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión y Notificar (Push + Email)</button>
+            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar / Modificar y Notificar (Push + Email)</button>
           </div>
         </form>
         ${histHtml}
@@ -3966,6 +4023,41 @@
         body: JSON.stringify(payload),
       });
       toast('✅ Solicitud de Ayuda Económica actualizada y notificada.');
+      await cargarSolicitudesAyuda();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function revertirSolicitudAyudaCuadMpMvp(solId) {
+    const motivo = (document.getElementById('inpMpMvpRevCuadMotivo')?.value || '').trim();
+    const nuevoEstado = document.getElementById('selMpMvpRevCuadEst')?.value || 'DENEGADA';
+    const cancelarEnCuad = Boolean(document.getElementById('chkMpMvpRevCuadCancelar')?.checked);
+    if (!motivo) {
+      toast('⚠️ Indicá el motivo de la reversión antes de confirmar.');
+      return;
+    }
+    if (!confirm(`¿Confirmás revertir esta Ayuda Económica${cancelarEnCuad ? ' y cancelar la orden en CUAD' : ''} y notificar al asociado?`)) {
+      return;
+    }
+    try {
+      const res = await apiMvp(`/admin/ayudas-economicas/solicitudes/${encodeURIComponent(solId)}/revertir-cuad`, {
+        method: 'POST',
+        body: JSON.stringify({
+          nuevo_estado: nuevoEstado,
+          motivo,
+          cancelar_en_cuad: cancelarEnCuad,
+        }),
+      });
+      const rev = res.reversion || {};
+      toast(
+        rev.cancelado_en_cuad
+          ? `✅ Orden Clave ${rev.clave || ''} revertida en CUAD y asociado notificado.`
+          : '✅ Ayuda Económica revertida y asociado notificado.'
+      );
+      if (res.solicitud) {
+        state.solicitudAyudaActiva = res.solicitud;
+      }
       await cargarSolicitudesAyuda();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
@@ -8338,6 +8430,7 @@
   }
 
   global.guardarGestionSolicitudAyudaMpMvp = guardarGestionSolicitudAyudaMpMvp;
+  global.revertirSolicitudAyudaCuadMpMvp = revertirSolicitudAyudaCuadMpMvp;
   global.abrirAltaCuadDesdeVentaMpMvp = abrirAltaCuadDesdeVentaMpMvp;
   global.abrirAltaCuadDesdeAyudaMpMvp = abrirAltaCuadDesdeAyudaMpMvp;
   global.abrirEvaluacionesFedemMpMvp = abrirEvaluacionesFedemMpMvp;

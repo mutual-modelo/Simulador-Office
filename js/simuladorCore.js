@@ -405,9 +405,14 @@ Aguardo su respuesta. Muchas gracias.`;
       const totalLabel = document.getElementById('kpiTotalLabel'), totalBadge = document.getElementById('kpiTotalBadge');
       const capitalLabel = document.getElementById('kpiCapitalLabel'), capitalBadge = document.getElementById('kpiCapitalBadge');
 
-      if (state.linea === 'muni' || state.linea === 'sidecreer') {
+      if (state.linea === 'muni') {
+        if (totalLabel) totalLabel.textContent = "CAPITAL QUAD";
+        if (totalBadge) totalBadge.textContent = "Capital Sistema QUAD";
+        if (capitalLabel) capitalLabel.textContent = "CAPITAL VIKINGO";
+        if (capitalBadge) capitalBadge.textContent = "Capital Computable";
+      } else if (state.linea === 'sidecreer') {
         if (totalLabel) totalLabel.textContent = "TOTAL A PAGAR";
-        if (totalBadge) totalBadge.textContent = (state.linea === 'sidecreer') ? "Importe ($) en Sidecreer" : "Total a Devolver";
+        if (totalBadge) totalBadge.textContent = "Importe ($) en Sidecreer";
         if (capitalLabel) capitalLabel.textContent = "IMPORTE SOLICITADO";
         if (capitalBadge) capitalBadge.textContent = "Capital Computable";
       } else {
@@ -420,7 +425,9 @@ Aguardo su respuesta. Muchas gracias.`;
       document.getElementById('kpiCuotaVal').textContent = formatMoney(result.cuota);
       document.getElementById('kpiCuotaBadge').textContent = result.plazo + " cuotas fijas";
       document.getElementById('kpiNetoVal').textContent = formatMoney(result.neto);
-      document.getElementById('kpiTotalVal').textContent = formatMoney(result.totalAyuda);
+      document.getElementById('kpiTotalVal').textContent = formatMoney(
+        state.linea === 'muni' ? result.capitalQuad : result.totalAyuda
+      );
       document.getElementById('kpiCapitalVal').textContent = formatMoney(result.capital);
 
       renderMatrixTable();
@@ -445,23 +452,24 @@ Aguardo su respuesta. Muchas gracias.`;
 
           const coefItems = (state.linea === 'muni')
             ? (
+                itemHtml('Total a Pagar', formatMoney(result.totalAyuda), result.plazo + ' cuotas fijas de ' + formatMoney(result.cuota)) +
                 itemHtml('Coeficiente Cuota (VIKINGO)', fmtCoef(result.coef), 'Coef. Total: ' + fmtCoef(result.coefTotal)) +
                 itemHtml('Factor VIKINGO / Capital QUAD', fmtCoef(result.factorVikingo), formatMoney(result.capitalQuad))
               )
             : itemHtml('Coeficiente Multiplicador', fmtCoef(result.coef), 'Plazo ' + result.plazo + ' cuotas');
 
           adminDesgloseBody.innerHTML =
+            (state.linea === 'muni' ? '' : itemHtml('Total a Pagar', formatMoney(result.totalAyuda), result.plazo + ' cuotas fijas')) +
             itemHtml('TNA (Nominal Anual)', fmtPct(result.tna, 2), 'Tipo: ' + result.tipoTasa) +
             itemHtml('TEM (Efectiva Mensual)', fmtPct(result.tem, 4), 'Base mensual cálculo') +
             itemHtml('TEA (Efectiva Anual)', fmtPct(result.tea, 2), 'Capitalización mensual') +
             itemHtml('CFT (TEA BCRA)', fmtPct(result.cft, 2), 'CFT TNA: ' + fmtPct(result.cftTna, 2)) +
             coefItems +
-            itemHtml('Capital Solicitado (Bruto)', formatMoney(result.capitalBruto), 'Neto: ' + formatMoney(result.neto)) +
+            itemHtml(state.linea === 'muni' ? 'Capital VIKINGO (Bruto)' : 'Capital Solicitado (Bruto)', formatMoney(result.capitalBruto), 'Neto: ' + formatMoney(result.neto)) +
             itemHtml('Gastos Administrativos', formatMoney(result.gastosAdmin), fmtPct(result.gastosPct, 2) + ' retenido') +
             itemHtml('Intereses Compensatorios', formatMoney(result.interesesFinancieros), 'Total en ' + result.plazo + ' cuotas') +
             itemHtml('Seguro de Vida Mensual', formatMoney(result.seguroMensual), fmtPct(result.seguroPct, 2) + '/mes · Total: ' + formatMoney(result.seguroTotal)) +
-            itemHtml('Cuota Pura / Cuota Final', formatMoney(result.cuotaPura), 'Final c/ seguro: ' + formatMoney(result.cuota)) +
-            itemHtml('Total a Reintegrar', formatMoney(result.totalAyuda), result.plazo + ' cuotas fijas');
+            itemHtml('Cuota Pura / Cuota Final', formatMoney(result.cuotaPura), 'Final c/ seguro: ' + formatMoney(result.cuota));
         } else {
           adminDesgloseAcc.style.display = 'none';
           adminDesgloseAcc.removeAttribute('open');

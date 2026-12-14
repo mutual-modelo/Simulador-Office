@@ -19,6 +19,9 @@
     promocionesKpis: null,
     formPromoAbierto: false,
     editingPromo: null,
+    pendingPromoBannerFile: null,
+    pendingPromoBannerPreviewUrl: '',
+    promoBannerUploading: false,
     promoTycModal: null,
     filtroPromo: { q: '', estado: 'TODAS' },
     ventas: [],
@@ -6208,6 +6211,137 @@
     return clausulas.join('\n\n');
   }
 
+  function resolverUrlMediaPromoMpMvp(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (!s) return '';
+    if (/^(https?:|blob:|data:)/i.test(s)) return s;
+    return `${getApiBase()}${s.startsWith('/') ? '' : '/'}${s}`;
+  }
+
+  function esColorOscuroHexPromo(hex) {
+    const clean = String(hex || '').trim().replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(clean)) return false;
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.58;
+  }
+
+  function _limpiarPendingBannerPreviewUrl() {
+    if (state.pendingPromoBannerPreviewUrl && state.pendingPromoBannerPreviewUrl.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(state.pendingPromoBannerPreviewUrl);
+      } catch (_) {}
+    }
+    state.pendingPromoBannerFile = null;
+    state.pendingPromoBannerPreviewUrl = '';
+  }
+
+  function _obtenerUrlBannerActualPreview(f) {
+    if (state.pendingPromoBannerPreviewUrl) return state.pendingPromoBannerPreviewUrl;
+    const extInput = String((f && f.banner_imagen_url) || '').trim();
+    if (extInput) return resolverUrlMediaPromoMpMvp(extInput);
+    const ep = state.editingPromo;
+    if (ep && ep.banner_imagen_url && !ep._bannerRemoved) {
+      return resolverUrlMediaPromoMpMvp(ep.banner_imagen_url);
+    }
+    return '';
+  }
+
+  function renderPreviewBannerPromoHtml(f) {
+    const bgColor = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(f.banner_bg_color || '')
+      ? f.banner_bg_color
+      : '#F5F6FA';
+    const esBgOscuro = esColorOscuroHexPromo(bgColor);
+    const pillColor = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(f.banner_pill_color || '')
+      ? f.banner_pill_color
+      : '#FFDF00';
+    const esPillOscura = esColorOscuroHexPromo(pillColor);
+
+    const diasSel = Array.isArray(f.dias_semana) ? f.dias_semana : [1, 2, 3, 4, 5, 6, 7];
+    let diasLabel = '';
+    if (diasSel.length > 0 && diasSel.length < 7) {
+      const nombres = diasSel
+        .map((n) => (DIAS_SEMANA_PROMO.find((d) => d.n === n) || {}).largo || '')
+        .filter(Boolean);
+      diasLabel = nombres.length > 1
+        ? `Sólo ${nombres.slice(0, -1).join(', ').toLowerCase()} y ${nombres[nombres.length - 1].toLowerCase()}`
+        : `Sólo ${(nombres[0] || '').toLowerCase()}`;
+    }
+
+    let pillTexto = '';
+    if (f.banner_mostrar_pill !== false) {
+      pillTexto = String(f.banner_pill_texto || '').trim() || diasLabel;
+    }
+
+    let badgeAuto = 'Beneficio';
+    if (f.tipo_beneficio === 'PORCENTAJE') {
+      const pct = Number(f.porcentaje || 0);
+      badgeAuto = `${pct % 1 === 0 ? pct : pct.toFixed(1)}% OFF`;
+    } else if (f.tipo_beneficio === 'MONTO_FIJO') {
+      badgeAuto = `$${Number(f.monto_fijo || 0).toLocaleString('es-AR')} OFF`;
+    } else if (f.tipo_beneficio === 'CUOTAS_SIN_INTERES') {
+      const maxC = Math.max(...(Array.isArray(f.cuotas_validas) && f.cuotas_validas.length ? f.cuotas_validas : [3]));
+      badgeAuto = `${maxC} cuotas sin interés`;
+    }
+
+    let comercioObj = null;
+    let alcanceLabel = 'comercios adheridos';
+    if (f.alcance === 'COMERCIO' && f.comercio_id) {
+      comercioObj = (state.comercios || []).find((c) => String(c.id) === String(f.comercio_id)) || null;
+      alcanceLabel = (comercioObj && (comercioObj.nombre_fantasia || comercioObj.razon_social)) || 'Comercio Adherido';
+    } else if (f.alcance === 'RUBRO' && f.rubro) {
+      alcanceLabel = f.rubro;
+    }
+
+    const titulo = String(f.banner_titulo || '').trim() || `${badgeAuto} en ${alcanceLabel}`;
+    const cta = String(f.banner_cta_texto || '').trim() || 'Usar beneficio';
+    const imgUrl = _obtenerUrlBannerActualPreview(f);
+    const logoUrl =
+      comercioObj && comercioObj.tiene_logo
+        ? `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(comercioObj.id)}/logo?v=${encodeURIComponent(comercioObj.logo_version || '1')}`
+        : '';
+
+    return `
+      <div style="max-width:390px;width:100%;min-height:166px;border-radius:22px;overflow:hidden;display:flex;background:${esc(bgColor)};box-shadow:0 6px 20px rgba(15,39,68,0.10);border:1px solid ${esBgOscuro ? 'transparent' : 'rgba(15,23,42,0.06)'};">
+        <div style="width:54%;padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-width:0;">
+          <div>
+            ${pillTexto ? `
+              <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:${esc(pillColor)};color:${esPillOscura ? '#ffffff' : '#111827'};font-size:11px;font-weight:800;line-height:1.1;margin-bottom:8px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                ${esc(pillTexto)}
+              </span>
+            ` : ''}
+            <div style="font-size:17px;font-weight:800;line-height:1.22;letter-spacing:-0.01em;color:${esBgOscuro ? '#ffffff' : '#111827'};display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
+              ${esc(titulo)}
+            </div>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:${esBgOscuro ? '#ffffff' : '#135596'};">
+            <span>${esc(cta)}</span>
+            <span aria-hidden="true">→</span>
+          </div>
+        </div>
+        <div style="width:46%;position:relative;overflow:hidden;background:${imgUrl ? '#e2e8f0' : 'linear-gradient(135deg,#135596 0%,#0f2744 100%)'};">
+          ${imgUrl ? `
+            <img src="${esc(imgUrl)}" alt="Vista previa banner" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;" />
+            <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.18),transparent 55%);pointer-events:none;"></div>
+          ` : `
+            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;color:rgba(255,255,255,0.75);font-size:11px;font-weight:700;">
+              Subí una foto para el banner
+            </div>
+          `}
+          <div style="position:absolute;bottom:10px;right:10px;width:54px;height:54px;border-radius:15px;background:#ffffff;padding:4px;box-shadow:0 6px 16px rgba(0,0,0,0.22);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+            ${logoUrl ? `
+              <img src="${esc(logoUrl)}" alt="${esc(alcanceLabel)}" style="width:100%;height:100%;object-fit:contain;transform:scale(1.06);" />
+            ` : `
+              <span style="font-size:20px;">🏪</span>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function leerFormularioPromoActual() {
     const val = (id) => (document.getElementById(id)?.value || '').trim();
     const num = (id) => {
@@ -6244,6 +6378,13 @@
       activa: Boolean(document.getElementById('chkMpMvpPromoActiva')?.checked),
       prioridad: Math.max(1, Number(val('inpMpMvpPromoPrio') || 10) || 10),
       terminos_custom: val('txtMpMvpPromoCustomTyc'),
+      banner_titulo: val('inpMpMvpPromoBannerTitulo'),
+      banner_pill_texto: val('inpMpMvpPromoBannerPill'),
+      banner_mostrar_pill: Boolean(document.getElementById('chkMpMvpPromoBannerMostrarPill')?.checked),
+      banner_pill_color: val('inpMpMvpPromoBannerPillColor') || '#FFDF00',
+      banner_cta_texto: val('inpMpMvpPromoBannerCta') || 'Usar beneficio',
+      banner_bg_color: val('inpMpMvpPromoBannerBgColor') || '#F5F6FA',
+      banner_imagen_url: val('inpMpMvpPromoBannerImgUrl'),
     };
   }
 
@@ -6256,6 +6397,8 @@
     const boxComp = document.getElementById('boxMpMvpPromoAbsComp');
     const prevTyc = document.getElementById('preMpMvpPromoLetraChica');
     const lblComPct = document.getElementById('lblMpMvpPromoAbsComPct');
+    const prevBanner = document.getElementById('boxMpMvpPromoBannerPreview');
+    const btnQuitarImg = document.getElementById('btnMpMvpPromoBannerQuitar');
 
     if (boxCom) boxCom.style.display = f.alcance === 'COMERCIO' ? '' : 'none';
     if (boxRub) boxRub.style.display = f.alcance === 'RUBRO' ? '' : 'none';
@@ -6269,6 +6412,12 @@
     if (prevTyc) {
       prevTyc.textContent = generarPreviewLetraChicaPromo(f);
     }
+    if (prevBanner) {
+      prevBanner.innerHTML = renderPreviewBannerPromoHtml(f);
+    }
+    if (btnQuitarImg) {
+      btnQuitarImg.style.display = _obtenerUrlBannerActualPreview(f) ? '' : 'none';
+    }
   }
 
   function seleccionarDiasRapidosPromoMpMvp(preset) {
@@ -6281,6 +6430,104 @@
     document.querySelectorAll('input[name="chkMpMvpPromoDia"]').forEach((el) => {
       el.checked = target.includes(Number(el.value));
     });
+    actualizarUiFormularioPromoMpMvp();
+  }
+
+  function setColorPresetPromoBannerMpMvp(tipo, hex) {
+    const id = tipo === 'pill' ? 'inpMpMvpPromoBannerPillColor' : 'inpMpMvpPromoBannerBgColor';
+    const el = document.getElementById(id);
+    if (el) {
+      el.value = hex;
+      actualizarUiFormularioPromoMpMvp();
+    }
+  }
+
+  async function _procesarArchivoBannerPromo(file) {
+    if (!file) return;
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (file.type && !allowed.includes(file.type.toLowerCase())) {
+      toast('⚠️ Formato no admitido. Usá JPG, PNG o WEBP.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast('⚠️ La imagen supera el límite de 8 MB.');
+      return;
+    }
+
+    const isEdit = Boolean(state.editingPromo && state.editingPromo.id);
+    if (isEdit) {
+      state.promoBannerUploading = true;
+      const statusEl = document.getElementById('lblMpMvpPromoBannerUploadStatus');
+      if (statusEl) statusEl.textContent = '⏳ Subiendo foto del banner...';
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await apiMvp(`/admin/promociones/${encodeURIComponent(state.editingPromo.id)}/banner-imagen`, {
+          method: 'POST',
+          body: fd,
+        });
+        state.editingPromo.banner_imagen_url = res?.banner_imagen_url || '';
+        state.editingPromo.banner_tiene_imagen = Boolean(state.editingPromo.banner_imagen_url);
+        state.editingPromo.banner_imagen_es_externa = false;
+        state.editingPromo._bannerRemoved = false;
+        const urlInp = document.getElementById('inpMpMvpPromoBannerImgUrl');
+        if (urlInp) urlInp.value = '';
+        _limpiarPendingBannerPreviewUrl();
+        toast('✅ Foto del banner actualizada.');
+        actualizarUiFormularioPromoMpMvp();
+      } catch (err) {
+        toast(`⚠️ Error subiendo imagen: ${err.message}`);
+      } finally {
+        state.promoBannerUploading = false;
+        if (statusEl) statusEl.textContent = 'Arrastrá una foto acá o tocá para elegir (JPG, PNG, WEBP · máx. 8 MB)';
+      }
+    } else {
+      _limpiarPendingBannerPreviewUrl();
+      state.pendingPromoBannerFile = file;
+      state.pendingPromoBannerPreviewUrl = URL.createObjectURL(file);
+      const urlInp = document.getElementById('inpMpMvpPromoBannerImgUrl');
+      if (urlInp) urlInp.value = '';
+      toast('📷 Imagen lista para subir al publicar la promoción.');
+      actualizarUiFormularioPromoMpMvp();
+    }
+  }
+
+  function onSelectBannerFilePromoMpMvp(ev) {
+    const file = ev && ev.target && ev.target.files ? ev.target.files[0] : null;
+    if (ev && ev.target) ev.target.value = '';
+    if (file) _procesarArchivoBannerPromo(file);
+  }
+
+  function onDropBannerFilePromoMpMvp(ev) {
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    const zone = document.getElementById('dzMpMvpPromoBanner');
+    if (zone) zone.style.borderColor = '#cbd5e1';
+    const file = ev && ev.dataTransfer && ev.dataTransfer.files ? ev.dataTransfer.files[0] : null;
+    if (file) _procesarArchivoBannerPromo(file);
+  }
+
+  async function eliminarBannerImagenPromoMpMvp() {
+    const urlInp = document.getElementById('inpMpMvpPromoBannerImgUrl');
+    if (urlInp) urlInp.value = '';
+    _limpiarPendingBannerPreviewUrl();
+    if (state.editingPromo && state.editingPromo.id) {
+      try {
+        await apiMvp(`/admin/promociones/${encodeURIComponent(state.editingPromo.id)}/banner-imagen`, {
+          method: 'DELETE',
+        });
+        state.editingPromo.banner_imagen_url = '';
+        state.editingPromo.banner_tiene_imagen = false;
+        state.editingPromo.banner_imagen_es_externa = false;
+        state.editingPromo._bannerRemoved = true;
+        toast('🗑️ Imagen del banner eliminada.');
+      } catch (err) {
+        toast(`⚠️ No se pudo eliminar la imagen: ${err.message}`);
+        return;
+      }
+    }
     actualizarUiFormularioPromoMpMvp();
   }
 
@@ -6310,6 +6557,14 @@
       activa: true,
       prioridad: 10,
       terminos_custom: '',
+      banner_titulo: '',
+      banner_pill_texto: '',
+      banner_mostrar_pill: true,
+      banner_pill_color: '#FFDF00',
+      banner_cta_texto: 'Usar beneficio',
+      banner_bg_color: '#F5F6FA',
+      banner_imagen_url: '',
+      banner_imagen_es_externa: false,
     };
     const isEdit = Boolean(p.id);
     const rubrosUnicos = Array.from(
@@ -6318,14 +6573,32 @@
     const diasSel = Array.isArray(p.dias_semana) && p.dias_semana.length ? p.dias_semana : [1, 2, 3, 4, 5, 6, 7];
     const cuotasSel = Array.isArray(p.cuotas_validas) && p.cuotas_validas.length ? p.cuotas_validas : [1, 2, 3];
     const previewInicial = generarPreviewLetraChicaPromo(p);
+    const bannerPreviewInicial = renderPreviewBannerPromoHtml(p);
+    const tieneImgInicial = Boolean(_obtenerUrlBannerActualPreview(p));
+    const urlExternaInicial = p.banner_imagen_es_externa ? (p.banner_imagen_url || '') : '';
+    const BG_PRESETS = [
+      { hex: '#F5F6FA', nombre: 'Claro' },
+      { hex: '#FAF8F5', nombre: 'Crema' },
+      { hex: '#E11D48', nombre: 'Rojo' },
+      { hex: '#0F2744', nombre: 'Azul noche' },
+      { hex: '#065F46', nombre: 'Esmeralda' },
+      { hex: '#6D28D9', nombre: 'Violeta' },
+    ];
+    const PILL_PRESETS = [
+      { hex: '#FFDF00', nombre: 'Amarillo' },
+      { hex: '#E8F1FA', nombre: 'Celeste' },
+      { hex: '#10B981', nombre: 'Verde' },
+      { hex: '#135596', nombre: 'Azul' },
+      { hex: '#EF4444', nombre: 'Rojo' },
+    ];
 
     return `
       <div class="mpmvp-form-card" style="margin-bottom:1rem;border:1.5px solid #bfdbfe;">
         <div class="mpmvp-form-head">
           <div>
-            <h4 style="margin:0;">${isEdit ? '✏️ Editar Promoción' : '🏷️ Nueva Promoción (Estilo MODO)'}</h4>
+            <h4 style="margin:0;">${isEdit ? '✏️ Editar Promoción' : '🏷️ Nueva Promoción / Bonificación'}</h4>
             <p style="margin:4px 0 0;font-size:0.8rem;color:#64748b;">
-              Configurá las reglas, vigencia, absorción en liquidaciones y la letra chica automática. El descuento se aplica en vivo al pagar con QR.
+              Configurá las reglas, el diseño visual del banner en la App Asociado, vigencia, absorción en liquidaciones y la letra chica automática.
             </p>
           </div>
           <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormPromoMpMvp()">✖ Cerrar</button>
@@ -6370,7 +6643,7 @@
               <span>Modalidad de aplicación al pagar</span>
               <select id="selMpMvpPromoModalidad">
                 <option value="DESCUENTO_INMEDIATO" ${p.modalidad === 'DESCUENTO_INMEDIATO' ? 'selected' : ''}>⚡ Descuento en el acto (cobra importe neto)</option>
-                <option value="REINTEGRO_RESUMEN" ${p.modalidad === 'REINTEGRO_RESUMEN' ? 'selected' : ''}>🧾 Reintegro en próximo resumen (estilo MODO)</option>
+                <option value="REINTEGRO_RESUMEN" ${p.modalidad === 'REINTEGRO_RESUMEN' ? 'selected' : ''}>🧾 Reintegro en próximo resumen</option>
               </select>
             </label>
             <label class="mpmvp-field">
@@ -6425,6 +6698,117 @@
               <span>Prioridad de orden (1 = más alta)</span>
               <input type="number" id="inpMpMvpPromoPrio" min="1" max="999" value="${esc(p.prioridad ?? 10)}" />
             </label>
+          </div>
+
+          <!-- Personalización Visual del Banner (App Asociado · Bonificaciones) -->
+          <div style="margin-top:0.95rem;padding:1rem;border-radius:14px;background:#f8fafc;border:1.5px solid #cbd5e1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.85rem;">
+              <div>
+                <h5 style="margin:0;font-size:0.92rem;font-weight:800;color:#0f2744;">🎨 Personalización del Banner (Menú Bonificaciones)</h5>
+                <p style="margin:2px 0 0;font-size:0.76rem;color:#64748b;">
+                  Personalizá la foto lateral, el titular, la etiqueta superior, el enlace y los colores. El logo del comercio se muestra automáticamente abajo a la derecha.
+                </p>
+              </div>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;color:#0f2744;cursor:pointer;background:#fff;padding:5px 10px;border-radius:999px;border:1px solid #cbd5e1;">
+                <input type="checkbox" id="chkMpMvpPromoBannerMostrarPill" ${p.banner_mostrar_pill !== false ? 'checked' : ''} />
+                <span>Mostrar etiqueta superior</span>
+              </label>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:1rem;align-items:start;">
+              <!-- Columna izquierda: Vista previa en vivo + subida de foto -->
+              <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                <div>
+                  <span style="display:block;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#475569;margin-bottom:0.4rem;">
+                    Vista previa en vivo (App Asociado)
+                  </span>
+                  <div id="boxMpMvpPromoBannerPreview" style="display:flex;justify-content:center;padding:0.85rem;background:#ffffff;border-radius:14px;border:1px solid #e2e8f0;">
+                    ${bannerPreviewInicial}
+                  </div>
+                </div>
+
+                <div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;">
+                    <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">📸 Foto del banner (lado derecho)</span>
+                    <button
+                      type="button"
+                      id="btnMpMvpPromoBannerQuitar"
+                      class="mpmvp-btn-sm mpmvp-btn-sm--danger"
+                      style="${tieneImgInicial ? '' : 'display:none;'}"
+                      onclick="window.eliminarBannerImagenPromoMpMvp()"
+                    >🗑️ Quitar imagen</button>
+                  </div>
+                  <div
+                    id="dzMpMvpPromoBanner"
+                    onclick="document.getElementById('inpMpMvpPromoBannerFile')?.click()"
+                    ondragover="event.preventDefault();this.style.borderColor='#135596';this.style.background='#eff6ff';"
+                    ondragleave="this.style.borderColor='#cbd5e1';this.style.background='#ffffff';"
+                    ondrop="window.onDropBannerFilePromoMpMvp(event)"
+                    style="border:2px dashed #cbd5e1;border-radius:12px;background:#ffffff;padding:0.85rem;text-align:center;cursor:pointer;transition:all 0.15s ease;"
+                  >
+                    <div style="font-size:1.3rem;margin-bottom:2px;">🖼️</div>
+                    <div id="lblMpMvpPromoBannerUploadStatus" style="font-size:0.76rem;font-weight:700;color:#334155;">
+                      Arrastrá una foto acá o tocá para elegir (JPG, PNG, WEBP · máx. 8 MB)
+                    </div>
+                    <div style="font-size:0.7rem;color:#64748b;margin-top:2px;">
+                      Recomendado: foto vertical/cuadrada del producto o comercio sin texto encima.
+                    </div>
+                  </div>
+                  <input
+                    type="file"
+                    id="inpMpMvpPromoBannerFile"
+                    accept="image/jpeg,image/png,image/webp"
+                    style="display:none;"
+                    onchange="window.onSelectBannerFilePromoMpMvp(event)"
+                  />
+                </div>
+              </div>
+
+              <!-- Columna derecha: campos de texto y paleta de colores -->
+              <div style="display:flex;flex-direction:column;gap:0.65rem;">
+                <label class="mpmvp-field">
+                  <span>Titular del banner (vacío = automático, ej: "40% OFF en Burger King")</span>
+                  <input type="text" id="inpMpMvpPromoBannerTitulo" value="${esc(p.banner_titulo || '')}" placeholder="Ej: 3 cuotas sin interés en Farmacity" maxlength="120" />
+                </label>
+
+                <label class="mpmvp-field">
+                  <span>Texto de etiqueta superior / Pill (vacío = días de la promo)</span>
+                  <input type="text" id="inpMpMvpPromoBannerPill" value="${esc(p.banner_pill_texto || '')}" placeholder="Ej: Sólo martes y jueves" maxlength="60" />
+                </label>
+
+                <label class="mpmvp-field">
+                  <span>Texto del enlace inferior</span>
+                  <input type="text" id="inpMpMvpPromoBannerCta" value="${esc(p.banner_cta_texto || 'Usar beneficio')}" placeholder="Ej: Usar beneficio / Descubrí más" maxlength="48" />
+                </label>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+                  <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:0.55rem 0.65rem;">
+                    <span style="display:block;font-size:0.74rem;font-weight:800;color:#0f2744;margin-bottom:0.35rem;">Fondo de tarjeta</span>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <input type="color" id="inpMpMvpPromoBannerBgColor" value="${esc(p.banner_bg_color || '#F5F6FA')}" style="width:32px;height:28px;border:1px solid #cbd5e1;border-radius:6px;padding:1px;cursor:pointer;background:#fff;" />
+                      ${BG_PRESETS.map((c) => `
+                        <button type="button" title="${esc(c.nombre)}" onclick="window.setColorPresetPromoBannerMpMvp('bg','${c.hex}')" style="width:22px;height:22px;border-radius:999px;background:${c.hex};border:1.5px solid #cbd5e1;cursor:pointer;padding:0;"></button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:0.55rem 0.65rem;">
+                    <span style="display:block;font-size:0.74rem;font-weight:800;color:#0f2744;margin-bottom:0.35rem;">Color de etiqueta</span>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <input type="color" id="inpMpMvpPromoBannerPillColor" value="${esc(p.banner_pill_color || '#FFDF00')}" style="width:32px;height:28px;border:1px solid #cbd5e1;border-radius:6px;padding:1px;cursor:pointer;background:#fff;" />
+                      ${PILL_PRESETS.map((c) => `
+                        <button type="button" title="${esc(c.nombre)}" onclick="window.setColorPresetPromoBannerMpMvp('pill','${c.hex}')" style="width:22px;height:22px;border-radius:999px;background:${c.hex};border:1.5px solid #cbd5e1;cursor:pointer;padding:0;"></button>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <label class="mpmvp-field">
+                  <span>URL externa de imagen (opcional, alternativa a subir archivo)</span>
+                  <input type="url" id="inpMpMvpPromoBannerImgUrl" value="${esc(urlExternaInicial)}" placeholder="https://ejemplo.com/foto-promocion.jpg" maxlength="700" />
+                </label>
+              </div>
+            </div>
           </div>
 
           <!-- Días de aplicación y planes de cuotas -->
@@ -6589,15 +6973,24 @@
                   Todavía no hay promociones cargadas con este filtro. Tocá <strong>➕ Nueva Promoción</strong> para crear la primera.
                 </td>
               </tr>
-            ` : lista.map((p) => `
+            ` : lista.map((p) => {
+              const thumbUrl = p.banner_imagen_url ? resolverUrlMediaPromoMpMvp(p.banner_imagen_url) : '';
+              return `
               <tr>
                 <td>
-                  <div style="font-weight:800;color:#0f2744;">
-                    ${p.destacada ? '⭐ ' : ''}${esc(p.badge_corto || p.titulo)}
-                  </div>
-                  <div class="mpmvp-cell-sub">
-                    ${p.modalidad === 'REINTEGRO_RESUMEN' ? '🧾 Reintegro en resumen' : '⚡ Descuento en el acto'}
-                    ${p.subtitulo ? ` · ${esc(p.subtitulo)}` : ''}
+                  <div style="display:flex;align-items:center;gap:0.6rem;">
+                    ${thumbUrl ? `
+                      <img src="${esc(thumbUrl)}" alt="Banner" style="width:46px;height:34px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;flex-shrink:0;" loading="lazy" />
+                    ` : ''}
+                    <div>
+                      <div style="font-weight:800;color:#0f2744;">
+                        ${p.destacada ? '⭐ ' : ''}${esc(p.banner_titulo || p.badge_corto || p.titulo)}
+                      </div>
+                      <div class="mpmvp-cell-sub">
+                        ${p.modalidad === 'REINTEGRO_RESUMEN' ? '🧾 Reintegro en resumen' : '⚡ Descuento en el acto'}
+                        ${p.subtitulo ? ` · ${esc(p.subtitulo)}` : ''}
+                      </div>
+                    </div>
                   </div>
                 </td>
                 <td>
@@ -6632,7 +7025,8 @@
                   </div>
                 </td>
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
         </div>
@@ -6685,6 +7079,7 @@
   }
 
   function abrirNuevaPromoMpMvp() {
+    _limpiarPendingBannerPreviewUrl();
     state.editingPromo = null;
     state.formPromoAbierto = true;
     renderPanelPromociones();
@@ -6693,12 +7088,14 @@
   function abrirEditarPromoMpMvp(promoId) {
     const found = (state.promociones || []).find((x) => String(x.id) === String(promoId));
     if (!found) return;
+    _limpiarPendingBannerPreviewUrl();
     state.editingPromo = Object.assign({}, found);
     state.formPromoAbierto = true;
     renderPanelPromociones();
   }
 
   function cerrarFormPromoMpMvp() {
+    _limpiarPendingBannerPreviewUrl();
     state.editingPromo = null;
     state.formPromoAbierto = false;
     renderPanelPromociones();
@@ -6733,12 +7130,26 @@
         });
         toast('✅ Promoción actualizada correctamente.');
       } else {
-        await apiMvp('/admin/promociones', {
+        const created = await apiMvp('/admin/promociones', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
+        const newId = created?.promocion?.id || '';
+        if (newId && state.pendingPromoBannerFile) {
+          try {
+            const fd = new FormData();
+            fd.append('file', state.pendingPromoBannerFile);
+            await apiMvp(`/admin/promociones/${encodeURIComponent(newId)}/banner-imagen`, {
+              method: 'POST',
+              body: fd,
+            });
+          } catch (imgErr) {
+            toast(`⚠️ Promoción creada, pero falló la subida de la foto: ${imgErr.message}`);
+          }
+        }
         toast('✅ Promoción publicada y activa en la app.');
       }
+      _limpiarPendingBannerPreviewUrl();
       state.formPromoAbierto = false;
       state.editingPromo = null;
       await cargarPromociones();
@@ -7933,4 +8344,8 @@
   global.abrirAltaCuadDesdeVentaMpMvp = abrirAltaCuadDesdeVentaMpMvp;
   global.abrirAltaCuadDesdeAyudaMpMvp = abrirAltaCuadDesdeAyudaMpMvp;
   global.abrirEvaluacionesFedemMpMvp = abrirEvaluacionesFedemMpMvp;
+  global.setColorPresetPromoBannerMpMvp = setColorPresetPromoBannerMpMvp;
+  global.onSelectBannerFilePromoMpMvp = onSelectBannerFilePromoMpMvp;
+  global.onDropBannerFilePromoMpMvp = onDropBannerFilePromoMpMvp;
+  global.eliminarBannerImagenPromoMpMvp = eliminarBannerImagenPromoMpMvp;
 })(window);

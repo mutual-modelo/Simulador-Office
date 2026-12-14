@@ -1254,7 +1254,7 @@
           </div>
         </div>
         <p class="mpmvp-help">
-          Descargá la <strong>Plantilla Modelo</strong> con todos los datos necesarios para el perfil y el cálculo del disponible: <code>dni</code>, <code>apellido_nombre</code>, <code>condicion</code> (<em>Activo Provincial</em>, <em>Pasivo Provincial</em>, <em>Activo Municipal</em>), <code>organismo</code>, <code>telefono</code>, <code>email</code>, <code>domicilio</code>, <code>localidad</code>, <code>provincia</code>, <code>cuil</code>, <code>fecha_nacimiento</code>, <code>limite_total</code> y <code>cuotas_habilitadas</code>. Para <strong>Activo/Pasivo Provincial</strong> se asigna automáticamente $100.000 en 5 cuotas; para <strong>Activo Municipal</strong> se calcula automáticamente vía Evaluaciones CUAD.
+          Descargá la <strong>Plantilla Modelo</strong> con todos los datos necesarios para el perfil y el cálculo del disponible: <code>dni</code>, <code>apellido_nombre</code>, <code>condicion</code> (<em>Activo Provincial</em>, <em>Pasivo Provincial</em>, <em>Activo Municipal</em>), <code>organismo</code>, <code>telefono</code>, <code>email</code>, <code>domicilio</code>, <code>localidad</code>, <code>provincia</code>, <code>cuil</code>, <code>fecha_nacimiento</code>, <code>limite_total</code> y <code>cuotas_habilitadas</code>. Para <strong>Activo/Pasivo Provincial</strong> se asigna automáticamente $100.000 en 3 cuotas; para <strong>Activo Municipal</strong> se calcula automáticamente vía Evaluaciones CUAD.
         </p>
         <div class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -1834,7 +1834,7 @@
     ev.preventDefault();
     const cuotas = Array.isArray(state.editingAsociado?.cuotas_habilitadas) && state.editingAsociado.cuotas_habilitadas.length
       ? state.editingAsociado.cuotas_habilitadas
-      : [5];
+      : [3];
 
     const optNum = (elId) => {
       const raw = document.getElementById(elId)?.value;

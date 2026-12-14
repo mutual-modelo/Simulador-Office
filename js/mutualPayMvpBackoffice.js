@@ -1255,14 +1255,14 @@
     return `
       <div class="mpmvp-form-card mpmvp-import-card">
         <div class="mpmvp-form-head">
-          <h4>📥 Importación por Lote de Asociados (CSV, Excel .xlsx/.xls, Google Sheets o Pegado)</h4>
+          <h4>📥 Carga Masiva de Asociados (CSV, Excel .xlsx/.xls, Google Sheets o Pegado)</h4>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.descargarPlantillaAsociadosMpMvp()">⬇️ Descargar Plantilla CSV</button>
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.descargarPlantillaAsociadosMpMvp()">⬇️ Descargar Plantilla Modelo (.csv)</button>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleImportadorLoteMpMvp(false)">✖ Cerrar</button>
           </div>
         </div>
         <p class="mpmvp-help">
-          Elegí <strong>una</strong> de las 3 fuentes: subir archivo <code>.csv</code> / <code>.xlsx</code>, pegar enlace público de <strong>Google Sheets</strong>, o copiar y pegar filas desde Excel/Sheets. Podés definir sublímites por fila (<code>tipo_sublimite</code>, <code>limite_1_pago</code>, <code>limite_cuotas</code>, <code>pct_1_pago</code>, <code>pct_cuotas</code>) o aplicar la regla por defecto abajo.
+          Descargá la <strong>Plantilla Modelo</strong> con todos los datos necesarios para el perfil y el cálculo del disponible: <code>dni</code>, <code>apellido_nombre</code>, <code>condicion</code> (<em>Activo Provincial</em>, <em>Pasivo Provincial</em>, <em>Activo Municipal</em>), <code>organismo</code>, <code>telefono</code>, <code>email</code>, <code>domicilio</code>, <code>localidad</code>, <code>provincia</code>, <code>cuil</code>, <code>fecha_nacimiento</code>, <code>limite_total</code> y <code>cuotas_habilitadas</code>. Para <strong>Activo/Pasivo Provincial</strong> se asigna automáticamente $100.000 en 5 cuotas; para <strong>Activo Municipal</strong> se calcula automáticamente vía Evaluaciones CUAD.
         </p>
         <div class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -1281,12 +1281,13 @@
             </select>
           </label>
           <label class="mpmvp-field">
-            <span>Cuotas habilitadas por defecto</span>
-            <input type="text" id="inpMpMvpLoteCuotasDefault" value="1,2,3" placeholder="1,2,3" />
+            <span>Cuotas habilitadas por defecto (si no aplica regla auto)</span>
+            <input type="text" id="inpMpMvpLoteCuotasDefault" value="5" placeholder="5" />
           </label>
           <label class="mpmvp-field">
             <span>Sublímites por defecto (si no vienen en planilla)</span>
             <select id="selMpMvpLoteTipoSubDefault">
+              <option value="UNICO">💳 Límite Único (Orden de Compra)</option>
               <option value="MONTO">💵 100% del Límite Global (Montos)</option>
               <option value="PORCENTAJE">📊 Calcular por Porcentaje (%)</option>
             </select>
@@ -1295,13 +1296,13 @@
             <span>% por defecto 1 Pago / Cuotas</span>
             <div style="display:flex;gap:6px;">
               <input type="number" id="inpMpMvpLotePct1" min="0" max="100" value="100" title="% 1 Pago" style="width:50%;" placeholder="% 1 Pago" />
-              <input type="number" id="inpMpMvpLotePctC" min="0" max="100" value="60" title="% Cuotas" style="width:50%;" placeholder="% Cuotas" />
+              <input type="number" id="inpMpMvpLotePctC" min="0" max="100" value="100" title="% Cuotas" style="width:50%;" placeholder="% Cuotas" />
             </div>
           </label>
         </div>
         <label class="mpmvp-field" style="margin-top:0.65rem;">
           <span>Opción C — Copiar y pegar tabla directa</span>
-          <textarea id="txtMpMvpLoteTexto" rows="4" placeholder="dni;apellido_nombre;telefono;limite_total;tipo_sublimite;limite_1_pago;limite_cuotas;pct_1_pago;pct_cuotas;modo_acceso&#10;30111222;Perez Juan;3434123456;200000;MONTO;150000;120000;;;RAPIDO&#10;27444555;Gomez Laura;3435987654;180000;PORCENTAJE;;;100;60;PIN_WHATSAPP"></textarea>
+          <textarea id="txtMpMvpLoteTexto" rows="4" placeholder="dni;apellido_nombre;condicion;organismo;telefono;email;domicilio;localidad;provincia&#10;30111222;PEREZ JUAN CARLOS;Activo Provincial;CGE;3434123456;juan@mail.com;San Martin 450;Paraná;Entre Ríos&#10;33777888;RODRIGUEZ LUCAS;Activo Municipal;Municipalidad de Paraná;3434667788;lucas@mail.com;Almafuerte 1120;Paraná;Entre Ríos"></textarea>
         </label>
         <div class="mpmvp-form-actions" style="margin-top:0.75rem;">
           <button type="button" class="mp-btn mp-btn-primary" onclick="window.ejecutarImportacionLoteMpMvp(true)">🔍 1. Validar y Ver Vista Previa</button>
@@ -1573,8 +1574,11 @@
           <div class="mpmvp-toolbar-actions" style="flex-wrap:wrap;">
             ${esAdminMvp() ? `
               <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp()">🛡️ Primer Login (AMMER / MetaMap)</button>
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.descargarPlantillaAsociadosMpMvp()" title="Descargar plantilla CSV modelo con todos los datos de perfil y disponible">⬇️ Plantilla Modelo</button>
               <button type="button" class="mp-btn mp-btn-success" onclick="window.toggleImportadorLoteMpMvp()">📥 Importar Lote</button>
-            ` : ''}
+            ` : `
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.descargarPlantillaAsociadosMpMvp()" title="Descargar plantilla CSV modelo">⬇️ Plantilla Modelo</button>
+            `}
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirNuevoAsociadoMpMvp()">➕ Nuevo Asociado</button>
           </div>
         </div>
@@ -3553,6 +3557,12 @@
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.6rem;margin-bottom:0.75rem;font-size:12px;">
           <div style="background:#fff;padding:0.6rem;border-radius:8px;border:1px solid #e2e8f0;">
+            <div style="color:#64748b;font-size:10.5px;font-weight:700;">ASOCIADO / CONDICIÓN</div>
+            <div style="font-weight:800;color:#0f2744;">${esc(s.asociado_condicion_label || 'Sin condición')}</div>
+            ${s.asociado_email ? `<div style="color:#475569;font-size:11px;">📧 ${esc(s.asociado_email)}</div>` : ''}
+            ${s.asociado_telefono ? `<div style="color:#475569;font-size:11px;">📱 ${esc(s.asociado_telefono)}</div>` : ''}
+          </div>
+          <div style="background:#fff;padding:0.6rem;border-radius:8px;border:1px solid #e2e8f0;">
             <div style="color:#64748b;font-size:10.5px;font-weight:700;">MOTIVO / ORIGEN</div>
             <div style="font-weight:800;color:#0f2744;">${esc(s.motivo)}</div>
             ${s.tipo_origen === 'PRODUCTO_COMERCIO' ? `<div style="color:#b45309;font-weight:700;margin-top:2px;">🛒 ${esc(s.producto_nombre)} ×${esc(s.producto_cantidad || 1)} (${esc(s.comercio_nombre)})</div>` : ''}
@@ -3565,26 +3575,27 @@
           </div>
           <div style="background:#fff;padding:0.6rem;border-radius:8px;border:1px solid #e2e8f0;">
             <div style="color:#64748b;font-size:10.5px;font-weight:700;">ESTADO ACTUAL</div>
-            <div style="font-weight:800;color:#135596;">${esc(s.estado)}</div>
+            <div style="font-weight:800;color:#135596;">${esc(s.estado_label || s.estado)}</div>
             ${s.decision_asociado ? `<div style="color:${s.decision_asociado === 'ACEPTADA' ? '#15803d' : '#b91c1c'};font-weight:700;">Asociado: ${esc(s.decision_asociado)} ${esc(s.decision_asociado_nota || '')}</div>` : ''}
           </div>
         </div>
 
-        ${s.comentarios_asociado ? `<p style="font-size:12px;margin:0 0 0.6rem;color:#334155;"><strong>Comentario del asociado:</strong> ${esc(s.comentarios_asociado)}</p>` : ''}
+        ${s.comentarios_asociado ? `<p style="font-size:12px;margin:0 0 0.6rem;color:#334155;"><strong>Detalle / Comentario del asociado:</strong> ${esc(s.comentarios_asociado)}</p>` : ''}
         <div style="margin-bottom:0.75rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <strong style="font-size:11.5px;color:#0f2744;">Adjuntos:</strong> ${adjHtml}
+          <strong style="font-size:11.5px;color:#0f2744;">Adjuntos (Recibos / Docs):</strong> ${adjHtml}
         </div>
 
         <form onsubmit="window.guardarGestionSolicitudAyudaMpMvp(event, '${esc(s.id)}')" style="border-top:1px solid #cbd5e1;padding-top:0.75rem;">
           <div class="mpmvp-form-grid">
             <label class="mpmvp-field">
-              <span>Acción / Nuevo Estado *</span>
+              <span>Acción / Nuevo Estado (notifica por Push + Email + WA) *</span>
               <select id="selMpMvpAyudaEst">
-                <option value="EN_ANALISIS" ${s.estado === 'EN_ANALISIS' ? 'selected' : ''}>🔍 En Análisis Crediticio</option>
-                <option value="MAS_DOCUMENTACION" ${s.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>📎 Solicitar Más Documentación</option>
-                <option value="PROPUESTA_ENVIADA" ${s.estado === 'PROPUESTA_ENVIADA' || s.estado === 'RECIBIDA' ? 'selected' : ''}>✨ Enviar Propuesta al Asociado (Aceptar / Declinar)</option>
-                <option value="DESEMBOLSADA" ${s.estado === 'ACEPTADA' || s.estado === 'DESEMBOLSADA' ? 'selected' : ''}>✅ Marcar Acreditada / Vigente (pasa a Ayudas Vigentes)</option>
-                <option value="DENEGADA" ${s.estado === 'DENEGADA' ? 'selected' : ''}>⛔ Denegar Solicitud</option>
+                <option value="EN_ANALISIS" ${s.estado === 'EN_ANALISIS' || s.estado === 'RECIBIDA' ? 'selected' : ''}>🔍 En proceso de análisis</option>
+                <option value="MAS_DOCUMENTACION" ${s.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>📎 Aprobado · Pendiente doc. adicional / validación de identidad</option>
+                <option value="PROPUESTA_ENVIADA" ${s.estado === 'PROPUESTA_ENVIADA' ? 'selected' : ''}>✨ Enviar Propuesta al Asociado (Aceptar / Declinar)</option>
+                <option value="ACEPTADA" ${s.estado === 'ACEPTADA' ? 'selected' : ''}>⏳ Pendiente de depósito</option>
+                <option value="DESEMBOLSADA" ${s.estado === 'DESEMBOLSADA' ? 'selected' : ''}>✅ Aprobado y depositado (pasa a Ayudas Vigentes)</option>
+                <option value="DENEGADA" ${s.estado === 'DENEGADA' ? 'selected' : ''}>⛔ No aprobada / Denegada</option>
               </select>
             </label>
             <label class="mpmvp-field">
@@ -3608,8 +3619,8 @@
               <input type="number" step="0.01" id="inpMpMvpAyudaTna" value="${esc(s.propuesta_tna ?? '')}" />
             </label>
             <label class="mpmvp-field" style="grid-column:1/-1;">
-              <span>Mensaje / Resultado visible para el Asociado</span>
-              <textarea rows="2" id="inpMpMvpAyudaResp" placeholder="Ej: Evaluamos tu recibo y aprobamos la siguiente propuesta para tu compra...">${esc(s.respuesta_analista || '')}</textarea>
+              <span>Mensaje / Resultado visible para el Asociado (se envía por Push y Email)</span>
+              <textarea rows="2" id="inpMpMvpAyudaResp" placeholder="Ej: Evaluamos tu recibo y aprobamos la siguiente propuesta...">${esc(s.respuesta_analista || '')}</textarea>
             </label>
             <label class="mpmvp-field" style="grid-column:1/-1;">
               <span>Detalle de condiciones de la propuesta (visible para el asociado)</span>
@@ -3622,7 +3633,7 @@
           </div>
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAyudaMpMvp()">Cancelar</button>
-            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión y Notificar</button>
+            <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Gestión y Notificar (Push + Email)</button>
           </div>
         </form>
         ${histHtml}
@@ -3664,7 +3675,7 @@
                 </td>
                 <td>
                   <div class="mpmvp-cell-main">${esc(s.asociado_nombre || 'Asociado')}</div>
-                  <div class="mpmvp-cell-sub">DNI ${esc(s.asociado_dni || '-')}</div>
+                  <div class="mpmvp-cell-sub">DNI ${esc(s.asociado_dni || '-')}${s.asociado_condicion_label ? ` · ${esc(s.asociado_condicion_label)}` : ''}</div>
                 </td>
                 <td>
                   <div class="mpmvp-cell-main">${esc(s.motivo)}</div>
@@ -3678,11 +3689,11 @@
                 </td>
                 <td>
                   ${s.propuesta_monto
-                    ? `<div class="mpmvp-cell-main" style="color:#15803d;">${esc(fmtArs(s.propuesta_monto))}</div><div class="mpmvp-cell-sub">${esc(s.propuesta_cuotas)} × ${esc(fmtArs(s.propuesta_valor_cuota || 0))}</div>`
+                    ? `<div class="mpmvp-cell-main" style="color:#15803d;">${esc(fmtArs(s.propuesta_neto || s.propuesta_monto))}</div><div class="mpmvp-cell-sub">${esc(s.propuesta_cuotas)} × ${esc(fmtArs(s.propuesta_valor_cuota || 0))}</div>`
                     : `<span class="mpmvp-cell-sub">Sin propuesta aún</span>`}
                 </td>
                 <td>
-                  <span class="mpmvp-badge ${estBadge}">${esc(s.estado)}</span>
+                  <span class="mpmvp-badge ${estBadge}">${esc(s.estado_label || s.estado)}</span>
                   ${s.decision_asociado ? `<div class="mpmvp-cell-sub">👤 ${esc(s.decision_asociado)}</div>` : ''}
                 </td>
                 <td class="mpmvp-actions-cell">
@@ -3704,12 +3715,11 @@
             <div class="mpmvp-filters">
               <select id="selMpMvpFiltroSolAyEst" onchange="window.aplicarFiltroSolicitudesAyudaMpMvp()">
                 <option value="TODAS" ${state.filtroSolAyuda.estado === 'TODAS' ? 'selected' : ''}>Todos los estados</option>
-                <option value="RECIBIDA" ${state.filtroSolAyuda.estado === 'RECIBIDA' ? 'selected' : ''}>Recibidas</option>
-                <option value="EN_ANALISIS" ${state.filtroSolAyuda.estado === 'EN_ANALISIS' ? 'selected' : ''}>En Análisis</option>
-                <option value="MAS_DOCUMENTACION" ${state.filtroSolAyuda.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>Falta Documentación</option>
+                <option value="EN_ANALISIS" ${state.filtroSolAyuda.estado === 'EN_ANALISIS' ? 'selected' : ''}>En proceso de análisis</option>
+                <option value="MAS_DOCUMENTACION" ${state.filtroSolAyuda.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>Aprobado · Pend. doc. / validación</option>
                 <option value="PROPUESTA_ENVIADA" ${state.filtroSolAyuda.estado === 'PROPUESTA_ENVIADA' ? 'selected' : ''}>Propuesta Enviada</option>
-                <option value="ACEPTADA" ${state.filtroSolAyuda.estado === 'ACEPTADA' ? 'selected' : ''}>Aceptadas por Asociado</option>
-                <option value="DESEMBOLSADA" ${state.filtroSolAyuda.estado === 'DESEMBOLSADA' ? 'selected' : ''}>Acreditadas / Vigentes</option>
+                <option value="ACEPTADA" ${state.filtroSolAyuda.estado === 'ACEPTADA' ? 'selected' : ''}>Pendiente de depósito</option>
+                <option value="DESEMBOLSADA" ${state.filtroSolAyuda.estado === 'DESEMBOLSADA' ? 'selected' : ''}>Aprobado y depositado</option>
                 <option value="DECLINADA" ${state.filtroSolAyuda.estado === 'DECLINADA' ? 'selected' : ''}>Declinadas</option>
                 <option value="DENEGADA" ${state.filtroSolAyuda.estado === 'DENEGADA' ? 'selected' : ''}>Denegadas</option>
               </select>

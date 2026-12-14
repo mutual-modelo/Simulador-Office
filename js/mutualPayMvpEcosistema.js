@@ -896,10 +896,17 @@
     if (tipoVal === 'SALON' && franjasTxt) {
       const lineas = franjasTxt.split('\n').map((l) => l.trim()).filter(Boolean);
       const arr = [];
-      lineas.forEach((linea) => {
+      lineas.forEach((linea, idx) => {
         const parts = linea.split('|').map((s) => s.trim());
         if (parts.length >= 3) {
-          arr.push({ label: parts[0], inicio: parts[1], fin: parts[2] });
+          arr.push({
+            id: `franja_${idx + 1}_${parts[1]}_${parts[2]}`,
+            label: parts[0],
+            hora_inicio: parts[1],
+            hora_fin: parts[2],
+            inicio: parts[1],
+            fin: parts[2],
+          });
         }
       });
       if (arr.length > 0) franjasParsed = arr;
@@ -1271,7 +1278,7 @@
       const diasSel = Array.isArray(rEdit.dias_semana) ? rEdit.dias_semana : [1, 2, 3, 4, 5];
       const diasLabels = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
       const franjasSalonStr = Array.isArray(rEdit.franjas_salon_json) && rEdit.franjas_salon_json.length > 0
-        ? rEdit.franjas_salon_json.map((f) => `${f.label || 'Turno'} | ${f.inicio || '11:00'} | ${f.fin || '17:00'}`).join('\n')
+        ? rEdit.franjas_salon_json.map((f) => `${f.label || 'Turno'} | ${f.hora_inicio || f.inicio || '11:00'} | ${f.hora_fin || f.fin || '17:00'}`).join('\n')
         : 'Mediodía (11:00 a 17:00) | 11:00 | 17:00\nNoche (19:00 a 03:00) | 19:00 | 03:00\nJornada Completa | 10:00 | 23:00';
 
       const formRec = ecoState.resFormRecursoAbierto ? `

@@ -13,7 +13,9 @@ const cssSim = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'simulador.css')
 
 test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (sin botón lateral separado)', () => {
   assert.doesNotMatch(indexHtml, /id="btnNavEvaluacionesCuad"/, 'No debe quedar botón lateral separado');
-  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=6/);
+  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=\d+/);
+  assert.match(cuadJs, /_badgePlazosCuadHtml/);
+  assert.match(cuadJs, /elegibilidad_plazos/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=\d+/);
   assert.match(indexHtml, /src\/styles\/simulador\.css\?v=\d+/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_cuad'[\s\S]*?Evaluaciones CUAD/);

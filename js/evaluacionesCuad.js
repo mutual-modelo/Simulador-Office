@@ -121,6 +121,15 @@
       sector: String(r.sector || '').trim(),
       suspendido: Boolean(r.suspendido),
       mensaje: String(r.mensaje || '').trim(),
+      elegibilidad_plazos: r.elegibilidad_plazos && typeof r.elegibilidad_plazos === 'object' ? r.elegibilidad_plazos : null,
+      plazos_habilitados: Array.isArray(r.plazos_habilitados)
+        ? r.plazos_habilitados
+        : (Array.isArray(r.elegibilidad_plazos?.plazos_habilitados) ? r.elegibilidad_plazos.plazos_habilitados : null),
+      elegibilidad_codigo: String(r.elegibilidad_codigo || r.elegibilidad_plazos?.codigo || '').trim(),
+      elegibilidad_label: String(r.elegibilidad_label || r.elegibilidad_plazos?.label || '').trim(),
+      elegibilidad_motivo: String(r.elegibilidad_motivo || r.elegibilidad_plazos?.motivo || '').trim(),
+      ayudas_modelo_previas: r.ayudas_modelo_previas ?? r.elegibilidad_plazos?.ayudas_previas ?? null,
+      max_cuotas_modelo: r.max_cuotas_modelo ?? r.elegibilidad_plazos?.max_cuotas_historico ?? null,
       ultima_consulta_en: r.ultima_consulta_en || r.consultado_en || new Date().toISOString()
     };
   }
@@ -136,6 +145,15 @@
       const prev = mapa.get(norm.dni);
       if (prev && !norm.apellido_nombre && prev.apellido_nombre) {
         norm.apellido_nombre = prev.apellido_nombre;
+      }
+      if (prev && !norm.elegibilidad_codigo && prev.elegibilidad_codigo) {
+        norm.elegibilidad_plazos = prev.elegibilidad_plazos;
+        norm.plazos_habilitados = prev.plazos_habilitados;
+        norm.elegibilidad_codigo = prev.elegibilidad_codigo;
+        norm.elegibilidad_label = prev.elegibilidad_label;
+        norm.elegibilidad_motivo = prev.elegibilidad_motivo;
+        norm.ayudas_modelo_previas = prev.ayudas_modelo_previas;
+        norm.max_cuotas_modelo = prev.max_cuotas_modelo;
       }
       mapa.set(norm.dni, norm);
     }
@@ -306,6 +324,7 @@
         'Disponible CUAD': r.disponible != null ? r.disponible : '',
         'Disponible %': r.disponible_pct != null ? r.disponible_pct : '',
         'Estado': r.estado || '',
+        'Plazos Ayuda (MODELO)': r.elegibilidad_label || '',
         'Cupo': r.cupo != null ? r.cupo : '',
         'Afectado': r.afectado != null ? r.afectado : '',
         'Bruto': r.bruto != null ? r.bruto : '',
@@ -336,7 +355,7 @@
     return state.evaluaciones.filter((r) => {
       if (est !== 'TODOS' && r.estado !== est) return false;
       if (q) {
-        const hay = `${r.apellido_nombre || ''} ${r.dni || ''} ${r.nro_legajo || ''} ${r.sector || ''}`.toLowerCase();
+        const hay = `${r.apellido_nombre || ''} ${r.dni || ''} ${r.nro_legajo || ''} ${r.sector || ''} ${r.elegibilidad_label || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -354,6 +373,22 @@
     };
     const cfg = map[estado] || { txt: estado || 'Evaluado', bg: '#f1f5f9', fg: '#334155', bd: '#cbd5e1' };
     return `<span class="badge-status" style="display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;background:${cfg.bg};color:${cfg.fg};border:1px solid ${cfg.bd};">${_esc(cfg.txt)}</span>`;
+  }
+
+  function _badgePlazosCuadHtml(r) {
+    if (!r) return '';
+    const cod = String(r.elegibilidad_codigo || r.elegibilidad_plazos?.codigo || '').toUpperCase();
+    const plazos = Array.isArray(r.plazos_habilitados)
+      ? r.plazos_habilitados
+      : (Array.isArray(r.elegibilidad_plazos?.plazos_habilitados) ? r.elegibilidad_plazos.plazos_habilitados : null);
+    if (!cod && !plazos) return '';
+    const apto24 = cod === '12_Y_24' || (Array.isArray(plazos) && plazos.includes(24));
+    const lbl = apto24 ? 'Apto 12 y 24c' : 'Solo 12c';
+    const motivo = String(r.elegibilidad_motivo || r.elegibilidad_plazos?.motivo || '');
+    const bg = apto24 ? '#eef2ff' : '#f0f9ff';
+    const fg = apto24 ? '#3730a3' : '#0369a1';
+    const bd = apto24 ? '#c7d2fe' : '#bae6fd';
+    return `<span title="${_esc(motivo)}" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${bg};color:${fg};border:1px solid ${bd};">📅 ${_esc(lbl)}</span>`;
   }
 
   function _renderKpis() {
@@ -525,7 +560,7 @@
           <td class="tabular-nums" style="padding:0.7rem 0.75rem;font-family:var(--font-mono,monospace);font-weight:600;color:var(--text-main,#0f172a);font-size:0.84rem;">${safeDni}</td>
           <td style="padding:0.7rem 0.75rem;">
             ${dispHtml}
-            <div style="margin-top:4px;">${_badgeEstadoHtml(r.estado)}</div>
+            <div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${_badgeEstadoHtml(r.estado)}${_badgePlazosCuadHtml(r)}</div>
           </td>
           <td class="tabular-nums" style="padding:0.7rem 0.75rem;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(_formatFechaAr(r.ultima_consulta_en))}</td>
           <td style="padding:0.7rem 0.75rem;text-align:right;">
@@ -602,6 +637,7 @@
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="font-size:0.95rem;color:var(--text-main,#0f172a);">${_esc(r.apellido_nombre || 'Asociado sin nombre en CUAD')}</strong>
             ${_badgeEstadoHtml(r.estado)}
+            ${_badgePlazosCuadHtml(r)}
           </div>
           <div class="tabular-nums" style="font-size:0.78rem;color:var(--text-muted,#475569);margin-top:4px;">
             DNI: <strong>${_esc(r.dni || '-')}</strong>
@@ -609,6 +645,7 @@
             ${r.sector ? ` · ${_esc(r.sector)}` : ''}
             · Consultado: ${_esc(_formatFechaAr(r.ultima_consulta_en))}
           </div>
+          ${r.elegibilidad_motivo ? `<div style="font-size:0.74rem;color:#3730a3;font-weight:600;margin-top:4px;">📅 ${_esc(r.elegibilidad_motivo)}</div>` : ''}
           ${puedeOp ? `
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
               <button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNom}'})" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">➕ Alta CUAD</button>
@@ -2009,11 +2046,29 @@
         </div>`
       : '';
 
+    const elegOrd = st.elegibilidadPlazos || st.empleado?.elegibilidad_plazos || null;
+    const bannerElegHtml = elegOrd
+      ? (() => {
+          const apto24 = elegOrd.codigo === '12_Y_24' || (Array.isArray(elegOrd.plazos_habilitados) && elegOrd.plazos_habilitados.includes(24));
+          const bg = apto24 ? '#eef2ff' : '#f0f9ff';
+          const fg = apto24 ? '#3730a3' : '#0369a1';
+          const bd = apto24 ? '#c7d2fe' : '#bae6fd';
+          return `<div style="margin-bottom:12px;padding:10px 14px;border-radius:10px;border:1px solid ${bd};background:${bg};color:${fg};font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <strong>📅 Elegibilidad Ayudas Económicas (Préstamo P.): ${_esc(elegOrd.label || (apto24 ? '12 y 24 cuotas' : 'Solo 12 cuotas'))}</strong>
+              <div style="font-size:0.75rem;opacity:0.9;margin-top:2px;">${_esc(elegOrd.motivo || '')}</div>
+            </div>
+            <span style="padding:3px 10px;border-radius:999px;background:#ffffff;border:1px solid ${bd};font-weight:800;font-size:0.74rem;white-space:nowrap;">${apto24 ? '12 y 24 cuotas' : 'Solo 12 cuotas'}</span>
+          </div>`;
+        })()
+      : '';
+
     _renderModalShell(
       '🧾 Órdenes Entidad MODELO y Cancelación de Cuotas',
       emp ? `${emp.apellido_nombre || st.apellidoNombre || 'Asociado'} · DNI ${emp.documento || st.dni} · Disponible: ${_formatPesosAr(emp.disponible)}` : `DNI ${st.dni}`,
       `
         ${bannerCancelHtml}
+        ${bannerElegHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
           <div style="flex:1;min-width:210px;">
             <label for="inpCuadFiltroClave" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Buscar por Clave (N° Orden / Ayuda Económica)</label>
@@ -2075,7 +2130,11 @@
       st.entidadResumen = data.entidad_resumen || null;
       st.orgId = data.org_id || null;
       st.lista = Array.isArray(data.ordenes) ? data.ordenes : [];
+      st.elegibilidadPlazos = data.elegibilidad_plazos || null;
       if (st.empleado && st.empleado.encontrado) {
+        if (st.elegibilidadPlazos && st.verTodos) {
+          st.empleado.elegibilidad_plazos = st.elegibilidadPlazos;
+        }
         _fusionarEnEstado([st.empleado]);
         renderTablaEvaluacionesCuad();
       }

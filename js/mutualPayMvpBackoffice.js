@@ -108,7 +108,7 @@
     lineaAsocBusq: '',
     lineaAsocDetalle: null,
     lineaAsocLoading: false,
-    solicitudesSubtab: 'aumento', // aumento | lineas | ayudas
+    solicitudesSubtab: 'aumento', // aumento | lineas | ayudas | legales
     solicitudesLinea: [],
     solicitudesLineaPendientes: 0,
     solicitudLineaActiva: null,
@@ -117,6 +117,11 @@
     solicitudesAyudaPendientes: 0,
     solicitudAyudaActiva: null,
     filtroSolAyuda: { estado: 'TODAS', tipo_origen: 'TODOS' },
+    gestionesLegales: [],
+    gestionesLegalesKpis: null,
+    gestionesLegalesPendientes: 0,
+    gestionLegalActiva: null,
+    filtroLegales: { tipo: 'TODOS', estado: 'TODOS', q: '' },
   };
 
   function getApiBase() {
@@ -828,7 +833,8 @@
     const total =
       Number(state.solicitudesPendientes || 0)
       + Number(state.solicitudesLineaPendientes || 0)
-      + Number(state.solicitudesAyudaPendientes || 0);
+      + Number(state.solicitudesAyudaPendientes || 0)
+      + Number(state.gestionesLegalesPendientes || 0);
     ['badgeMpMvpSolPend', 'badgeMpMvpSolPendTop'].forEach((id) => {
       const badge = document.getElementById(id);
       if (badge) {
@@ -884,6 +890,35 @@
     }
   }
 
+  async function cargarGestionesLegales() {
+    const qs = new URLSearchParams();
+    if (state.filtroLegales.tipo && state.filtroLegales.tipo !== 'TODOS') {
+      qs.set('tipo', state.filtroLegales.tipo);
+    }
+    if (state.filtroLegales.estado && state.filtroLegales.estado !== 'TODOS') {
+      qs.set('estado', state.filtroLegales.estado);
+    }
+    if (state.filtroLegales.q && state.filtroLegales.q.trim()) {
+      qs.set('q', state.filtroLegales.q.trim());
+    }
+    try {
+      const res = await apiMvp(`/admin/gestiones-legales?${qs.toString()}`);
+      state.gestionesLegales = res.tramites || [];
+      state.gestionesLegalesKpis = res.kpis || null;
+      state.gestionesLegalesPendientes = Number((res.kpis && res.kpis.pendientes_total) || 0);
+      if (state.gestionLegalActiva && state.gestionLegalActiva.codigo) {
+        const upd = state.gestionesLegales.find((x) => x.codigo === state.gestionLegalActiva.codigo);
+        if (upd) state.gestionLegalActiva = Object.assign({}, upd);
+      }
+      actualizarBadgeSolicitudesGlobal();
+      renderPanelSolicitudes();
+    } catch (_) {
+      state.gestionesLegales = [];
+      state.gestionesLegalesKpis = null;
+      state.gestionesLegalesPendientes = 0;
+    }
+  }
+
   async function cargarNotificaciones() {
     if (!esAdminMvp()) return;
     const [res, resPush, resSubs] = await Promise.all([
@@ -931,6 +966,7 @@
       ['Solicitudes Aumento', cargarSolicitudesAumento],
       ['Solicitudes Líneas', cargarSolicitudesLinea],
       ['Solicitudes Ayudas Económicas', cargarSolicitudesAyuda],
+      ['Notas y Revocaciones (Legal)', cargarGestionesLegales],
       ['Ventas', cargarVentas],
       ['Comercios', cargarComercios],
       ['Reservas', () => (typeof global.cargarReservasMpMvp === 'function' ? global.cargarReservasMpMvp() : Promise.resolve())],
@@ -3701,8 +3737,245 @@
         <button type="button" class="mpmvp-push-subtab ${sub === 'ayudas' ? 'active' : ''}" onclick="window.cambiarSolicitudesSubtabMpMvp('ayudas')">
           💰 Ayudas Económicas (Análisis) ${state.solicitudesAyudaPendientes > 0 ? `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">${esc(state.solicitudesAyudaPendientes)}</span>` : ''}
         </button>
+        <button type="button" class="mpmvp-push-subtab ${sub === 'legales' ? 'active' : ''}" onclick="window.cambiarSolicitudesSubtabMpMvp('legales')">
+          ⚖️ Notas y Revocaciones ${state.gestionesLegalesPendientes > 0 ? `<span class="mpmvp-badge mpmvp-badge--danger" style="margin-left:4px;">${esc(state.gestionesLegalesPendientes)}</span>` : ''}
+        </button>
       </div>
     `;
+
+    if (sub === 'legales') {
+      const kpis = state.gestionesLegalesKpis || {
+        total: state.gestionesLegales.length,
+        notas_consejo_pendientes: 0,
+        proximas_o_vencidas_20d: 0,
+        restituciones_tesoreria_pendientes: 0,
+      };
+      const rowsLegHtml = state.gestionesLegales.length === 0
+        ? `<tr><td colspan="6" class="mpmvp-empty-cell">No hay notas al Consejo Directivo ni revocaciones/bajas con el filtro actual.</td></tr>`
+        : state.gestionesLegales.map((tr) => {
+            const esNota = tr.tipo_acceso === 'ACCESO_1_NOTA_CONSEJO';
+            const sla = String(tr.sla_estado || 'EN_PLAZO').toUpperCase();
+            let slaBadge = '';
+            if (tr.requiere_restitucion_tesoreria && tr.estado !== 'RESUELTO' && tr.estado !== 'CERRADO') {
+              const hs = tr.horas_restantes_48h;
+              const cls = sla === 'VENCIDO' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn';
+              slaBadge = `<span class="mpmvp-badge ${cls}">🏦 Tesorería 48 hs${hs != null ? ` (${hs} hs)` : ''}</span>`;
+            } else if (esNota && tr.estado !== 'RESUELTO' && tr.estado !== 'CERRADO') {
+              const dr = tr.dias_restantes_20d;
+              const cls = sla === 'VENCIDO' ? 'mpmvp-badge--danger' : (sla === 'PROXIMO' ? 'mpmvp-badge--warn' : 'mpmvp-badge--ok');
+              const txt = dr != null ? (dr < 0 ? `Vencido (${Math.abs(dr)} d)` : `Quedan ${dr} día(s)`) : '20 días';
+              slaBadge = `<span class="mpmvp-badge ${cls}">⏱️ ${esc(txt)}</span>`;
+            } else {
+              slaBadge = `<span class="mpmvp-badge mpmvp-badge--neutral">✓ En regla</span>`;
+            }
+
+            const estBadge = ['RESUELTO', 'CERRADO', 'REVOCADA_ASOCIADO'].includes(tr.estado)
+              ? 'mpmvp-badge--ok'
+              : (tr.estado === 'RESTITUCION_PENDIENTE' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn');
+
+            return `
+              <tr>
+                <td>
+                  <div class="mpmvp-cell-main mpmvp-mono">${esc(tr.codigo)}</div>
+                  <div class="mpmvp-cell-sub">${esc(tr.fecha_recepcion_ar || '')} hs</div>
+                </td>
+                <td>
+                  <span class="mpmvp-badge ${esNota ? 'mpmvp-badge--indigo' : 'mpmvp-badge--warn'}">
+                    ${esNota ? '📜 Consejo Directivo (Art. 8º inc. f)' : '↩️ Revocación / Baja (10 días)'}
+                  </span>
+                  <div class="mpmvp-cell-sub" style="margin-top:3px;">
+                    ${esc(tr.servicio_mutual_label || tr.gestion_descripcion || tr.tipo_solicitud_label || '')}
+                  </div>
+                </td>
+                <td>
+                  <div class="mpmvp-cell-main">${esc(tr.apellido_nombre || 'Asociado')}</div>
+                  <div class="mpmvp-cell-sub">DNI / Nº Asoc. ${esc(tr.dni || '-')} · ${esc(tr.email || '-')}</div>
+                </td>
+                <td>
+                  ${slaBadge}
+                  ${tr.fecha_limite_20d_ar ? `<div class="mpmvp-cell-sub">Vence: ${esc(tr.fecha_limite_20d_ar)}</div>` : ''}
+                  ${tr.requiere_reversion_cuad ? `<div class="mpmvp-cell-sub" style="color:#b91c1c;font-weight:700;">⚠️ Revisar reversión CUAD</div>` : ''}
+                </td>
+                <td>
+                  <span class="mpmvp-badge ${estBadge}">${esc(String(tr.estado || '').replace(/_/g, ' '))}</span>
+                  ${tr.acta_consejo ? `<div class="mpmvp-cell-sub">Acta: ${esc(tr.acta_consejo)}</div>` : ''}
+                </td>
+                <td class="mpmvp-actions-cell">
+                  <div class="mpmvp-action-group">
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaLegalMpMvp('${esc(tr.codigo)}')">🔎 Gestionar</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.descargarConstanciaLegalAdminMpMvp('${esc(tr.codigo)}')" title="Descargar Constancia Oficial PDF">📄 PDF</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      const act = state.gestionLegalActiva;
+      const modalLegalHtml = act ? `
+        <div class="mpmvp-card" style="margin-bottom:1rem;border:2px solid #135596;background:#ffffff;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+            <div>
+              <div style="font-size:0.75rem;font-weight:800;color:#135596;text-transform:uppercase;">
+                ${act.tipo_acceso === 'ACCESO_1_NOTA_CONSEJO' ? 'Acceso 1 · Nota al Consejo Directivo (Secretaría — legales@ammer.com.ar)' : 'Acceso 2 · Revocación / Baja Digital (Arts. 1110-1113 CCyCN)'}
+              </div>
+              <h3 style="margin:0.15rem 0 0;color:#0f2744;font-size:1.05rem;">Trámite ${esc(act.codigo)}</h3>
+              <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">
+                Ingresado: <strong>${esc(act.fecha_recepcion_ar || '')} hs</strong>
+                ${act.fecha_limite_20d_ar ? ` · Plazo 20 días hasta: <strong>${esc(act.fecha_limite_20d_ar)}</strong>` : ''}
+                ${act.requiere_restitucion_tesoreria ? ` · <strong style="color:#b45309;">Tesorería (gerencia@ammer.com.ar): enviar CBU oficial AMMER manualmente (48 hs hábiles)</strong>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:0.4rem;">
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.descargarConstanciaLegalAdminMpMvp('${esc(act.codigo)}')">📄 Descargar Constancia PDF</button>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.cerrarFichaLegalMpMvp()">✖ Cerrar</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.65rem;background:#faf8f5;border:1px solid #e5dfd3;border-radius:10px;padding:0.75rem;margin-bottom:0.75rem;font-size:0.82rem;">
+            <div><strong>Asociado:</strong> ${esc(act.apellido_nombre || '-')}</div>
+            <div><strong>DNI / Nº Asociado:</strong> ${esc(act.dni || '-')}</div>
+            <div><strong>Email:</strong> ${esc(act.email || '-')}</div>
+            <div><strong>Teléfono:</strong> ${esc(act.telefono || '-')}</div>
+            <div><strong>Domicilio:</strong> ${esc(act.domicilio || '-')}</div>
+            <div><strong>Verificación SHA-256:</strong> <span class="mpmvp-mono" style="font-size:0.72rem;">${esc((act.hash_sha256 || '').slice(0, 24))}...</span></div>
+          </div>
+
+          ${act.tipo_acceso === 'ACCESO_1_NOTA_CONSEJO' ? `
+            <div style="background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #135596;border-radius:8px;padding:0.75rem;margin-bottom:0.75rem;font-size:0.82rem;">
+              <div><strong>Servicio Mutual (Art. 2º):</strong> ${esc(act.servicio_mutual_label || '-')} ${act.servicio_mutual_otro ? `— ${esc(act.servicio_mutual_otro)}` : ''}</div>
+              <div style="margin-top:3px;"><strong>Encuadre:</strong> ${esc(act.encuadre_label || '-')}</div>
+              ${act.codigo_operacion || act.fecha_operacion ? `<div style="margin-top:3px;"><strong>Operación cuestionada:</strong> ${esc(act.codigo_operacion || '-')} (${esc(act.fecha_operacion || '-')})</div>` : ''}
+              <div style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;white-space:pre-wrap;color:#0f172a;"><strong>Exposición literal del asociado:</strong>\n${esc(act.relato || '-')}</div>
+            </div>
+          ` : `
+            <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:0.75rem;margin-bottom:0.75rem;font-size:0.82rem;">
+              <div><strong>Tipo:</strong> ${esc(act.tipo_solicitud_label || act.tipo_solicitud || '-')}</div>
+              <div style="margin-top:3px;"><strong>Gestión seleccionada:</strong> ${esc(act.gestion_descripcion || '-')}</div>
+              ${act.gestion_fecha_ar ? `<div style="margin-top:3px;"><strong>Fecha original:</strong> ${esc(act.gestion_fecha_ar)} hs (${esc(act.dias_transcurridos)} día(s) corridos)</div>` : ''}
+              <div style="margin-top:6px;"><strong>Efecto aplicado:</strong> ${esc(act.efecto_descripcion || '-')}</div>
+            </div>
+          `}
+
+          ${(act.adjuntos && act.adjuntos.length > 0) ? `
+            <div style="margin-bottom:0.85rem;">
+              <div style="font-size:0.78rem;font-weight:800;color:#0f2744;margin-bottom:0.35rem;">📎 Archivos respaldatorios adjuntados (${act.adjuntos.length}):</div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+                ${act.adjuntos.map((a) => `
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.descargarAdjuntoLegalAdminMpMvp('${esc(act.codigo)}', ${Number(a.indice || 1)}, '${esc(a.nombre || 'adjunto')}')">
+                    📎 ${esc(a.nombre || 'adjunto')}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <form onsubmit="window.guardarResolucionLegalMpMvp(event, '${esc(act.codigo)}')" style="border-top:1px solid #e2e8f0;padding-top:0.85rem;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;margin-bottom:0.75rem;">
+              <div>
+                <label style="display:block;font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:4px;">Estado del trámite *</label>
+                <select id="selMpMvpLegalEst" class="mpmvp-input" style="width:100%;">
+                  <option value="INGRESADO" ${act.estado === 'INGRESADO' ? 'selected' : ''}>Ingresado — Pendiente Consejo Directivo</option>
+                  <option value="EN_ORDEN_DEL_DIA" ${act.estado === 'EN_ORDEN_DEL_DIA' ? 'selected' : ''}>En Orden del Día (Consejo Directivo)</option>
+                  <option value="RESTITUCION_PENDIENTE" ${act.estado === 'RESTITUCION_PENDIENTE' ? 'selected' : ''}>Restitución Pendiente (Tesorería · 48 hs)</option>
+                  <option value="REVOCADA_ASOCIADO" ${act.estado === 'REVOCADA_ASOCIADO' ? 'selected' : ''}>Revocada por el Asociado</option>
+                  <option value="RESUELTO" ${act.estado === 'RESUELTO' ? 'selected' : ''}>Resuelto y Notificado</option>
+                  <option value="CERRADO" ${act.estado === 'CERRADO' ? 'selected' : ''}>Cerrado / Archivado</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block;font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:4px;">Acta de Consejo / Referencia (opcional)</label>
+                <input id="inpMpMvpLegalActa" type="text" class="mpmvp-input" style="width:100%;" value="${esc(act.acta_consejo || '')}" placeholder="Ej: Acta CD Nº 42/2026" />
+              </div>
+            </div>
+            <div style="margin-bottom:0.65rem;">
+              <label style="display:block;font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:4px;">Resolución / Comunicación fehaciente al asociado (visible en App y Email)</label>
+              <textarea id="txtMpMvpLegalResAsoc" class="mpmvp-input" rows="3" style="width:100%;" placeholder="Texto de respuesta o resolución adoptada (Art. 8º inc. d Estatuto)...">${esc(act.resolucion_asociado || '')}</textarea>
+            </div>
+            <div style="margin-bottom:0.75rem;">
+              <label style="display:block;font-size:0.76rem;font-weight:800;color:#475569;margin-bottom:4px;">Observación interna (solo BackOffice Secretaría / Tesorería)</label>
+              <input id="inpMpMvpLegalObsInt" type="text" class="mpmvp-input" style="width:100%;" value="${esc(act.observacion_interna || '')}" placeholder="Notas internas de seguimiento..." />
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;color:#0f2744;cursor:pointer;">
+                <input id="chkMpMvpLegalNotif" type="checkbox" checked />
+                Notificar actualización al asociado por Email + Push (Art. 8º inc. d)
+              </label>
+              <button type="submit" class="mpmvp-btn mpmvp-btn--primary">💾 Guardar Resolución y Actualizar Estado</button>
+            </div>
+          </form>
+        </div>
+      ` : '';
+
+      panel.innerHTML = `
+        ${subNavHtml}
+        <div class="mpmvp-kpi-grid" style="margin-bottom:0.85rem;">
+          <div class="mpmvp-kpi-card">
+            <div class="mpmvp-kpi-label">Total Trámites Legales</div>
+            <div class="mpmvp-kpi-val">${esc(kpis.total || 0)}</div>
+          </div>
+          <div class="mpmvp-kpi-card">
+            <div class="mpmvp-kpi-label">Notas Consejo Pendientes (20d)</div>
+            <div class="mpmvp-kpi-val" style="color:#135596;">${esc(kpis.notas_consejo_pendientes || 0)}</div>
+          </div>
+          <div class="mpmvp-kpi-card">
+            <div class="mpmvp-kpi-label">Próximas a Vencer / Vencidas</div>
+            <div class="mpmvp-kpi-val" style="color:${Number(kpis.proximas_o_vencidas_20d || 0) > 0 ? '#b91c1c' : '#15803d'};">${esc(kpis.proximas_o_vencidas_20d || 0)}</div>
+          </div>
+          <div class="mpmvp-kpi-card">
+            <div class="mpmvp-kpi-label">Restituciones Tesorería (48 hs)</div>
+            <div class="mpmvp-kpi-val" style="color:${Number(kpis.restituciones_tesoreria_pendientes || 0) > 0 ? '#b45309' : '#15803d'};">${esc(kpis.restituciones_tesoreria_pendientes || 0)}</div>
+          </div>
+        </div>
+
+        ${modalLegalHtml}
+
+        <div class="mpmvp-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.75rem;">
+            <div>
+              <h3 style="margin:0;color:#0f2744;font-size:0.98rem;">⚖️ Notas al Consejo Directivo (Secretaría) y Revocaciones / Bajas (Tesorería)</h3>
+              <div style="font-size:0.75rem;color:#64748b;margin-top:2px;">
+                Secretaría (Art. 24º inc. b): <strong>legales@ammer.com.ar</strong> · Tesorería (restituciones Art. 1113): <strong>gerencia@ammer.com.ar</strong>
+              </div>
+            </div>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+              <select id="selMpMvpFiltroLegTipo" class="mpmvp-input" onchange="window.aplicarFiltroLegalesMpMvp()">
+                <option value="TODOS" ${state.filtroLegales.tipo === 'TODOS' ? 'selected' : ''}>Todos los tipos</option>
+                <option value="NOTA_CONSEJO" ${state.filtroLegales.tipo === 'NOTA_CONSEJO' ? 'selected' : ''}>Acceso 1 · Notas Consejo Directivo</option>
+                <option value="REVOCACION_BAJA" ${state.filtroLegales.tipo === 'REVOCACION_BAJA' ? 'selected' : ''}>Acceso 2 · Revocaciones y Bajas</option>
+              </select>
+              <select id="selMpMvpFiltroLegEst" class="mpmvp-input" onchange="window.aplicarFiltroLegalesMpMvp()">
+                <option value="TODOS" ${state.filtroLegales.estado === 'TODOS' ? 'selected' : ''}>Todos los estados</option>
+                <option value="INGRESADO" ${state.filtroLegales.estado === 'INGRESADO' ? 'selected' : ''}>Ingresado</option>
+                <option value="EN_ORDEN_DEL_DIA" ${state.filtroLegales.estado === 'EN_ORDEN_DEL_DIA' ? 'selected' : ''}>En Orden del Día</option>
+                <option value="RESTITUCION_PENDIENTE" ${state.filtroLegales.estado === 'RESTITUCION_PENDIENTE' ? 'selected' : ''}>Restitución Pendiente (Tesorería)</option>
+                <option value="REVOCADA_ASOCIADO" ${state.filtroLegales.estado === 'REVOCADA_ASOCIADO' ? 'selected' : ''}>Revocada por Asociado</option>
+                <option value="RESUELTO" ${state.filtroLegales.estado === 'RESUELTO' ? 'selected' : ''}>Resuelto</option>
+                <option value="CERRADO" ${state.filtroLegales.estado === 'CERRADO' ? 'selected' : ''}>Cerrado</option>
+              </select>
+              <input id="inpMpMvpFiltroLegQ" type="text" class="mpmvp-input" style="min-width:170px;" value="${esc(state.filtroLegales.q || '')}" placeholder="Buscar DNI, código..." onkeydown="if(event.key==='Enter'){event.preventDefault();window.aplicarFiltroLegalesMpMvp();}" />
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.aplicarFiltroLegalesMpMvp()">🔄 Actualizar</button>
+            </div>
+          </div>
+
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table">
+              <thead>
+                <tr>
+                  <th>Trámite / Fecha</th>
+                  <th>Tipo / Servicio</th>
+                  <th>Asociado</th>
+                  <th>Plazo / Alerta</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>${rowsLegHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      return;
+    }
 
     if (sub === 'ayudas') {
       const rowsAyHtml = state.solicitudesAyuda.length === 0
@@ -3970,11 +4243,82 @@
   }
 
   function cambiarSolicitudesSubtabMpMvp(sub) {
-    state.solicitudesSubtab = sub === 'lineas' ? 'lineas' : (sub === 'ayudas' ? 'ayudas' : 'aumento');
+    state.solicitudesSubtab =
+      sub === 'lineas'
+        ? 'lineas'
+        : (sub === 'ayudas'
+            ? 'ayudas'
+            : (sub === 'legales' ? 'legales' : 'aumento'));
     if (state.solicitudesSubtab === 'ayudas') {
       cargarSolicitudesAyuda().catch((err) => toast(`⚠️ ${err.message}`));
+    } else if (state.solicitudesSubtab === 'legales') {
+      cargarGestionesLegales().catch((err) => toast(`⚠️ ${err.message}`));
     }
     renderPanelSolicitudes();
+  }
+
+  function aplicarFiltroLegalesMpMvp() {
+    state.filtroLegales.tipo = document.getElementById('selMpMvpFiltroLegTipo')?.value || 'TODOS';
+    state.filtroLegales.estado = document.getElementById('selMpMvpFiltroLegEst')?.value || 'TODOS';
+    state.filtroLegales.q = document.getElementById('inpMpMvpFiltroLegQ')?.value || '';
+    cargarGestionesLegales().catch((err) => toast(`⚠️ ${err.message}`));
+  }
+
+  function abrirFichaLegalMpMvp(codigo) {
+    const found = (state.gestionesLegales || []).find((x) => x.codigo === codigo);
+    if (!found) return;
+    state.gestionLegalActiva = Object.assign({}, found);
+    renderPanelSolicitudes();
+  }
+
+  function cerrarFichaLegalMpMvp() {
+    state.gestionLegalActiva = null;
+    renderPanelSolicitudes();
+  }
+
+  function descargarConstanciaLegalAdminMpMvp(codigo) {
+    descargarConAuth(
+      `/admin/gestiones-legales/${encodeURIComponent(codigo)}/constancia.pdf`,
+      `Constancia_AMMER_${codigo}.pdf`,
+      false
+    );
+  }
+
+  function descargarAdjuntoLegalAdminMpMvp(codigo, indice, nombre) {
+    descargarConAuth(
+      `/admin/gestiones-legales/${encodeURIComponent(codigo)}/adjunto/${encodeURIComponent(String(indice))}`,
+      nombre || `adjunto_${indice}`,
+      true
+    );
+  }
+
+  async function guardarResolucionLegalMpMvp(ev, codigo) {
+    ev.preventDefault();
+    const estado = document.getElementById('selMpMvpLegalEst')?.value || 'INGRESADO';
+    const acta_consejo = document.getElementById('inpMpMvpLegalActa')?.value?.trim() || '';
+    const resolucion_asociado = document.getElementById('txtMpMvpLegalResAsoc')?.value?.trim() || '';
+    const observacion_interna = document.getElementById('inpMpMvpLegalObsInt')?.value?.trim() || '';
+    const notificar_asociado = Boolean(document.getElementById('chkMpMvpLegalNotif')?.checked);
+    try {
+      const res = await apiMvp(`/admin/gestiones-legales/${encodeURIComponent(codigo)}/resolver`, {
+        method: 'POST',
+        body: JSON.stringify({
+          estado,
+          acta_consejo,
+          resolucion_asociado,
+          observacion_interna,
+          notificar_asociado,
+        }),
+      });
+      toast(
+        res.email_notificado
+          ? `✅ Trámite ${codigo} actualizado y notificado al asociado por Email + Push.`
+          : `✅ Trámite ${codigo} actualizado correctamente.`
+      );
+      await cargarGestionesLegales();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
   }
 
   function aplicarFiltroSolicitudesAyudaMpMvp() {
@@ -8438,4 +8782,10 @@
   global.onSelectBannerFilePromoMpMvp = onSelectBannerFilePromoMpMvp;
   global.onDropBannerFilePromoMpMvp = onDropBannerFilePromoMpMvp;
   global.eliminarBannerImagenPromoMpMvp = eliminarBannerImagenPromoMpMvp;
+  global.aplicarFiltroLegalesMpMvp = aplicarFiltroLegalesMpMvp;
+  global.abrirFichaLegalMpMvp = abrirFichaLegalMpMvp;
+  global.cerrarFichaLegalMpMvp = cerrarFichaLegalMpMvp;
+  global.descargarConstanciaLegalAdminMpMvp = descargarConstanciaLegalAdminMpMvp;
+  global.descargarAdjuntoLegalAdminMpMvp = descargarAdjuntoLegalAdminMpMvp;
+  global.guardarResolucionLegalMpMvp = guardarResolucionLegalMpMvp;
 })(window);

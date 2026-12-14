@@ -669,28 +669,87 @@
     renderPanelReservasMpMvp();
   }
 
-  async function subirFotoRecursoResMpMvp(ev, recId) {
-    ev.preventDefault();
-    const fileInput = document.getElementById('inpMpMvpRecFotoFile');
-    const captionInput = document.getElementById('inpMpMvpRecFotoCaption');
-    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    if (!file) {
-      toast('⚠️ Elegí una imagen JPG, PNG o WEBP para subir.');
+  async function subirListaFotosRecursoResMpMvp(recId, fileList) {
+    const arr = Array.from(fileList || []).filter((f) => f && f.size > 0);
+    if (arr.length === 0) {
+      toast('⚠️ Elegí o arrastrá al menos una imagen JPG, PNG o WEBP.');
       return;
     }
+    if (ecoState.resSubiendoFotos) return;
+    ecoState.resSubiendoFotos = true;
+    const dz = document.getElementById('mpMvpResDropzone');
+    if (dz) {
+      dz.setAttribute('data-uploading', '1');
+      const st = dz.querySelector('[data-dz-status]');
+      if (st) st.textContent = `⏳ Subiendo ${arr.length} imagen${arr.length === 1 ? '' : 'es'}...`;
+    }
     try {
+      const captionInput = document.getElementById('inpMpMvpRecFotoCaption');
+      const cap = (captionInput?.value || '').trim();
       const fd = new FormData();
-      fd.append('file', file);
-      fd.append('caption', (captionInput?.value || '').trim());
-      await apiEco(`/admin/reservas/recursos/${encodeURIComponent(recId)}/fotos`, {
+      arr.forEach((f) => fd.append('files', f));
+      fd.append('caption', cap);
+      const res = await apiEco(`/admin/reservas/recursos/${encodeURIComponent(recId)}/fotos`, {
         method: 'POST',
         body: fd,
       });
-      toast('📷 Foto agregada a la galería.');
+      const n = Number(res.subidas || arr.length);
+      const errs = Array.isArray(res.errores) ? res.errores : [];
+      toast(
+        errs.length > 0
+          ? `📷 Se subieron ${n} foto(s). Avisos: ${errs.join(' · ')}`
+          : `📷 ${n === 1 ? 'Foto agregada' : `${n} fotos agregadas`} a la galería.`
+      );
       await cargarReservasMpMvp();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
+    } finally {
+      ecoState.resSubiendoFotos = false;
+      renderPanelReservasMpMvp();
     }
+  }
+
+  async function subirFotoRecursoResMpMvp(ev, recId) {
+    ev.preventDefault();
+    const fileInput = document.getElementById('inpMpMvpRecFotoFile');
+    await subirListaFotosRecursoResMpMvp(recId, fileInput && fileInput.files ? fileInput.files : []);
+  }
+
+  function onDragOverFotosResMpMvp(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const dz = ev.currentTarget;
+    if (dz) {
+      dz.style.borderColor = '#135596';
+      dz.style.background = '#ebf3fb';
+    }
+  }
+
+  function onDragLeaveFotosResMpMvp(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const dz = ev.currentTarget;
+    if (dz) {
+      dz.style.borderColor = '#cbd5e1';
+      dz.style.background = '#faf8f5';
+    }
+  }
+
+  async function onDropFotosResMpMvp(ev, recId) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const dz = ev.currentTarget;
+    if (dz) {
+      dz.style.borderColor = '#cbd5e1';
+      dz.style.background = '#faf8f5';
+    }
+    const files = ev.dataTransfer && ev.dataTransfer.files ? ev.dataTransfer.files : [];
+    await subirListaFotosRecursoResMpMvp(recId, files);
+  }
+
+  async function onSelectFotosResMpMvp(inputEl, recId) {
+    if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
+    await subirListaFotosRecursoResMpMvp(recId, inputEl.files);
   }
 
   async function agregarFotoUrlRecursoResMpMvp(ev, recId) {
@@ -1137,7 +1196,7 @@
                 <td class="mpmvp-actions-cell">
                   <div class="mpmvp-action-group">
                     ${r.estado === 'PENDIENTE' ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.accionRapidaReservaMpMvp('${esc(r.id)}', 'CONFIRMADA')">✅ Confirmar</button>` : ''}
-                    ${(r.estado === 'PENDIENTE' || r.estado === 'CONFIRMADA' || r.estado === 'REPROGRAMADA') ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--indigo" onclick="window.enviarRecordatorioReservaMpMvp('${esc(r.id)}')" title="Enviar recordatorio por Push, WhatsApp y Email">🔔 Recordar</button>` : ''}
+                    ${(r.estado === 'PENDIENTE' || r.estado === 'CONFIRMADA' || r.estado === 'REPROGRAMADA') ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.enviarRecordatorioReservaMpMvp('${esc(r.id)}')" title="Enviar recordatorio por Push, WhatsApp y Email">🔔 Recordar</button>` : ''}
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionReservaMpMvp('${esc(r.id)}')">✏️ Modificar</button>
                     ${r.estado !== 'CANCELADA' && r.estado !== 'COMPLETADA' ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.accionRapidaReservaMpMvp('${esc(r.id)}', 'CANCELADA')">⛔ Cancelar</button>` : ''}
                   </div>
@@ -1298,13 +1357,14 @@
         </div>
       ` : '';
 
-      // Panel Estudio: Galería Multi-Foto, Amenidades y Normas
+      // Panel Estudio: Galería Multi-Foto (Drag & Drop), Amenidades y Normas
       let galeriaPanel = '';
       if (ecoState.resGaleriaRecursoId) {
         const recGal = cfg.recursos.find((x) => x.id === ecoState.resGaleriaRecursoId);
         if (recGal) {
           const fotosGal = Array.isArray(recGal.fotos) ? recGal.fotos : [];
           const amenidadesStr = Array.isArray(recGal.amenidades) ? recGal.amenidades.join(', ') : '';
+          const restantes = Math.max(0, 12 - fotosGal.length);
           galeriaPanel = `
             <div class="mpmvp-detail-card" style="border-left-color:${esc(recGal.color_hex || '#065F46')};margin-bottom:1rem;">
               <div class="mpmvp-form-head">
@@ -1312,21 +1372,21 @@
                 <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGaleriaRecursoResMpMvp()">✖ Cerrar</button>
               </div>
 
-              <div style="margin-bottom:1rem;">
+              <div style="margin-bottom:1.1rem;">
                 ${fotosGal.length === 0 ? `
-                  <div style="padding:1rem;border:1px dashed #cbd5e1;border-radius:12px;background:#faf8f5;text-align:center;color:#64748b;font-size:0.82rem;">
-                    Todavía no cargaste fotos para <strong>${esc(recGal.nombre)}</strong>. Subí fotos abajo para que los asociados puedan recorrer la galería deslizable en la App.
+                  <div style="padding:1rem;border:1px dashed #cbd5e1;border-radius:12px;background:#faf8f5;text-align:center;color:#64748b;font-size:0.84rem;">
+                    Todavía no cargaste fotos para <strong>${esc(recGal.nombre)}</strong>. Arrastrá varias fotos juntas en el recuadro de abajo para armar la galería deslizable en la App.
                   </div>
                 ` : `
-                  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
+                  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;">
                     ${fotosGal.map((f) => `
-                      <div style="background:#fff;border:1px solid #e2ddd3;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
-                        <div style="height:110px;background:#0f2744;overflow:hidden;">
+                      <div style="background:#fff;border:1px solid #e2ddd3;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 8px rgba(15,39,68,0.05);">
+                        <div style="height:118px;background:#0f2744;overflow:hidden;">
                           <img src="${esc(resolveFotoUrl(f.url))}" alt="${esc(f.caption || recGal.nombre)}" style="width:100%;height:100%;object-fit:cover;display:block;" />
                         </div>
-                        <div style="padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                          <span style="font-size:0.74rem;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(f.caption || '')}">${esc(f.caption || 'Sin epígrafe')}</span>
-                          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:2px 6px;" onclick="window.eliminarFotoRecursoResMpMvp('${esc(recGal.id)}', '${esc(f.id)}')" title="Eliminar foto">🗑️</button>
+                        <div style="padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                          <span style="font-size:0.76rem;font-weight:600;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(f.caption || '')}">${esc(f.caption || 'Sin epígrafe')}</span>
+                          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarFotoRecursoResMpMvp('${esc(recGal.id)}', '${esc(f.id)}')" title="Eliminar foto">🗑️</button>
                         </div>
                       </div>
                     `).join('')}
@@ -1334,23 +1394,72 @@
                 `}
               </div>
 
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:1rem;">
-                <form onsubmit="window.subirFotoRecursoResMpMvp(event, '${esc(recGal.id)}')" style="background:#faf8f5;border:1px solid #e5dfd3;border-radius:12px;padding:0.8rem;display:flex;flex-direction:column;gap:0.5rem;">
-                  <strong style="font-size:0.82rem;color:#0f2744;">📤 Subir foto desde tu computadora (JPG/PNG/WEBP, máx 3 MB)</strong>
-                  <input type="file" id="inpMpMvpRecFotoFile" accept="image/jpeg,image/png,image/webp" required />
-                  <input type="text" id="inpMpMvpRecFotoCaption" placeholder="Epígrafe opcional (ej: Vista principal, Parrillero, Gabinete...)" />
-                  <button type="submit" class="mp-btn mp-btn-primary" style="align-self:flex-start;">📷 Subir Foto</button>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:1.1rem;">
+                <!-- Zona Drag & Drop Multi-Foto -->
+                <form onsubmit="window.subirFotoRecursoResMpMvp(event, '${esc(recGal.id)}')" style="background:#fff;border:1px solid #e2ddd3;border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:0.75rem;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <strong style="font-size:0.86rem;color:#0f2744;">📤 Subir varias fotos (Arrastrar y Soltar)</strong>
+                    <span class="mpmvp-badge mpmvp-badge--info">${restantes} disponibles</span>
+                  </div>
+
+                  <div
+                    id="mpMvpResDropzone"
+                    ondragover="window.onDragOverFotosResMpMvp(event)"
+                    ondragenter="window.onDragOverFotosResMpMvp(event)"
+                    ondragleave="window.onDragLeaveFotosResMpMvp(event)"
+                    ondrop="window.onDropFotosResMpMvp(event, '${esc(recGal.id)}')"
+                    onclick="document.getElementById('inpMpMvpRecFotoFile')?.click()"
+                    style="border:2px dashed #cbd5e1;border-radius:14px;background:#faf8f5;padding:1.35rem 1rem;text-align:center;cursor:pointer;transition:all 0.2s ease;display:flex;flex-direction:column;align-items:center;gap:6px;"
+                  >
+                    <div style="font-size:1.75rem;line-height:1;">🖼️</div>
+                    <div data-dz-status style="font-size:0.84rem;font-weight:800;color:#0f2744;">
+                      ${ecoState.resSubiendoFotos ? '⏳ Subiendo imágenes...' : 'Arrastrá y soltá varias fotos acá'}
+                    </div>
+                    <div style="font-size:0.75rem;color:#64748b;">
+                      o hacé clic para elegir múltiples archivos (JPG, PNG o WEBP · hasta 8 MB c/u)
+                    </div>
+                    <input
+                      type="file"
+                      id="inpMpMvpRecFotoFile"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      style="display:none;"
+                      onchange="window.onSelectFotosResMpMvp(this, '${esc(recGal.id)}')"
+                    />
+                  </div>
+
+                  <label class="mpmvp-field">
+                    <span>Epígrafe opcional (se aplica a las fotos que arrastres o selecciones)</span>
+                    <input type="text" id="inpMpMvpRecFotoCaption" placeholder="Ej: Vista principal, Parrillero, Gabinete..." />
+                  </label>
+
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="mp-btn mp-btn-primary" ${ecoState.resSubiendoFotos ? 'disabled' : ''} onclick="document.getElementById('inpMpMvpRecFotoFile')?.click()">
+                      📷 Seleccionar Fotos
+                    </button>
+                  </div>
                 </form>
 
-                <form onsubmit="window.agregarFotoUrlRecursoResMpMvp(event, '${esc(recGal.id)}')" style="background:#faf8f5;border:1px solid #e5dfd3;border-radius:12px;padding:0.8rem;display:flex;flex-direction:column;gap:0.5rem;">
-                  <strong style="font-size:0.82rem;color:#0f2744;">🔗 Agregar foto desde enlace externo (URL https://)</strong>
-                  <input type="url" id="inpMpMvpRecFotoUrl" placeholder="https://..." required />
-                  <input type="text" id="inpMpMvpRecFotoUrlCap" placeholder="Epígrafe opcional" />
-                  <button type="submit" class="mpmvp-btn-ghost" style="align-self:flex-start;">➕ Agregar por URL</button>
+                <!-- Agregar Foto desde URL externa -->
+                <form onsubmit="window.agregarFotoUrlRecursoResMpMvp(event, '${esc(recGal.id)}')" style="background:#fff;border:1px solid #e2ddd3;border-radius:14px;padding:1rem;display:flex;flex-direction:column;justify-content:space-between;gap:0.75rem;">
+                  <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                    <strong style="font-size:0.86rem;color:#0f2744;">🔗 Agregar foto desde enlace externo (URL)</strong>
+                    <label class="mpmvp-field">
+                      <span>Enlace directo de la imagen (https://...) *</span>
+                      <input type="url" id="inpMpMvpRecFotoUrl" placeholder="https://..." required />
+                    </label>
+                    <label class="mpmvp-field">
+                      <span>Epígrafe opcional</span>
+                      <input type="text" id="inpMpMvpRecFotoUrlCap" placeholder="Ej: Fachada del salón, Sector mesas..." />
+                    </label>
+                  </div>
+                  <div style="display:flex;gap:8px;">
+                    <button type="submit" class="mp-btn mp-btn-primary">➕ Agregar por URL</button>
+                  </div>
                 </form>
               </div>
 
-              <form onsubmit="window.guardarExtrasRecursoResMpMvp(event, '${esc(recGal.id)}')" class="mpmvp-form-grid" style="border-top:1px solid #e5dfd3;padding-top:0.85rem;">
+              <form onsubmit="window.guardarExtrasRecursoResMpMvp(event, '${esc(recGal.id)}')" class="mpmvp-form-grid" style="border-top:1px solid #e5dfd3;padding-top:0.95rem;">
                 <label class="mpmvp-field" style="grid-column:1/-1;">
                   <span>✨ Amenidades / Destacados (separados por coma — se muestran como chips en la App)</span>
                   <input type="text" id="inpMpMvpRecAmenidades" value="${esc(amenidadesStr)}" placeholder="Ej: Climatización frío/calor, Cocina equipada, Parrillero, Estacionamiento, Mesas y sillas, Wi-Fi" />
@@ -1407,7 +1516,7 @@
             <td><span class="mpmvp-badge ${r.activo ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${r.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
             <td class="mpmvp-actions-cell">
               <div class="mpmvp-action-group">
-                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--indigo" onclick="window.abrirGaleriaRecursoResMpMvp('${esc(r.id)}')">📷 Fotos y Detalles</button>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.abrirGaleriaRecursoResMpMvp('${esc(r.id)}')">📷 Fotos y Detalles</button>
                 <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFormRecursoResMpMvp('${esc(r.id)}')">✏️ Editar</button>
               </div>
             </td>
@@ -1667,6 +1776,10 @@
   global.abrirGaleriaRecursoResMpMvp = abrirGaleriaRecursoResMpMvp;
   global.cerrarGaleriaRecursoResMpMvp = cerrarGaleriaRecursoResMpMvp;
   global.subirFotoRecursoResMpMvp = subirFotoRecursoResMpMvp;
+  global.onDragOverFotosResMpMvp = onDragOverFotosResMpMvp;
+  global.onDragLeaveFotosResMpMvp = onDragLeaveFotosResMpMvp;
+  global.onDropFotosResMpMvp = onDropFotosResMpMvp;
+  global.onSelectFotosResMpMvp = onSelectFotosResMpMvp;
   global.agregarFotoUrlRecursoResMpMvp = agregarFotoUrlRecursoResMpMvp;
   global.eliminarFotoRecursoResMpMvp = eliminarFotoRecursoResMpMvp;
   global.guardarExtrasRecursoResMpMvp = guardarExtrasRecursoResMpMvp;

@@ -34,6 +34,8 @@
     resConfig: { recursos: [], prestaciones: [], profesionales: [], bloqueos: [] },
     resFormRecursoAbierto: false,
     resEditingRecurso: null,
+    resGaleriaRecursoId: null,
+    resEnviandoRecordatorios: false,
   };
 
   function getApiBase() {
@@ -41,6 +43,13 @@
       return RENDER_API_URL.replace(/\/+$/, '');
     }
     return 'https://ammer-auditor-api.onrender.com';
+  }
+
+  function resolveFotoUrl(raw) {
+    const u = String(raw || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    return `${getApiBase()}${u.startsWith('/') ? u : `/${u}`}`;
   }
 
   function esc(v) {
@@ -583,6 +592,162 @@
     cargarReservasMpMvp();
   }
 
+  function filtroRapidoReservasMpMvp(preset) {
+    const hoy = new Date();
+    const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    if (preset === 'todos') {
+      ecoState.resFiltro = { tipo: '', estado: '', recurso_id: '', fecha: '', q: '' };
+    } else if (preset === 'hoy') {
+      ecoState.resFiltro = { tipo: '', estado: '', recurso_id: '', fecha: hoyIso, q: '' };
+    } else if (preset === 'pendientes') {
+      ecoState.resFiltro = { tipo: '', estado: 'PENDIENTE', recurso_id: '', fecha: '', q: '' };
+    } else if (preset === 'salones') {
+      ecoState.resFiltro = { tipo: 'SALON', estado: '', recurso_id: '', fecha: '', q: '' };
+    } else if (preset === 'servicios') {
+      ecoState.resFiltro = { tipo: 'SERVICIO', estado: '', recurso_id: '', fecha: '', q: '' };
+    }
+    cargarReservasMpMvp();
+  }
+
+  async function enviarRecordatorioReservaMpMvp(reservaId) {
+    try {
+      const res = await apiEco(`/admin/reservas/${encodeURIComponent(reservaId)}/recordatorio`, {
+        method: 'POST',
+      });
+      const ch = res.canales || {};
+      const canalesOk = [
+        ch.push ? 'Push' : null,
+        ch.whatsapp ? 'WhatsApp' : null,
+        ch.email ? 'Email' : null,
+        ch.in_app ? 'App' : null,
+      ].filter(Boolean);
+      toast(`🔔 Recordatorio enviado (${canalesOk.join(' + ') || 'App'}).`);
+      await cargarReservasMpMvp();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function enviarRecordatoriosProximosMpMvp(horas) {
+    if (ecoState.resEnviandoRecordatorios) return;
+    const h = Number(horas || 24);
+    if (!global.confirm(`¿Enviar recordatorios Push + WhatsApp + Email a todos los turnos y reservas de las próximas ${h} horas que aún no fueron recordados?`)) {
+      return;
+    }
+    ecoState.resEnviandoRecordatorios = true;
+    renderPanelReservasMpMvp();
+    try {
+      const res = await apiEco('/admin/reservas/enviar-recordatorios-proximos', {
+        method: 'POST',
+        body: JSON.stringify({ horas_ventana: h }),
+      });
+      const env = Number(res.enviados || 0);
+      const om = Number(res.omitidos_ya_enviados || 0);
+      toast(
+        env > 0
+          ? `🔔 Se enviaron ${env} recordatorio(s) para las próximas ${h} hs${om > 0 ? ` (${om} ya habían sido recordados)` : ''}.`
+          : `ℹ️ No hubo recordatorios pendientes para las próximas ${h} hs${om > 0 ? ` (${om} ya recordados)` : ''}.`
+      );
+      await cargarReservasMpMvp();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    } finally {
+      ecoState.resEnviandoRecordatorios = false;
+      renderPanelReservasMpMvp();
+    }
+  }
+
+  function abrirGaleriaRecursoResMpMvp(recId) {
+    ecoState.resFormRecursoAbierto = false;
+    ecoState.resEditingRecurso = null;
+    ecoState.resGaleriaRecursoId = recId || null;
+    renderPanelReservasMpMvp();
+  }
+
+  function cerrarGaleriaRecursoResMpMvp() {
+    ecoState.resGaleriaRecursoId = null;
+    renderPanelReservasMpMvp();
+  }
+
+  async function subirFotoRecursoResMpMvp(ev, recId) {
+    ev.preventDefault();
+    const fileInput = document.getElementById('inpMpMvpRecFotoFile');
+    const captionInput = document.getElementById('inpMpMvpRecFotoCaption');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    if (!file) {
+      toast('⚠️ Elegí una imagen JPG, PNG o WEBP para subir.');
+      return;
+    }
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('caption', (captionInput?.value || '').trim());
+      await apiEco(`/admin/reservas/recursos/${encodeURIComponent(recId)}/fotos`, {
+        method: 'POST',
+        body: fd,
+      });
+      toast('📷 Foto agregada a la galería.');
+      await cargarReservasMpMvp();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function agregarFotoUrlRecursoResMpMvp(ev, recId) {
+    ev.preventDefault();
+    const urlVal = (document.getElementById('inpMpMvpRecFotoUrl')?.value || '').trim();
+    const capVal = (document.getElementById('inpMpMvpRecFotoUrlCap')?.value || '').trim();
+    if (!urlVal) {
+      toast('⚠️ Ingresá una URL válida de imagen (https://...).');
+      return;
+    }
+    try {
+      await apiEco(`/admin/reservas/recursos/${encodeURIComponent(recId)}/extras`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          agregar_foto_url: urlVal,
+          agregar_foto_caption: capVal,
+        }),
+      });
+      toast('📷 Foto por URL agregada a la galería.');
+      await cargarReservasMpMvp();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function eliminarFotoRecursoResMpMvp(recId, fotoId) {
+    if (!global.confirm('¿Eliminar esta foto de la galería?')) return;
+    try {
+      await apiEco(`/admin/reservas/recursos/${encodeURIComponent(recId)}/fotos/${encodeURIComponent(fotoId)}`, {
+        method: 'DELETE',
+      });
+      toast('🗑️ Foto eliminada.');
+      await cargarReservasMpMvp();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
+  async function guardarExtrasRecursoResMpMvp(ev, recId) {
+    ev.preventDefault();
+    const rawAm = (document.getElementById('inpMpMvpRecAmenidades')?.value || '').trim();
+    const amenidades = rawAm
+      ? rawAm.split(',').map((x) => x.trim()).filter(Boolean)
+      : [];
+    const normas = (document.getElementById('inpMpMvpRecNormas')?.value || '').trim();
+    try {
+      await apiEco(`/admin/reservas/recursos/${encodeURIComponent(recId)}/extras`, {
+        method: 'PATCH',
+        body: JSON.stringify({ amenidades, normas }),
+      });
+      toast('✅ Amenidades y normas actualizadas.');
+      await cargarReservasMpMvp();
+    } catch (err) {
+      toast(`⚠️ ${err.message}`);
+    }
+  }
+
   function abrirGestionReservaMpMvp(reservaId) {
     const found = ecoState.resLista.find((x) => x.id === reservaId);
     if (!found) return;
@@ -642,6 +807,7 @@
   }
 
   function abrirFormRecursoResMpMvp(recId) {
+    ecoState.resGaleriaRecursoId = null;
     if (recId) {
       ecoState.resEditingRecurso = ecoState.resConfig.recursos.find((x) => x.id === recId) || null;
     } else {
@@ -665,8 +831,22 @@
       dias.push(Number(el.value));
     });
     const capRaw = (document.getElementById('inpMpMvpRecCap')?.value || '').trim();
+    const tipoVal = document.getElementById('selMpMvpRecTipo')?.value || 'SERVICIO';
+    const franjasTxt = (document.getElementById('inpMpMvpRecFranjas')?.value || '').trim();
+    let franjasParsed = null;
+    if (tipoVal === 'SALON' && franjasTxt) {
+      const lineas = franjasTxt.split('\n').map((l) => l.trim()).filter(Boolean);
+      const arr = [];
+      lineas.forEach((linea) => {
+        const parts = linea.split('|').map((s) => s.trim());
+        if (parts.length >= 3) {
+          arr.push({ label: parts[0], inicio: parts[1], fin: parts[2] });
+        }
+      });
+      if (arr.length > 0) franjasParsed = arr;
+    }
     const payload = {
-      tipo: document.getElementById('selMpMvpRecTipo')?.value || 'SERVICIO',
+      tipo: tipoVal,
       nombre: (document.getElementById('inpMpMvpRecNombre')?.value || '').trim(),
       subtitulo: (document.getElementById('inpMpMvpRecSub')?.value || '').trim(),
       descripcion: (document.getElementById('inpMpMvpRecDesc')?.value || '').trim(),
@@ -681,6 +861,9 @@
       activo: Boolean(document.getElementById('chkMpMvpRecActivo')?.checked),
       orden: Number(document.getElementById('inpMpMvpRecOrden')?.value || 10),
     };
+    if (franjasParsed) {
+      payload.franjas_salon_json = franjasParsed;
+    }
     try {
       if (isEdit) {
         await apiEco(`/admin/reservas/recursos/${encodeURIComponent(ecoState.resEditingRecurso.id)}`, {
@@ -912,11 +1095,16 @@
             const adics = Array.isArray(r.adicionales) && r.adicionales.length > 0
               ? `<div class="mpmvp-cell-sub">Adicionales: ${esc(r.adicionales.map((x) => x.nombre).join(', '))}</div>`
               : '';
+            const hrs = typeof r.horas_restantes === 'number' ? r.horas_restantes : null;
+            const proxBadge = hrs !== null && hrs >= 0 && hrs <= 48 && r.estado !== 'CANCELADA' && r.estado !== 'COMPLETADA'
+              ? `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-top:4px;display:inline-block;">⏰ ${hrs < 24 ? `En ${Math.max(1, Math.round(hrs))} hs` : 'Mañana'}</span>`
+              : '';
             return `
               <tr>
                 <td>
                   <div class="mpmvp-cell-main mpmvp-mono">${esc(r.codigo_reserva)}</div>
                   <span class="mpmvp-badge ${r.tipo === 'SALON' ? 'mpmvp-badge--indigo' : 'mpmvp-badge--info'}">${r.tipo === 'SALON' ? '🏛️ Salón' : '🩺 Servicio'}</span>
+                  ${proxBadge}
                 </td>
                 <td>
                   <div class="mpmvp-cell-main">${esc(r.asociado_nombre)}</div>
@@ -943,12 +1131,14 @@
                     ${r.notif_whatsapp_enviada ? '<span class="mpmvp-badge mpmvp-badge--ok" title="WhatsApp enviado">WA ✓</span>' : ''}
                     ${r.notif_email_enviada ? '<span class="mpmvp-badge mpmvp-badge--info" title="Email enviado">Email ✓</span>' : ''}
                     ${r.notif_push_enviada ? '<span class="mpmvp-badge mpmvp-badge--indigo" title="Push enviada">Push ✓</span>' : ''}
+                    ${r.recordatorio_enviado ? '<span class="mpmvp-badge mpmvp-badge--ok" title="Recordatorio de turno enviado">🔔 Recordado</span>' : ''}
                   </div>
                 </td>
                 <td class="mpmvp-actions-cell">
                   <div class="mpmvp-action-group">
                     ${r.estado === 'PENDIENTE' ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.accionRapidaReservaMpMvp('${esc(r.id)}', 'CONFIRMADA')">✅ Confirmar</button>` : ''}
-                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionReservaMpMvp('${esc(r.id)}')">✏️ Modificar / Reprog.</button>
+                    ${(r.estado === 'PENDIENTE' || r.estado === 'CONFIRMADA' || r.estado === 'REPROGRAMADA') ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--indigo" onclick="window.enviarRecordatorioReservaMpMvp('${esc(r.id)}')" title="Enviar recordatorio por Push, WhatsApp y Email">🔔 Recordar</button>` : ''}
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirGestionReservaMpMvp('${esc(r.id)}')">✏️ Modificar</button>
                     ${r.estado !== 'CANCELADA' && r.estado !== 'COMPLETADA' ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.accionRapidaReservaMpMvp('${esc(r.id)}', 'CANCELADA')">⛔ Cancelar</button>` : ''}
                   </div>
                 </td>
@@ -959,6 +1149,24 @@
       bodyHtml = `
         ${editCard}
         <div class="mpmvp-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;padding:0.75rem 1rem;border-bottom:1px solid #e6e1d8;background:#faf8f5;">
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
+              <span style="font-size:0.75rem;font-weight:800;color:#64748b;margin-right:4px;">Filtros rápidos:</span>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.filtroRapidoReservasMpMvp('todos')">Todos</button>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.filtroRapidoReservasMpMvp('hoy')">📅 Hoy</button>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.filtroRapidoReservasMpMvp('pendientes')">⏳ Pendientes (${esc(k.pendientes || 0)})</button>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.filtroRapidoReservasMpMvp('salones')">🏛️ Salones</button>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.filtroRapidoReservasMpMvp('servicios')">🩺 Estética / Odontología</button>
+            </div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" class="mp-btn mp-btn-primary" ${ecoState.resEnviandoRecordatorios ? 'disabled' : ''} onclick="window.enviarRecordatoriosProximosMpMvp(24)" title="Envía recordatorio Push + WhatsApp + Email a todos los turnos de las próximas 24 horas">
+                🔔 ${ecoState.resEnviandoRecordatorios ? 'Enviando...' : 'Recordar próximos 24h'}
+              </button>
+              <button type="button" class="mpmvp-btn-ghost" ${ecoState.resEnviandoRecordatorios ? 'disabled' : ''} onclick="window.enviarRecordatoriosProximosMpMvp(48)" title="Envía recordatorio Push + WhatsApp + Email a los próximos 48 horas">
+                🔔 48h
+              </button>
+            </div>
+          </div>
           <div class="mpmvp-toolbar">
             <div class="mpmvp-filters">
               <select id="selMpMvpResTipo" onchange="window.aplicarFiltrosReservasMpMvp()">
@@ -1003,6 +1211,10 @@
       const rEdit = ecoState.resEditingRecurso || {};
       const diasSel = Array.isArray(rEdit.dias_semana) ? rEdit.dias_semana : [1, 2, 3, 4, 5];
       const diasLabels = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
+      const franjasSalonStr = Array.isArray(rEdit.franjas_salon_json) && rEdit.franjas_salon_json.length > 0
+        ? rEdit.franjas_salon_json.map((f) => `${f.label || 'Turno'} | ${f.inicio || '11:00'} | ${f.fin || '17:00'}`).join('\n')
+        : 'Mediodía (11:00 a 17:00) | 11:00 | 17:00\nNoche (19:00 a 03:00) | 19:00 | 03:00\nJornada Completa | 10:00 | 23:00';
+
       const formRec = ecoState.resFormRecursoAbierto ? `
         <div class="mpmvp-form-card" style="margin-bottom:1rem;">
           <div class="mpmvp-form-head">
@@ -1061,6 +1273,10 @@
               <span>Descripción</span>
               <input type="text" id="inpMpMvpRecDesc" value="${esc(rEdit.descripcion || '')}" placeholder="Descripción detallada visible en la App..." />
             </label>
+            <label class="mpmvp-field" style="grid-column:1/-1;">
+              <span>Franjas horarias de Salón (1 por línea: Etiqueta | HH:MM | HH:MM — solo aplica si es Salón)</span>
+              <textarea id="inpMpMvpRecFranjas" rows="3" style="font-family:monospace;font-size:0.78rem;">${esc(franjasSalonStr)}</textarea>
+            </label>
             <div class="mpmvp-field" style="grid-column:1/-1;">
               <span>Días habilitados</span>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
@@ -1082,16 +1298,96 @@
         </div>
       ` : '';
 
+      // Panel Estudio: Galería Multi-Foto, Amenidades y Normas
+      let galeriaPanel = '';
+      if (ecoState.resGaleriaRecursoId) {
+        const recGal = cfg.recursos.find((x) => x.id === ecoState.resGaleriaRecursoId);
+        if (recGal) {
+          const fotosGal = Array.isArray(recGal.fotos) ? recGal.fotos : [];
+          const amenidadesStr = Array.isArray(recGal.amenidades) ? recGal.amenidades.join(', ') : '';
+          galeriaPanel = `
+            <div class="mpmvp-detail-card" style="border-left-color:${esc(recGal.color_hex || '#065F46')};margin-bottom:1rem;">
+              <div class="mpmvp-form-head">
+                <h4>📷 Galería de Fotos, Amenidades y Normas · ${esc(recGal.nombre)} (${fotosGal.length}/12 fotos)</h4>
+                <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGaleriaRecursoResMpMvp()">✖ Cerrar</button>
+              </div>
+
+              <div style="margin-bottom:1rem;">
+                ${fotosGal.length === 0 ? `
+                  <div style="padding:1rem;border:1px dashed #cbd5e1;border-radius:12px;background:#faf8f5;text-align:center;color:#64748b;font-size:0.82rem;">
+                    Todavía no cargaste fotos para <strong>${esc(recGal.nombre)}</strong>. Subí fotos abajo para que los asociados puedan recorrer la galería deslizable en la App.
+                  </div>
+                ` : `
+                  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
+                    ${fotosGal.map((f) => `
+                      <div style="background:#fff;border:1px solid #e2ddd3;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
+                        <div style="height:110px;background:#0f2744;overflow:hidden;">
+                          <img src="${esc(resolveFotoUrl(f.url))}" alt="${esc(f.caption || recGal.nombre)}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+                        </div>
+                        <div style="padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                          <span style="font-size:0.74rem;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(f.caption || '')}">${esc(f.caption || 'Sin epígrafe')}</span>
+                          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:2px 6px;" onclick="window.eliminarFotoRecursoResMpMvp('${esc(recGal.id)}', '${esc(f.id)}')" title="Eliminar foto">🗑️</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:1rem;">
+                <form onsubmit="window.subirFotoRecursoResMpMvp(event, '${esc(recGal.id)}')" style="background:#faf8f5;border:1px solid #e5dfd3;border-radius:12px;padding:0.8rem;display:flex;flex-direction:column;gap:0.5rem;">
+                  <strong style="font-size:0.82rem;color:#0f2744;">📤 Subir foto desde tu computadora (JPG/PNG/WEBP, máx 3 MB)</strong>
+                  <input type="file" id="inpMpMvpRecFotoFile" accept="image/jpeg,image/png,image/webp" required />
+                  <input type="text" id="inpMpMvpRecFotoCaption" placeholder="Epígrafe opcional (ej: Vista principal, Parrillero, Gabinete...)" />
+                  <button type="submit" class="mp-btn mp-btn-primary" style="align-self:flex-start;">📷 Subir Foto</button>
+                </form>
+
+                <form onsubmit="window.agregarFotoUrlRecursoResMpMvp(event, '${esc(recGal.id)}')" style="background:#faf8f5;border:1px solid #e5dfd3;border-radius:12px;padding:0.8rem;display:flex;flex-direction:column;gap:0.5rem;">
+                  <strong style="font-size:0.82rem;color:#0f2744;">🔗 Agregar foto desde enlace externo (URL https://)</strong>
+                  <input type="url" id="inpMpMvpRecFotoUrl" placeholder="https://..." required />
+                  <input type="text" id="inpMpMvpRecFotoUrlCap" placeholder="Epígrafe opcional" />
+                  <button type="submit" class="mpmvp-btn-ghost" style="align-self:flex-start;">➕ Agregar por URL</button>
+                </form>
+              </div>
+
+              <form onsubmit="window.guardarExtrasRecursoResMpMvp(event, '${esc(recGal.id)}')" class="mpmvp-form-grid" style="border-top:1px solid #e5dfd3;padding-top:0.85rem;">
+                <label class="mpmvp-field" style="grid-column:1/-1;">
+                  <span>✨ Amenidades / Destacados (separados por coma — se muestran como chips en la App)</span>
+                  <input type="text" id="inpMpMvpRecAmenidades" value="${esc(amenidadesStr)}" placeholder="Ej: Climatización frío/calor, Cocina equipada, Parrillero, Estacionamiento, Mesas y sillas, Wi-Fi" />
+                </label>
+                <label class="mpmvp-field" style="grid-column:1/-1;">
+                  <span>📋 Normas e indicaciones para el asociado (visibles antes de confirmar)</span>
+                  <textarea id="inpMpMvpRecNormas" rows="2" placeholder="Ej: Retiro de llaves 24 hs antes en sede. Uso exclusivo para asociados al día con cuota social.">${esc(recGal.normas || '')}</textarea>
+                </label>
+                <div class="mpmvp-form-actions">
+                  <button type="submit" class="mp-btn mp-btn-primary">💾 Guardar Amenidades y Normas</button>
+                </div>
+              </form>
+            </div>
+          `;
+        }
+      }
+
       const recRows = cfg.recursos.map((r) => {
         const prests = cfg.prestaciones.filter((p) => p.recurso_id === r.id);
+        const fotos = Array.isArray(r.fotos) ? r.fotos : [];
+        const ams = Array.isArray(r.amenidades) ? r.amenidades : [];
+        const firstThumb = fotos[0]?.url ? resolveFotoUrl(fotos[0].url) : '';
         return `
           <tr>
             <td>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="width:12px;height:12px;border-radius:999px;background:${esc(r.color_hex || '#135596')};display:inline-block;"></span>
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${firstThumb
+                  ? `<img src="${esc(firstThumb)}" alt="${esc(r.nombre)}" style="width:48px;height:38px;border-radius:8px;object-fit:cover;border:1px solid #e2ddd3;flex-shrink:0;" />`
+                  : `<span style="width:14px;height:14px;border-radius:999px;background:${esc(r.color_hex || '#135596')};display:inline-block;flex-shrink:0;"></span>`
+                }
                 <div>
                   <div class="mpmvp-cell-main">${esc(r.nombre)}</div>
                   <div class="mpmvp-cell-sub">${esc(r.ubicacion || r.subtitulo || '')}</div>
+                  <div style="display:flex;gap:4px;margin-top:3px;flex-wrap:wrap;">
+                    <span class="mpmvp-badge ${fotos.length > 0 ? 'mpmvp-badge--ok' : 'mpmvp-badge--neutral'}">📷 ${fotos.length} foto${fotos.length === 1 ? '' : 's'}</span>
+                    ${ams.length > 0 ? `<span class="mpmvp-badge mpmvp-badge--info">✨ ${ams.length} amenidad${ams.length === 1 ? '' : 'es'}</span>` : ''}
+                  </div>
                 </div>
               </div>
             </td>
@@ -1110,13 +1406,17 @@
             </td>
             <td><span class="mpmvp-badge ${r.activo ? 'mpmvp-badge--ok' : 'mpmvp-badge--danger'}">${r.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
             <td class="mpmvp-actions-cell">
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFormRecursoResMpMvp('${esc(r.id)}')">✏️ Editar</button>
+              <div class="mpmvp-action-group">
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--indigo" onclick="window.abrirGaleriaRecursoResMpMvp('${esc(r.id)}')">📷 Fotos y Detalles</button>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFormRecursoResMpMvp('${esc(r.id)}')">✏️ Editar</button>
+              </div>
             </td>
           </tr>
         `;
       }).join('');
 
       bodyHtml = `
+        ${galeriaPanel}
         ${formRec}
         <div class="mpmvp-card" style="margin-bottom:1rem;">
           <div class="mpmvp-toolbar">
@@ -1127,7 +1427,7 @@
             <table class="mpmvp-table">
               <thead>
                 <tr>
-                  <th>Nombre / Ubicación</th>
+                  <th>Nombre / Galería</th>
                   <th>Tipo</th>
                   <th>Capacidad / Horario</th>
                   <th>Tratamientos / Servicios Adicionales</th>
@@ -1361,6 +1661,15 @@
   global.renderPanelReservasMpMvp = renderPanelReservasMpMvp;
   global.cambiarReservasSubtabMpMvp = cambiarReservasSubtabMpMvp;
   global.aplicarFiltrosReservasMpMvp = aplicarFiltrosReservasMpMvp;
+  global.filtroRapidoReservasMpMvp = filtroRapidoReservasMpMvp;
+  global.enviarRecordatorioReservaMpMvp = enviarRecordatorioReservaMpMvp;
+  global.enviarRecordatoriosProximosMpMvp = enviarRecordatoriosProximosMpMvp;
+  global.abrirGaleriaRecursoResMpMvp = abrirGaleriaRecursoResMpMvp;
+  global.cerrarGaleriaRecursoResMpMvp = cerrarGaleriaRecursoResMpMvp;
+  global.subirFotoRecursoResMpMvp = subirFotoRecursoResMpMvp;
+  global.agregarFotoUrlRecursoResMpMvp = agregarFotoUrlRecursoResMpMvp;
+  global.eliminarFotoRecursoResMpMvp = eliminarFotoRecursoResMpMvp;
+  global.guardarExtrasRecursoResMpMvp = guardarExtrasRecursoResMpMvp;
   global.abrirGestionReservaMpMvp = abrirGestionReservaMpMvp;
   global.cerrarGestionReservaMpMvp = cerrarGestionReservaMpMvp;
   global.accionRapidaReservaMpMvp = accionRapidaReservaMpMvp;

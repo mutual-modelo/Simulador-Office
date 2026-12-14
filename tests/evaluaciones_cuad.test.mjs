@@ -13,7 +13,7 @@ const cssSim = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'simulador.css')
 
 test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (sin botón lateral separado)', () => {
   assert.doesNotMatch(indexHtml, /id="btnNavEvaluacionesCuad"/, 'No debe quedar botón lateral separado');
-  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=5/);
+  assert.match(indexHtml, /js\/evaluacionesCuad\.js\?v=6/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=\d+/);
   assert.match(indexHtml, /src\/styles\/simulador\.css\?v=\d+/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_cuad'[\s\S]*?Evaluaciones CUAD/);
@@ -27,6 +27,11 @@ test('Evaluaciones CUAD: integrada como pestaña dentro de Mutual Modelo APP (si
   assert.match(cuadJs, /id="inpCuadDniIndividual"/);
   assert.match(cuadJs, /id="tbodyEvaluacionesCuad"/);
   assert.match(cuadJs, /id="cuadEvaluacionesPaginacion"/);
+  assert.match(cuadJs, /id="cuadLoteBgMeta"/);
+  assert.match(cuadJs, /\/api\/cuad\/lotes/);
+  assert.match(cuadJs, /\/api\/cuad\/lotes\/activo/);
+  assert.match(cuadJs, /\/cancelar/);
+  assert.match(cuadJs, /sincronizarLoteActivoCuad/);
   assert.match(cuadJs, /cambiarPaginaEvaluacionesCuad/);
   assert.match(cuadJs, /cambiarTamanoPaginaEvaluacionesCuad/);
   assert.match(cuadJs, /abrirModalAltaCuad/);
@@ -63,6 +68,7 @@ test('Evaluaciones CUAD: parsearCsvAsociadosCuad, parsearFilasMatrizCuad, calcul
   assert.equal(typeof sandbox.paginarEvaluacionesCuadUi, 'function');
   assert.equal(typeof sandbox.cambiarPaginaEvaluacionesCuad, 'function');
   assert.equal(typeof sandbox.cambiarTamanoPaginaEvaluacionesCuad, 'function');
+  assert.equal(typeof sandbox.sincronizarLoteActivoCuad, 'function');
   assert.equal(typeof sandbox.abrirModalAltaCuad, 'function');
   assert.equal(typeof sandbox.abrirModalOrdenesCuad, 'function');
 

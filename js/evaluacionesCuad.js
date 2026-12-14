@@ -8,6 +8,7 @@
   const LS_CUAD_CACHE_KEY = 'AMMER_EVALUACIONES_CUAD_LOCAL_V1';
   const CHUNK_SIZE_LOTE = 25;
   const CUAD_PAGE_SIZES = [10, 25, 50, 100];
+  const LOTE_POLL_INTERVAL_MS = 2500;
 
   const state = {
     evaluaciones: [],
@@ -15,6 +16,11 @@
     archivoNombre: '',
     procesandoLote: false,
     cancelarLote: false,
+    loteActivoId: null,
+    loteActivo: null,
+    lotePollTimer: null,
+    loteLastProcesados: -1,
+    lotesTablaPendiente: false,
     tablaPendiente: false,
     origenDatos: 'servidor',
     page: 1,
@@ -758,27 +764,233 @@
     }
   }
 
-  function detenerEvaluacionLoteCuad() {
-    state.cancelarLote = true;
-    _toast('⏹️ Deteniendo lote al finalizar el bloque actual...');
+  function _detenerPollingLoteCuad() {
+    if (state.lotePollTimer) {
+      clearInterval(state.lotePollTimer);
+      state.lotePollTimer = null;
+    }
   }
 
-  async function ejecutarEvaluacionLoteCuad() {
-    if (state.procesandoLote) return;
+  function _esLoteActivoEstado(estado) {
+    const e = String(estado || '').toUpperCase();
+    return e === 'PENDIENTE' || e === 'PROCESANDO';
+  }
 
-    const txtManual = document.getElementById('txtCuadDnisManual');
-    let items = state.colaCsv.slice();
-    if (!items.length && txtManual && txtManual.value.trim()) {
-      items = parsearCsvAsociadosCuad(txtManual.value);
-    }
-    if (!items.length) {
-      _toast('Primero cargá un archivo Excel/CSV o pegá DNIs en el cuadro manual.');
+  function _renderEstadoLoteBg(lote) {
+    const btnRun = document.getElementById('btnEjecutarLoteCuad');
+    const btnStop = document.getElementById('btnDetenerLoteCuad');
+    const progWrap = document.getElementById('cuadLoteProgressWrap');
+    const progBar = document.getElementById('cuadLoteProgressBar');
+    const progTxt = document.getElementById('cuadLoteProgressText');
+    const bgMeta = document.getElementById('cuadLoteBgMeta');
+
+    if (!lote) {
+      if (btnRun) {
+        btnRun.disabled = false;
+        btnRun.textContent = '⚡ Evaluar Lote en CUAD';
+      }
+      if (btnStop) btnStop.style.display = 'none';
       return;
     }
 
-    state.procesandoLote = true;
-    state.cancelarLote = false;
+    const estado = String(lote.estado || 'PENDIENTE').toUpperCase();
+    const activo = _esLoteActivoEstado(estado);
+    const total = Number(lote.total || 0);
+    const procesados = Number(lote.procesados || 0);
+    const conDisp = Number(lote.con_disponible || 0);
+    const errores = Number(lote.errores || 0);
+    const pct = total > 0 ? Math.min(100, Math.round((procesados / total) * 100)) : 0;
 
+    if (lote.tabla_pendiente) {
+      state.lotesTablaPendiente = true;
+    }
+
+    if (progWrap) progWrap.style.display = 'block';
+    if (progBar) {
+      progBar.style.width = pct + '%';
+      progBar.style.background = estado === 'ERROR'
+        ? '#dc2626'
+        : estado === 'CANCELADO'
+          ? '#d97706'
+          : estado === 'COMPLETADO'
+            ? '#059669'
+            : '#135596';
+    }
+
+    const archivoTag = lote.archivo_nombre ? `${lote.archivo_nombre} · ` : '';
+    if (progTxt) {
+      if (estado === 'PENDIENTE') {
+        progTxt.textContent = `⏳ ${archivoTag}En cola en servidor (${procesados}/${total})...`;
+      } else if (estado === 'PROCESANDO') {
+        progTxt.textContent = `${archivoTag}Procesados ${procesados}/${total} (${pct}%) · Con disponible: ${conDisp}${errores ? ' · Errores: ' + errores : ''}${lote.ultimo_dni ? ' · Último DNI: ' + lote.ultimo_dni : ''}`;
+      } else if (estado === 'COMPLETADO') {
+        progTxt.textContent = `✅ ${archivoTag}Completado: ${procesados}/${total} evaluados · Con disponible: ${conDisp}${errores ? ' · Errores: ' + errores : ''}`;
+      } else if (estado === 'CANCELADO') {
+        progTxt.textContent = `⏹️ ${archivoTag}Detenido: ${procesados}/${total} evaluados · Con disponible: ${conDisp}${errores ? ' · Errores: ' + errores : ''}`;
+      } else {
+        progTxt.textContent = `❌ ${archivoTag}${lote.mensaje || 'Error procesando el lote en servidor.'}`;
+      }
+    }
+
+    if (bgMeta) {
+      if (activo) {
+        const avisoSql = state.lotesTablaPendiente
+          ? ' <span style="color:#92400e;">(Ejecutá <code>supabase_cuad_lotes.sql</code> para reanudación ante reinicios del servidor)</span>'
+          : '';
+        bgMeta.style.display = 'block';
+        bgMeta.innerHTML = `☁️ <strong>Procesando en servidor:</strong> podés cerrar esta pestaña o cambiar de pantalla sin perder el análisis.${avisoSql}`;
+      } else if (estado === 'COMPLETADO' || estado === 'CANCELADO' || estado === 'ERROR') {
+        bgMeta.style.display = 'block';
+        bgMeta.innerHTML = lote.finalizado_en
+          ? `Último lote finalizado: <span class="tabular-nums">${_esc(_formatFechaAr(lote.finalizado_en))}</span>`
+          : '';
+      } else {
+        bgMeta.style.display = 'none';
+        bgMeta.innerHTML = '';
+      }
+    }
+
+    if (btnRun) {
+      btnRun.disabled = activo;
+      btnRun.textContent = activo ? '☁️ Procesando en servidor...' : '⚡ Evaluar Lote en CUAD';
+    }
+    if (btnStop) {
+      btnStop.style.display = activo ? 'inline-flex' : 'none';
+      btnStop.disabled = Boolean(lote.cancelar_solicitado);
+      btnStop.textContent = lote.cancelar_solicitado ? '⏳ Deteniendo...' : '⏹️ Detener';
+    }
+  }
+
+  let _pollInFlight = false;
+  async function _consultarProgresoLoteBg(loteId) {
+    if (!loteId || _pollInFlight) return;
+    _pollInFlight = true;
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/lotes/${encodeURIComponent(loteId)}`,
+        { method: 'GET' },
+        20000
+      );
+      if (resp.status === 404) {
+        _detenerPollingLoteCuad();
+        state.procesandoLote = false;
+        state.loteActivoId = null;
+        return;
+      }
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.lote) return;
+
+      const lote = data.lote;
+      state.loteActivo = lote;
+      _renderEstadoLoteBg(lote);
+
+      const procActual = Number(lote.procesados || 0);
+      if (procActual > state.loteLastProcesados) {
+        state.loteLastProcesados = procActual;
+        cargarEvaluacionesCuad(true);
+      }
+
+      if (!_esLoteActivoEstado(lote.estado)) {
+        _detenerPollingLoteCuad();
+        state.procesandoLote = false;
+        state.loteActivoId = null;
+        state.cancelarLote = false;
+        cargarEvaluacionesCuad(true);
+
+        const est = String(lote.estado || '').toUpperCase();
+        if (est === 'COMPLETADO') {
+          _toast(`✅ Evaluación masiva completada: ${lote.procesados} asociados procesados (${lote.con_disponible} con disponible).`);
+        } else if (est === 'CANCELADO') {
+          _toast(`⏹️ Lote detenido: ${lote.procesados}/${lote.total} asociados evaluados.`);
+        } else if (est === 'ERROR') {
+          _toast('❌ Error en lote CUAD: ' + (lote.mensaje || 'Revisá las credenciales o conexión con CUAD.'));
+        }
+      }
+    } catch (_err) {
+      // Error transitorio de red en polling: el lote sigue corriendo en servidor
+    } finally {
+      _pollInFlight = false;
+    }
+  }
+
+  function _iniciarPollingLoteCuad(lote) {
+    if (!lote || !lote.id) return;
+    _detenerPollingLoteCuad();
+    state.loteActivoId = lote.id;
+    state.loteActivo = lote;
+    state.procesandoLote = true;
+    state.cancelarLote = Boolean(lote.cancelar_solicitado);
+    state.loteLastProcesados = Number(lote.procesados || 0);
+    _renderEstadoLoteBg(lote);
+
+    state.lotePollTimer = setInterval(() => {
+      if (!state.loteActivoId) {
+        _detenerPollingLoteCuad();
+        return;
+      }
+      _consultarProgresoLoteBg(state.loteActivoId);
+    }, LOTE_POLL_INTERVAL_MS);
+  }
+
+  async function sincronizarLoteActivoCuad() {
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/lotes/activo`, { method: 'GET' }, 15000);
+      if (!resp.ok) return null;
+      const data = await resp.json().catch(() => ({}));
+      if (data.tabla_pendiente) state.lotesTablaPendiente = true;
+      if (data.activo && _esLoteActivoEstado(data.activo.estado)) {
+        if (state.loteActivoId !== data.activo.id || !state.lotePollTimer) {
+          _iniciarPollingLoteCuad(data.activo);
+        } else {
+          state.loteActivo = data.activo;
+          _renderEstadoLoteBg(data.activo);
+        }
+        return data.activo;
+      }
+      if (state.loteActivoId && !data.activo) {
+        await _consultarProgresoLoteBg(state.loteActivoId);
+      }
+      return null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async function detenerEvaluacionLoteCuad() {
+    state.cancelarLote = true;
+    if (state.loteActivoId) {
+      const btnStop = document.getElementById('btnDetenerLoteCuad');
+      if (btnStop) {
+        btnStop.disabled = true;
+        btnStop.textContent = '⏳ Deteniendo...';
+      }
+      try {
+        const resp = await fetchConTimeout(
+          `${_apiBase()}/api/cuad/lotes/${encodeURIComponent(state.loteActivoId)}/cancelar`,
+          { method: 'POST' },
+          20000
+        );
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.lote) {
+          state.loteActivo = data.lote;
+          _renderEstadoLoteBg(data.lote);
+          if (!_esLoteActivoEstado(data.lote.estado)) {
+            _detenerPollingLoteCuad();
+            state.procesandoLote = false;
+            state.loteActivoId = null;
+            cargarEvaluacionesCuad(true);
+          }
+        }
+        _toast('⏹️ Cancelación enviada al servidor; deteniendo al finalizar el DNI actual...');
+      } catch (err) {
+        _toast('⚠️ No se pudo enviar la cancelación: ' + ((err && err.message) || 'Error de conexión'));
+      }
+      return;
+    }
+    _toast('⏹️ Deteniendo lote al finalizar el bloque actual...');
+  }
+
+  async function _ejecutarLotePorBloquesLegacy(items) {
     const btnRun = document.getElementById('btnEjecutarLoteCuad');
     const btnStop = document.getElementById('btnDetenerLoteCuad');
     const progWrap = document.getElementById('cuadLoteProgressWrap');
@@ -789,7 +1001,11 @@
       btnRun.disabled = true;
       btnRun.textContent = '⏳ Evaluando en CUAD...';
     }
-    if (btnStop) btnStop.style.display = 'inline-flex';
+    if (btnStop) {
+      btnStop.style.display = 'inline-flex';
+      btnStop.disabled = false;
+      btnStop.textContent = '⏹️ Detener';
+    }
     if (progWrap) progWrap.style.display = 'block';
 
     const total = items.length;
@@ -855,12 +1071,75 @@
     }
   }
 
+  async function ejecutarEvaluacionLoteCuad() {
+    if (state.procesandoLote) {
+      _toast('Ya hay un lote en proceso en el servidor. Esperá a que termine o detenelo primero.');
+      return;
+    }
+
+    const txtManual = document.getElementById('txtCuadDnisManual');
+    let items = state.colaCsv.slice();
+    if (!items.length && txtManual && txtManual.value.trim()) {
+      items = parsearCsvAsociadosCuad(txtManual.value);
+    }
+    if (!items.length) {
+      _toast('Primero cargá un archivo Excel/CSV o pegá DNIs en el cuadro manual.');
+      return;
+    }
+
+    state.procesandoLote = true;
+    state.cancelarLote = false;
+
+    const btnRun = document.getElementById('btnEjecutarLoteCuad');
+    if (btnRun) {
+      btnRun.disabled = true;
+      btnRun.textContent = '⏳ Enviando lote al servidor...';
+    }
+
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/lotes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asociados: items,
+          archivoNombre: state.archivoNombre || null,
+          delayMs: 150,
+          guardarEnBase: true
+        })
+      }, 60000);
+
+      if (resp.status === 404 || resp.status === 405) {
+        await _ejecutarLotePorBloquesLegacy(items);
+        return;
+      }
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.lote) {
+        throw new Error(data.detail || data.mensaje || ('HTTP ' + resp.status));
+      }
+      if (data.persistencia && data.persistencia.tabla_pendiente) {
+        state.lotesTablaPendiente = true;
+      }
+
+      _iniciarPollingLoteCuad(data.lote);
+      _toast(`☁️ Lote de ${data.lote.total} DNIs encolado en servidor. Podés cerrar esta pestaña sin perder el análisis.`);
+    } catch (err) {
+      state.procesandoLote = false;
+      state.cancelarLote = false;
+      if (btnRun) {
+        btnRun.disabled = false;
+        btnRun.textContent = '⚡ Evaluar Lote en CUAD';
+      }
+      _toast('❌ Error iniciando lote CUAD: ' + ((err && err.message) || 'Error de conexión'));
+    }
+  }
+
   function _buildEvaluacionesCuadMarkup() {
     return `
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
         <div>
           <h3 style="margin:0;font-size:1.12rem;font-weight:800;color:var(--text-main,#0f172a);">Evaluaciones CUAD — Municipalidad de Paraná</h3>
-          <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted,#475569);">Consultá el disponible CUAD individual o por lote Excel (.xlsx) / CSV y mantené actualizada la base de asociados evaluados.</p>
+          <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted,#475569);">Consultá el disponible CUAD individual o por lote Excel (.xlsx) / CSV en segundo plano y mantené actualizada la base de asociados evaluados.</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <button type="button" id="btnDescargarPlantillaXlsxCuad" onclick="window.descargarPlantillaXlsxCuad && window.descargarPlantillaXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📥 Plantilla Excel (.xlsx)</button>
@@ -924,6 +1203,7 @@
                 <div id="cuadLoteProgressBar" style="height:100%;width:0%;background:#135596;transition:width 0.25s ease;"></div>
               </div>
               <div id="cuadLoteProgressText" class="tabular-nums" style="margin-top:5px;font-size:0.75rem;color:var(--text-muted,#475569);font-weight:600;">Preparando lote...</div>
+              <div id="cuadLoteBgMeta" style="display:none;margin-top:4px;font-size:0.73rem;color:var(--text-muted,#475569);"></div>
             </div>
             <details id="cuadPegadoManualAccordion" class="ui-accordion">
               <summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">O pegar lista manual de DNIs (sin archivo)</summary>
@@ -2006,7 +2286,11 @@
     if (!el.querySelector('#tbodyEvaluacionesCuad')) {
       el.innerHTML = _buildEvaluacionesCuadMarkup();
     }
+    if (state.loteActivo) {
+      _renderEstadoLoteBg(state.loteActivo);
+    }
     cargarEvaluacionesCuad(true);
+    sincronizarLoteActivoCuad();
   }
 
   function initEvaluacionesCuadView() {
@@ -2016,11 +2300,13 @@
       return;
     }
     cargarEvaluacionesCuad(true);
+    sincronizarLoteActivoCuad();
   }
 
   global.mountEvaluacionesCuadPanel = mountEvaluacionesCuadPanel;
   global.initEvaluacionesCuadView = initEvaluacionesCuadView;
   global.cargarEvaluacionesCuad = cargarEvaluacionesCuad;
+  global.sincronizarLoteActivoCuad = sincronizarLoteActivoCuad;
   global.descargarPlantillaCsvCuad = descargarPlantillaCsvCuad;
   global.descargarPlantillaXlsxCuad = descargarPlantillaXlsxCuad;
   global.exportarResultadosCsvCuad = exportarResultadosCsvCuad;

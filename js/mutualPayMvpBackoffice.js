@@ -978,7 +978,7 @@
     const estadoMora = a.estado_mora === 'ADEUDA_CONSUMOS' ? 'ADEUDA_CONSUMOS' : 'AL_DIA';
     const saldoAdeudado = a.saldo_adeudado ?? 0;
     const tipoSub = a.tipo_sublimite === 'PORCENTAJE' ? 'PORCENTAJE' : 'MONTO';
-    const limDefault = a.limite_total ?? 150000;
+    const limDefault = a.limite_total ?? 100000;
     const pct1 = a.pct_1_pago ?? 100;
     const pctC = a.pct_cuotas ?? 60;
     const lim1 = isEdit ? (a.limite_1_pago ?? limDefault) : '';
@@ -1063,14 +1063,6 @@
             <span>Saldo Adeudado ($)</span>
             <input type="number" step="0.01" min="0" id="inpMpMvpAsocSaldoDeuda" value="${esc(saldoAdeudado)}" placeholder="0" />
           </label>
-          <div class="mpmvp-field">
-            <span>Cuotas Habilitadas *</span>
-            <div class="mpmvp-checks-inline">
-              <label><input type="checkbox" id="chkMpMvpCuota1" ${cuotas.includes(1) ? 'checked' : ''} /> 1 cuota</label>
-              <label><input type="checkbox" id="chkMpMvpCuota2" ${cuotas.includes(2) ? 'checked' : ''} /> 2 cuotas</label>
-              <label><input type="checkbox" id="chkMpMvpCuota3" ${cuotas.includes(3) ? 'checked' : ''} /> 3 cuotas</label>
-            </div>
-          </div>
           <label class="mpmvp-field">
             <span>Observaciones internas</span>
             <input type="text" id="inpMpMvpAsocNotas" value="${esc(a.observaciones || a.notas || '')}" placeholder="Observaciones opcionales..." />
@@ -1840,14 +1832,9 @@
 
   async function guardarAsociadoMpMvp(ev) {
     ev.preventDefault();
-    const cuotas = [];
-    if (document.getElementById('chkMpMvpCuota1')?.checked) cuotas.push(1);
-    if (document.getElementById('chkMpMvpCuota2')?.checked) cuotas.push(2);
-    if (document.getElementById('chkMpMvpCuota3')?.checked) cuotas.push(3);
-    if (cuotas.length === 0) {
-      toast('⚠️ Seleccioná al menos una opción de cuotas (1, 2 o 3).');
-      return;
-    }
+    const cuotas = Array.isArray(state.editingAsociado?.cuotas_habilitadas) && state.editingAsociado.cuotas_habilitadas.length
+      ? state.editingAsociado.cuotas_habilitadas
+      : [5];
 
     const optNum = (elId) => {
       const raw = document.getElementById(elId)?.value;

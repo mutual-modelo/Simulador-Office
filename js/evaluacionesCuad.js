@@ -7,6 +7,7 @@
 
   const LS_CUAD_CACHE_KEY = 'AMMER_EVALUACIONES_CUAD_LOCAL_V1';
   const CHUNK_SIZE_LOTE = 25;
+  const CUAD_PAGE_SIZES = [10, 25, 50, 100];
 
   const state = {
     evaluaciones: [],
@@ -15,7 +16,9 @@
     procesandoLote: false,
     cancelarLote: false,
     tablaPendiente: false,
-    origenDatos: 'servidor'
+    origenDatos: 'servidor',
+    page: 1,
+    pageSize: 25
   };
 
   function _apiBase() {
@@ -365,6 +368,103 @@
     }
   }
 
+  function paginarEvaluacionesCuadUi(items, page, pageSize) {
+    const lista = Array.isArray(items) ? items : [];
+    const parsedSize = Number(pageSize);
+    const size = CUAD_PAGE_SIZES.includes(parsedSize) ? parsedSize : 25;
+    const total = lista.length;
+    const totalPages = Math.max(1, Math.ceil(total / size));
+    const parsedPage = Number(page);
+    const safePage = Math.min(Math.max(1, Number.isFinite(parsedPage) ? Math.floor(parsedPage) : 1), totalPages);
+    const startIdx = total ? (safePage - 1) * size : 0;
+    const endIdx = Math.min(startIdx + size, total);
+    return {
+      page: safePage,
+      pageSize: size,
+      total,
+      totalPages,
+      startIdx,
+      endIdx,
+      items: lista.slice(startIdx, endIdx)
+    };
+  }
+
+  function _renderPaginacionCuad(pag) {
+    const cont = document.getElementById('cuadEvaluacionesPaginacion');
+    if (!cont) return;
+    if (!pag || pag.total === 0) {
+      cont.style.display = 'none';
+      cont.innerHTML = '';
+      return;
+    }
+
+    cont.style.display = 'flex';
+    const pages = [];
+    if (pag.totalPages <= 7) {
+      for (let p = 1; p <= pag.totalPages; p++) pages.push(p);
+    } else {
+      pages.push(1);
+      if (pag.page > 3) pages.push('...');
+      const pMin = Math.max(2, pag.page - 1);
+      const pMax = Math.min(pag.totalPages - 1, pag.page + 1);
+      for (let p = pMin; p <= pMax; p++) pages.push(p);
+      if (pag.page < pag.totalPages - 2) pages.push('...');
+      pages.push(pag.totalPages);
+    }
+
+    const sizeOpts = CUAD_PAGE_SIZES.map((sz) =>
+      `<option value="${sz}"${pag.pageSize === sz ? ' selected' : ''}>${sz}</option>`
+    ).join('');
+
+    const btnsHtml = pages.map((p) => {
+      if (p === '...') return '<span class="crm-pagination-ellipsis" aria-hidden="true">…</span>';
+      const act = p === pag.page;
+      return `<button type="button" class="crm-pagination-btn${act ? ' active' : ''}"${act ? ' aria-current="page"' : ''} onclick="window.cambiarPaginaEvaluacionesCuad && window.cambiarPaginaEvaluacionesCuad(${p})">${p}</button>`;
+    }).join('');
+
+    cont.innerHTML = `
+      <div class="crm-pagination-left">
+        <label class="crm-pagination-size-label">
+          <span>Mostrar</span>
+          <select id="selCuadPageSize" class="crm-pagination-select" aria-label="Resultados por página en CUAD" onchange="window.cambiarTamanoPaginaEvaluacionesCuad && window.cambiarTamanoPaginaEvaluacionesCuad(this.value)">
+            ${sizeOpts}
+          </select>
+          <span>por pág.</span>
+        </label>
+        <span class="crm-pagination-info tabular-nums">Mostrando ${pag.startIdx + 1}–${pag.endIdx} de ${pag.total}</span>
+      </div>
+      <div class="crm-pagination-controls" role="navigation" aria-label="Paginación de asociados evaluados en CUAD">
+        <button type="button" class="crm-pagination-btn" ${pag.page <= 1 ? 'disabled ' : ''}onclick="window.cambiarPaginaEvaluacionesCuad && window.cambiarPaginaEvaluacionesCuad(${pag.page - 1})">« Anterior</button>
+        ${btnsHtml}
+        <button type="button" class="crm-pagination-btn" ${pag.page >= pag.totalPages ? 'disabled ' : ''}onclick="window.cambiarPaginaEvaluacionesCuad && window.cambiarPaginaEvaluacionesCuad(${pag.page + 1})">Siguiente »</button>
+      </div>
+    `;
+  }
+
+  function cambiarPaginaEvaluacionesCuad(newPage) {
+    const parsed = Number(newPage);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    state.page = Math.floor(parsed);
+    renderTablaEvaluacionesCuad();
+    const tablaCard = document.getElementById('cuadEvaluacionesCard');
+    if (tablaCard && typeof tablaCard.scrollIntoView === 'function') {
+      tablaCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function cambiarTamanoPaginaEvaluacionesCuad(newSize) {
+    const parsed = Number(newSize);
+    if (!CUAD_PAGE_SIZES.includes(parsed)) return;
+    state.pageSize = parsed;
+    state.page = 1;
+    renderTablaEvaluacionesCuad();
+  }
+
+  function filtrarTablaEvaluacionesCuad() {
+    state.page = 1;
+    renderTablaEvaluacionesCuad();
+  }
+
   function renderTablaEvaluacionesCuad() {
     _renderKpis();
     const tbody = document.getElementById('tbodyEvaluacionesCuad');
@@ -372,8 +472,14 @@
     if (!tbody) return;
 
     const filtradas = _obtenerFilasFiltradas();
+    const pag = paginarEvaluacionesCuadUi(filtradas, state.page, state.pageSize);
+    state.page = pag.page;
+    state.pageSize = pag.pageSize;
+
     if (countEl) {
-      countEl.textContent = `${filtradas.length} de ${state.evaluaciones.length} asociados`;
+      countEl.textContent = pag.total
+        ? `${filtradas.length} de ${state.evaluaciones.length} asociados · Mostrando ${pag.startIdx + 1}–${pag.endIdx} (Pág. ${pag.page}/${pag.totalPages})`
+        : `${filtradas.length} de ${state.evaluaciones.length} asociados`;
     }
 
     if (!filtradas.length) {
@@ -381,10 +487,11 @@
         ? 'No hay asociados que coincidan con el filtro aplicado.'
         : 'Todavía no hay evaluaciones CUAD registradas. Cargá una plantilla CSV o realizá una consulta individual arriba.';
       tbody.innerHTML = `<tr><td colspan="5" style="padding:2rem 1rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.86rem;">${_esc(msgVacio)}</td></tr>`;
+      _renderPaginacionCuad(pag);
       return;
     }
 
-    const htmlRows = filtradas.map((r) => {
+    const htmlRows = pag.items.map((r) => {
       const nombre = r.apellido_nombre || '(Sin nombre registrado)';
       const subMeta = [
         r.nro_legajo ? `Leg. ${r.nro_legajo}` : '',
@@ -428,6 +535,7 @@
     });
 
     tbody.innerHTML = htmlRows.join('');
+    _renderPaginacionCuad(pag);
   }
 
   async function cargarEvaluacionesCuad(silencioso = false) {
@@ -828,7 +936,7 @@
         </div>
       </div>
 
-      <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+      <div id="cuadEvaluacionesCard" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
           <div>
             <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Base de Asociados Evaluados en CUAD</h4>
@@ -864,6 +972,7 @@
             </tbody>
           </table>
         </div>
+        <div id="cuadEvaluacionesPaginacion" class="crm-pagination-bar" style="display:none;margin-top:10px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);"></div>
       </div>
     `;
   }
@@ -1922,7 +2031,10 @@
   global.detenerEvaluacionLoteCuad = detenerEvaluacionLoteCuad;
   global.reconsultarAsociadoCuad = reconsultarAsociadoCuad;
   global.eliminarAsociadoEvaluadoCuad = eliminarAsociadoEvaluadoCuad;
-  global.filtrarTablaEvaluacionesCuad = renderTablaEvaluacionesCuad;
+  global.filtrarTablaEvaluacionesCuad = filtrarTablaEvaluacionesCuad;
+  global.paginarEvaluacionesCuadUi = paginarEvaluacionesCuadUi;
+  global.cambiarPaginaEvaluacionesCuad = cambiarPaginaEvaluacionesCuad;
+  global.cambiarTamanoPaginaEvaluacionesCuad = cambiarTamanoPaginaEvaluacionesCuad;
   global.parsearCsvAsociadosCuad = parsearCsvAsociadosCuad;
   global.parsearFilasMatrizCuad = parsearFilasMatrizCuad;
   global.calcularAperturaCuotasUi = calcularAperturaCuotasUi;

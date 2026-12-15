@@ -8941,6 +8941,375 @@
     state.lineaCamposDraft = out;
   }
 
+  const DEFAULT_REGLAS_OC_BO = {
+    municipal: {
+      activo: true,
+      modo: 'PROPORCIONAL',
+      disponible_cuad_minimo: 1000,
+      tope_maximo: 100000,
+      plazo_maximo_cuotas: 10,
+      cuotas_minimas: 1,
+      cuotas_minimas_tope: 3,
+      redondeo_multiplo: 1000,
+      descontar_consumo_local: false,
+      tramos: [
+        { cuad_hasta: 10000, tope: 50000 },
+        { cuad_hasta: null, tope: 100000 },
+      ],
+    },
+    activo_provincial: {
+      activo: true,
+      limite_maximo: 100000,
+      cuotas_habilitadas: [1, 2, 3],
+      descontar_consumo_local: true,
+    },
+    pasivo_provincial: {
+      activo: true,
+      limite_maximo: 100000,
+      cuotas_habilitadas: [1, 2, 3],
+      descontar_consumo_local: true,
+    },
+    analisis_vivo: {
+      actualizar_al_abrir_app: true,
+      intervalo_min_seg: 15,
+    },
+  };
+
+  function _clonarReglasOcBo(raw) {
+    const base = JSON.parse(JSON.stringify(DEFAULT_REGLAS_OC_BO));
+    if (!raw || typeof raw !== 'object') return base;
+    if (raw.municipal && typeof raw.municipal === 'object') {
+      Object.assign(base.municipal, raw.municipal);
+      if (Array.isArray(raw.municipal.tramos) && raw.municipal.tramos.length) {
+        base.municipal.tramos = raw.municipal.tramos.map((t) => ({
+          cuad_hasta: t && t.cuad_hasta !== '' && t.cuad_hasta != null ? Number(t.cuad_hasta) : null,
+          tope: Number(t?.tope || 0),
+        }));
+      }
+    }
+    if (raw.activo_provincial && typeof raw.activo_provincial === 'object') {
+      Object.assign(base.activo_provincial, raw.activo_provincial);
+    }
+    if (raw.pasivo_provincial && typeof raw.pasivo_provincial === 'object') {
+      Object.assign(base.pasivo_provincial, raw.pasivo_provincial);
+    }
+    if (raw.analisis_vivo && typeof raw.analisis_vivo === 'object') {
+      Object.assign(base.analisis_vivo, raw.analisis_vivo);
+    }
+    return base;
+  }
+
+  function _simularReglaMunicipalBo(dispCuad, m) {
+    const disp = Math.max(0, Number(dispCuad || 0));
+    const minCuad = Math.max(0, Number(m.disponible_cuad_minimo ?? 1000));
+    const topeMax = Math.max(1000, Number(m.tope_maximo ?? 100000));
+    const plazoMax = Math.max(1, Math.min(48, Math.round(Number(m.plazo_maximo_cuotas ?? 10))));
+    const cuoMin = Math.max(1, Math.min(plazoMax, Math.round(Number(m.cuotas_minimas ?? 1))));
+    const cuoMinTope = Math.max(cuoMin, Math.min(plazoMax, Math.round(Number(m.cuotas_minimas_tope ?? 3))));
+    const redondeo = Math.max(1, Number(m.redondeo_multiplo ?? 1000));
+    const modo = String(m.modo || 'PROPORCIONAL').toUpperCase();
+
+    if (disp < minCuad || disp <= 0) {
+      return { disponible: 0, leyenda: 'Sin disponible', cuotas: [] };
+    }
+    let lim = 0;
+    if (modo === 'ESCALONADA') {
+      const tramos = (Array.isArray(m.tramos) ? m.tramos : []).slice().sort((a, b) => {
+        if (a.cuad_hasta == null) return 1;
+        if (b.cuad_hasta == null) return -1;
+        return Number(a.cuad_hasta) - Number(b.cuad_hasta);
+      });
+      for (const tr of tramos) {
+        if (tr.cuad_hasta == null || disp <= Number(tr.cuad_hasta)) {
+          lim = Number(tr.tope || 0);
+          break;
+        }
+      }
+      lim = Math.min(topeMax, Math.max(0, lim));
+    } else {
+      lim = Math.min(topeMax, Math.floor((disp * plazoMax) / redondeo) * redondeo);
+    }
+    if (lim <= 0) return { disponible: 0, leyenda: 'Sin disponible', cuotas: [] };
+    const cuoNec = Math.ceil(lim / disp);
+    const cuoMax = Math.max(cuoMin, Math.min(plazoMax, Math.max(cuoMinTope, cuoNec)));
+    const cuotas = [];
+    for (let c = cuoMin; c <= cuoMax; c += 1) cuotas.push(c);
+    const leyenda = cuotas.length <= 1
+      ? (cuotas[0] === 1 ? 'En 1 cuota' : `En ${cuotas[0]} cuotas`)
+      : `Hasta ${cuotas[cuotas.length - 1]} cuotas`;
+    return { disponible: lim, leyenda, cuotas };
+  }
+
+  function _leerReglasOcDesdeDom() {
+    const draft = _clonarReglasOcBo(state.reglasOcDraft);
+    const numVal = (id, fb) => {
+      const el = document.getElementById(id);
+      if (!el) return fb;
+      const n = Number(el.value);
+      return Number.isFinite(n) ? n : fb;
+    };
+    const chkVal = (id, fb) => {
+      const el = document.getElementById(id);
+      return el ? Boolean(el.checked) : fb;
+    };
+    const selModo = document.getElementById('selMpMvpRegMuniModo');
+    draft.municipal.activo = chkVal('chkMpMvpRegMuniActivo', draft.municipal.activo);
+    draft.municipal.modo = selModo ? String(selModo.value || 'PROPORCIONAL').toUpperCase() : draft.municipal.modo;
+    draft.municipal.disponible_cuad_minimo = Math.max(0, numVal('inpMpMvpRegMuniMinCuad', draft.municipal.disponible_cuad_minimo));
+    draft.municipal.tope_maximo = Math.max(1000, numVal('inpMpMvpRegMuniTopeMax', draft.municipal.tope_maximo));
+    draft.municipal.plazo_maximo_cuotas = Math.max(1, Math.min(48, Math.round(numVal('inpMpMvpRegMuniPlazoMax', draft.municipal.plazo_maximo_cuotas))));
+    draft.municipal.cuotas_minimas = Math.max(1, Math.min(draft.municipal.plazo_maximo_cuotas, Math.round(numVal('inpMpMvpRegMuniCuoMin', draft.municipal.cuotas_minimas))));
+    draft.municipal.cuotas_minimas_tope = Math.max(draft.municipal.cuotas_minimas, Math.min(draft.municipal.plazo_maximo_cuotas, Math.round(numVal('inpMpMvpRegMuniCuoMinTope', draft.municipal.cuotas_minimas_tope))));
+    draft.municipal.redondeo_multiplo = Math.max(1, numVal('inpMpMvpRegMuniRedondeo', draft.municipal.redondeo_multiplo));
+    draft.municipal.descontar_consumo_local = chkVal('chkMpMvpRegMuniDescLocal', draft.municipal.descontar_consumo_local);
+
+    const tramosWrap = document.getElementById('mpMvpRegMuniTramosWrap');
+    if (tramosWrap) {
+      const rows = Array.from(tramosWrap.querySelectorAll('.mpmvp-reg-tramo-row'));
+      if (rows.length) {
+        draft.municipal.tramos = rows.map((row) => {
+          const hRaw = (row.querySelector('[data-tr="hasta"]')?.value || '').trim();
+          const tVal = Number(row.querySelector('[data-tr="tope"]')?.value || 0);
+          return {
+            cuad_hasta: hRaw === '' ? null : Math.max(0, Number(hRaw)),
+            tope: Math.max(0, Number.isFinite(tVal) ? tVal : 0),
+          };
+        });
+      }
+    }
+
+    const cuotasOptsProv = [1, 2, 3, 4, 5, 6, 9, 12];
+    draft.activo_provincial.activo = chkVal('chkMpMvpRegActProvActivo', draft.activo_provincial.activo);
+    draft.activo_provincial.limite_maximo = Math.max(0, numVal('inpMpMvpRegActProvLim', draft.activo_provincial.limite_maximo));
+    draft.activo_provincial.descontar_consumo_local = chkVal('chkMpMvpRegActProvDesc', draft.activo_provincial.descontar_consumo_local);
+    const cuoActP = cuotasOptsProv.filter((c) => document.getElementById(`chkMpMvpRegActProvCuo_${c}`)?.checked);
+    draft.activo_provincial.cuotas_habilitadas = cuoActP.length ? cuoActP : [1, 2, 3];
+
+    draft.pasivo_provincial.activo = chkVal('chkMpMvpRegPasProvActivo', draft.pasivo_provincial.activo);
+    draft.pasivo_provincial.limite_maximo = Math.max(0, numVal('inpMpMvpRegPasProvLim', draft.pasivo_provincial.limite_maximo));
+    draft.pasivo_provincial.descontar_consumo_local = chkVal('chkMpMvpRegPasProvDesc', draft.pasivo_provincial.descontar_consumo_local);
+    const cuoPasP = cuotasOptsProv.filter((c) => document.getElementById(`chkMpMvpRegPasProvCuo_${c}`)?.checked);
+    draft.pasivo_provincial.cuotas_habilitadas = cuoPasP.length ? cuoPasP : [1, 2, 3];
+
+    draft.analisis_vivo.actualizar_al_abrir_app = chkVal('chkMpMvpRegVivoAbrir', draft.analisis_vivo.actualizar_al_abrir_app);
+    draft.analisis_vivo.intervalo_min_seg = Math.max(0, Math.min(600, Math.round(numVal('inpMpMvpRegVivoIv', draft.analisis_vivo.intervalo_min_seg))));
+
+    state.reglasOcDraft = draft;
+    return draft;
+  }
+
+  function _renderPreviewTablaReglasOc(m) {
+    const muestras = [900, 1000, 3000, 5000, 7650, 10000, 15000, 25000, 35000];
+    return muestras.map((v) => {
+      const sim = _simularReglaMunicipalBo(v, m);
+      return `
+        <tr>
+          <td class="mpmvp-mono">${esc(fmtArs(v))}</td>
+          <td><strong>${sim.disponible > 0 ? esc(fmtArs(sim.disponible)) : '<span style="color:#b45309;">Sin Disponible</span>'}</strong></td>
+          <td><span class="mpmvp-badge ${sim.disponible > 0 ? 'mpmvp-badge--indigo' : 'mpmvp-badge--warn'}">${esc(sim.leyenda)}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function actualizarPreviewReglasOcMpMvp(reRenderFull) {
+    const draft = _leerReglasOcDesdeDom();
+    if (reRenderFull) {
+      renderPanelLineas();
+      return;
+    }
+    const tbody = document.getElementById('mpMvpRegOcPreviewBody');
+    if (tbody) {
+      tbody.innerHTML = _renderPreviewTablaReglasOc(draft.municipal);
+    }
+  }
+
+  function agregarTramoReglaOcMpMvp() {
+    const draft = _leerReglasOcDesdeDom();
+    draft.municipal.tramos.push({ cuad_hasta: null, tope: draft.municipal.tope_maximo || 100000 });
+    state.reglasOcDraft = draft;
+    renderPanelLineas();
+  }
+
+  function quitarTramoReglaOcMpMvp(idx) {
+    const draft = _leerReglasOcDesdeDom();
+    if (draft.municipal.tramos.length <= 1) {
+      toast('⚠️ Debe quedar al menos un tramo configurado.');
+      return;
+    }
+    draft.municipal.tramos.splice(idx, 1);
+    state.reglasOcDraft = draft;
+    renderPanelLineas();
+  }
+
+  function restaurarReglasOcDefaultMpMvp() {
+    state.reglasOcDraft = _clonarReglasOcBo(DEFAULT_REGLAS_OC_BO);
+    renderPanelLineas();
+    toast('↩️ Reglas restauradas a valores recomendados (recordá Guardar Cambios).');
+  }
+
+  function renderSeccionReglasOrdenCompra(l) {
+    const esBase = Boolean(l.es_linea_base) || String(l.codigo || '').toUpperCase() === 'MUTUAL_MODELO';
+    if (!esBase) return '';
+    const reg = _clonarReglasOcBo(state.reglasOcDraft || l.reglas_disponible);
+    const m = reg.municipal;
+    const ap = reg.activo_provincial;
+    const pp = reg.pasivo_provincial;
+    const av = reg.analisis_vivo;
+    const cuotasOptsProv = [1, 2, 3, 4, 5, 6, 9, 12];
+
+    const tramosHtml = m.modo === 'ESCALONADA' ? `
+      <div style="margin-top:0.65rem;padding:0.65rem;background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+          <strong style="font-size:0.78rem;color:#0f2744;">Tramos por Margen CUAD (dejar "Hasta $" vacío para "Sin tope superior")</strong>
+          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarTramoReglaOcMpMvp()">+ Agregar tramo</button>
+        </div>
+        <div id="mpMvpRegMuniTramosWrap" style="display:flex;flex-direction:column;gap:0.4rem;">
+          ${(m.tramos || []).map((tr, idx) => `
+            <div class="mpmvp-reg-tramo-row" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+              <label style="font-size:0.76rem;color:#475569;">CUAD hasta $:</label>
+              <input type="number" data-tr="hasta" min="0" step="500" value="${tr.cuad_hasta != null ? esc(tr.cuad_hasta) : ''}" placeholder="Sin límite (resto)" oninput="window.actualizarPreviewReglasOcMpMvp(false)" style="width:140px;" />
+              <label style="font-size:0.76rem;color:#475569;">→ Disponible Máx $:</label>
+              <input type="number" data-tr="tope" min="0" step="1000" value="${esc(tr.tope ?? 0)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" style="width:140px;" />
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarTramoReglaOcMpMvp(${idx})" title="Quitar tramo">🗑️</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    return `
+      <div id="mpMvpSeccionReglasOc" class="mpmvp-push-cta-box" style="margin-top:0.95rem;border-color:#93c5fd;background:#f8fbff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+          <div>
+            <strong style="font-size:0.88rem;color:#0f2744;">⚙️ Motor de Análisis de Disponible — Mutual Modelo - Orden de Compra</strong>
+            <div class="mpmvp-cell-sub">Personalizá mínimos, máximos, fórmula CUAD, cuotas habilitadas y análisis en vivo para cada condición.</div>
+          </div>
+          <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.restaurarReglasOcDefaultMpMvp()">↩️ Restaurar defaults</button>
+        </div>
+
+        <div style="padding:0.75rem;background:#fff;border:1px solid #dbeafe;border-radius:10px;margin-bottom:0.7rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
+            <strong style="font-size:0.82rem;color:#0f2744;">🏛️ Activos Municipales (Evaluaciones CUAD)</strong>
+            <label class="mpmvp-check-pill">
+              <input type="checkbox" id="chkMpMvpRegMuniActivo" ${m.activo !== false ? 'checked' : ''} onchange="window.actualizarPreviewReglasOcMpMvp(false)" /> Regla automática activa
+            </label>
+          </div>
+          <div class="mpmvp-form-grid">
+            <label class="mpmvp-field">
+              <span>Modo de cálculo</span>
+              <select id="selMpMvpRegMuniModo" onchange="window.actualizarPreviewReglasOcMpMvp(true)">
+                <option value="PROPORCIONAL" ${m.modo === 'PROPORCIONAL' ? 'selected' : ''}>Proporcional continua (Recomendada)</option>
+                <option value="ESCALONADA" ${m.modo === 'ESCALONADA' ? 'selected' : ''}>Escalonada por tramos</option>
+              </select>
+            </label>
+            <label class="mpmvp-field">
+              <span>Margen CUAD mínimo ($)</span>
+              <input type="number" id="inpMpMvpRegMuniMinCuad" min="0" step="100" value="${esc(m.disponible_cuad_minimo ?? 1000)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Tope máximo de Orden ($)</span>
+              <input type="number" id="inpMpMvpRegMuniTopeMax" min="1000" step="1000" value="${esc(m.tope_maximo ?? 100000)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Plazo máximo (cuotas)</span>
+              <input type="number" id="inpMpMvpRegMuniPlazoMax" min="1" max="48" value="${esc(m.plazo_maximo_cuotas ?? 10)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Cuota mínima habilitada</span>
+              <input type="number" id="inpMpMvpRegMuniCuoMin" min="1" max="48" value="${esc(m.cuotas_minimas ?? 1)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Cuotas mínimas en tope máximo</span>
+              <input type="number" id="inpMpMvpRegMuniCuoMinTope" min="1" max="48" value="${esc(m.cuotas_minimas_tope ?? 3)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
+            </label>
+            <label class="mpmvp-field">
+              <span>Redondeo del disponible ($)</span>
+              <input type="number" id="inpMpMvpRegMuniRedondeo" min="1" step="100" value="${esc(m.redondeo_multiplo ?? 1000)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
+            </label>
+            <div class="mpmvp-field">
+              <span>Consumo local adicional</span>
+              <label class="mpmvp-check-pill" style="min-height:38px;">
+                <input type="checkbox" id="chkMpMvpRegMuniDescLocal" ${m.descontar_consumo_local ? 'checked' : ''} onchange="window.actualizarPreviewReglasOcMpMvp(false)" /> Descontar consumo local (desmarcado = margen real CUAD sin doble descuento)
+              </label>
+            </div>
+          </div>
+          ${tramosHtml}
+
+          <div style="margin-top:0.7rem;">
+            <div style="font-size:0.76rem;font-weight:700;color:#1e40af;margin-bottom:0.35rem;">📊 Vista previa en vivo (simulación según Margen CUAD mensual)</div>
+            <div class="mpmvp-table-wrap" style="max-height:220px;overflow:auto;">
+              <table class="mpmvp-table" style="font-size:0.78rem;">
+                <thead>
+                  <tr>
+                    <th>Margen CUAD / mes</th>
+                    <th>Disponible Orden de Compra</th>
+                    <th>Leyenda en App</th>
+                  </tr>
+                </thead>
+                <tbody id="mpMvpRegOcPreviewBody">
+                  ${_renderPreviewTablaReglasOc(m)}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0.7rem;margin-bottom:0.7rem;">
+          <div style="padding:0.75rem;background:#fff;border:1px solid #e2e8f0;border-radius:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+              <strong style="font-size:0.8rem;color:#0f2744;">🏢 Activos Provinciales</strong>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegActProvActivo" ${ap.activo !== false ? 'checked' : ''} /> Activa</label>
+            </div>
+            <label class="mpmvp-field" style="margin-bottom:0.5rem;">
+              <span>Límite máximo ($)</span>
+              <input type="number" id="inpMpMvpRegActProvLim" min="0" step="1000" value="${esc(ap.limite_maximo ?? 100000)}" />
+            </label>
+            <div class="mpmvp-field" style="margin-bottom:0.45rem;">
+              <span>Cuotas habilitadas</span>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                ${cuotasOptsProv.map((c) => `
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegActProvCuo_${c}" ${(ap.cuotas_habilitadas || [1, 2, 3]).includes(c) ? 'checked' : ''} /> ${c}c</label>
+                `).join('')}
+              </div>
+            </div>
+            <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegActProvDesc" ${ap.descontar_consumo_local !== false ? 'checked' : ''} /> Descontar consumo local</label>
+          </div>
+
+          <div style="padding:0.75rem;background:#fff;border:1px solid #e2e8f0;border-radius:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+              <strong style="font-size:0.8rem;color:#0f2744;">👵 Pasivos Provinciales</strong>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegPasProvActivo" ${pp.activo !== false ? 'checked' : ''} /> Activa</label>
+            </div>
+            <label class="mpmvp-field" style="margin-bottom:0.5rem;">
+              <span>Límite máximo ($)</span>
+              <input type="number" id="inpMpMvpRegPasProvLim" min="0" step="1000" value="${esc(pp.limite_maximo ?? 100000)}" />
+            </label>
+            <div class="mpmvp-field" style="margin-bottom:0.45rem;">
+              <span>Cuotas habilitadas</span>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                ${cuotasOptsProv.map((c) => `
+                  <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegPasProvCuo_${c}" ${(pp.cuotas_habilitadas || [1, 2, 3]).includes(c) ? 'checked' : ''} /> ${c}c</label>
+                `).join('')}
+              </div>
+            </div>
+            <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegPasProvDesc" ${pp.descontar_consumo_local !== false ? 'checked' : ''} /> Descontar consumo local</label>
+          </div>
+        </div>
+
+        <div style="padding:0.65rem 0.75rem;background:#fff;border:1px solid #e2e8f0;border-radius:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+          <label class="mpmvp-check-pill">
+            <input type="checkbox" id="chkMpMvpRegVivoAbrir" ${av.actualizar_al_abrir_app !== false ? 'checked' : ''} /> 🔄 Analizar disponible en vivo cada vez que el asociado abre la App
+          </label>
+          <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.78rem;color:#475569;">
+            <span>Intervalo anti-ráfaga (seg):</span>
+            <input type="number" id="inpMpMvpRegVivoIv" min="0" max="600" value="${esc(av.intervalo_min_seg ?? 15)}" style="width:76px;" />
+          </label>
+        </div>
+      </div>
+    `;
+  }
+
   function renderFormLineaAyuda() {
     if (!state.formLineaAbierto || !esAdminMvp()) return '';
     const l = state.editingLinea || {};
@@ -9061,6 +9430,8 @@
           </div>
         </div>
 
+        ${renderSeccionReglasOrdenCompra(l)}
+
         <div class="mpmvp-form-actions" style="margin-top:0.95rem;">
           <button type="submit" class="mp-btn mp-btn-primary">💾 ${isEdit ? 'Guardar Cambios' : 'Crear Línea de Ayuda'}</button>
           <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormLineaAyudaMpMvp()">Cancelar</button>
@@ -9159,6 +9530,10 @@
                 <td>
                   <div class="mpmvp-cell-main">${esc(fmtArs(l.limite_sugerido))}</div>
                   <div class="mpmvp-cell-sub">${esc(cuotasTxt)} cuota(s)</div>
+                  ${l.es_linea_base && l.reglas_disponible?.municipal ? (() => {
+                    const rm = l.reglas_disponible.municipal;
+                    return `<div class="mpmvp-cell-sub" style="color:#1e40af;font-weight:700;margin-top:2px;">⚙️ ${esc(rm.modo === 'ESCALONADA' ? 'Escalonada' : 'Proporcional')} · Mín ${esc(fmtArs(rm.disponible_cuad_minimo ?? 1000))} · Máx ${esc(fmtArs(rm.tope_maximo ?? 100000))} · Hasta ${esc(rm.plazo_maximo_cuotas ?? 10)}c</div>`;
+                  })() : ''}
                 </td>
                 <td>
                   <div class="mpmvp-cell-main">${cantCampos} campo(s)</div>
@@ -9176,6 +9551,7 @@
                   <div class="mpmvp-action-group">
                     ${isAdmin ? `
                       <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarLineaAyudaMpMvp('${esc(l.id)}')">✏️ Editar</button>
+                      ${l.es_linea_base ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.abrirEditarLineaAyudaMpMvp('${esc(l.id)}', true)" title="Personalizar reglas de análisis de disponible">⚙️ Reglas</button>` : ''}
                       <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.irALoteDeLineaMpMvp('${esc(l.id)}')">⚡ Lote</button>
                       ${!l.es_linea_base ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarLineaAyudaMpMvp('${esc(l.id)}', '${esc(l.nombre)}')">🗑️</button>` : ''}
                     ` : '<span class="mpmvp-cell-sub">Solo consulta</span>'}
@@ -9517,20 +9893,32 @@
     renderPanelLineas();
   }
 
-  function abrirEditarLineaAyudaMpMvp(lineaId) {
+  function abrirEditarLineaAyudaMpMvp(lineaId, focusReglas) {
     const found = state.lineas.find((l) => String(l.id) === String(lineaId));
     if (!found) return;
     state.editingLinea = Object.assign({}, found);
     state.lineaCamposDraft = Array.isArray(found.campos_solicitud)
       ? found.campos_solicitud.map((c) => Object.assign({}, c))
       : [];
+    state.reglasOcDraft = (Boolean(found.es_linea_base) || String(found.codigo || '').toUpperCase() === 'MUTUAL_MODELO')
+      ? _clonarReglasOcBo(found.reglas_disponible)
+      : null;
     state.formLineaAbierto = true;
     renderPanelLineas();
+    if (focusReglas) {
+      setTimeout(() => {
+        const el = document.getElementById('mpMvpSeccionReglasOc');
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+    }
   }
 
   function cerrarFormLineaAyudaMpMvp() {
     state.formLineaAbierto = false;
     state.editingLinea = null;
+    state.reglasOcDraft = null;
     renderPanelLineas();
   }
 
@@ -9583,13 +9971,17 @@
       toast('⚠️ Ingresá un nombre para la línea.');
       return;
     }
+    const esBaseEdit = isEdit && (Boolean(state.editingLinea?.es_linea_base) || String(state.editingLinea?.codigo || '').toUpperCase() === 'MUTUAL_MODELO');
+    if (esBaseEdit) {
+      payload.reglas_disponible = _leerReglasOcDesdeDom();
+    }
     try {
       if (isEdit) {
         await apiMvp(`/admin/lineas/${encodeURIComponent(state.editingLinea.id)}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        toast('✅ Línea de ayuda actualizada.');
+        toast(esBaseEdit ? '✅ Línea y reglas de análisis de disponible actualizadas.' : '✅ Línea de ayuda actualizada.');
       } else {
         await apiMvp('/admin/lineas', {
           method: 'POST',
@@ -9599,6 +9991,7 @@
       }
       state.formLineaAbierto = false;
       state.editingLinea = null;
+      state.reglasOcDraft = null;
       await cargarLineasAyuda();
     } catch (err) {
       toast(`⚠️ ${err.message}`);
@@ -9794,6 +10187,10 @@
   global.abrirNuevaLineaAyudaMpMvp = abrirNuevaLineaAyudaMpMvp;
   global.abrirEditarLineaAyudaMpMvp = abrirEditarLineaAyudaMpMvp;
   global.cerrarFormLineaAyudaMpMvp = cerrarFormLineaAyudaMpMvp;
+  global.actualizarPreviewReglasOcMpMvp = actualizarPreviewReglasOcMpMvp;
+  global.agregarTramoReglaOcMpMvp = agregarTramoReglaOcMpMvp;
+  global.quitarTramoReglaOcMpMvp = quitarTramoReglaOcMpMvp;
+  global.restaurarReglasOcDefaultMpMvp = restaurarReglasOcDefaultMpMvp;
   global.agregarCampoLineaPresetMpMvp = agregarCampoLineaPresetMpMvp;
   global.quitarCampoLineaMpMvp = quitarCampoLineaMpMvp;
   global.actualizarTipoCampoLineaMpMvp = actualizarTipoCampoLineaMpMvp;

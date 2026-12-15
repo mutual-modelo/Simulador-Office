@@ -3830,11 +3830,16 @@
     const motivo = window.prompt(`Motivo de anulación para ${nro} (reintegra el cupo al asociado):`, 'Anulación solicitada por Mutual');
     if (motivo === null) return;
     try {
-      await apiMvp(`/admin/ventas/${encodeURIComponent(ventaId)}/anular`, {
+      const res = await apiMvp(`/admin/ventas/${encodeURIComponent(ventaId)}/anular`, {
         method: 'POST',
         body: JSON.stringify({ motivo }),
       });
-      toast(`✅ Venta ${nro} anulada y cupo reintegrado.`);
+      if (res?.cuad_reversion?.cancelado_en_cuad) {
+        const rev = res.cuad_reversion;
+        toast(`✅ Venta ${nro} anulada, cupo reintegrado y orden CUAD Clave ${rev.clave || ''} cancelada${rev.trc_id ? ` (Comp. #${rev.trc_id})` : ''}.`);
+      } else {
+        toast(`✅ Venta ${nro} anulada y cupo reintegrado.`);
+      }
       await Promise.all([cargarVentas(), cargarAsociados(), cargarResumen(), cargarLiquidaciones(), cargarCuentasCorrientes()]);
     } catch (err) {
       toast(`⚠️ ${err.message}`);

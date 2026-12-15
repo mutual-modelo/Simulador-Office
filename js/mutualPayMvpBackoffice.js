@@ -2044,7 +2044,11 @@
     const isEdit = Boolean(c.id);
     const estado = c.estado || 'ACTIVO';
     const logoVer = c.logo_version || c.updated_at || Date.now();
-    const logoPreviewUrl = c.tiene_logo ? `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(c.id)}/logo?v=${encodeURIComponent(String(logoVer))}` : '';
+    const logoPreviewUrl = c.tiene_logo
+      ? (/^https?:\/\//i.test(String(c.logo_url || ''))
+          ? String(c.logo_url)
+          : `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(c.id)}/logo?v=${encodeURIComponent(String(logoVer))}`)
+      : '';
 
     return `
       <div class="mpmvp-form-card">
@@ -2179,8 +2183,11 @@
       ? `<tr><td colspan="${isAdmin ? 7 : 5}" class="mpmvp-empty-cell">No hay comercios adheridos aún.</td></tr>`
       : state.comercios.map((c) => {
           const logoVer = c.logo_version || c.updated_at || Date.now();
+          const logoSrc = /^https?:\/\//i.test(String(c.logo_url || ''))
+            ? String(c.logo_url)
+            : `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(c.id)}/logo?v=${encodeURIComponent(String(logoVer))}`;
           const logoImg = c.tiene_logo
-            ? `<img src="${esc(getApiBase())}/api/mp-mvp/comercios/${esc(c.id)}/logo?v=${esc(encodeURIComponent(String(logoVer)))}" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:contain;border:1px solid #e2e8f0;background:#fff;padding:2px;flex-shrink:0;" />`
+            ? `<img src="${esc(logoSrc)}" alt="" loading="lazy" style="width:36px;height:36px;border-radius:8px;object-fit:contain;border:1px solid #e2e8f0;background:#fff;padding:2px;flex-shrink:0;" />`
             : `<div style="width:36px;height:36px;border-radius:8px;background:#e8f1fa;color:#135596;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;">🏪</div>`;
           const tieneCoords = c.lat != null && c.lng != null;
           return `
@@ -6733,7 +6740,9 @@
     const imgUrl = _obtenerUrlBannerActualPreview(f);
     const logoUrl =
       comercioObj && comercioObj.tiene_logo
-        ? `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(comercioObj.id)}/logo?v=${encodeURIComponent(comercioObj.logo_version || '1')}`
+        ? (/^https?:\/\//i.test(String(comercioObj.logo_url || ''))
+            ? String(comercioObj.logo_url)
+            : `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(comercioObj.id)}/logo?v=${encodeURIComponent(comercioObj.logo_version || '1')}`)
         : '';
 
     return `

@@ -9225,7 +9225,7 @@
             </label>
             <label class="mpmvp-field">
               <span>Redondeo del disponible ($)</span>
-              <input type="number" id="inpMpMvpRegMuniRedondeo" min="1" step="100" value="${esc(m.redondeo_multiplo ?? 1000)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
+              <input type="number" id="inpMpMvpRegMuniRedondeo" min="1" step="1" value="${esc(m.redondeo_multiplo ?? 1000)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" />
             </label>
             <div class="mpmvp-field">
               <span>Consumo local adicional</span>

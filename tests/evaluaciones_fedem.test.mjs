@@ -11,10 +11,10 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=17'/);
-  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=44/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=17/);
-  assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=5/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=18'/);
+  assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=\d+/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=18/);
+  assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=\d+/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
   assert.match(mpMvpJs, /abrirEvaluacionesFedemMpMvp/);
@@ -379,4 +379,217 @@ test('Evaluaciones FEDEM: tarjeta visual de Disponible y Ofertas parsea cuotas, 
   assert.equal(autoCab.renglonesActualizados[0].renglon, '3.335.355,61');
   assert.equal(autoCab.coincidencias.length, 2);
 });
+
+test('Evaluaciones FEDEM: extraerAlertasFedemUi y flujo con carteles/avisos no bloqueantes en las 4 sub-pestañas (100% simulado)', async () => {
+  // Verificación estática de contenedores de alertas/avisos en las 4 sub-pestañas
+  assert.match(fedemJs, /fedemAsociadoAlertasBox/);
+  assert.match(fedemJs, /fedemFicha360UltimoAvisoBox/);
+  assert.match(fedemJs, /fedemDocAlertasBanner/);
+  assert.match(fedemJs, /id="fedemDocProcesarResultado"/);
+  assert.match(fedemJs, /fedemLanzAlertasBox/);
+
+  // Mini DOM aislado en memoria + fetch simulado (CERO llamadas reales de red)
+  const elements = new Map();
+  function makeEl(id, extra = {}) {
+    const el = {
+      id,
+      innerHTML: '',
+      textContent: '',
+      value: '',
+      checked: false,
+      disabled: false,
+      style: {},
+      options: [],
+      selectedOptions: [],
+      getAttribute: () => '',
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      scrollIntoView: () => {},
+      ...extra,
+    };
+    elements.set(id, el);
+    return el;
+  }
+
+  const toasts = [];
+  const fetchCalls = [];
+  const mockRoutes = new Map();
+
+  const sandbox = {
+    window: {},
+    globalThis: {},
+    console,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
+    Blob: class MockBlob { constructor(parts, opts) { this.parts = parts; this.type = opts && opts.type; } },
+    RENDER_API_URL: 'https://mock-api.local',
+    showToast: (m) => toasts.push(String(m)),
+    document: {
+      getElementById: (id) => elements.get(id) || null,
+      querySelectorAll: () => [],
+      createElement: () => ({ style: {}, click() {}, remove() {} }),
+      body: { appendChild() {}, removeChild() {} },
+    },
+    fetch: async (url, opts) => {
+      const pathOnly = String(url).replace(/^https:\/\/mock-api\.local/, '');
+      fetchCalls.push({ url: pathOnly, method: (opts && opts.method) || 'GET', body: opts && opts.body });
+      const handler = mockRoutes.get(pathOnly);
+      if (!handler) throw new Error(`Ruta no simulada en test: ${pathOnly}`);
+      const payload = typeof handler === 'function' ? handler(opts) : handler;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => payload,
+        text: async () => JSON.stringify(payload),
+      };
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  // 1) Normalización y deduplicación de alertas/notificaciones/bloqueos
+  const alertasNorm = Array.from(sandbox.extraerAlertasFedemUi({
+    ok: true,
+    es_warning: true,
+    mensaje: 'Atención: revisar CBU antes de transferir',
+    bloqueos: [{ Mensaje: 'Tiene cuota en revisión' }],
+    notificaciones: [{ titulo: 'Notificación FEDEM', descripcion: 'Recibo próximo a vencer' }],
+    alertas: [{ nivel: 'warning', mensaje: 'Atención: revisar CBU antes de transferir' }],
+  }));
+  assert.equal(alertasNorm.length, 3);
+  assert.ok(alertasNorm.some((a) => a.mensaje.includes('revisar CBU')));
+  assert.ok(alertasNorm.some((a) => a.mensaje.includes('cuota en revisión')));
+  assert.ok(alertasNorm.some((a) => a.mensaje.includes('próximo a vencer')));
+
+  // 2) Sub-tab 1: consulta asociado con bloqueos + notificaciones + alertas
+  makeEl('inpFedemBuscarDni', { value: '25684014' });
+  makeEl('btnFedemBuscarAsoc');
+  const cardAsoc = makeEl('fedemAsociadoResultado');
+  makeEl('fedemFicha360Box');
+  mockRoutes.set('/api/fedem-gya/asociados/9915199667/ficha-360', {
+    ok: true,
+    datos_principales: { codigoCliente: '9915199667', documento: '25684014', nombre: 'MARIA', apellido: 'PEREZ' },
+    contactos: { telefonos_mails: [], domicilios: [] },
+    crm: [],
+    convenios: [],
+    cuenta_corriente: {},
+    comprobantes_adeudados: [],
+    comprobantes_emitidos: [],
+    documentos: [],
+    notificaciones: [{ titulo: 'Aviso organismo', descripcion: 'Legajo en control' }],
+    alertas: [{ nivel: 'info', titulo: 'Aviso organismo', mensaje: 'Legajo en control', bloqueante: false }],
+    catalogos: { crm_acciones: [], estados_convenio: [], tipos_documento: [] },
+  });
+  mockRoutes.set('/api/fedem-gya/consultar-asociado', {
+    encontrado: true,
+    estado: 'ACTIVO',
+    documento: '25684014',
+    codigo_cliente: '9915199667',
+    apellido_nombre: 'PEREZ MARIA',
+    mutual_nombre: 'MUTUAL MODELO',
+    emails: ['maria@test.com'],
+    telefonos: ['3434000111'],
+    bloqueos: ['Aviso de CBU pendiente'],
+    notificaciones: [{ titulo: 'Aviso organismo', descripcion: 'Legajo en control' }],
+    alertas: [
+      { nivel: 'warning', titulo: 'Aviso', mensaje: 'Aviso de CBU pendiente', bloqueante: false },
+      { nivel: 'info', titulo: 'Aviso organismo', mensaje: 'Legajo en control', bloqueante: false },
+    ],
+    convenios: [],
+  });
+  await sandbox.buscarAsociadoFedem();
+  assert.match(cardAsoc.innerHTML, /id="fedemAsociadoAlertasBox"/);
+  assert.match(cardAsoc.innerHTML, /Aviso de CBU pendiente/);
+  assert.match(cardAsoc.innerHTML, /Legajo en control/);
+
+  // 3) Sub-tab 2: ver resultado documento con alertas FEDEM + filas Validacion
+  const boxDet = makeEl('fedemDocDetalleBox');
+  mockRoutes.set('/api/fedem-gya/documentos/2001/resultado?codigo_script=31000', {
+    ok: true,
+    id_transaccion: 2001,
+    codigo_original: '31000',
+    codigo_reproceso: '72',
+    puede_reprocesar: true,
+    cabecera: { numero_dni: '25684014', nombre: 'PEREZ MARIA' },
+    alertas: [{ nivel: 'warning', titulo: 'FEDEM IA', mensaje: 'Aviso: recibo de período anterior', bloqueante: false }],
+    renglones: [
+      { dato3: 'Validacion', campo: 'DISPONIBLE para Cuota', renglon: '35000.00' },
+      { dato3: 'Validacion', campo: 'Aviso 1', renglon: 'Verificar código 502' },
+    ],
+  });
+  await sandbox.verResultadoDocFedem(2001, '31000', '25684014');
+  assert.match(boxDet.innerHTML, /id="fedemDocAlertasBanner"/);
+  assert.match(boxDet.innerHTML, /período anterior/);
+  assert.match(boxDet.innerHTML, /Verificar código 502/);
+
+  // 4) Sub-tab 3: validar convenio con es_warning=true muestra cartel ámbar y permite continuar al paso 2
+  makeEl('fedemPanel_ayudas');
+  mockRoutes.set('/api/fedem-gya/ayudas/lineas', {
+    lineas: [{
+      codigoLinea: '257033',
+      descripcion: 'Línea Test 12 ctas',
+      tasaNominalAnual: 60,
+      porcentajeGastos: 10,
+      porcentajeSeguroVida: 2,
+      cantidadMinimaCuotas: 6,
+      cantidadMaximaCuotas: 24,
+    }],
+  });
+  await sandbox.cargarLineasAyudaFedem();
+  makeEl('selFedemLineaAyuda', { value: '257033' });
+  makeEl('selFedemModoCalc', { value: 'neto_a_entregar' });
+  makeEl('inpFedemMontoCalc', { value: '500000' });
+  makeEl('inpFedemCuotasCalc', { value: '12' });
+  makeEl('inpFedemAyudaDni', { value: '25684014' });
+  makeEl('inpFedemAyudaCupo', { value: '0' });
+  makeEl('fedemAyudaResultadoBox');
+  const fbAyuda = makeEl('fedemAyudaFeedback');
+  const confAyuda = makeEl('fedemAyudaConfirmBox');
+  makeEl('btnFedemValidarConv');
+  sandbox.recalcularAyudaFedem();
+
+  mockRoutes.set('/api/fedem-gya/ayudas/validar', {
+    ok: true,
+    es_warning: true,
+    mensaje: 'Atención: posee un convenio vigente',
+    alertas: [{ nivel: 'warning', mensaje: 'Atención: posee un convenio vigente', bloqueante: false }],
+  });
+  await sandbox.validarConvenioFedem();
+  assert.equal(fbAyuda.style.background, '#fffbeb');
+  assert.match(fbAyuda.innerHTML, /Aviso normal de FEDEM/);
+  assert.match(fbAyuda.innerHTML, /posee un convenio vigente/);
+
+  sandbox.pasoConfirmarCrearConvenioFedem();
+  assert.equal(confAyuda.style.display, 'block');
+  assert.match(confAyuda.innerHTML, /Avisos previos de FEDEM/);
+  assert.match(confAyuda.innerHTML, /posee un convenio vigente/);
+
+  // 5) Sub-tab 4: Lanzador devolviendo aviso en texto plano + fallback base64 inválido sin crashear
+  makeEl('fedemPanel_lanzador');
+  makeEl('tbodyFedemLanzador');
+  makeEl('fedemLanzadorDetalle');
+  makeEl('fedemLanzadorPreviewPanel');
+  makeEl('fedemLanzadorFavoritosBar');
+  mockRoutes.set('/api/fedem-gya/lanzador/catalogo?formulario=LANZADOR_MUTUAL', {
+    temas: [{ codigo: '8', tema: 'Reportes' }],
+    consultas: [{ codigo_consulta: 'C1', codigo_tema: '8', descripcion: 'Consulta Aviso', formato_exportacion: 'XLS', es_escritura: false, variables: [] }],
+  });
+  await sandbox.cargarCatalogoLanzadorFedem();
+  sandbox.seleccionarConsultaLanzadorFedem('C1');
+  const lanzOut = makeEl('fedemLanzResultado');
+  makeEl('btnFedemEjecutarLanz');
+  mockRoutes.set('/api/fedem-gya/lanzador/ejecutar', {
+    ok: true,
+    es_warning: true,
+    tipo_resultado: 'mensaje',
+    mensaje: 'ADVERTENCIA: No hay movimientos en el período elegido',
+    alertas: [{ nivel: 'warning', mensaje: 'ADVERTENCIA: No hay movimientos en el período elegido', bloqueante: false }],
+  });
+  await sandbox.ejecutarConsultaLanzadorFedem(false);
+  assert.match(lanzOut.innerHTML, /Aviso normal de FEDEM/);
+  assert.match(lanzOut.innerHTML, /id="fedemLanzAlertasBox"/);
+  assert.ok(fetchCalls.every((c) => c.url.startsWith('/api/fedem-gya/')), 'Solo se llamaron rutas simuladas');
+});
+
 

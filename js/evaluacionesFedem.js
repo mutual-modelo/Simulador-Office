@@ -18,9 +18,10 @@
     ficha360Tab: 'datos', // datos | contactos | crm | prestamos | ctacte | documentos
     ficha360Loading: false,
     ficha360Error: '',
+    ficha360UltimoAviso: null, // { nivel, titulo, mensaje, alertas }
     altaAsocAbierto: false,
     convenioCuotasMap: {}, // idConvenio -> { loading, abierto, cuotas, error }
-    convenioCambioEstado: null, // { idConvenio, codigoEstado, descripcion, esAnalisisLegal, validado, mensaje }
+    convenioCambioEstado: null, // { idConvenio, codigoEstado, descripcion, esAnalisisLegal, validado, esWarning, alertas, mensaje }
     crmCalificaciones: [],
     crmAccionSel: '',
     contactoPendiente: null, // { accion, label, datos }
@@ -37,6 +38,7 @@
     docDetalle: null,
     docRenglonesEdit: [],
     docEditadosIdx: new Set(),
+    docAlertas: [],
     docAutoMatchInfo: null,
     docAutoReprocesoInfo: null,
     docAutoReprocesoBackendInfo: null,
@@ -48,7 +50,11 @@
     docIdOrigen: null,
     docDniDetalle: '',
     docDniInput: '',
+    docFiltroDni: '',
+    docDualAuditoria: true,
     docTipoSel: '',
+    docTipoOpSel: '',
+    docProcesarResultado: null,
     docDesdeAuditoriaMsg: '',
     mostrarFormNuevoRenglon: false,
     pendienteImportarAuditoria: false,
@@ -61,6 +67,11 @@
     lineas: [],
     lineaActiva: null,
     ultimoCalculo: null,
+    ultimaValidacionAyuda: null,
+    ayudaModo: 'neto_a_entregar',
+    ayudaMonto: '500000',
+    ayudaCuotas: '12',
+    ayudaCupo: '0',
     // 4. Lanzador de Consultas
     lanzadorCargado: false,
     temas: [],
@@ -85,6 +96,106 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function _escJs(v) {
+    return String(v == null ? '' : v)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/"/g, '&quot;')
+      .replace(/\r?\n/g, ' ');
+  }
+
+  function extraerAlertasFedemUi(resOrList) {
+    const salida = [];
+    const vistos = new Set();
+    const pushItem = (raw, defaultNivel = 'warning') => {
+      if (raw == null || raw === false || raw === true) return;
+      if (Array.isArray(raw)) {
+        raw.forEach((it) => pushItem(it, defaultNivel));
+        return;
+      }
+      let nivel = defaultNivel;
+      let titulo = '';
+      let mensaje = '';
+      let bloqueante = false;
+      if (typeof raw === 'string') {
+        mensaje = raw.trim();
+      } else if (typeof raw === 'object') {
+        titulo = String(raw.titulo || raw.campo || raw.asunto || raw.tipoNotificacion || '').trim();
+        mensaje = String(raw.mensaje || raw.Mensaje || raw.descripcion || raw.Descripcion || raw.texto || raw.valor || raw.observaciones || '').trim();
+        if (!mensaje && titulo) {
+          mensaje = titulo;
+          titulo = '';
+        }
+        const nivRaw = String(raw.nivel || raw.Nivel || '').toLowerCase().trim();
+        if (nivRaw === 'error' || nivRaw === 'warning' || nivRaw === 'info') nivel = nivRaw;
+        else if (raw.es_warning || raw.EsWarning || raw.esWarning) nivel = 'warning';
+        bloqueante = Boolean(raw.bloqueante);
+      }
+      if (!mensaje) return;
+      const key = `${nivel}|${mensaje.toLowerCase()}`;
+      if (vistos.has(key)) return;
+      vistos.add(key);
+      salida.push({ nivel, titulo, mensaje, bloqueante });
+    };
+
+    if (Array.isArray(resOrList)) {
+      pushItem(resOrList, 'warning');
+      return salida;
+    }
+    if (!resOrList || typeof resOrList !== 'object') {
+      pushItem(resOrList, 'info');
+      return salida;
+    }
+    if (Array.isArray(resOrList.alertas)) pushItem(resOrList.alertas, 'warning');
+    if (Array.isArray(resOrList.bloqueos)) pushItem(resOrList.bloqueos, 'warning');
+    if (Array.isArray(resOrList.notificaciones)) pushItem(resOrList.notificaciones, 'info');
+    if (resOrList.es_warning && resOrList.mensaje) {
+      pushItem({ nivel: 'warning', mensaje: resOrList.mensaje, bloqueante: false }, 'warning');
+    } else if (resOrList.ok === false && resOrList.mensaje && !salida.length) {
+      pushItem({ nivel: 'error', mensaje: resOrList.mensaje, bloqueante: true }, 'error');
+    }
+    return salida;
+  }
+
+  function _renderAlertasFedemHtml(alertas, opts = {}) {
+    const lista = extraerAlertasFedemUi(alertas);
+    if (!lista.length) return '';
+    const idAttr = opts.id ? ` id="${_esc(opts.id)}"` : '';
+    const tieneBloqueante = lista.some((a) => a.bloqueante || a.nivel === 'error');
+    const tieneWarn = lista.some((a) => a.nivel === 'warning');
+    const borderCol = tieneBloqueante ? '#fca5a5' : (tieneWarn ? '#fcd34d' : '#93c5fd');
+    const bgCol = tieneBloqueante ? '#fef2f2' : (tieneWarn ? '#fffbeb' : '#eff6ff');
+    const txtCol = tieneBloqueante ? '#991b1b' : (tieneWarn ? '#92400e' : '#1e3a8a');
+    const titulo = opts.titulo || (
+      tieneBloqueante
+        ? '⛔ Alertas / Validaciones de FEDEM'
+        : '🔔 Avisos y Notificaciones de FEDEM (no frenan la gestión)'
+    );
+    const subtitulo = opts.subtitulo || (
+      tieneBloqueante
+        ? ''
+        : 'Estos carteles son normales en FEDEM: la gestión continúa y podés seguir operando o reprocesar.'
+    );
+    const dismissBtn = opts.onDismiss
+      ? `<button type="button" onclick="${opts.onDismiss}" style="min-height:26px;padding:0.1rem 0.5rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.71rem;font-weight:700;cursor:pointer;">✕</button>`
+      : '';
+    return `
+      <div${idAttr} style="margin-bottom:10px;padding:10px 13px;border-radius:10px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.79rem;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div style="font-weight:800;font-size:0.8rem;">${_esc(titulo)} (${lista.length})</div>
+          ${dismissBtn}
+        </div>
+        ${subtitulo ? `<div style="font-size:0.72rem;opacity:0.9;margin-top:2px;">${_esc(subtitulo)}</div>` : ''}
+        <ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;">
+          ${lista.map((a) => {
+            const ic = a.nivel === 'error' ? '⛔' : (a.nivel === 'warning' ? '⚠️' : 'ℹ️');
+            return `<li>${ic} ${a.titulo ? `<strong>${_esc(a.titulo)}:</strong> ` : ''}${_esc(a.mensaje)}</li>`;
+          }).join('')}
+        </ul>
+      </div>
+    `;
   }
 
   function _toast(msg) {
@@ -851,6 +962,31 @@
     `;
   }
 
+  function _registrarAvisoFicha360(res, tituloOk) {
+    if (!res || typeof res !== 'object') return;
+    const alertas = extraerAlertasFedemUi(res);
+    if (res.ok === false) {
+      state.ficha360UltimoAviso = {
+        titulo: '⛔ FEDEM rechazó la acción',
+        alertas: alertas.length ? alertas : [{ nivel: 'error', mensaje: res.mensaje || 'Error informado por FEDEM.', bloqueante: true }]
+      };
+      return;
+    }
+    if (res.es_warning || alertas.length) {
+      state.ficha360UltimoAviso = {
+        titulo: `🔔 ${tituloOk || 'Acción completada'} — Aviso de FEDEM`,
+        alertas: alertas.length ? alertas : [{ nivel: 'warning', mensaje: res.mensaje || 'FEDEM informó una advertencia.', bloqueante: false }]
+      };
+      return;
+    }
+    state.ficha360UltimoAviso = null;
+  }
+
+  function descartarAvisoFicha360Fedem() {
+    state.ficha360UltimoAviso = null;
+    _renderFicha360Panel();
+  }
+
   async function confirmarAltaAsociadoFedem() {
     const d = _recolectarAltaAsociadoForm();
     const btn = document.getElementById('btnFedemConfirmAltaAsoc');
@@ -860,10 +996,15 @@
         method: 'POST',
         body: JSON.stringify(Object.assign({}, d, { confirmado: true }))
       }, 60000);
-      _toast('✅ ' + (res.mensaje || 'Asociado creado en FEDEM.'));
+      if (res && res.ok === false) {
+        _toast('⛔ ' + (res.mensaje || 'FEDEM rechazó el alta del asociado.'));
+        return;
+      }
+      _registrarAvisoFicha360(res, 'Alta de asociado en FEDEM');
+      _toast((res && res.es_warning ? '⚠️ ' : '✅ ') + (res.mensaje || 'Asociado creado en FEDEM.'));
       state.altaAsocAbierto = false;
       _renderAltaAsociadoPanel();
-      buscarAsociadoFedem(d.documento);
+      buscarAsociadoFedem(d.documento, true);
     } catch (err) {
       _toast('❌ Error dando de alta en FEDEM: ' + ((err && err.message) || 'Error'));
     } finally {
@@ -926,10 +1067,23 @@
       return;
     }
 
+    const alertasAsociado = extraerAlertasFedemUi({
+      alertas: [].concat(
+        Array.isArray(r.alertas) ? r.alertas : [],
+        state.ficha360 && Array.isArray(state.ficha360.alertas) ? state.ficha360.alertas : []
+      ),
+      bloqueos: Array.isArray(r.bloqueos) ? r.bloqueos : [],
+      notificaciones: [].concat(
+        Array.isArray(r.notificaciones) ? r.notificaciones : [],
+        state.ficha360 && Array.isArray(state.ficha360.notificaciones) ? state.ficha360.notificaciones : []
+      )
+    });
+
     const badgesRiesgo = [
       r.es_incobrable === true ? '<span style="padding:2px 9px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;">⛔ Incobrable</span>' : '',
       r.en_analisis_legal === true ? '<span style="padding:2px 9px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;">⚖️ En Análisis Legal</span>' : '',
       (r.bloqueos && r.bloqueos.length) ? `<span style="padding:2px 9px;border-radius:999px;background:#fffbeb;color:#92400e;border:1px solid #fde68a;font-size:0.72rem;font-weight:700;">⚠️ ${r.bloqueos.length} Bloqueo(s)</span>` : '',
+      (alertasAsociado.length && !(r.bloqueos && r.bloqueos.length)) ? `<span style="padding:2px 9px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.72rem;font-weight:700;">🔔 ${alertasAsociado.length} Notificación(es)</span>` : '',
       (r.es_incobrable === false && r.en_analisis_legal === false && (!r.bloqueos || !r.bloqueos.length))
         ? '<span style="padding:2px 9px;border-radius:999px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;font-size:0.72rem;font-weight:700;">✅ Sin alertas legales ni bloqueos</span>'
         : ''
@@ -962,10 +1116,10 @@
             ${r.ultimo_crm && r.ultimo_crm.resumen ? `<div style="font-size:0.76rem;color:var(--text-muted,#475569);margin-top:4px;">💬 Último CRM: ${_esc(r.ultimo_crm.resumen)}</div>` : ''}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${r.codigo_cliente ? `<button type="button" id="btnFedemSincronizarLocal" onclick="window.sincronizarFichaLocalDesdeFedem && window.sincronizarFichaLocalDesdeFedem('${_esc(r.codigo_cliente)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">🔄 Sincronizar a Ficha Local AMMER</button>` : ''}
-            ${r.codigo_cliente ? `<button type="button" onclick="window.cargarFicha360Fedem && window.cargarFicha360Fedem('${_esc(r.codigo_cliente)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.78rem;font-weight:700;cursor:pointer;">📂 Recargar Ficha 360°</button>` : ''}
-            <button type="button" onclick="window.irACalculadorFedemConDni && window.irACalculadorFedemConDni('${_esc(r.documento)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">🧮 Simular / Crear Ayuda</button>
-            <button type="button" onclick="window.irADocumentosFedemConDni && window.irADocumentosFedemConDni('${_esc(r.documento)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">📄 Ver Recibos IA</button>
+            ${r.codigo_cliente ? `<button type="button" id="btnFedemSincronizarLocal" onclick="window.sincronizarFichaLocalDesdeFedem && window.sincronizarFichaLocalDesdeFedem('${_escJs(r.codigo_cliente)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">🔄 Sincronizar a Ficha Local AMMER</button>` : ''}
+            ${r.codigo_cliente ? `<button type="button" onclick="window.cargarFicha360Fedem && window.cargarFicha360Fedem('${_escJs(r.codigo_cliente)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.78rem;font-weight:700;cursor:pointer;">📂 Recargar Ficha 360°</button>` : ''}
+            <button type="button" onclick="window.irACalculadorFedemConDni && window.irACalculadorFedemConDni('${_escJs(r.documento)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">🧮 Simular / Crear Ayuda</button>
+            <button type="button" onclick="window.irADocumentosFedemConDni && window.irADocumentosFedemConDni('${_escJs(r.documento)}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">📄 Ver Recibos IA</button>
           </div>
         </div>
 
@@ -989,6 +1143,8 @@
             </div>
           ` : ''}
         </div>
+
+        ${alertasAsociado.length ? `<div style="margin-top:12px;">${_renderAlertasFedemHtml(alertasAsociado, { id: 'fedemAsociadoAlertasBox', titulo: '🔔 Avisos, Bloqueos y Notificaciones del Asociado en FEDEM' })}</div>` : ''}
 
         <div id="fedemFicha360Container" style="margin-top:14px;"></div>
       </div>
@@ -1076,12 +1232,21 @@
     else if (state.ficha360Tab === 'ctacte') bodyHtml = _renderF360TabCtaCte(f);
     else if (state.ficha360Tab === 'documentos') bodyHtml = _renderF360TabDocumentos(f);
 
+    const ultimoAvisoHtml = state.ficha360UltimoAviso
+      ? _renderAlertasFedemHtml(state.ficha360UltimoAviso.alertas, {
+          id: 'fedemFicha360UltimoAvisoBox',
+          titulo: state.ficha360UltimoAviso.titulo,
+          onDismiss: 'window.descartarAvisoFicha360Fedem && window.descartarAvisoFicha360Fedem()'
+        })
+      : '';
+
     wrap.innerHTML = `
       <div id="fedemFicha360Card" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <div style="font-size:0.88rem;font-weight:800;color:var(--text-main,#0f172a);">📂 Ficha 360° FEDEM — Gestión Integral del Asociado #${_esc(f.codigo_cliente)}</div>
           ${state.ficha360Loading ? '<span style="font-size:0.74rem;color:#135596;font-weight:700;">⏳ Actualizando...</span>' : ''}
         </div>
+        ${ultimoAvisoHtml}
         <div role="tablist" aria-label="Pestañas Ficha 360 FEDEM" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding:5px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);">
           ${innerTabs.map((t) => {
             const act = state.ficha360Tab === t.id;
@@ -1198,7 +1363,13 @@
         method: 'POST',
         body: JSON.stringify({ cambios, confirmado: true })
       }, 60000);
-      _toast('✅ ' + (res.mensaje || 'Cambios guardados en FEDEM.'));
+      _registrarAvisoFicha360(res, 'Modificación de asociado en FEDEM');
+      if (res && res.ok === false) {
+        _toast('⛔ ' + (res.mensaje || 'FEDEM rechazó la modificación.'));
+        _renderFicha360Panel();
+        return;
+      }
+      _toast((res && res.es_warning ? '⚠️ ' : '✅ ') + (res.mensaje || 'Cambios guardados en FEDEM.'));
       await cargarFicha360Fedem(cod);
     } catch (err) {
       _toast('❌ Error modificando en FEDEM: ' + ((err && err.message) || 'Error'));
@@ -1227,7 +1398,7 @@
               <td style="font-weight:700;">${_esc(val)}</td>
               <td>${_esc(obs || '—')}</td>
               <td style="text-align:right;">
-                ${idTe ? `<button type="button" onclick="window.pasoConfirmarContactoFedem && window.pasoConfirmarContactoFedem('eliminar_telefono_email', { idTelefonoEmail: '${_esc(idTe)}', valor: '${_esc(val)}' })" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.73rem;font-weight:700;cursor:pointer;">🗑️ Quitar</button>` : '—'}
+                ${idTe ? `<button type="button" onclick="window.pasoConfirmarContactoFedem && window.pasoConfirmarContactoFedem('eliminar_telefono_email', { idTelefonoEmail: '${_escJs(idTe)}', valor: '${_escJs(val)}' })" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.73rem;font-weight:700;cursor:pointer;">🗑️ Quitar</button>` : '—'}
               </td>
             </tr>
           `;
@@ -1324,11 +1495,17 @@
     const btn = document.getElementById('btnFedemConfirmContacto');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Ejecutando...'; }
     try {
-      await _apiFedem(`/asociados/${encodeURIComponent(cod)}/contactos`, {
+      const res = await _apiFedem(`/asociados/${encodeURIComponent(cod)}/contactos`, {
         method: 'POST',
         body: JSON.stringify({ accion: p.accion, codigoPersona: codPer, datos: p.datos, confirmado: true })
       }, 45000);
-      _toast('✅ Contacto actualizado en FEDEM.');
+      _registrarAvisoFicha360(res, 'Actualización de contacto en FEDEM');
+      if (res && res.ok === false) {
+        _toast('⛔ ' + (res.mensaje || 'FEDEM rechazó la acción de contacto.'));
+        _renderFicha360Panel();
+        return;
+      }
+      _toast((res && res.es_warning ? '⚠️ ' : '✅ ') + (res.mensaje || 'Contacto actualizado en FEDEM.'));
       state.contactoPendiente = null;
       await cargarFicha360Fedem(cod);
     } catch (err) {
@@ -1458,11 +1635,17 @@
     const btn = document.getElementById('btnFedemConfirmCrm');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Grabando CRM...'; }
     try {
-      await _apiFedem(`/asociados/${encodeURIComponent(cod)}/crm`, {
+      const res = await _apiFedem(`/asociados/${encodeURIComponent(cod)}/crm`, {
         method: 'POST',
         body: JSON.stringify({ codigoAccion: acc, codigoCalificacion: cal, observaciones: obs, confirmado: true })
       }, 45000);
-      _toast('✅ Gestión CRM registrada en FEDEM.');
+      _registrarAvisoFicha360(res, 'Gestión CRM en FEDEM');
+      if (res && res.ok === false) {
+        _toast('⛔ ' + (res.mensaje || 'FEDEM rechazó la gestión CRM.'));
+        _renderFicha360Panel();
+        return;
+      }
+      _toast((res && res.es_warning ? '⚠️ ' : '✅ ') + (res.mensaje || 'Gestión CRM registrada en FEDEM.'));
       await cargarFicha360Fedem(cod);
     } catch (err) {
       _toast('❌ Error grabando CRM en FEDEM: ' + ((err && err.message) || 'Error'));
@@ -1574,7 +1757,8 @@
         <div id="fedemEstadoConvConfirmBox" style="display:${chg.validado ? 'block' : 'none'};margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;">
           ${chg.validado ? `
             <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Cambio de Estado en FEDEM</div>
-            <div style="font-size:0.78rem;margin-bottom:8px;">✅ ${_esc(chg.mensaje || 'Validación aprobada.')} Se pasará el convenio #<strong>${_esc(chg.idConvenio)}</strong> al estado <strong>${_esc(chg.descripcion || chg.codigoEstado)}</strong>.</div>
+            ${chg.esWarning && Array.isArray(chg.alertas) && chg.alertas.length ? _renderAlertasFedemHtml(chg.alertas, { titulo: '🔔 Aviso normal de FEDEM (podés continuar)' }) : ''}
+            <div style="font-size:0.78rem;margin-bottom:8px;">${chg.esWarning ? '⚠️' : '✅'} ${_esc(chg.mensaje || 'Validación aprobada.')} Se pasará el convenio #<strong>${_esc(chg.idConvenio)}</strong> al estado <strong>${_esc(chg.descripcion || chg.codigoEstado)}</strong>.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" id="btnF360ConfirmEstConv" onclick="window.confirmarCambioEstadoConvenioFedem && window.confirmarCambioEstadoConvenioFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Cambiar Estado en FEDEM</button>
               <button type="button" onclick="window.cerrarCambioEstadoConvenioFedem && window.cerrarCambioEstadoConvenioFedem()" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.79rem;font-weight:700;cursor:pointer;">Cancelar</button>
@@ -1632,7 +1816,7 @@
   }
 
   function abrirCambioEstadoConvenioFedem(idConvenio) {
-    state.convenioCambioEstado = { idConvenio: Number(idConvenio), codigoEstado: '', descripcion: '', esAnalisisLegal: false, validado: false, mensaje: '' };
+    state.convenioCambioEstado = { idConvenio: Number(idConvenio), codigoEstado: '', descripcion: '', esAnalisisLegal: false, validado: false, esWarning: false, alertas: [], mensaje: '' };
     _renderFicha360Panel();
   }
 
@@ -1669,11 +1853,15 @@
         descripcion: desc,
         esAnalisisLegal: esLegal,
         validado: Boolean(res.validado),
+        esWarning: Boolean(res.es_warning),
+        alertas: extraerAlertasFedemUi(res),
         mensaje: res.mensaje || ''
       });
       _renderFicha360Panel();
     } catch (err) {
       state.convenioCambioEstado.validado = false;
+      state.convenioCambioEstado.esWarning = false;
+      state.convenioCambioEstado.alertas = [];
       state.convenioCambioEstado.mensaje = (err && err.message) || 'Error validando estado';
       _renderFicha360Panel();
     }
@@ -1697,7 +1885,17 @@
           confirmado: true
         })
       }, 45000);
-      _toast('✅ ' + (res.mensaje || 'Estado actualizado en FEDEM.'));
+      _registrarAvisoFicha360(res, `Cambio de estado convenio #${chg.idConvenio}`);
+      if (res && (res.ok === false || res.cambiado === false)) {
+        state.convenioCambioEstado = Object.assign({}, chg, {
+          validado: false,
+          mensaje: res.mensaje || 'FEDEM no permitió cambiar el estado del convenio.'
+        });
+        _toast('⛔ ' + (res.mensaje || 'FEDEM rechazó el cambio de estado.'));
+        _renderFicha360Panel();
+        return;
+      }
+      _toast((res && res.es_warning ? '⚠️ ' : '✅ ') + (res.mensaje || 'Estado actualizado en FEDEM.'));
       state.convenioCambioEstado = null;
       await cargarFicha360Fedem(state.ficha360.codigo_cliente);
     } catch (err) {
@@ -1820,7 +2018,7 @@
               <td style="font-weight:600;">${_esc(desc)}</td>
               <td>${_esc(nom)}</td>
               <td style="text-align:right;">
-                ${id ? `<button type="button" onclick="window.descargarDocAsociadoFedem && window.descargarDocAsociadoFedem(${Number(id)}, '${_esc(nom)}')" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.73rem;font-weight:700;cursor:pointer;">⬇️ Descargar / Ver</button>` : '—'}
+                ${id ? `<button type="button" onclick="window.descargarDocAsociadoFedem && window.descargarDocAsociadoFedem(${Number(id)}, '${_escJs(nom)}')" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.73rem;font-weight:700;cursor:pointer;">⬇️ Descargar / Ver</button>` : '—'}
               </td>
             </tr>
           `;
@@ -1911,9 +2109,15 @@
           confirmado: true
         })
       }, 60000);
+      _registrarAvisoFicha360(res, 'Subida de documento en FEDEM');
+      if (res && res.ok === false) {
+        _toast('⛔ ' + (res.mensaje || 'FEDEM rechazó el documento.'));
+        _renderFicha360Panel();
+        return;
+      }
       state.docAsocB64 = '';
       state.docAsocNombre = '';
-      _toast('✅ ' + (res.mensaje || 'Documento adjuntado en FEDEM.'));
+      _toast((res && res.es_warning ? '⚠️ ' : '✅ ') + (res.mensaje || 'Documento adjuntado en FEDEM.'));
       await cargarFicha360Fedem(cod);
     } catch (err) {
       _toast('❌ Error subiendo documento a FEDEM: ' + ((err && err.message) || 'Error'));
@@ -1953,7 +2157,7 @@
     }
   }
 
-  async function buscarAsociadoFedem(dniOverride) {
+  async function buscarAsociadoFedem(dniOverride, preservarAviso) {
     const inp = document.getElementById('inpFedemBuscarDni');
     const chk = document.getElementById('chkFedemDetalle');
     const btn = document.getElementById('btnFedemBuscarAsoc');
@@ -1966,6 +2170,7 @@
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Consultando FEDEM...'; }
     state.ficha360 = null;
     state.ficha360Error = '';
+    if (!preservarAviso) state.ficha360UltimoAviso = null;
     state.convenioCuotasMap = {};
     state.convenioCambioEstado = null;
     try {
@@ -2103,6 +2308,7 @@
     if (!det) {
       state.docRenglonesEdit = [];
       state.docEditadosIdx = new Set();
+      state.docAlertas = [];
       state.docAutoMatchInfo = null;
       state.docSaneamientoInfo = null;
       state.docAutoReprocesoBackendInfo = null;
@@ -2117,10 +2323,13 @@
     const renglones = Array.isArray(det.renglones) ? det.renglones : [];
     state.docRenglonesEdit = renglones.map((r) => Object.assign({}, r));
     state.docEditadosIdx = new Set();
+    state.docAlertas = extraerAlertasFedemUi(det);
     state.docAutoMatchInfo = null;
     state.docCodigoOriginal = String(det.codigo_original || codOrigOverride || '').trim();
     state.docCodigoReproceso = String(det.codigo_reproceso || '').trim();
-    state.docPuedeReprocesar = Boolean(det.puede_reprocesar || state.docCodigoReproceso || state.docCodigoOriginal);
+    state.docPuedeReprocesar = det.puede_reprocesar !== undefined
+      ? Boolean(det.puede_reprocesar)
+      : Boolean(state.docCodigoReproceso || state.docCodigoOriginal);
     state.docIdOrigen = det.id_transaccion || null;
     const cab = det.cabecera || {};
     state.docDniDetalle = _soloDigitos(dniOverride || det.dni || cab.numero_dni || '');
@@ -2134,7 +2343,10 @@
       return;
     }
     state.pendienteImportarAuditoria = false;
-    if (snap.dni) state.docDniInput = _soloDigitos(snap.dni);
+    if (snap.dni) {
+      state.docDniInput = _soloDigitos(snap.dni);
+      if (!state.docFiltroDni) state.docFiltroDni = state.docDniInput;
+    }
     if (snap.archivo && snap.archivo.dataUrl) {
       state.archivoB64 = snap.archivo.dataUrl;
       state.archivoMime = snap.archivo.mimeType || 'application/pdf';
@@ -2149,11 +2361,40 @@
     const cantConc = Array.isArray(snap.conceptos) ? snap.conceptos.length : 0;
     state.docDesdeAuditoriaMsg = `✅ Precargado desde Auditoría IA: ${snap.titular || 'Asociado'} (DNI ${snap.dni || '—'} · ${cantConc} conceptos). Revisá el tipo de recibo y confirmá.`;
     _renderSubtabDocumentos();
-    if (snap.dni) {
-      const inpFilt = document.getElementById('inpFedemDocsFiltroDni');
-      if (inpFilt && !inpFilt.value) inpFilt.value = _soloDigitos(snap.dni);
-    }
     _toast('✅ Recibo y DNI traídos desde Auditoría IA. Listo para enviar a FEDEM IA.');
+  }
+
+  function _renderDocProcesarResultado() {
+    const box = document.getElementById('fedemDocProcesarResultado');
+    if (!box) return;
+    const r = state.docProcesarResultado;
+    if (!r) {
+      box.innerHTML = '';
+      return;
+    }
+    const ok = r.ok !== false;
+    const esWarn = Boolean(r.es_warning);
+    const borderCol = !ok ? '#fecaca' : (esWarn ? '#fcd34d' : '#a7f3d0');
+    const bgCol = !ok ? '#fef2f2' : (esWarn ? '#fffbeb' : '#ecfdf5');
+    const txtCol = !ok ? '#991b1b' : (esWarn ? '#92400e' : '#065f46');
+    const pref = !ok ? '⛔' : (esWarn ? '⚠️ Procesado con avisos normales de FEDEM:' : '✅');
+    const alertasHtml = Array.isArray(r.alertas) && r.alertas.length
+      ? `<div style="margin-top:8px;">${_renderAlertasFedemHtml(r.alertas, { titulo: ok ? '🔔 Avisos informados por FEDEM' : '⛔ Motivo / Validaciones de FEDEM' })}</div>`
+      : '';
+    box.innerHTML = `
+      <div style="padding:10px 12px;border-radius:10px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.79rem;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div><strong>${pref}</strong> ${_esc(r.mensaje || 'Respuesta recibida de FEDEM.')}</div>
+          <button type="button" onclick="window.descartarResultadoProcesarDocsFedem && window.descartarResultadoProcesarDocsFedem()" style="min-height:24px;padding:0.1rem 0.45rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.7rem;font-weight:700;cursor:pointer;">✕</button>
+        </div>
+        ${alertasHtml}
+      </div>
+    `;
+  }
+
+  function descartarResultadoProcesarDocsFedem() {
+    state.docProcesarResultado = null;
+    _renderDocProcesarResultado();
   }
 
   function _renderSubtabDocumentos() {
@@ -2164,8 +2405,8 @@
       ? state.tiposDocumento.map((t) => `<option value="${_esc(t.codigo)}" data-proc="${_esc(t.idProcesador || '')}" ${String(state.docTipoSel) === String(t.codigo) ? 'selected' : ''}>${_esc(t.descripcion || t.codigo)}</option>`).join('')
       : '<option value="">Cargando tipos de recibo desde FEDEM...</option>';
     const opsOpts = state.tiposOperacion.length
-      ? state.tiposOperacion.map((o) => `<option value="${_esc(o.codigo)}">${_esc(o.descripcion || o.codigo)}</option>`).join('')
-      : '<option value="58">Alta de afiliado con DNI</option>';
+      ? state.tiposOperacion.map((o) => `<option value="${_esc(o.codigo)}" ${String(state.docTipoOpSel) === String(o.codigo) ? 'selected' : ''}>${_esc(o.descripcion || o.codigo)}</option>`).join('')
+      : `<option value="58" ${String(state.docTipoOpSel || '58') === '58' ? 'selected' : ''}>Alta de afiliado con DNI</option>`;
 
     const bannerAuditoriaHtml = snap
       ? `<div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid #0284c7;background:var(--bg-subtle,#f0f9ff);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -2205,7 +2446,7 @@
           </div>
           <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle,#f0f9ff);border:1px solid #bae6fd;display:flex;flex-direction:column;gap:6px;">
             <label style="display:flex;align-items:center;gap:7px;font-size:0.77rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
-              <input type="checkbox" id="chkFedemDualAuditoria" checked/>
+              <input type="checkbox" id="chkFedemDualAuditoria" checked onchange="window._syncFedemDualAuditoria && window._syncFedemDualAuditoria(this.checked)"/>
               🧠 Analizar con Auditoría IA (AMMER) en paralelo, auto-completar ítems (MODIFIQUE) y reprocesar automáticamente en FEDEM
             </label>
             <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
@@ -2229,18 +2470,19 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
             <div style="flex:1;min-width:150px;">
               <label for="inpFedemDocsFiltroDni" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Filtrar por DNI (opcional)</label>
-              <input type="text" id="inpFedemDocsFiltroDni" class="tabular-nums" inputmode="numeric" placeholder="Todos o DNI..." onkeydown="if(event.key==='Enter'){event.preventDefault();window.listarDocsFedem && window.listarDocsFedem();}" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
+              <input type="text" id="inpFedemDocsFiltroDni" value="${_esc(state.docFiltroDni)}" oninput="window._syncFedemDocFiltroDni && window._syncFedemDocFiltroDni(this.value)" class="tabular-nums" inputmode="numeric" placeholder="Todos o DNI..." onkeydown="if(event.key==='Enter'){event.preventDefault();window.listarDocsFedem && window.listarDocsFedem();}" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
             </div>
             <button type="button" id="btnFedemListarDocs" onclick="window.listarDocsFedem && window.listarDocsFedem()" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔄 Buscar Recibos</button>
           </div>
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-color,#e2e8f0);display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
             <div style="flex:1;min-width:170px;">
               <label for="selFedemTipoOp" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Procesar documentos seleccionados como:</label>
-              <select id="selFedemTipoOp" style="width:100%;min-height:36px;padding:0.4rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;">${opsOpts}</select>
+              <select id="selFedemTipoOp" onchange="window._syncFedemTipoOp && window._syncFedemTipoOp(this.value)" style="width:100%;min-height:36px;padding:0.4rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;">${opsOpts}</select>
             </div>
             <button type="button" onclick="window.pasoConfirmarProcesarDocsFedem && window.pasoConfirmarProcesarDocsFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">⚡ Procesar (<span id="fedemDocsSelCount">${state.docsSeleccionados.size}</span>) →</button>
           </div>
           <div id="fedemDocProcesarConfirm" style="display:none;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+          <div id="fedemDocProcesarResultado" style="margin-top:10px;"></div>
         </div>
       </div>
 
@@ -2268,6 +2510,9 @@
         </div>
       </details>
     `;
+    const chkDual = document.getElementById('chkFedemDualAuditoria');
+    if (chkDual) chkDual.checked = Boolean(state.docDualAuditoria);
+    _renderDocProcesarResultado();
     _renderTablaDocs();
     _renderDetalleDoc();
   }
@@ -2535,13 +2780,10 @@
       </div>
     ` : '';
 
-    const extrasHtml = (res.extrasDisponible.length || res.alertasValidacion.length) ? `
+    const extrasHtml = res.extrasDisponible.length ? `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--border-color,#e2e8f0);">
         ${res.extrasDisponible.map((e) => `
           <span class="tabular-nums" style="padding:3px 9px;border-radius:999px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);font-size:0.72rem;font-weight:700;color:var(--text-main,#0f172a);">${_esc(e.label)}: ${_esc(_fmtPesos(e.valor))}</span>
-        `).join('')}
-        ${res.alertasValidacion.slice(0, 6).map((a) => `
-          <span style="padding:3px 9px;border-radius:999px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);font-size:0.72rem;color:var(--text-muted,#475569);"><strong>${_esc(a.campo)}${a.campo && a.valor ? ': ' : ''}</strong>${_esc(a.valor)}</span>
         `).join('')}
       </div>
     ` : '';
@@ -2663,6 +2905,20 @@
       : (previewMatch ? previewMatch.conceptosAmmerFaltantes : []);
     const autoCount = previewMatch ? previewMatch.coincidencias.length : 0;
     const abrirAcordeon = pendientesAhora > 0 || state.docEditadosIdx.size > 0 || state.mostrarFormNuevoRenglon;
+    const resumenDisp = extraerResumenDisponibleFedemUi(renglones);
+    const alertasDocComb = extraerAlertasFedemUi([
+      ...(Array.isArray(state.docAlertas) ? state.docAlertas : []),
+      ...(resumenDisp.alertasValidacion || []).map((a) => ({
+        nivel: /error|rechaz|bloque|sin disponible|supera|insuficiente|embargo|alerta|advertencia|atenci[oó]n/i.test(`${a.campo} ${a.valor}`) ? 'warning' : 'info',
+        titulo: a.campo,
+        mensaje: a.valor,
+        bloqueante: false
+      }))
+    ]);
+    const alertasDocHtml = _renderAlertasFedemHtml(alertasDocComb, {
+      id: 'fedemDocAlertasBanner',
+      titulo: '🔔 Avisos y Validaciones de FEDEM IA (no frenan el reproceso)'
+    });
 
     box.innerHTML = `
       <div style="border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;background:var(--bg-subtle,#f8fafc);">
@@ -2681,6 +2937,7 @@
               ? `<span id="badgeFedemSaneadoIafas" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#115e59;border:1px solid #5eead4;">🧹 Pre-procesado IAFAS</span>`
               : ''}
             ${state.docCodigoReproceso ? `<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#075985;">Reproceso #${_esc(state.docCodigoReproceso)}</span>` : ''}
+            ${alertasDocComb.length ? `<span style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">🔔 ${alertasDocComb.length} aviso(s) FEDEM</span>` : ''}
           </div>
           <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
         </div>
@@ -2709,7 +2966,12 @@
             ${Array.isArray(state.docAutoReprocesoBackendInfo.correcciones) ? state.docAutoReprocesoBackendInfo.correcciones.map((c) => `<span>• ${_esc(c)}</span>`).join(' &nbsp; ') : ''}
             ${state.docAutoReprocesoBackendInfo.id_nuevo ? ` · Transacción recalculada <strong>#${_esc(state.docAutoReprocesoBackendInfo.id_nuevo)}</strong>` : ''}.
           </div>
-        ` : ''}
+        ` : (state.docAutoReprocesoBackendInfo && state.docAutoReprocesoBackendInfo.ok === false ? `
+          <div id="fedemAutoReprocesoBackendBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:0.79rem;">
+            <strong>⚠️ Se repararon valores en cero localmente, pero el auto-reproceso informó un aviso:</strong>
+            ${_esc(state.docAutoReprocesoBackendInfo.error || 'Podés reprocesar manualmente abajo.')}
+          </div>
+        ` : '')}
 
         ${state.docAutoReprocesoInfo && state.docAutoReprocesoInfo.ok ? `
           <div id="fedemAutoReprocesoBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #6ee7b7;background:#ecfdf5;color:#065f46;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -2723,6 +2985,8 @@
             <strong>⚠️ Se corrigieron ${_esc(state.docAutoReprocesoInfo.autoCompletados)} campo(s) <code>(MODIFIQUE)</code> mediante "Auditoría IA"</strong>, pero falló el reproceso automático en FEDEM (${_esc(state.docAutoReprocesoInfo.error || 'Error')}). Podés reintentar con <strong>"🔄 Reprocesar en FEDEM"</strong>.
           </div>
         ` : '')}
+
+        ${alertasDocHtml}
 
         ${_renderResumenDisponibleFedemHtml(renglones, state.docDniDetalle || cab.numero_dni)}
 
@@ -2853,6 +3117,18 @@
 
   function _syncFedemDocTipo(val) {
     state.docTipoSel = String(val || '');
+  }
+
+  function _syncFedemDocFiltroDni(val) {
+    state.docFiltroDni = _soloDigitos(val);
+  }
+
+  function _syncFedemDualAuditoria(checked) {
+    state.docDualAuditoria = Boolean(checked);
+  }
+
+  function _syncFedemTipoOp(val) {
+    state.docTipoOpSel = String(val || '');
   }
 
   function editarRenglonDocFedem(idx, field, value) {
@@ -3025,7 +3301,8 @@
       const box = document.getElementById('fedemDocReprocesarConfirm');
       if (box) box.style.display = 'none';
       _renderDetalleDoc();
-      _toast(`✅ Documento reprocesado en FEDEM → Nueva Transacción #${res.id_transaccion || 'OK'} (${res.pendientes_modificar || 0} pendientes).`);
+      const sufAviso = state.docAlertas.length ? ` · 🔔 ${state.docAlertas.length} aviso(s) de FEDEM` : '';
+      _toast(`✅ Documento reprocesado en FEDEM → Nueva Transacción #${res.id_transaccion || 'OK'} (${res.pendientes_modificar || 0} pendientes)${sufAviso}.`);
       listarDocsFedem(state.docDniDetalle || undefined);
     } catch (err) {
       _toast('❌ Error reprocesando documento en FEDEM: ' + ((err && err.message) || 'Error'));
@@ -3058,7 +3335,8 @@
 
   async function listarDocsFedem(dniOverride) {
     const inp = document.getElementById('inpFedemDocsFiltroDni');
-    const dni = _soloDigitos(dniOverride !== undefined ? dniOverride : (inp && inp.value));
+    const dni = _soloDigitos(dniOverride !== undefined ? dniOverride : (inp ? inp.value : state.docFiltroDni));
+    state.docFiltroDni = dni;
     if (inp && dniOverride !== undefined) inp.value = dni;
     const btn = document.getElementById('btnFedemListarDocs');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Buscando...'; }
@@ -3280,8 +3558,12 @@
             btn.textContent = `⏳ Auto-reprocesando ${autoCompletados} campo(s) corregidos en FEDEM...`;
           }
           try {
+            const alertasPrevias = Array.isArray(state.docAlertas) ? state.docAlertas.slice() : [];
             const resReproc = await _ejecutarReprocesoDocFedem({ codOrig: codOrigReproc, dni });
             _sincronizarEstadoDetalleDoc(resReproc, codOrigReproc, dni);
+            if (alertasPrevias.length) {
+              state.docAlertas = extraerAlertasFedemUi([...alertasPrevias, ...state.docAlertas]);
+            }
             state.docAutoReprocesoInfo = {
               ok: true,
               autoCompletados,
@@ -3305,16 +3587,17 @@
       const box = document.getElementById('fedemDocAnalizarConfirm');
       if (box) box.style.display = 'none';
       _renderSubtabDocumentos();
+      const sufAlertas = state.docAlertas.length ? ` · 🔔 ${state.docAlertas.length} aviso(s) de FEDEM` : '';
       if (autoReprocesadoOk) {
-        _toast(`🔄 Documento reprocesado automáticamente en FEDEM: se corrigieron ${autoCompletados} campo(s) mediante "Auditoría IA".`);
+        _toast(`🔄 Documento reprocesado automáticamente en FEDEM: se corrigieron ${autoCompletados} campo(s) mediante "Auditoría IA"${sufAlertas}.`);
       } else if (autoCompletados > 0 && autoReprocesoErr) {
         _toast(`⚠️ Se corrigieron ${autoCompletados} campo(s) mediante "Auditoría IA", pero falló el reproceso automático (${autoReprocesoErr}). Podés presionar "🔄 Reprocesar en FEDEM".`);
       } else if (autoCompletados > 0) {
-        _toast(`✅ Recibo analizado en FEDEM + Auditoría IA: ${autoCompletados} ítem(s) (MODIFIQUE) auto-completados y listos para Reprocesar.`);
+        _toast(`✅ Recibo analizado en FEDEM + Auditoría IA: ${autoCompletados} ítem(s) (MODIFIQUE) auto-completados y listos para Reprocesar${sufAlertas}.`);
       } else if (snapAmmer) {
-        _toast(`✅ Recibo analizado en FEDEM IA + Auditoría IA (${res.total_renglones || 0} renglones · comparador listo).`);
+        _toast(`✅ Recibo analizado en FEDEM IA + Auditoría IA (${res.total_renglones || 0} renglones · comparador listo)${sufAlertas}.`);
       } else {
-        _toast(`✅ Recibo analizado en FEDEM IA (${res.total_renglones || 0} renglones${res.pendientes_modificar ? `, ${res.pendientes_modificar} pendientes` : ''}).`);
+        _toast(`✅ Recibo analizado en FEDEM IA (${res.total_renglones || 0} renglones${res.pendientes_modificar ? `, ${res.pendientes_modificar} pendientes` : ''})${sufAlertas}.`);
       }
       listarDocsFedem(dni);
     } catch (err) {
@@ -3358,7 +3641,8 @@
 
   async function confirmarProcesarDocsFedem() {
     const selOp = document.getElementById('selFedemTipoOp');
-    const codOp = selOp ? selOp.value : '58';
+    const codOp = selOp ? selOp.value : (state.docTipoOpSel || '58');
+    state.docTipoOpSel = codOp;
     const docs = Array.from(state.docsSeleccionados.values());
     const btn = document.getElementById('btnFedemConfirmProc');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Procesando...'; }
@@ -3367,13 +3651,27 @@
         method: 'POST',
         body: JSON.stringify({ codigoConsulta: codOp, documentosSeleccionados: docs, confirmado: true })
       }, 90000);
-      state.docsSeleccionados.clear();
+      const ok = res && res.ok !== false;
+      const esWarn = Boolean(res && res.es_warning);
+      const alertas = extraerAlertasFedemUi(res);
+      const msg = String(
+        (res && res.mensaje) ||
+        (res && typeof res.resultado === 'string' ? res.resultado : '') ||
+        (ok ? 'Documentos procesados correctamente en FEDEM.' : 'FEDEM rechazó el procesamiento de documentos.')
+      ).trim();
+      state.docProcesarResultado = { ok, es_warning: esWarn, mensaje: msg, alertas };
+      if (ok) state.docsSeleccionados.clear();
       const box = document.getElementById('fedemDocProcesarConfirm');
       if (box) box.style.display = 'none';
-      _toast('✅ Documentos procesados en FEDEM: ' + JSON.stringify(res.resultado || 'OK').slice(0, 120));
+      if (!ok) _toast('⛔ ' + msg.slice(0, 160));
+      else if (esWarn || alertas.length) _toast('⚠️ Documentos procesados con avisos de FEDEM: ' + msg.slice(0, 140));
+      else _toast('✅ Documentos procesados en FEDEM: ' + msg.slice(0, 140));
       _renderSubtabDocumentos();
     } catch (err) {
-      _toast('❌ Error procesando documentos: ' + ((err && err.message) || 'Error'));
+      const errMsg = (err && err.message) || 'Error';
+      state.docProcesarResultado = { ok: false, es_warning: false, mensaje: errMsg, alertas: [] };
+      _renderDocProcesarResultado();
+      _toast('❌ Error procesando documentos: ' + errMsg);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '✅ Confirmar Procesamiento'; }
     }
@@ -3428,6 +3726,10 @@
 
     const inpSt = 'width:100%;min-height:38px;padding:0.4rem 0.58rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;box-sizing:border-box;';
     const lblSt = 'display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    const modoAct = String(state.ayudaModo || 'neto_a_entregar');
+    const montoAct = String(state.ayudaMonto != null && state.ayudaMonto !== '' ? state.ayudaMonto : '500000');
+    const cuotasAct = String(state.ayudaCuotas != null && state.ayudaCuotas !== '' ? state.ayudaCuotas : '12');
+    const cupoAct = String(state.ayudaCupo != null && state.ayudaCupo !== '' ? state.ayudaCupo : '0');
 
     pan.innerHTML = `
       <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
@@ -3444,18 +3746,18 @@
           <div style="flex:1.1 1 130px;min-width:120px;">
             <label for="selFedemModoCalc" style="${lblSt}">Calcular en base a</label>
             <select id="selFedemModoCalc" onchange="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}">
-              <option value="neto_a_entregar">Neto a Entregar ($)</option>
-              <option value="capital">Capital Original ($)</option>
-              <option value="valor_cuota">Valor de Cuota ($)</option>
+              <option value="neto_a_entregar" ${modoAct === 'neto_a_entregar' ? 'selected' : ''}>Neto a Entregar ($)</option>
+              <option value="capital" ${modoAct === 'capital' ? 'selected' : ''}>Capital Original ($)</option>
+              <option value="valor_cuota" ${modoAct === 'valor_cuota' ? 'selected' : ''}>Valor de Cuota ($)</option>
             </select>
           </div>
           <div style="flex:1 1 115px;min-width:105px;">
             <label for="inpFedemMontoCalc" style="${lblSt}">Monto ($)</label>
-            <input type="number" id="inpFedemMontoCalc" class="tabular-nums" min="1" step="100" value="500000" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
+            <input type="number" id="inpFedemMontoCalc" class="tabular-nums" min="1" step="100" value="${_esc(montoAct)}" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
           </div>
           <div style="flex:0.65 1 78px;min-width:72px;">
             <label for="inpFedemCuotasCalc" style="${lblSt}">Cuotas</label>
-            <input type="number" id="inpFedemCuotasCalc" class="tabular-nums" min="1" max="120" step="1" value="12" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
+            <input type="number" id="inpFedemCuotasCalc" class="tabular-nums" min="1" max="120" step="1" value="${_esc(cuotasAct)}" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
           </div>
           <div style="flex:1 1 130px;min-width:115px;">
             <label for="inpFedemAyudaDni" style="${lblSt}" title="DNI Asociado (para crear convenio)">DNI Asociado</label>
@@ -3463,7 +3765,7 @@
           </div>
           <div style="flex:1 1 120px;min-width:110px;">
             <label for="inpFedemAyudaCupo" style="${lblSt}" title="Cupo Disponible ($ opcional)">Cupo Disp. ($ opc.)</label>
-            <input type="number" id="inpFedemAyudaCupo" class="tabular-nums" min="0" step="100" value="0" style="${inpSt}"/>
+            <input type="number" id="inpFedemAyudaCupo" class="tabular-nums" min="0" step="100" value="${_esc(cupoAct)}" oninput="window.recalcularAyudaFedem && window.recalcularAyudaFedem()" style="${inpSt}"/>
           </div>
         </div>
 
@@ -3498,11 +3800,22 @@
     const cod = sel ? sel.value : '';
     const linea = state.lineas.find((l) => String(l.codigoLinea) === String(cod)) || state.lineas[0] || null;
     state.lineaActiva = linea;
-    const modo = document.getElementById('selFedemModoCalc')?.value || 'neto_a_entregar';
-    const monto = Number(document.getElementById('inpFedemMontoCalc')?.value || 0);
-    const cuotas = parseInt(document.getElementById('inpFedemCuotasCalc')?.value || 0, 10);
+    const modoEl = document.getElementById('selFedemModoCalc');
+    const montoEl = document.getElementById('inpFedemMontoCalc');
+    const cuotasEl = document.getElementById('inpFedemCuotasCalc');
+    const cupoEl = document.getElementById('inpFedemAyudaCupo');
+    const modo = (modoEl && modoEl.value) || state.ayudaModo || 'neto_a_entregar';
+    const montoRaw = montoEl ? montoEl.value : state.ayudaMonto;
+    const cuotasRaw = cuotasEl ? cuotasEl.value : state.ayudaCuotas;
+    const cupoRaw = cupoEl ? cupoEl.value : state.ayudaCupo;
+    state.ayudaModo = modo;
+    state.ayudaMonto = String(montoRaw != null ? montoRaw : '');
+    state.ayudaCuotas = String(cuotasRaw != null ? cuotasRaw : '');
+    state.ayudaCupo = String(cupoRaw != null ? cupoRaw : '0');
+    const monto = Number(montoRaw || 0);
+    const cuotas = parseInt(cuotasRaw || 0, 10);
     const dni = _soloDigitos(document.getElementById('inpFedemAyudaDni')?.value);
-    const cupo = Number(document.getElementById('inpFedemAyudaCupo')?.value || 0);
+    const cupo = Number(cupoRaw || 0);
     return { linea, cod: linea ? String(linea.codigoLinea) : cod, modo, monto, cuotas, dni, cupo };
   }
 
@@ -3566,6 +3879,29 @@
     `;
   }
 
+  function _renderAyudaFeedbackBox(fb, res, contexto) {
+    if (!fb) return;
+    const ok = Boolean(res && res.ok);
+    const esWarn = ok && Boolean(res && res.es_warning);
+    const alertas = extraerAlertasFedemUi(res);
+    fb.style.display = 'block';
+    fb.style.background = !ok ? '#fef2f2' : (esWarn ? '#fffbeb' : '#ecfdf5');
+    fb.style.border = `1px solid ${!ok ? '#fecaca' : (esWarn ? '#fcd34d' : '#a7f3d0')}`;
+    fb.style.color = !ok ? '#991b1b' : (esWarn ? '#92400e' : '#065f46');
+    const msg = (res && res.mensaje) || (ok ? 'Operación validada en FEDEM.' : 'Rechazado por FEDEM.');
+    const encabezado = !ok
+      ? `⛔ ${_esc(msg)}`
+      : (esWarn
+        ? `⚠️ Aviso normal de FEDEM (${contexto === 'alta' ? 'convenio grabado' : 'podés continuar con el alta'}): ${_esc(msg)}`
+        : `✅ ${_esc(msg)}`);
+    const alertasHtml = alertas.length
+      ? `<div style="margin-top:8px;font-weight:400;">${_renderAlertasFedemHtml(alertas, {
+          titulo: !ok ? '⛔ Validaciones / Bloqueos de FEDEM' : '🔔 Avisos informados por FEDEM (no frenan la gestión)'
+        })}</div>`
+      : '';
+    fb.innerHTML = `<div>${encabezado}</div>${alertasHtml}`;
+  }
+
   async function validarConvenioFedem() {
     const d = _leerDatosCalcAyuda();
     const fb = document.getElementById('fedemAyudaFeedback');
@@ -3578,14 +3914,13 @@
         method: 'POST',
         body: JSON.stringify({ dni: d.dni, codigoLinea: d.cod, cuotas: d.cuotas, monto: d.monto, modo: d.modo, cupoDisponible: d.cupo })
       });
-      if (fb) {
-        fb.style.display = 'block';
-        fb.style.background = res.ok ? '#ecfdf5' : '#fef2f2';
-        fb.style.border = `1px solid ${res.ok ? '#a7f3d0' : '#fecaca'}`;
-        fb.style.color = res.ok ? '#065f46' : '#991b1b';
-        fb.textContent = (res.ok ? '✅ ' : '⛔ ') + (res.mensaje || 'Validación finalizada.');
+      state.ultimaValidacionAyuda = Object.assign({ dni: d.dni, codigoLinea: d.cod, cuotas: d.cuotas }, res);
+      _renderAyudaFeedbackBox(fb, res, 'validacion');
+      if (res && res.ok && res.es_warning) {
+        _toast('⚠️ Validación FEDEM con avisos normales — podés continuar con el alta.');
       }
     } catch (err) {
+      state.ultimaValidacionAyuda = null;
       if (fb) {
         fb.style.display = 'block';
         fb.style.background = '#fef2f2';
@@ -3605,6 +3940,10 @@
     if (!c || c.fueraRango) { _toast('Corregí el rango de cuotas o el monto antes de continuar.'); return; }
     const box = document.getElementById('fedemAyudaConfirmBox');
     if (!box) return;
+    const prevVal = state.ultimaValidacionAyuda;
+    const alertasPrev = (prevVal && prevVal.dni === d.dni && String(prevVal.codigoLinea) === String(d.cod) && (prevVal.es_warning || (Array.isArray(prevVal.alertas) && prevVal.alertas.length)))
+      ? _renderAlertasFedemHtml(prevVal, { titulo: '🔔 Avisos previos de FEDEM (no impiden grabar el convenio)' })
+      : '';
     box.style.display = 'block';
     box.innerHTML = `
       <div style="font-weight:800;font-size:0.9rem;">⚠️ Paso 2 de 2 — Confirmar Alta Real de Convenio en FEDEM GyA</div>
@@ -3613,6 +3952,7 @@
         Plan: <strong>${c.cuotas} cuotas de ${_esc(_fmtPesos(c.valor_cuota))}</strong> (Total: <strong>${_esc(_fmtPesos(c.total_prestamo))}</strong>)<br/>
         Capital: <strong>${_esc(_fmtPesos(c.capital))}</strong> · Neto a Entregar: <strong>${_esc(_fmtPesos(c.neto_entregado))}</strong>
       </div>
+      ${alertasPrev ? `<div style="margin-top:8px;">${alertasPrev}</div>` : ''}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
         <button type="button" onclick="document.getElementById('fedemAyudaConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.8rem;font-weight:700;cursor:pointer;">← Volver</button>
         <button type="button" id="btnFedemConfirmAltaConv" onclick="window.confirmarCrearConvenioFedem && window.confirmarCrearConvenioFedem()" style="min-height:36px;padding:0.4rem 1.05rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">✅ Confirmar y Grabar Convenio en FEDEM</button>
@@ -3640,14 +3980,10 @@
       }, 60000);
       const box = document.getElementById('fedemAyudaConfirmBox');
       if (box) box.style.display = 'none';
-      if (fb) {
-        fb.style.display = 'block';
-        fb.style.background = res.ok ? '#ecfdf5' : '#fef2f2';
-        fb.style.border = `1px solid ${res.ok ? '#a7f3d0' : '#fecaca'}`;
-        fb.style.color = res.ok ? '#065f46' : '#991b1b';
-        fb.textContent = (res.ok ? '✅ ' : '⛔ ') + (res.mensaje || 'Respuesta recibida de FEDEM.');
-      }
-      _toast(res.ok ? '✅ Convenio de Ayuda Económica creado en FEDEM.' : '⛔ ' + (res.mensaje || 'Rechazado'));
+      _renderAyudaFeedbackBox(fb, res, 'alta');
+      if (!res.ok) _toast('⛔ ' + (res.mensaje || 'Rechazado por FEDEM.'));
+      else if (res.es_warning) _toast('⚠️ Convenio creado en FEDEM con avisos: ' + (res.mensaje || ''));
+      else _toast('✅ Convenio de Ayuda Económica creado en FEDEM.');
     } catch (err) {
       _toast('❌ Error creando convenio FEDEM: ' + ((err && err.message) || 'Error'));
     } finally {
@@ -4114,7 +4450,43 @@
       return;
     }
 
-    const binStr = atob(b64);
+    let binStr = '';
+    try {
+      binStr = atob(b64.replace(/\s+/g, ''));
+    } catch (_eB64) {
+      if (urlPub) {
+        state.lanzadorPreview = {
+          codigo: c.codigo_consulta,
+          descripcion: c.descripcion,
+          formato: fmt,
+          filename,
+          mimeType: mimeRaw || 'application/octet-stream',
+          blobUrl: null,
+          urlPublica: urlPub,
+          tipoPreview: 'url_externa',
+          hojas: [],
+          hojaActiva: 0,
+          filtroTexto: '',
+          textoPlano: ''
+        };
+      } else {
+        state.lanzadorPreview = {
+          codigo: c.codigo_consulta,
+          descripcion: c.descripcion,
+          formato: fmt,
+          filename,
+          mimeType: 'text/plain',
+          blobUrl: null,
+          urlPublica: null,
+          tipoPreview: 'texto',
+          hojas: [],
+          hojaActiva: 0,
+          filtroTexto: '',
+          textoPlano: String((res && res.mensaje) || b64 || 'No se pudo decodificar el archivo devuelto por FEDEM.')
+        };
+      }
+      return;
+    }
     const bytes = new Uint8Array(binStr.length);
     for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
 
@@ -4395,6 +4767,16 @@
       const confBox = document.getElementById('fedemLanzConfirmBox');
       if (confBox) confBox.style.display = 'none';
 
+      const ok = res && res.ok !== false;
+      const esWarn = Boolean(res && res.es_warning);
+      const alertasLanz = extraerAlertasFedemUi(res);
+      const alertasHtml = alertasLanz.length
+        ? `<div style="margin-top:8px;">${_renderAlertasFedemHtml(alertasLanz, {
+            id: 'fedemLanzAlertasBox',
+            titulo: !ok ? '⛔ Error / Bloqueo de FEDEM' : '🔔 Avisos de FEDEM en la consulta'
+          })}</div>`
+        : '';
+
       if ((res.tipo_resultado === 'archivo_base64' && res.archivo_base64) || (res.tipo_resultado === 'url_externa' && (res.archivo_base64 || res.url_publica))) {
         await _construirPreviewLanzador(c, fmt, res);
         _renderLanzadorPreview();
@@ -4403,14 +4785,29 @@
           prevPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
         if (out) {
-          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;font-size:0.82rem;">✅ Vista previa online lista abajo (<strong>${_esc((state.lanzadorPreview && state.lanzadorPreview.filename) || fmt)}</strong>). Podés revisarlo online o presionar <strong>⬇️ Descargar Archivo</strong>.</div>`;
+          const borderCol = esWarn ? '#fcd34d' : '#a7f3d0';
+          const bgCol = esWarn ? '#fffbeb' : '#ecfdf5';
+          const txtCol = esWarn ? '#92400e' : '#065f46';
+          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.82rem;">${esWarn ? '⚠️' : '✅'} Vista previa online lista abajo (<strong>${_esc((state.lanzadorPreview && state.lanzadorPreview.filename) || fmt)}</strong>). Podés revisarlo online o presionar <strong>⬇️ Descargar Archivo</strong>.</div>${alertasHtml}`;
         }
+        _toast(esWarn ? '⚠️ Reporte listo con avisos de FEDEM.' : '✅ Reporte listo en vista previa online.');
       } else {
+        const msgTxt = String(
+          (res && res.mensaje) ||
+          (res && typeof res.resultado === 'string' ? res.resultado : '') ||
+          (ok ? 'Consulta / proceso finalizado en FEDEM.' : 'FEDEM rechazó la ejecución de la consulta.')
+        ).trim();
         if (out) {
-          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e40af;font-size:0.82rem;">ℹ️ ${_esc(res.mensaje || JSON.stringify(res.resultado || res))}</div>`;
+          const borderCol = !ok ? '#fecaca' : (esWarn ? '#fcd34d' : '#bfdbfe');
+          const bgCol = !ok ? '#fef2f2' : (esWarn ? '#fffbeb' : '#eff6ff');
+          const txtCol = !ok ? '#991b1b' : (esWarn ? '#92400e' : '#1e40af');
+          const pref = !ok ? '⛔' : (esWarn ? '⚠️ Aviso normal de FEDEM:' : 'ℹ️');
+          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.82rem;"><strong>${pref}</strong> ${_esc(msgTxt)}</div>${alertasHtml}`;
         }
+        if (!ok) _toast('⛔ ' + msgTxt.slice(0, 150));
+        else if (esWarn) _toast('⚠️ Consulta ejecutada con avisos de FEDEM.');
+        else _toast('✅ Consulta ejecutada en FEDEM.');
       }
-      _toast('✅ Reporte listo en vista previa online.');
     } catch (err) {
       if (out) {
         out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.82rem;">❌ ${_esc((err && err.message) || 'Error ejecutando consulta')}</div>`;
@@ -4428,8 +4825,10 @@
   }
 
   function irADocumentosFedemConDni(dni) {
-    cambiarSubtabFedem('documentos');
     const dClean = _soloDigitos(dni);
+    state.docDniInput = dClean;
+    state.docFiltroDni = dClean;
+    cambiarSubtabFedem('documentos');
     const inp = document.getElementById('inpFedemDocsFiltroDni');
     const inpUp = document.getElementById('inpFedemDocDni');
     if (inp) inp.value = dClean;
@@ -4496,12 +4895,18 @@
   global.mountEvaluacionesFedemPanel = mountEvaluacionesFedemPanel;
   global.cambiarSubtabFedem = cambiarSubtabFedem;
   global.calcularAyudaFedemUi = calcularAyudaFedemUi;
+  global.extraerAlertasFedemUi = extraerAlertasFedemUi;
+  global.descartarAvisoFicha360Fedem = descartarAvisoFicha360Fedem;
+  global.descartarResultadoProcesarDocsFedem = descartarResultadoProcesarDocsFedem;
   global.sugerirTipoDocFedemDesdeAuditoria = sugerirTipoDocFedemDesdeAuditoria;
   global.compararAuditoriaConFedemUi = compararAuditoriaConFedemUi;
   global.autocompletarRenglonesDesdeAuditoriaUi = autocompletarRenglonesDesdeAuditoriaUi;
   global.importarDesdeAuditoriaIaFedem = importarDesdeAuditoriaIaFedem;
   global._syncFedemDocDni = _syncFedemDocDni;
   global._syncFedemDocTipo = _syncFedemDocTipo;
+  global._syncFedemDocFiltroDni = _syncFedemDocFiltroDni;
+  global._syncFedemDualAuditoria = _syncFedemDualAuditoria;
+  global._syncFedemTipoOp = _syncFedemTipoOp;
   global._syncFedemSanearIafas = _syncFedemSanearIafas;
   global.verPdfSaneadoFedem = verPdfSaneadoFedem;
   global.descargarPdfSaneadoFedem = descargarPdfSaneadoFedem;

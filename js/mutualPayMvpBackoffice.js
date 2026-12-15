@@ -411,6 +411,9 @@
               <button type="button" id="btnMpMvpOperacionQr" class="mpmvp-btn-ghost" onclick="window.togglePanelOperacionQrMpMvp()">
                 ⚙️ Operatoria QR: Ambos
               </button>
+              <button type="button" id="btnMpMvpMigrarCdn" class="mpmvp-btn-ghost" onclick="window.togglePanelMigrarCdnMpMvp()">
+                ☁️ Migrar Imágenes R2
+              </button>
             ` : ''}
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.cargarTodoMutualPayMvp(true)">
               🔄 Actualizar
@@ -418,7 +421,7 @@
           </div>
         </div>
 
-        ${isAdmin ? '<div id="mpMvpOperacionQrBox"></div>' : ''}
+        ${isAdmin ? '<div id="mpMvpOperacionQrBox"></div><div id="mpMvpMigrarCdnBox"></div>' : ''}
         <div id="mpMvpBanner" style="display:none;"></div>
         <div id="mpMvpKpiStrip" class="mpmvp-kpi-grid"></div>
 
@@ -585,6 +588,122 @@
     } finally {
       state.guardandoOperacionQr = false;
       renderPanelConfigOperacionQr();
+    }
+  }
+
+  function renderPanelMigrarCdn() {
+    const box = document.getElementById('mpMvpMigrarCdnBox');
+    if (!box) return;
+    if (!state.panelMigrarCdnAbierto) {
+      box.innerHTML = '';
+      return;
+    }
+    const res = state.migrarCdnResultado || null;
+    const busy = !!state.migrarCdnCargando;
+    const cleanup = !!state.migrarCdnCleanup;
+    const fmtKb = (b) => {
+      const n = Number(b || 0);
+      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+      return `${(n / 1024).toFixed(1)} KB`;
+    };
+    const det = (res && res.detectadas) || {};
+    const mig = (res && res.migradas) || {};
+    const totalDet = Number(det.logos || 0) + Number(det.banners || 0) + Number(det.productos || 0) + Number(det.reservas || 0);
+    const totalMig = Number(mig.logos || 0) + Number(mig.banners || 0) + Number(mig.productos || 0) + Number(mig.reservas || 0);
+    const errores = Array.isArray(res && res.errores) ? res.errores : [];
+
+    box.innerHTML = `
+      <div class="mpmvp-form-card" style="margin-bottom:1rem;border:1.5px solid #bfdbfe;">
+        <div class="mpmvp-form-head">
+          <div>
+            <h4 style="margin:0;">☁️ Migración de Imágenes a Cloudflare R2 (WebP)</h4>
+            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">
+              Pasa logos de comercios, banners de promociones, productos de e-commerce y fotos de reservas desde Supabase Storage a R2 en formato WebP liviano.
+            </p>
+          </div>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelMigrarCdnMpMvp()">✖ Cerrar</button>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;margin-top:0.85rem;">
+          <button type="button" class="mpmvp-btn-ghost" ${busy ? 'disabled' : ''} onclick="window.ejecutarMigracionCdnMpMvp(true)">
+            ${busy ? 'Procesando...' : '🔍 1) Auditar pendientes'}
+          </button>
+          <button type="button" class="mp-btn mp-btn-primary" ${busy ? 'disabled' : ''} onclick="window.ejecutarMigracionCdnMpMvp(false)">
+            ${busy ? 'Migrando...' : '🚀 2) Migrar a R2 ahora'}
+          </button>
+          <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.82rem;color:#334155;cursor:pointer;">
+            <input type="checkbox" ${cleanup ? 'checked' : ''} ${busy ? 'disabled' : ''} onchange="window.toggleCleanupMigrarCdnMpMvp(this.checked)" />
+            Eliminar copia vieja de Supabase al migrar
+          </label>
+        </div>
+
+        ${res ? `
+          <div style="margin-top:0.9rem;padding:0.85rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.83rem;color:#1e293b;">
+            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.5rem;">
+              <span class="mpmvp-pill ${res.dry_run ? '' : 'mpmvp-pill--ok'}">${res.dry_run ? 'Solo auditoría (sin cambios)' : 'Migración aplicada'}</span>
+              <span class="mpmvp-pill mpmvp-pill--brand">Proveedor: ${esc(String(res.provider || 'desconocido').toUpperCase())}</span>
+              ${!res.dry_run && res.bytes_origen ? `<span class="mpmvp-pill">Peso: ${fmtKb(res.bytes_origen)} → ${fmtKb(res.bytes_webp)} WebP</span>` : ''}
+              ${res.eliminadas_supabase ? `<span class="mpmvp-pill">Liberadas en Supabase: ${Number(res.eliminadas_supabase)}</span>` : ''}
+            </div>
+            <div>
+              <strong>Detectadas en Supabase:</strong> ${totalDet}
+              (Logos: ${Number(det.logos || 0)}, Banners: ${Number(det.banners || 0)}, Productos: ${Number(det.productos || 0)}, Reservas: ${Number(det.reservas || 0)})
+            </div>
+            ${!res.dry_run ? `
+              <div style="margin-top:0.25rem;">
+                <strong>Migradas a R2:</strong> ${totalMig}
+                (Logos: ${Number(mig.logos || 0)}, Banners: ${Number(mig.banners || 0)}, Productos: ${Number(mig.productos || 0)}, Reservas: ${Number(mig.reservas || 0)})
+              </div>
+            ` : ''}
+            ${errores.length ? `
+              <div style="margin-top:0.5rem;color:#b91c1c;">
+                <strong>Errores (${errores.length}):</strong>
+                <ul style="margin:0.25rem 0 0 1.1rem;padding:0;">
+                  ${errores.slice(0, 10).map((e) => `<li>${esc(String(e))}</li>`).join('')}
+                </ul>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function togglePanelMigrarCdnMpMvp() {
+    state.panelMigrarCdnAbierto = !state.panelMigrarCdnAbierto;
+    renderPanelMigrarCdn();
+  }
+
+  function toggleCleanupMigrarCdnMpMvp(checked) {
+    state.migrarCdnCleanup = !!checked;
+    renderPanelMigrarCdn();
+  }
+
+  async function ejecutarMigracionCdnMpMvp(dryRun) {
+    const esDry = !!dryRun;
+    const cleanup = !esDry && !!state.migrarCdnCleanup;
+    if (!esDry) {
+      const msg = cleanup
+        ? '¿Migrar todas las imágenes pendientes a Cloudflare R2 y ELIMINAR las copias viejas de Supabase Storage?'
+        : '¿Migrar todas las imágenes pendientes a Cloudflare R2? (Las copias en Supabase se conservan como respaldo).';
+      if (!window.confirm(msg)) return;
+    }
+    state.migrarCdnCargando = true;
+    renderPanelMigrarCdn();
+    try {
+      const qs = `dry_run=${esDry ? 'true' : 'false'}&cleanup_supabase=${cleanup ? 'true' : 'false'}`;
+      const res = await apiMvp(`/admin/media/migrar-cdn?${qs}`, { method: 'POST' });
+      state.migrarCdnResultado = res;
+      if (esDry) {
+        toast('🔍 Auditoría de imágenes completada.');
+      } else {
+        toast('✅ Migración de imágenes a R2 finalizada.');
+      }
+    } catch (err) {
+      toast(`⚠️ Error al migrar imágenes: ${err.message}`);
+    } finally {
+      state.migrarCdnCargando = false;
+      renderPanelMigrarCdn();
     }
   }
 
@@ -8663,6 +8782,9 @@
   global.togglePanelOperacionQrMpMvp = togglePanelOperacionQrMpMvp;
   global.seleccionarModoOperacionQrMpMvp = seleccionarModoOperacionQrMpMvp;
   global.guardarConfigOperacionQrMpMvp = guardarConfigOperacionQrMpMvp;
+  global.togglePanelMigrarCdnMpMvp = togglePanelMigrarCdnMpMvp;
+  global.toggleCleanupMigrarCdnMpMvp = toggleCleanupMigrarCdnMpMvp;
+  global.ejecutarMigracionCdnMpMvp = ejecutarMigracionCdnMpMvp;
   global.cargarLineasAyudaMpMvp = cargarLineasAyuda;
   global.cambiarLineasSubtabMpMvp = cambiarLineasSubtabMpMvp;
   global.irASolicitudesLineasMpMvp = irASolicitudesLineasMpMvp;

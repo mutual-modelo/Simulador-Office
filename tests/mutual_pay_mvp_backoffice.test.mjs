@@ -31,6 +31,30 @@ test('Estilos de Mutual Pay MVP incluyen modo claro, modo oscuro y preservan rec
   assert.match(css, /\.mpmvp-hero/, 'Falta estilo .mpmvp-hero');
   assert.match(css, /\[data-theme="dark"\] \.mpmvp-card/, 'Falta soporte dark mode en .mpmvp-card');
   const idxMvp = css.lastIndexOf('.mpmvp-table td');
+  const idxNew = css.lastIndexOf('.mpmvp-proc-overlay');
   const idxWhite = css.lastIndexOf('.firmas-signature-light-box');
   assert.ok(idxMvp > 0 && idxWhite > idxMvp, 'Los estilos .mpmvp-* deben estar antes del bloque final firmas-signature-light-box');
+  assert.ok(idxNew > 0 && idxWhite > idxNew, 'Los estilos .mpmvp-proc-overlay deben estar antes de firmas-signature-light-box');
 });
+
+test('Backoffice UX/UI v2: motor de estados de botones, ventanita Procesando, skeletons y navegación por dominios', () => {
+  const ecoJs = fs.readFileSync(path.join(root, 'js/mutualPayMvpEcosistema.js'), 'utf8');
+
+  assert.match(mvpJs, /function mpMvpRunAction\(/, 'Falta helper centralizado mpMvpRunAction');
+  assert.match(mvpJs, /function setBtnBusyMpMvp\(/, 'Falta manejador de estado busy en botones');
+  assert.match(mvpJs, /function mostrarVentanaProcesandoMpMvp\(/, 'Falta ventanita modal de procesamiento');
+  assert.match(mvpJs, /id = 'mpMvpProcOverlay'/, 'Falta contenedor modal #mpMvpProcOverlay');
+  assert.match(mvpJs, /renderSkeletonPanelHtml/, 'Faltan skeletons de carga por panel');
+  assert.match(mvpJs, /function renderPanelInicio\(/, 'Falta pantalla guiada Resumen Operativo (inicio)');
+  assert.match(mvpJs, /function renderPanelConfiguracion\(/, 'Falta pantalla unificada Configuración Admin');
+  assert.match(mvpJs, /function toggleRowMenuMpMvp\(/, 'Falta menú desplegable ⋮ por fila');
+  assert.match(mvpJs, /mpmvp-adv-filters/, 'Faltan filtros avanzados progresivos en acordeón');
+  assert.match(mvpJs, /mpmvp-sidebar/, 'Falta navegación lateral organizada por dominios');
+  assert.match(ecoJs, /setBtnBusyMpMvp/, 'Ecosistema debe compartir estados de botón busy');
+  assert.match(ecoJs, /mpMvpMostrarProcesando/, 'Ecosistema debe usar ventanita de procesamiento en envíos masivos');
+  assert.match(css, /\.mpmvp-spinner/, 'Falta spinner CSS para botones y modales');
+  assert.match(css, /\.mpmvp-topbar-progress/, 'Falta barra de progreso superior');
+  assert.match(css, /\[data-theme="dark"\] \.mpmvp-sidebar/, 'Falta soporte Dark Mode para el menú lateral');
+  assert.match(indexHtml, /mpmvp-skeleton-wrap/, 'Falta skeleton inicial en #mpMvpBackofficeRoot');
+});
+

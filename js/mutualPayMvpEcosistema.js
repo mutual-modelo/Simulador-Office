@@ -89,20 +89,40 @@
   async function apiEco(path, opts = {}) {
     const url = `${getApiBase()}/api/mp-mvp${path}`;
     const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+    const method = String(opts.method || 'GET').toUpperCase();
     const baseHeaders = (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {};
     const headers = Object.assign({}, baseHeaders, opts.headers || {});
     if (opts.body && !isFormData && !headers['Content-Type']) {
       headers['Content-Type'] = 'application/json';
     }
     const reqOpts = Object.assign({}, opts, { headers });
-    const resp = typeof fetchConTimeout === 'function'
-      ? await fetchConTimeout(url, reqOpts, 45000)
-      : await fetch(url, reqOpts);
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      throw new Error(data.detail || data.error || `Error HTTP ${resp.status}`);
+    const esMutacion = method !== 'GET' && method !== 'HEAD';
+    let autoBtn = null;
+    if (esMutacion && typeof global.setTopbarLoadingMpMvp === 'function') {
+      global.setTopbarLoadingMpMvp(true, isFormData ? 'Subiendo archivo...' : 'Procesando...');
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      if (activeEl && activeEl.tagName === 'BUTTON' && !activeEl.classList.contains('is-busy') && !activeEl.disabled && typeof global.setBtnBusyMpMvp === 'function') {
+        autoBtn = activeEl;
+        global.setBtnBusyMpMvp(autoBtn, true, method === 'DELETE' ? 'Eliminando...' : (isFormData ? 'Subiendo...' : 'Procesando...'));
+      }
     }
-    return data;
+    try {
+      const resp = typeof fetchConTimeout === 'function'
+        ? await fetchConTimeout(url, reqOpts, 45000)
+        : await fetch(url, reqOpts);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.detail || data.error || `Error HTTP ${resp.status}`);
+      }
+      return data;
+    } finally {
+      if (esMutacion && typeof global.setTopbarLoadingMpMvp === 'function') {
+        global.setTopbarLoadingMpMvp(false);
+        if (autoBtn && typeof global.setBtnBusyMpMvp === 'function') {
+          global.setBtnBusyMpMvp(autoBtn, false);
+        }
+      }
+    }
   }
 
   // ==========================================================================
@@ -636,6 +656,12 @@
     }
     ecoState.resEnviandoRecordatorios = true;
     renderPanelReservasMpMvp();
+    if (typeof global.mpMvpMostrarProcesando === 'function') {
+      global.mpMvpMostrarProcesando(
+        `Enviando recordatorios (${h} hs)...`,
+        'Notificando por Push, WhatsApp y Email a los asociados con turnos próximos.'
+      );
+    }
     try {
       const res = await apiEco('/admin/reservas/enviar-recordatorios-proximos', {
         method: 'POST',
@@ -652,6 +678,9 @@
     } catch (err) {
       toast(`⚠️ ${err.message}`);
     } finally {
+      if (typeof global.mpMvpOcultarProcesando === 'function') {
+        global.mpMvpOcultarProcesando();
+      }
       ecoState.resEnviandoRecordatorios = false;
       renderPanelReservasMpMvp();
     }

@@ -112,7 +112,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-const ALLOWED_ORIGINS_SERVER = (process.env.ALLOWED_ORIGINS || 'https://mutual-modelo.github.io,http://localhost:3000,http://127.0.0.1:3000')
+const ALLOWED_ORIGINS_SERVER = (process.env.ALLOWED_ORIGINS || 'https://crm.mutualmodelo.com.ar,https://app.mutualmodelo.com.ar,https://mutual-modelo.github.io,http://localhost:3000,http://127.0.0.1:3000')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);

@@ -8,9 +8,9 @@ const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const mvpJs = fs.readFileSync(path.join(root, 'js/mutualPayMvpBackoffice.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'src/styles/simulador.css'), 'utf8');
 
-test('Mutual Pay MVP Backoffice está montado en #view-mutual-pay preservando consola v1', () => {
+test('Mutual Pay MVP Backoffice está montado en #view-mutual-pay sin consola v1 muerta', () => {
   assert.match(indexHtml, /id="mpMvpBackofficeRoot"/, 'Falta contenedor #mpMvpBackofficeRoot');
-  assert.match(indexHtml, /id="mpLegacyV1Shell"/, 'Falta contenedor #mpLegacyV1Shell');
+  assert.doesNotMatch(indexHtml, /id="mpLegacyV1Shell"/, 'No debería quedar el contenedor legacy #mpLegacyV1Shell');
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js/, 'Falta carga lazy de js/mutualPayMvpBackoffice.js');
   assert.match(indexHtml, /initMutualPayMvpBackoffice/, 'Falta inicialización de initMutualPayMvpBackoffice');
   assert.match(indexHtml, /rol === 'admin' \|\| rol === 'administrador' \|\| rol === 'analista'/, 'tieneAccesoMutualPay debe habilitar Admin y Analista');

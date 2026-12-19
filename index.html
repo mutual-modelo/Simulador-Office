@@ -3154,17 +3154,9 @@
         </div>
       </section>
 
-      <!-- VISTA ADMIN / ANALISTA: BACKOFFICE MUTUAL PAY (MVP OPERATIVO + CONSOLA V1) -->
+      <!-- VISTA ADMIN / ANALISTA: BACKOFFICE MUTUAL PAY (MVP OPERATIVO) -->
       <section id="view-mutual-pay" class="app-view">
         <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Alianzas y Beneficios</strong></div>
-        <div class="mpmvp-mode-bar" role="tablist" aria-label="Versión Mutual Pay Backoffice" style="display:none;">
-          <button type="button" id="btnMpModeSwitch_mvp" class="mpmvp-mode-btn active" onclick="window.cambiarModoMutualPayView && window.cambiarModoMutualPayView('mvp')">
-            🚀 Mutual Pay MVP (Operativo)
-          </button>
-          <button type="button" id="btnMpModeSwitch_v1" class="mpmvp-mode-btn" onclick="window.cambiarModoMutualPayView && window.cambiarModoMutualPayView('v1')">
-            🗂️ Consola Completa (v1)
-          </button>
-        </div>
         <div id="mpMvpBackofficeRoot" class="main-panel">
           <div class="mpmvp-skeleton-wrap" aria-busy="true" aria-label="Cargando Backoffice Mutual Modelo APP">
             <div class="mpmvp-skeleton" style="height:64px;width:100%;"></div>
@@ -3175,315 +3167,6 @@
             </div>
             <div class="mpmvp-skeleton mpmvp-skeleton-row"></div>
             <div class="mpmvp-skeleton mpmvp-skeleton-row"></div>
-          </div>
-        </div>
-        <div id="mpLegacyV1Shell" class="main-panel mp-hub-shell" style="display:none;">
-          <!-- HERO -->
-          <div class="mp-hub-hero">
-            <div style="flex:1;min-width:260px;">
-              <div class="mp-hub-hero-title">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-                <span>Mutual Pay — Backoffice Unificado</span>
-                <span class="mp-hub-role-pill">Solo Admin</span>
-                <span class="mp-hub-role-pill mp-hub-role-pill--ok">Cruce AMMER Core</span>
-              </div>
-              <div class="mp-hub-hero-sub">
-                Administrá legajos KYC (con auditoría IA AMMER), ayudas económicas, comercios aliados, liquidaciones QR 24–48 hs, cobranzas manuales, convenios Sidecreer y economía circular desde el panel interno de la Mutual.
-              </div>
-              <div id="mpHubKpis" class="mp-hub-kpis"></div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="audit20-btn audit20-btn--hero-ghost" onclick="window.verificarEstadoMutualPay(true)">
-                <span>🩺 Estado S2S</span>
-              </button>
-              <button type="button" id="btnMpRefreshAll" class="mp-btn mp-btn-primary" onclick="window.cargarTodoMutualPayBackoffice(true)">
-                <span>🔄 Actualizar Datos</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="mpHubNotice" style="display:none;padding:0.85rem 1.05rem;border-radius:12px;border:1px solid #cbd5e1;font-size:0.8rem;line-height:1.5;"></div>
-          <div id="mpCredencialesBox" style="display:none;margin-bottom:0.25rem;"></div>
-
-          <!-- PESTAÑAS DEL MÓDULO -->
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
-            <div class="mp-hub-tabs" role="tablist" aria-label="Módulos de Mutual Pay Backoffice">
-              <button type="button" role="tab" aria-selected="true" id="btnMpTab_resumen" class="mp-hub-tab-btn active" onclick="window.cambiarTabMutualPay('resumen')">
-                <span>📊 Resumen &amp; Cruce 360°</span>
-              </button>
-              <button type="button" role="tab" aria-selected="false" id="btnMpTab_asociados" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('asociados')">
-                <span>🪪 Asociados, KYC &amp; Convenios</span>
-                <span id="mpBadgeTabKyc" class="mp-hub-tab-badge warn" style="display:none;">0</span>
-              </button>
-              <button type="button" role="tab" aria-selected="false" id="btnMpTab_ayudas" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('ayudas')">
-                <span>💵 Ayudas Económicas</span>
-                <span id="mpBadgeTabAyudas" class="mp-hub-tab-badge warn" style="display:none;">0</span>
-              </button>
-              <button type="button" role="tab" aria-selected="false" id="btnMpTab_comercios" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('comercios')">
-                <span>🏪 Comercios, POS &amp; Liquidaciones</span>
-              </button>
-              <button type="button" role="tab" aria-selected="false" id="btnMpTab_cobranzas" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('cobranzas')">
-                <span>🧾 Cobranza Manual</span>
-                <span id="mpBadgeTabCobranzas" class="mp-hub-tab-badge warn" style="display:none;">0</span>
-              </button>
-              <button type="button" role="tab" aria-selected="false" id="btnMpTab_admin" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('admin')">
-                <span>♻️ Economía Circular &amp; Reglas</span>
-              </button>
-              <button type="button" role="tab" aria-selected="false" id="btnMpTab_accesos" class="mp-hub-tab-btn" onclick="window.cambiarTabMutualPay('accesos')">
-                <span>🔑 Accesos App</span>
-              </button>
-            </div>
-            <div id="mpHubLastSyncLabel" style="font-size:0.73rem;color:#64748b;font-weight:600;"></div>
-          </div>
-
-          <!-- TAB 1: RESUMEN & CRUCE 360° -->
-          <div id="mpPanel_resumen" class="mp-hub-tab-panel active">
-            <div id="mpResumenKpiCards" class="mp-kpi-grid"></div>
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">🔗 Buscador Unificado por DNI (Mutual Pay + Core AMMER)</h3>
-                  <p class="audit20-card-sub">Consultá en simultáneo el estado de billetera/QR en Mutual Pay y los antecedentes crediticios/documentales en el padrón AMMER.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <input type="text" id="inpMpResumenBuscar" placeholder="DNI, CUIL, nombre o email..." onkeydown="if(event.key==='Enter'){event.preventDefault();window.buscarAsociadosMutualPay();}" style="padding:0.48rem 0.75rem;border-radius:9px;border:1px solid #cbd5e1;font-size:0.79rem;min-width:240px;"/>
-                  <button type="button" class="mp-btn mp-btn-primary" onclick="window.buscarAsociadosMutualPay()">🔍 Buscar y Cruzar</button>
-                </div>
-              </div>
-              <div id="mpResumenCruceContainer">
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:0.75rem 0;">
-                  <div class="ui-skeleton" style="height:56px;border-radius:10px;"></div>
-                  <div class="ui-skeleton" style="height:56px;border-radius:10px;"></div>
-                  <div class="ui-skeleton" style="height:56px;border-radius:10px;"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 2: ASOCIADOS, KYC & CONVENIOS -->
-          <div id="mpPanel_asociados" class="mp-hub-tab-panel">
-            <div class="mp-split-2">
-              <div class="audit20-card">
-                <div class="audit20-card-head">
-                  <div>
-                    <h3 class="audit20-card-title">🪪 Padrón de Asociados &amp; Bandeja KYC</h3>
-                    <p class="audit20-card-sub">Filtrá por estado KYC y seleccioná un legajo para revisar documentos privados y cruzar con IA AMMER.</p>
-                  </div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                    <input type="text" id="inpMpFiltroAsoc" placeholder="DNI, nombre o email..." oninput="window.renderTablaAsociadosMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;min-width:180px;"/>
-                    <select id="selMpFiltroKyc" onchange="window.renderTablaAsociadosMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;font-weight:600;" aria-label="Filtrar por estado KYC">
-                      <option value="">Todos los estados KYC</option>
-                      <option value="UNDER_REVIEW">En Revisión</option>
-                      <option value="PENDING_DOCUMENTATION">Doc. Pendiente</option>
-                      <option value="DRAFT">Borrador</option>
-                      <option value="APPROVED">Aprobados</option>
-                      <option value="REJECTED">Rechazados</option>
-                    </select>
-                    <button type="button" class="mp-btn mp-btn-primary" onclick="window.abrirAltaAsociadoDesdeTabMp()">+ Alta Asociado App</button>
-                  </div>
-                </div>
-                <div id="mpAsociadosTablaContainer" style="max-height:620px;overflow:auto;"></div>
-              </div>
-
-              <div class="audit20-card" id="mpAsociadoDetallePanel">
-                <div style="padding:2.2rem 1rem;text-align:center;color:#64748b;font-size:0.83rem;">
-                  <div style="font-size:1.5rem;margin-bottom:6px;">🪪</div>
-                  <div style="font-weight:700;color:#0f172a;margin-bottom:4px;">Ningún legajo KYC seleccionado</div>
-                  <div>Seleccioná un asociado de la lista para ver su legajo KYC, documentos firmados, límites de crédito y cruce completo con Core AMMER.</div>
-                </div>
-              </div>
-            </div>
-
-            <details id="mpConveniosAccordion" class="ui-accordion" style="margin-top:0.9rem;">
-              <summary>💳 Solicitudes de Convenios Especiales (Sidecreer en App — cerrado por defecto)</summary>
-              <div class="ui-accordion-body">
-                <p class="audit20-card-sub" style="margin-bottom:0.65rem;">Validación de tarjetas Sidecreer cargadas desde Mutual Pay y asignación de cupo por convenio.</p>
-                <div id="mpConveniosTablaContainer"></div>
-              </div>
-            </details>
-          </div>
-
-          <!-- TAB 3: AYUDAS ECONÓMICAS -->
-          <div id="mpPanel_ayudas" class="mp-hub-tab-panel">
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">💵 Solicitudes de Ayuda Económica y Ampliación de Límites</h3>
-                  <p class="audit20-card-sub">Evaluá solicitudes iniciadas en Mutual Pay cruzadas con su disponible AMMER, con acceso directo a Simulador y Firmas AMMER.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <select id="selMpFiltroAyudas" onchange="window.renderTablaAyudasMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;font-weight:600;" aria-label="Filtrar por estado de ayudas">
-                    <option value="">Todos los estados</option>
-                    <option value="SUBMITTED">Pendientes (SUBMITTED)</option>
-                    <option value="UNDER_EVALUATION">En Evaluación</option>
-                    <option value="APPROVED">Aprobadas</option>
-                    <option value="REJECTED">Rechazadas</option>
-                  </select>
-                  <button type="button" class="mp-btn mp-btn-success" onclick="window.exportarAyudasMutualPayCsv()">⬇️ Exportar CSV</button>
-                </div>
-              </div>
-              <div id="mpAyudasTablaContainer"></div>
-            </div>
-          </div>
-
-          <!-- TAB 4: COMERCIOS, POS & LIQUIDACIONES -->
-          <div id="mpPanel_comercios" class="mp-hub-tab-panel">
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">🏦 Liquidaciones a Comercios Aliados (24–48 hs)</h3>
-                  <p class="audit20-card-sub">Consolidado de ventas QR autorizadas, arancel mutual deducido y neto a transferir por CBU/Alias.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <input type="file" id="inpMpConciliarCsv" accept=".csv,.txt" style="display:none;" onchange="window.conciliarLiquidacionesDesdeCsvMp(this)"/>
-                  <button type="button" class="mp-btn mp-btn-primary" onclick="document.getElementById('inpMpConciliarCsv')?.click()">📑 Conciliar Extracto CSV</button>
-                  <button type="button" class="mp-btn mp-btn-success" onclick="window.exportarLiquidacionesMutualPayCsv()">⬇️ Exportar CSV Tesorería</button>
-                </div>
-              </div>
-              <div id="mpLiquidacionesTablaContainer"></div>
-            </div>
-
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">🏪 Padrón de Comercios Adheridos</h3>
-                  <p class="audit20-card-sub">Alta de comercios/sucursales y edición de aranceles, plazos y estado operativo.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <input type="text" id="inpMpFiltroComercio" placeholder="Buscar CUIT o comercio..." oninput="window.renderTablaComerciosMutualPay()" style="padding:0.42rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.77rem;"/>
-                  <button type="button" class="mp-btn mp-btn-primary" onclick="window.toggleFormNuevoComercioMp()">➕ Nuevo Comercio</button>
-                </div>
-              </div>
-              <div id="mpFormNuevoComercioWrap" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:0.9rem;margin-bottom:0.9rem;"></div>
-              <div id="mpComerciosTablaContainer"></div>
-            </div>
-
-            <details id="mpTransaccionesQrAccordion" class="ui-accordion" style="margin-top:0.9rem;">
-              <summary>📲 Monitor de Transacciones QR (cerrado por defecto)</summary>
-              <div class="ui-accordion-body">
-                <p class="audit20-card-sub" style="margin-bottom:0.65rem;">Operaciones realizadas en comercios con cruce de asociado y opción de anulación / contra-asiento contable.</p>
-                <div id="mpTransaccionesTablaContainer"></div>
-              </div>
-            </details>
-          </div>
-
-          <!-- TAB 5: COBRANZA MANUAL & MORA TEMPRANA -->
-          <div id="mpPanel_cobranzas" class="mp-hub-tab-panel">
-            <div class="audit20-card" style="margin-bottom:1rem;">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">⚠️ Tablero de Mora Temprana y Vencimientos (Próximos 5 días / Vencidas)</h3>
-                  <p class="audit20-card-sub">Cuotas impagas próximas a vencer o vencidas con envío directo de recordatorio por WhatsApp.</p>
-                </div>
-              </div>
-              <div id="mpMoraTempranaContainer"></div>
-            </div>
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">🧾 Auditoría de Comprobantes de Transferencia (Cobranza Manual)</h3>
-                  <p class="audit20-card-sub">Verificá comprobantes subidos al bucket privado por los asociados para cancelar cuotas e imputar en el Ledger.</p>
-                </div>
-              </div>
-              <div id="mpCobranzasTablaContainer"></div>
-            </div>
-          </div>
-
-          <!-- TAB 6: ECONOMÍA CIRCULAR, REGLAS & AUDITORÍA -->
-          <div id="mpPanel_admin" class="mp-hub-tab-panel">
-            <div id="mpCircularKpiCards" class="mp-kpi-grid"></div>
-            <div class="mp-split-2">
-              <div class="audit20-card">
-                <div class="audit20-card-head">
-                  <div>
-                    <h3 class="audit20-card-title">⚙️ Reglas Financieras Paramétricas (Activos / Pasivos)</h3>
-                    <p class="audit20-card-sub">Tope de afectación sobre sueldo neto y distribución entre compras en comercios y préstamos en efectivo.</p>
-                  </div>
-                </div>
-                <div id="mpReglasFinancierasContainer"></div>
-              </div>
-
-              <div class="audit20-card">
-                <div class="audit20-card-head">
-                  <div>
-                    <h3 class="audit20-card-title">🎁 Reglas de Cashback &amp; Exportación Regulatoria</h3>
-                    <p class="audit20-card-sub">Configuración de reintegros y descarga oficial de reportes CSV.</p>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:0.85rem;">
-                  <button type="button" class="mp-btn" onclick="window.descargarComplianceMutualPay('INAES')">📄 Exportar INAES</button>
-                  <button type="button" class="mp-btn" onclick="window.descargarComplianceMutualPay('COELSA')">📄 Exportar COELSA</button>
-                  <button type="button" class="mp-btn" onclick="window.descargarComplianceMutualPay('BCRA')">📄 Exportar BCRA</button>
-                  <button type="button" class="mp-btn" onclick="window.descargarComplianceMutualPay('UIF')">📄 Exportar UIF</button>
-                </div>
-                <div id="mpCashbackRulesContainer"></div>
-              </div>
-            </div>
-
-            <details id="mpAuditLogsAccordion" class="ui-accordion" style="margin-top:0.9rem;">
-              <summary>🛡️ Bitácora de Auditoría Mutual Pay (`audit_logs` — cerrado por defecto)</summary>
-              <div class="ui-accordion-body">
-              <div class="audit20-card-head">
-                <div>
-                  <p class="audit20-card-sub">Trazabilidad de aprobaciones, cambios de límites, reglas y acciones administrativas.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <input type="text" id="inpMpAuditBuscar" placeholder="Buscar actor, acción o detalle..." oninput="window.renderTablaAuditLogsMp()" style="padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.76rem;"/>
-                  <select id="selMpAuditAccion" onchange="window.renderTablaAuditLogsMp()" style="padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.76rem;font-weight:600;" aria-label="Filtrar auditoría Mutual Pay por acción">
-                    <option value="">Todas las acciones</option>
-                    <option value="KYC_">KYC</option>
-                    <option value="MANUAL_LIMIT_ADJUST">Ajuste Límites</option>
-                    <option value="ECONOMIC_AID_">Ayudas Económicas</option>
-                    <option value="ACCOUNT_">Suspensión / Reactivación</option>
-                    <option value="MERCHANT_">Comercios / Liquidaciones</option>
-                  </select>
-                  <button type="button" class="mp-btn mp-btn-success" onclick="window.exportarAuditLogsMutualPayCsv()">⬇️ Exportar Bitácora CSV</button>
-                </div>
-              </div>
-              <div id="mpAuditLogsContainer" style="max-height:360px;overflow:auto;"></div>
-              </div>
-            </details>
-          </div>
-
-          <!-- TAB 7: PADRÓN DE ACCESOS APP (ASOCIADOS Y COMERCIOS) -->
-          <div id="mpPanel_accesos" class="mp-hub-tab-panel">
-            <div style="padding:0.85rem 1.05rem;border-radius:12px;border:1px solid #bae6fd;background:#f0f9ff;color:#0c4a6e;font-size:0.78rem;line-height:1.5;margin-bottom:0.85rem;">
-              <strong>Seguridad de credenciales:</strong> Supabase Auth almacena las contraseñas con hash <code>bcrypt</code> irreversible y Mutual Pay cifra el PIN de 4 dígitos. Desde aquí podés auditar qué usuarios tienen cuenta vinculada, su último ingreso y <strong>habilitar o blanquear una clave temporal única</strong> (se muestra una sola vez al crearla).
-            </div>
-
-            <div class="audit20-card" style="margin-bottom:1rem;">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">🪪 Padrón de Accesos — Asociados Mutual Pay</h3>
-                  <p class="audit20-card-sub">Usuario/email de login en Supabase Auth, estado de PIN transaccional, último ingreso y cruce con AMMER Core.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <input type="text" id="inpMpFiltroAccesosAsoc" placeholder="Filtrar asociado (nombre, DNI, email)..." oninput="window.renderTabAccesosMutualPay()" style="min-width:230px;padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;"/>
-                  <select id="selMpFiltroAccesosAsocAuth" onchange="window.renderTabAccesosMutualPay()" style="padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;" aria-label="Filtrar accesos de asociados">
-                    <option value="">Todos</option>
-                    <option value="AUTH">Con cuenta Auth</option>
-                    <option value="NO_AUTH">Sin cuenta Auth</option>
-                    <option value="NO_PIN">Sin PIN transaccional</option>
-                  </select>
-                  <button type="button" class="mp-btn mp-btn-primary" onclick="window.toggleFormNuevoAsociadoMp()">+ Alta Asociado App</button>
-                </div>
-              </div>
-              <div id="mpFormNuevoAsociadoWrap" style="display:none;padding:0.85rem;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:0.85rem;"></div>
-              <div id="mpAccesosAsociadosContainer"></div>
-            </div>
-
-            <div class="audit20-card">
-              <div class="audit20-card-head">
-                <div>
-                  <h3 class="audit20-card-title">🏪 Padrón de Accesos — Comercios Aliados</h3>
-                  <p class="audit20-card-sub">Usuario/email vinculado en Supabase Auth (`COMERCIO`) y emisión de clave temporal para la PWA.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <input type="text" id="inpMpFiltroAccesosCom" placeholder="Filtrar comercio (fantasía, CUIT, email)..." oninput="window.renderTabAccesosMutualPay()" style="min-width:230px;padding:0.42rem 0.65rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;"/>
-                </div>
-              </div>
-              <div id="mpAccesosComerciosContainer"></div>
-            </div>
           </div>
         </div>
       </section>
@@ -8142,8 +7825,6 @@
         cargarModuloOnDemand('mutualPay').then(() => {
           if (typeof window.initMutualPayMvpBackoffice === 'function') {
             window.initMutualPayMvpBackoffice();
-          } else if (typeof window.initMutualPayBackoffice === 'function') {
-            window.initMutualPayBackoffice();
           }
         }).catch((err) => showToast('⚠️ No se pudo cargar Mutual Pay: ' + (err && err.message || 'Error de red')));
       }
@@ -8238,8 +7919,8 @@
       },
       mutualPay: {
         src: 'js/mutualPayMvpBackoffice.js?v=52',
-        extraSrcs: ['js/mutualPayBackoffice.js?v=6', 'js/mutualPayMvpEcosistema.js?v=9', 'js/evaluacionesCuad.js?v=7', 'js/evaluacionesFedem.js?v=18'],
-        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.initMutualPayBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function' && typeof window.mountEvaluacionesCuadPanel === 'function' && typeof window.mountEvaluacionesFedemPanel === 'function'
+        extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9', 'js/evaluacionesCuad.js?v=7', 'js/evaluacionesFedem.js?v=18'],
+        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function' && typeof window.mountEvaluacionesCuadPanel === 'function' && typeof window.mountEvaluacionesFedemPanel === 'function'
       }
     };
     const _modulosLazyPromesas = {};
@@ -12990,7 +12671,7 @@
     })();
   </script>
   <script src="js/sidecreerWidget.js?v=11"></script>
-  <!-- Módulos pesados (boletinER, auditoria20, fichasAsociados, firmasAmmer, whatsappBotAdmin, mutualPayBackoffice) se cargan bajo demanda vía cargarModuloOnDemand() -->
+  <!-- Módulos pesados (boletinER, auditoria20, fichasAsociados, firmasAmmer, whatsappBotAdmin, mutualPayMvpBackoffice) se cargan bajo demanda vía cargarModuloOnDemand() -->
   <div id="ammerCommandMenuModal" class="cmd-k-backdrop" role="dialog" aria-modal="true" aria-label="Menú rápido de comandos" onclick="if(event.target===this)cerrarCommandMenuAmmer();">
     <div class="cmd-k-dialog">
       <div class="cmd-k-input-wrap">

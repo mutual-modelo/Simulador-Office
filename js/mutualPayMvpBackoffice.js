@@ -843,12 +843,6 @@
       state.subtab = permitidos[0] || 'inicio';
     }
 
-    // Ocultar selector de "Consola Completa (v1)" para Analistas (dejar vista limpia)
-    const modeBar = document.querySelector('#view-mutual-pay .mpmvp-mode-bar');
-    if (modeBar) {
-      modeBar.style.display = isAdmin ? '' : 'none';
-    }
-
     const navGroups = [
       {
         title: 'Operación Diaria',
@@ -7622,27 +7616,9 @@
     }
   }
 
-  // ==========================================================================
-  // SWITCHER MVP vs V1 LEGACY EN #view-mutual-pay
-  // ==========================================================================
-  function cambiarModoMutualPayView(modo) {
-    const isAdmin = esAdminMvp();
-    const isMvp = !isAdmin || modo !== 'v1';
+  function cambiarModoMutualPayView(_modo) {
     const mvpWrap = document.getElementById('mpMvpBackofficeRoot');
-    const v1Wrap = document.getElementById('mpLegacyV1Shell');
-    const btnMvp = document.getElementById('btnMpModeSwitch_mvp');
-    const btnV1 = document.getElementById('btnMpModeSwitch_v1');
-    const modeBar = document.querySelector('#view-mutual-pay .mpmvp-mode-bar');
-
-    if (modeBar) modeBar.style.display = 'none';
-    if (mvpWrap) mvpWrap.style.display = isMvp ? 'block' : 'none';
-    if (v1Wrap) v1Wrap.style.display = isMvp ? 'none' : 'flex';
-    if (btnMvp) btnMvp.classList.toggle('active', isMvp);
-    if (btnV1) btnV1.classList.toggle('active', !isMvp);
-
-    if (!isMvp && typeof global.initMutualPayBackoffice === 'function') {
-      global.initMutualPayBackoffice();
-    }
+    if (mvpWrap) mvpWrap.style.display = 'block';
   }
 
   function initMutualPayMvpBackoffice() {

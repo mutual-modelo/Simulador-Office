@@ -595,10 +595,11 @@
       headers['Content-Type'] = 'application/json';
     }
     const reqOpts = Object.assign({}, opts, { headers });
-    const maxAttempts = method === 'GET' ? 2 : 2;
+    const esIdempotente = method === 'GET' || method === 'HEAD';
+    const maxAttempts = esIdempotente ? 2 : 1;
     let lastErr = null;
 
-    const esMutacion = method !== 'GET' && method !== 'HEAD';
+    const esMutacion = !esIdempotente;
     let autoBtn = null;
     if (esMutacion && !opts.skipAutoBusy) {
       const cand = _resolveTriggerBtn(null, null);
@@ -624,7 +625,7 @@
                 const j = await resp.json();
                 msg = j.detail || j.error || msg;
               } catch (_) {}
-              if (method === 'GET' && resp.status >= 500 && attempt + 1 < maxAttempts) {
+              if (esIdempotente && resp.status >= 500 && attempt + 1 < maxAttempts) {
                 await new Promise((r) => setTimeout(r, 350));
                 continue;
               }
@@ -636,7 +637,7 @@
           const data = await resp.json().catch(() => ({}));
           if (!resp.ok) {
             const msg = data.detail || data.error || `Error HTTP ${resp.status}`;
-            if (method === 'GET' && resp.status >= 500 && attempt + 1 < maxAttempts) {
+            if (esIdempotente && resp.status >= 500 && attempt + 1 < maxAttempts) {
               await new Promise((r) => setTimeout(r, 350));
               continue;
             }
@@ -645,10 +646,8 @@
           return data;
         } catch (err) {
           lastErr = err;
-          const esFallaRedPreflight =
-            err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String(err?.message || ''));
-          if (attempt + 1 < maxAttempts && (method === 'GET' || esFallaRedPreflight)) {
-            await new Promise((r) => setTimeout(r, 650));
+          if (attempt + 1 < maxAttempts && esIdempotente) {
+            await new Promise((r) => setTimeout(r, 500 + Math.floor(Math.random() * 250)));
             continue;
           }
           throw lastErr;

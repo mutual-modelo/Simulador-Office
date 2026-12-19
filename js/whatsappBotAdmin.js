@@ -584,14 +584,22 @@
     _detenerSseWhatsappBotAdmin();
   }
 
+  let chatAutoSyncIntervalMs = 0;
+
   function _iniciarChatAutoPoll() {
-    if (chatAutoSyncTimer) return;
     const intervalMs = waSseConnected ? 25000 : 8000;
+    if (chatAutoSyncTimer && chatAutoSyncIntervalMs === intervalMs) return;
+    if (chatAutoSyncTimer) {
+      clearInterval(chatAutoSyncTimer);
+      chatAutoSyncTimer = null;
+    }
+    chatAutoSyncIntervalMs = intervalMs;
     chatAutoSyncTimer = setInterval(() => {
       const v = document.getElementById('view-whatsapp-bot');
       if (!v || !v.classList.contains('active')) {
         clearInterval(chatAutoSyncTimer);
         chatAutoSyncTimer = null;
+        chatAutoSyncIntervalMs = 0;
         return;
       }
       if (document.hidden || activeTab !== 'mensajeria' || !activeContact?.phone) return;
@@ -1104,6 +1112,7 @@
             detenerPollingWhatsappBotAdmin();
             return;
           }
+          if (document.hidden) return;
           cargarPanelWhatsappBotAdmin(true);
         }, 4200);
       }

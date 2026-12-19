@@ -1,7 +1,9 @@
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
@@ -37,6 +39,74 @@ const PORT = (cliPortIdx !== -1 && cliArgs[cliPortIdx + 1])
 const HOST = (cliHostIdx !== -1 && cliArgs[cliHostIdx + 1])
   ? cliArgs[cliHostIdx + 1]
   : (process.env.APP_HOST || '0.0.0.0');
+
+// Compresión HTTP nativa (Brotli/Gzip) sin dependencias externas para reducir ~80% transferencia
+const COMPRESSIBLE_CT_RE = /^(text\/|application\/(json|javascript|xml|xhtml\+xml)|image\/svg\+xml)/i;
+app.use((req, res, next) => {
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  const algo = acceptEnc.includes('br') ? 'br' : (acceptEnc.includes('gzip') ? 'gzip' : '');
+  if (!algo || req.method === 'HEAD') return next();
+
+  const origEnd = res.end.bind(res);
+  const origWrite = res.write.bind(res);
+  const chunks: Buffer[] = [];
+  let bypassed = false;
+
+  const shouldCompress = () => {
+    if (res.getHeader('Content-Encoding')) return false;
+    const ct = String(res.getHeader('Content-Type') || '');
+    return COMPRESSIBLE_CT_RE.test(ct);
+  };
+
+  (res as any).write = (chunk: any, enc?: any, cb?: any) => {
+    if (bypassed || !shouldCompress()) {
+      bypassed = true;
+      return origWrite(chunk, enc, cb);
+    }
+    if (chunk) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof enc === 'string' ? (enc as BufferEncoding) : 'utf8'));
+    }
+    if (typeof enc === 'function') enc();
+    else if (typeof cb === 'function') cb();
+    return true;
+  };
+
+  (res as any).end = (chunk?: any, enc?: any, cb?: any) => {
+    if (typeof chunk === 'function') {
+      cb = chunk;
+      chunk = undefined;
+    } else if (typeof enc === 'function') {
+      cb = enc;
+      enc = undefined;
+    }
+    if (bypassed || !shouldCompress()) {
+      return origEnd(chunk, enc, cb);
+    }
+    if (chunk) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof enc === 'string' ? (enc as BufferEncoding) : 'utf8'));
+    }
+    const rawBuf = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
+    if (rawBuf.length < 1024) {
+      return origEnd(rawBuf, cb);
+    }
+    const done = (err: Error | null, compressed: Buffer) => {
+      if (err || !compressed || compressed.length >= rawBuf.length) {
+        return origEnd(rawBuf, cb);
+      }
+      res.setHeader('Content-Encoding', algo);
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(compressed.length));
+      return origEnd(compressed, cb);
+    };
+    if (algo === 'br') {
+      zlib.brotliCompress(rawBuf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }, done);
+    } else {
+      zlib.gzip(rawBuf, { level: 6 }, done);
+    }
+    return res;
+  };
+  next();
+});
 
 // Soporte para payloads con documentos e imágenes en Base64 + CORS institucional configurable
 app.use(express.json({ limit: '50mb' }));
@@ -359,17 +429,25 @@ Devuelve estrictamente JSON conforme al schema.
     let auditModelOutput: any = null;
     let ultimoErrorModelo: any = null;
 
+    const GEMINI_MODEL_TIMEOUT_MS = Number(process.env.GEMINI_AUDIT_TIMEOUT_MS) || 45000;
     for (const modelo of modelosActivos) {
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
-        const response = await ai.models.generateContent({
-          model: modelo,
-          contents: [{ parts }],
-          config: {
-            systemInstruction: 'Eres Auditor Crediticio Senior y Especialista en Verificación Documental Forense de AMMER. Extrae literalmente todos los datos personales, organismo, cargo, período, antigüedad, tipoRecibo (ACTIVO/PASIVO), lugarTrabajo (GE_/SG_/PO_/SA_/VI_/JU_), TOTAL HABERES (sueldoBrutoTotal), TOTAL DESCUENTOS (totalDescuentos), LÍQUIDO A PAGAR (sueldoLiquido) y todos los renglones de códigos, conceptos, haberes y descuentos impresos en el recibo de Entre Ríos sin inventar cifras ni redondear. Coloca 0 cuando un descuento opcional no figure en el comprobante y cadena vacía "" si un dato secundario no consta en el recibo. Devuelve exclusivamente JSON puro conforme al schema, sin bloques markdown.',
-            responseMimeType: 'application/json',
-            responseSchema
-          }
-        });
+        const response: any = await Promise.race([
+          ai.models.generateContent({
+            model: modelo,
+            contents: [{ parts }],
+            config: {
+              systemInstruction: 'Eres Auditor Crediticio Senior y Especialista en Verificación Documental Forense de AMMER. Extrae literalmente todos los datos personales, organismo, cargo, período, antigüedad, tipoRecibo (ACTIVO/PASIVO), lugarTrabajo (GE_/SG_/PO_/SA_/VI_/JU_), TOTAL HABERES (sueldoBrutoTotal), TOTAL DESCUENTOS (totalDescuentos), LÍQUIDO A PAGAR (sueldoLiquido) y todos los renglones de códigos, conceptos, haberes y descuentos impresos en el recibo de Entre Ríos sin inventar cifras ni redondear. Coloca 0 cuando un descuento opcional no figure en el comprobante y cadena vacía "" si un dato secundario no consta en el recibo. Devuelve exclusivamente JSON puro conforme al schema, sin bloques markdown.',
+              responseMimeType: 'application/json',
+              responseSchema
+            }
+          }),
+          new Promise((_, reject) => {
+            timeoutId = setTimeout(() => reject(new Error(`Timeout (${GEMINI_MODEL_TIMEOUT_MS}ms) esperando respuesta de ${modelo}`)), GEMINI_MODEL_TIMEOUT_MS);
+          })
+        ]);
+        if (timeoutId) clearTimeout(timeoutId);
 
         const rawCandidate = response.text ? String(response.text).trim() : '';
         if (!rawCandidate) {
@@ -405,6 +483,8 @@ Devuelve estrictamente JSON conforme al schema.
       } catch (errMod: any) {
         console.warn(`[AMMER Audit] Modelo ${modelo} no disponible o con error:`, errMod?.message || errMod);
         ultimoErrorModelo = errMod;
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
       }
     }
 
@@ -1389,31 +1469,63 @@ function mapearEstructuraAuditoria(raw: any, datosDeclarados: any) {
   };
 }
 
-// Montar Vite middlewares en desarrollo
+// Servir dist/ precompilado con Cache-Control en producción, o Vite middlewares en desarrollo
 async function startServer() {
-  const vite = await createViteServer({
-    server: {
-      middlewareMode: true,
-      hmr: false,
-      watch: null
-    },
-    appType: 'spa',
-  });
+  const distDir = path.join(__dirname, 'dist');
+  const usarStaticProd = process.env.NODE_ENV === 'production' && fs.existsSync(path.join(distDir, 'index.html'));
+  let vite: Awaited<ReturnType<typeof createViteServer>> | null = null;
 
-  app.use(vite.middlewares);
+  if (usarStaticProd) {
+    app.use('/assets', express.static(path.join(distDir, 'assets'), {
+      maxAge: '1y',
+      immutable: true
+    }));
+    app.use('/js', express.static(path.join(__dirname, 'js'), {
+      maxAge: '7d',
+      etag: true
+    }));
+    app.use('/src/styles', express.static(path.join(__dirname, 'src', 'styles'), {
+      maxAge: '7d',
+      etag: true
+    }));
+    app.use(express.static(distDir, {
+      etag: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=86400');
+        }
+      }
+    }));
+  } else {
+    vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        watch: null
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
 
   const server = app.listen(PORT, HOST, () => {
     console.log(`  ➜  Local:   http://localhost:${PORT}/`);
     console.log(`  ➜  Network: http://${HOST}:${PORT}/`);
-    console.log(`[AMMER Server] Servidor Full-Stack activo en http://${HOST}:${PORT}`);
+    console.log(`[AMMER Server] Servidor Full-Stack activo (${usarStaticProd ? 'STATIC PROD' : 'VITE DEV'}) en http://${HOST}:${PORT}`);
   });
 
   const handleShutdown = (signal: string) => {
     console.log(`[AMMER Server] Señal ${signal} recibida, cerrando servidor limpiamente...`);
     server.close(() => {
-      vite.close().finally(() => {
+      if (vite) {
+        vite.close().finally(() => {
+          process.exit(0);
+        });
+      } else {
         process.exit(0);
-      });
+      }
     });
   };
 

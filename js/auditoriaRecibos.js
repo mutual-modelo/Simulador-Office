@@ -2468,54 +2468,46 @@
 
       const ejecutarPeticionAuditoria = async (urlDestino) => {
         const esAppsScript = urlDestino === APPS_SCRIPT_URL || urlDestino.includes('script.google.com');
+        const esEndpointSimpleRender = urlDestino.includes('/api/auditar-recibo') && !esAppsScript;
         const primerArchivo = archivos[0] || {};
         const b64Limpio = limpiarBase64ParaAPI(primerArchivo.fileBase64 || primerArchivo.base64Archivo || primerArchivo.base64 || '');
         const nombreArchivo = primerArchivo.fileName || primerArchivo.nombreArchivo || primerArchivo.nombre || 'recibo_sueldo.pdf';
         const mimeTypeArchivo = primerArchivo.mimeType || primerArchivo.tipoMime || 'application/pdf';
         const datosDecl = (contexto && contexto.datosDeclarados) || null;
 
-        const archivosMapeados = archivos.map(a => {
-          const b64Item = limpiarBase64ParaAPI(a.fileBase64 || a.base64Archivo || a.base64 || '');
-          const nomItem = a.fileName || a.nombreArchivo || a.nombre || 'archivo.pdf';
-          const mimeItem = a.mimeType || a.tipoMime || 'application/pdf';
-          return {
-            nombre: nomItem,
-            fileName: nomItem,
-            nombreArchivo: nomItem,
-            mimeType: mimeItem,
-            tipoMime: mimeItem,
-            base64: b64Item,
-            fileBase64: b64Item,
-            base64Archivo: b64Item,
-            textoExtraido: a.textoExtraido || ''
-          };
-        });
+        // Evitar amplificación 6x de Base64: enviar cada archivo una sola vez (fileBase64).
+        // - Render /api/auditar-recibo o 1 archivo: usar fileBase64 en nivel superior (soportado por FastAPI, server.ts y Code.gs).
+        // - Múltiples archivos en server.ts / Code.gs: enviar únicamente dentro de `archivos[]` con una sola clave `fileBase64`.
+        const usarSoloTopLevel = esEndpointSimpleRender || archivos.length <= 1;
+        const archivosMapeados = usarSoloTopLevel
+          ? undefined
+          : archivos.map((a) => {
+              const b64Item = limpiarBase64ParaAPI(a.fileBase64 || a.base64Archivo || a.base64 || '');
+              const nomItem = a.fileName || a.nombreArchivo || a.nombre || 'archivo.pdf';
+              const mimeItem = a.mimeType || a.tipoMime || 'application/pdf';
+              return {
+                fileName: nomItem,
+                mimeType: mimeItem,
+                fileBase64: b64Item,
+                textoExtraido: a.textoExtraido || ''
+              };
+            });
 
         const bodyPayload = esAppsScript
           ? {
               action: 'analizarRecibo',
               idSolicitud: (contexto && contexto.idSolicitud) || 'DOCUMENTOS_SUELTOS',
-              archivos: archivosMapeados,
-              fileBase64: b64Limpio,
-              base64Archivo: b64Limpio,
-              base64: b64Limpio,
+              ...(archivosMapeados ? { archivos: archivosMapeados } : { fileBase64: b64Limpio }),
               fileName: nombreArchivo,
-              nombreArchivo: nombreArchivo,
               mimeType: mimeTypeArchivo,
-              tipoMime: mimeTypeArchivo,
               textoExtraido: primerArchivo.textoExtraido || '',
               datosDeclarados: datosDecl,
               datosContexto: datosDecl
             }
           : {
-              archivos: archivosMapeados,
-              fileBase64: b64Limpio,
-              base64Archivo: b64Limpio,
-              base64: b64Limpio,
+              ...(archivosMapeados ? { archivos: archivosMapeados } : { fileBase64: b64Limpio }),
               fileName: nombreArchivo,
-              nombreArchivo: nombreArchivo,
               mimeType: mimeTypeArchivo,
-              tipoMime: mimeTypeArchivo,
               textoExtraido: primerArchivo.textoExtraido || '',
               datosDeclarados: datosDecl
             };

@@ -93,10 +93,10 @@ const MOTOR_FINANCIERO_EXACTO = {
 
     let r = 0.05;
     for (let i = 0; i < 40; i++) {
-      const val = f(r);
+      const u = Math.pow(1.0 + r, -n);
+      const val = pmtVal * ((1.0 - u) / r) - pv;
       if (Math.abs(val) < 1e-10) return r;
-      const eps = 1e-7;
-      const df = (f(r + eps) - val) / eps;
+      const df = pmtVal * ((n * u) / (r * (1.0 + r)) - (1.0 - u) / (r * r));
       if (Math.abs(df) < 1e-12) break;
       const next = r - val / df;
       if (!Number.isFinite(next) || next <= 0 || next >= high) break;

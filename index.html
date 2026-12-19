@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Lora:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <link rel="stylesheet" href="src/styles/simulador.css?v=18"/>
 </head>
@@ -8244,16 +8244,46 @@
       }
     };
     const _modulosLazyPromesas = {};
+    const _scriptsLazyPromesas = new Map();
+
+    function _precargarScriptHint(src) {
+      if (!src || _scriptsLazyPromesas.has(src)) return;
+      try {
+        if (document.querySelector(`link[rel="preload"][href="${src}"]`)) return;
+        const lnk = document.createElement('link');
+        lnk.rel = 'preload';
+        lnk.as = 'script';
+        lnk.href = src;
+        document.head.appendChild(lnk);
+      } catch (_) {}
+    }
 
     function _cargarScriptLazy(src) {
-      return new Promise((resolve, reject) => {
+      if (!src) return Promise.resolve();
+      const existente = _scriptsLazyPromesas.get(src);
+      if (existente) return existente;
+      const yaEnDom = document.querySelector(`script[src="${src}"]`);
+      if (yaEnDom && yaEnDom.dataset.lazyLoaded === '1') {
+        const done = Promise.resolve();
+        _scriptsLazyPromesas.set(src, done);
+        return done;
+      }
+      const p = new Promise((resolve, reject) => {
         const sc = document.createElement('script');
         sc.src = src;
         sc.async = true;
-        sc.onload = () => resolve();
-        sc.onerror = () => reject(new Error('No se pudo cargar ' + src));
+        sc.onload = () => {
+          sc.dataset.lazyLoaded = '1';
+          resolve();
+        };
+        sc.onerror = () => {
+          _scriptsLazyPromesas.delete(src);
+          reject(new Error('No se pudo cargar ' + src));
+        };
         document.body.appendChild(sc);
       });
+      _scriptsLazyPromesas.set(src, p);
+      return p;
     }
 
     function cargarModuloOnDemand(moduloKey) {
@@ -8262,6 +8292,7 @@
       if (cfg.check()) return Promise.resolve();
       if (_modulosLazyPromesas[moduloKey]) return _modulosLazyPromesas[moduloKey];
       const extras = Array.isArray(cfg.extraSrcs) ? cfg.extraSrcs : (cfg.extraSrc ? [cfg.extraSrc] : []);
+      extras.forEach(_precargarScriptHint);
       _modulosLazyPromesas[moduloKey] = _cargarScriptLazy(cfg.src)
         .then(() => Promise.all(extras.map((s) => _cargarScriptLazy(s))))
         .catch((err) => {

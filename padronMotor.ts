@@ -279,6 +279,8 @@ class IndicePadron {
   porCodigo = new Map<string, RegistroPadron[]>();
   porNombreNorm = new Map<string, RegistroPadron[]>();
   porNombreTokens: Array<{ toks: Set<string>; r: RegistroPadron }> = [];
+  porTokenIdx = new Map<string, number[]>();
+  tokenLens: number[] = [];
 
   constructor(registros: RegistroPadron[]) {
     this.registros = registros;
@@ -324,7 +326,17 @@ class IndicePadron {
 
         const toks = new Set(nn.split(' ').filter(t => t.length >= 2));
         if (toks.size > 0) {
+          const idx = this.porNombreTokens.length;
           this.porNombreTokens.push({ toks, r });
+          this.tokenLens.push(toks.size);
+          for (const t of toks) {
+            let list = this.porTokenIdx.get(t);
+            if (!list) {
+              list = [];
+              this.porTokenIdx.set(t, list);
+            }
+            list.push(idx);
+          }
         }
       }
     }
@@ -545,6 +557,9 @@ function resolverConflictoFilas(
   return mostCommonClasif(candidatas.map(r => r.clasificacion));
 }
 
+const _BUSCAR_DESC_CACHE = new Map<string, { clasif: string | null; metodo: string }>();
+const _BUSCAR_DESC_CACHE_MAX = 4096;
+
 function buscarPorDescripcion(
   descNorm: string,
   side: 'HABER' | 'DESCUENTO' | null,
@@ -552,59 +567,82 @@ function buscarPorDescripcion(
 ): { clasif: string | null; metodo: string } {
   if (!descNorm) return { clasif: null, metodo: '' };
 
+  const cacheKey = `${descNorm}|${side || ''}|${seg.lugaresOrden.join(',')}`;
+  const cached = _BUSCAR_DESC_CACHE.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const guardar = (res: { clasif: string | null; metodo: string }) => {
+    if (_BUSCAR_DESC_CACHE.size >= _BUSCAR_DESC_CACHE_MAX) {
+      const oldestKey = _BUSCAR_DESC_CACHE.keys().next().value;
+      if (oldestKey !== undefined) _BUSCAR_DESC_CACHE.delete(oldestKey);
+    }
+    _BUSCAR_DESC_CACHE.set(cacheKey, res);
+    return res;
+  };
+
   const exactas = PADRON_IDX.porNombreNorm.get(descNorm) || [];
   if (exactas.length > 0) {
     const filtradas = exactas.filter(r => seg.lugaresOrden.includes(r.lugar));
     const prioridad = filtradas.length > 0 ? filtradas : exactas;
     const cls = resolverConflictoFilas(prioridad, '', descNorm, side);
-    if (cls) return { clasif: cls, metodo: 'DESCRIPCION_EXACTA_PADRON' };
+    if (cls) return guardar({ clasif: cls, metodo: 'DESCRIPCION_EXACTA_PADRON' });
   }
 
   const dtok = new Set(descNorm.split(' ').filter(t => t.length >= 2));
   if (dtok.size >= 2) {
-    const mejores: Array<{ sim: number; r: RegistroPadron }> = [];
-    let mejorSim = 0;
-    for (const { toks: rtok, r } of PADRON_IDX.porNombreTokens) {
-      if (side === 'HABER' && r.clasificacion !== 'COMPUTABLE' && r.clasificacion !== 'NO_COMPUTABLE') continue;
-      if (side === 'DESCUENTO' && r.clasificacion === 'COMPUTABLE') continue;
-      let inter = 0;
-      for (const t of dtok) {
-        if (rtok.has(t)) inter++;
-      }
-      if (inter === 0) continue;
-      const sim = inter / (dtok.size + rtok.size - inter);
-      if (sim >= 0.65) {
-        if (sim > mejorSim) mejorSim = sim;
-        mejores.push({ sim, r });
+    const hits = new Map<number, number>();
+    for (const t of dtok) {
+      const postings = PADRON_IDX.porTokenIdx.get(t);
+      if (!postings) continue;
+      for (let i = 0; i < postings.length; i++) {
+        const recIdx = postings[i];
+        hits.set(recIdx, (hits.get(recIdx) || 0) + 1);
       }
     }
-    if (mejores.length > 0) {
-      const top = mejores.filter(x => x.sim >= mejorSim * 0.90).map(x => x.r.clasificacion);
-      return { clasif: mostCommonClasif(top), metodo: 'DESCRIPCION_SIMILITUD_PADRON' };
+    if (hits.size > 0) {
+      const sortedIds = Array.from(hits.keys()).sort((a, b) => a - b);
+      const mejores: Array<{ sim: number; r: RegistroPadron }> = [];
+      let mejorSim = 0;
+      for (let i = 0; i < sortedIds.length; i++) {
+        const recIdx = sortedIds[i];
+        const r = PADRON_IDX.porNombreTokens[recIdx].r;
+        if (side === 'HABER' && r.clasificacion !== 'COMPUTABLE' && r.clasificacion !== 'NO_COMPUTABLE') continue;
+        if (side === 'DESCUENTO' && r.clasificacion === 'COMPUTABLE') continue;
+        const inter = hits.get(recIdx) || 0;
+        const sim = inter / (dtok.size + PADRON_IDX.tokenLens[recIdx] - inter);
+        if (sim >= 0.65) {
+          if (sim > mejorSim) mejorSim = sim;
+          mejores.push({ sim, r });
+        }
+      }
+      if (mejores.length > 0) {
+        const top = mejores.filter(x => x.sim >= mejorSim * 0.90).map(x => x.r.clasificacion);
+        return guardar({ clasif: mostCommonClasif(top), metodo: 'DESCRIPCION_SIMILITUD_PADRON' });
+      }
     }
   }
 
   if (side !== 'HABER') {
     if (/EMBARGO|JUDICIAL|LITIS|OFICIO/.test(descNorm)) {
-      return { clasif: 'AFECTADO', metodo: 'DESCRIPCION_PATRON_EMBARGO' };
+      return guardar({ clasif: 'AFECTADO', metodo: 'DESCRIPCION_PATRON_EMBARGO' });
     }
     if (
       SIDECREER_RE.test(descNorm) ||
       /FEDEM|BERSA|BANCO ENTRE RIOS|MUPER.*CRED|PROVEED.*MUPER|PRESTAMO|MUTUAL MODELO.*AYUD|CUOTA CRED/.test(descNorm)
     ) {
-      return { clasif: 'AFECTADO', metodo: 'DESCRIPCION_PATRON_FINANCIERO' };
+      return guardar({ clasif: 'AFECTADO', metodo: 'DESCRIPCION_PATRON_FINANCIERO' });
     }
     if (/JUBILAC|APORTE.*JUB|CAJA.*JUB|IOSPER|OSER|OBRA SOCIAL|SISER|IAPS|IAPV|ALIMENTARI|SINDICAL|GREMIAL|APORTE.*PERSON|SEGURO.*VIDA.*OBLIG|CUOTA SOCIAL.*MODELO|A\s*M\s*MODELO|APLER/.test(descNorm)) {
-      return { clasif: 'SUBTOTAL_1', metodo: 'DESCRIPCION_PATRON_LEY' };
+      return guardar({ clasif: 'SUBTOTAL_1', metodo: 'DESCRIPCION_PATRON_LEY' });
     }
   }
   if (side !== 'DESCUENTO') {
     if (/SALARIO FLIAR|SAL FLIAR|SALARIO FAMILIAR|ASIGNAC.*FAM|AYUDA ESCOLAR|PRENATAL|NACIMIENTO|MATRIMONIO|NO REMUN|SUMA FIJA NO REM|SUELDO ANUAL COMP|\bSAC\b|AGUINALDO/.test(descNorm)) {
-      return { clasif: 'NO_COMPUTABLE', metodo: 'DESCRIPCION_PATRON_NO_COMP' };
+      return guardar({ clasif: 'NO_COMPUTABLE', metodo: 'DESCRIPCION_PATRON_NO_COMP' });
     }
   }
 
-  return { clasif: null, metodo: '' };
+  return guardar({ clasif: null, metodo: '' });
 }
 
 export function clasificarItemsRecibo(

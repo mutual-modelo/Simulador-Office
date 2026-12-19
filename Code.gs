@@ -382,18 +382,32 @@ function obtenerOInicializarHoja_(nombreHoja, headersRequeridos) {
     sheet.getRange(1, 1, 1, headersRequeridos.length).setFontWeight('bold').setBackground('#0f2744').setFontColor('#ffffff');
     sheet.setFrozenRows(1);
   } else {
-    headersRequeridos.forEach(reqHeader => {
-      if (currentHeaders.indexOf(reqHeader) === -1) {
-        const nextCol = sheet.getLastColumn() + 1;
-        sheet.getRange(1, nextCol).setValue(reqHeader).setFontWeight('bold').setBackground('#0f2744').setFontColor('#ffffff');
-        currentHeaders.push(reqHeader);
-      }
-    });
+    const faltantes = headersRequeridos.filter(reqHeader => currentHeaders.indexOf(reqHeader) === -1);
+    if (faltantes.length > 0) {
+      const startCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, startCol, 1, faltantes.length)
+        .setValues([faltantes])
+        .setFontWeight('bold')
+        .setBackground('#0f2744')
+        .setFontColor('#ffffff');
+      try { CacheService.getScriptCache().remove('HDR_MAP_' + nombreHoja); } catch (_) {}
+    }
   }
   return sheet;
 }
 
 function obtenerHeaderMap_(sheet) {
+  const sheetName = typeof sheet.getName === 'function' ? sheet.getName() : '';
+  const cacheKey = sheetName ? ('HDR_MAP_' + sheetName) : '';
+  if (cacheKey) {
+    try {
+      const cached = CacheService.getScriptCache().get(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.map && parsed.totalCols) return parsed;
+      }
+    } catch (_) {}
+  }
   const lastCol = Math.max(sheet.getLastColumn(), 1);
   const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   const map = {};
@@ -401,7 +415,11 @@ function obtenerHeaderMap_(sheet) {
     const key = String(h || '').trim();
     if (key) map[key] = idx;
   });
-  return { map: map, totalCols: headers.length };
+  const result = { map: map, totalCols: headers.length };
+  if (cacheKey) {
+    try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(result), 300); } catch (_) {}
+  }
+  return result;
 }
 
 function obtenerOCrearCarpetaRaiz_() {
@@ -1832,37 +1850,41 @@ function actualizarEstadoSolicitudBackend(payload) {
   lock.waitLock(15000);
   try {
     const sheet = obtenerOInicializarHoja_(CONFIG_AMMER.SHEET_SOLICITUDES, HEADERS_SOLICITUDES);
-    const { map } = obtenerHeaderMap_(sheet);
+    const { map, totalCols: hdrCols } = obtenerHeaderMap_(sheet);
     const idTarget = payload.idSolicitud || payload.id;
     const rowNum = encontrarFilaPorId_(sheet, map, idTarget);
     if (rowNum === -1) return { ok: false, error: 'Expediente no encontrado: ' + idTarget };
 
     const estadoFinal = payload.nuevoEstado || payload.estado;
     const nowStr = obtenerFechaHora24Argentina_();
+    const totalCols = Math.max(hdrCols || 1, sheet.getLastColumn());
+    const rowRange = sheet.getRange(rowNum, 1, 1, totalCols);
+    const rowValues = rowRange.getValues()[0];
+
     if (map['Estado_Tramite'] !== undefined && estadoFinal) {
-      sheet.getRange(rowNum, map['Estado_Tramite'] + 1).setValue(String(estadoFinal));
+      rowValues[map['Estado_Tramite']] = String(estadoFinal);
     }
     const operador = payload.analista || payload.usuarioOperador || (payload.usuarioActivo && payload.usuarioActivo.nombre) || 'Analista Mutual';
     if (map['Analista_Asignado'] !== undefined && (payload.analista || payload.usuarioOperador)) {
-      sheet.getRange(rowNum, map['Analista_Asignado'] + 1).setValue(String(operador));
+      rowValues[map['Analista_Asignado']] = String(operador);
     }
     if (map['Ultima_Actualizacion'] !== undefined) {
-      sheet.getRange(rowNum, map['Ultima_Actualizacion'] + 1).setValue(nowStr);
+      rowValues[map['Ultima_Actualizacion']] = nowStr;
     }
 
     const comentarioTexto = payload.comentario || (payload.motivo ? ('Gestión Desestimada. Motivo: ' + payload.motivo) : '');
     if (comentarioTexto && map['Historial_Comentarios_JSON'] !== undefined) {
-      const cell = sheet.getRange(rowNum, map['Historial_Comentarios_JSON'] + 1);
-      const hist = parseJSONSafe_(cell.getValue(), []);
+      const hist = parseJSONSafe_(rowValues[map['Historial_Comentarios_JSON']], []);
       hist.push({
         autor: operador,
         rol: (payload.usuarioActivo && payload.usuarioActivo.rol) || 'Analista Mutual',
         fecha: nowStr,
         texto: String(comentarioTexto)
       });
-      cell.setValue(JSON.stringify(hist));
+      rowValues[map['Historial_Comentarios_JSON']] = JSON.stringify(hist);
     }
 
+    rowRange.setValues([rowValues]);
     SpreadsheetApp.flush();
     return { ok: true, id: idTarget, estado: estadoFinal };
   } finally {

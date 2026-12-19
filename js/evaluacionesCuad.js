@@ -965,6 +965,7 @@
         _detenerPollingLoteCuad();
         return;
       }
+      if (typeof document !== 'undefined' && document.hidden) return;
       _consultarProgresoLoteBg(state.loteActivoId);
     }, LOTE_POLL_INTERVAL_MS);
   }

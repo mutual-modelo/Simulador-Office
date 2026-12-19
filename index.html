@@ -57,7 +57,7 @@
               <div class="form-group">
                 <label class="form-label" for="loginClave">Contraseña</label>
                 <div class="pass-input-wrap">
-                  <input type="password" id="loginClave" class="input-text" placeholder="••••••••" required/>
+                  <input type="password" id="loginClave" class="input-text" autocomplete="current-password" placeholder="••••••••" required/>
                   <button type="button" class="btn-toggle-eye" onclick="togglePasswordVisibility('loginClave', this)">👁️</button>
                 </div>
               </div>
@@ -5161,18 +5161,17 @@
         <p style="font-size:0.84rem;color:#334155;margin:0 0 0.75rem 0;line-height:1.5;">
           Esta acción eliminará todas las gestiones de prueba, registros del Padrón de Asociados y subcarpetas temporales en Drive. Los usuarios del sistema y boletines oficiales se mantienen intactos.
         </p>
-        <div style="margin-bottom:0.75rem;">
+        <form style="margin-bottom:0.75rem;" onsubmit="event.preventDefault();ejecutarLimpiarDatosPruebaConfirmado();">
           <label for="inputClaveLimpiarPruebas" style="display:block;font-size:0.76rem;font-weight:700;color:#475569;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">
             Clave de autorización
           </label>
           <div style="display:flex;gap:6px;align-items:center;">
             <input type="password" id="inputClaveLimpiarPruebas" autocomplete="new-password" placeholder="Ingresá la clave de seguridad"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();ejecutarLimpiarDatosPruebaConfirmado();}"
               style="flex:1;padding:0.55rem 0.75rem;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;color:#0f172a;background:#ffffff;outline:none;"/>
             <button type="button" id="btnToggleClaveLimpiar" onclick="toggleVisibilidadClaveLimpiarPruebas()" title="Mostrar u ocultar clave"
               style="padding:0.52rem 0.7rem;border:1.5px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-size:0.9rem;">👁️</button>
           </div>
-        </div>
+        </form>
         <div id="limpiarPruebasErrorBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:0.6rem 0.75rem;font-size:0.78rem;font-weight:600;line-height:1.4;"></div>
       </div>
       <div class="flex items-center justify-end gap-2 p-3 bg-slate-50 border-t border-slate-200">

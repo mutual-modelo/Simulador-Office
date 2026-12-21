@@ -46,7 +46,8 @@ function makeMockEl(initial = {}) {
 
 test('index.html: Canal Híbrido (wa_link_email_pin) seleccionado por defecto en #selFirmaCanalPin y cache bust v=68', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('js/firmasAmmer.js?v=73'), 'Debe actualizar js/firmasAmmer.js?v=73');
+  const mVer = html.match(/js\/firmasAmmer\.js\?v=(\d+)/);
+  assert.ok(mVer && Number(mVer[1]) >= 73, 'Debe actualizar js/firmasAmmer.js con cache-bust >= v=73');
 
   const mSel = html.match(/<select[^>]*id="selFirmaCanalPin"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(mSel, 'Debe existir #selFirmaCanalPin');

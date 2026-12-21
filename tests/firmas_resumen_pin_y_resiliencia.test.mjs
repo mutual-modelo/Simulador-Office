@@ -82,7 +82,8 @@ test('firmar.html obtiene Turnstile antes de cubrir con overlay, usa timeouts fl
 test('Bandeja de Documentos y Evidencia muestra en segunda fila de Acciones y Descargas el PIN/Token 2FA enviado por Email o WhatsApp', async () => {
   const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes('js/firmasAmmer.js?v=73'), 'index.html debe actualizar js/firmasAmmer.js?v=73');
+  const mVer = indexHtml.match(/js\/firmasAmmer\.js\?v=(\d+)/);
+  assert.ok(mVer && Number(mVer[1]) >= 73, 'index.html debe referenciar js/firmasAmmer.js con cache-bust >= v=73');
 
   const elements = new Map([
     ['tbodyBandejaFirmas', makeMockEl()],
@@ -426,3 +427,111 @@ test('aplicarPresetValidacionFirmas("pdf_std") marca siempre #chkGenReqPinEmail 
   sandbox.aplicarPresetValidacionFirmas('pdf_std');
   assert.equal(chkPinEmail.checked, true, 'Preset pdf_std debe marcar #chkGenReqPinEmail');
 });
+
+test('generarEnlaceFirmaMovil envía X-Idempotency-Key, reintenta automáticamente ante HTTP 500 y reutiliza la misma clave en reintento manual', async () => {
+  const code = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');
+  const elements = new Map([
+    ['btnGenerarFirmaPrincipal', makeMockEl({ disabled: false })],
+    ['lblBtnGenerarFirmaPrincipal', makeMockEl({ textContent: 'Generar Enlace (24h)' })],
+    ['chkGenReqPdf', makeMockEl({ checked: false })],
+    ['chkGenReqDni', makeMockEl({ checked: true })],
+    ['chkGenReqSelfie', makeMockEl({ checked: false })],
+    ['chkGenReqVoz', makeMockEl({ checked: false })],
+    ['chkGenReqUif', makeMockEl({ checked: false })],
+    ['chkGenReqFirma', makeMockEl({ checked: false })],
+    ['chkGenReqGps', makeMockEl({ checked: false })],
+    ['chkGenReqPin', makeMockEl({ checked: false })],
+    ['chkGenReqPinEmail', makeMockEl({ checked: false })],
+    ['selFirmaCanalPin', makeMockEl({ value: 'manual' })],
+    ['inpFirmaTelefonoWa', makeMockEl({ value: '3434001122' })],
+    ['inpFirmaEmailPin', makeMockEl({ value: 'test@ammer.org.ar' })],
+    ['selFirmaEmailProvider', makeMockEl({ value: 'smtp' })],
+    ['selFirmaExpediente', makeMockEl({ value: '' })],
+    ['chkOrdenSecuencialFirma', makeMockEl({ checked: false })],
+    ['inpFirmaTituloSinPdf', makeMockEl({ value: 'Validación DNI' })],
+    ['firmaEnlaceGeneradoBox', makeMockEl()],
+    ['lblFirmaHashOriginal', makeMockEl()],
+    ['firmaEnlacesListaContainer', makeMockEl()],
+  ]);
+  const doc = {
+    body: makeMockEl(),
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, makeMockEl());
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    createElement() { return makeMockEl(); },
+    addEventListener() {},
+  };
+
+  const calls = [];
+  let mode = 'flaky_once';
+  const sandbox = {
+    console,
+    URL,
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout() {},
+    document: doc,
+    addEventListener() {},
+    localStorage: { getItem() { return ''; }, setItem() {}, removeItem() {} },
+    navigator: {},
+    location: { origin: 'https://mutual-modelo.github.io', pathname: '/Simulador-Office/', href: 'https://mutual-modelo.github.io/Simulador-Office/' },
+    AMMER_API_BASE: 'https://ammer-auditor-api.onrender.com',
+    getSession() { return { rol: 'admin', usuario: 'admin' }; },
+    mostrarToast() {},
+    fetch: async (url, opts) => {
+      if (String(url).endsWith('/api/firmas/solicitudes') && opts && opts.method === 'POST') {
+        const parsed = JSON.parse(opts.body);
+        calls.push({ headerKey: opts.headers['X-Idempotency-Key'], bodyKey: parsed.idempotency_key });
+        if (mode === 'flaky_once' && calls.length === 1) {
+          return { ok: false, status: 500, async json() { return { ok: false, detail: 'Error interno del servidor.' }; } };
+        }
+        if (mode === 'always_500') {
+          return { ok: false, status: 500, async json() { return { ok: false, detail: 'Error interno del servidor.' }; } };
+        }
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              ok: true,
+              solicitud_id: 'sol-idem-1',
+              url_firma: 'https://mutual-modelo.github.io/Simulador-Office/firmar.html?t=abc',
+              enlaces_firmantes: [{ solicitud_id: 'sol-idem-1', etiqueta: 'Titular', nombre: 'Test', url_firma: 'https://mutual-modelo.github.io/Simulador-Office/firmar.html?t=abc', orden: 1 }],
+            };
+          },
+        };
+      }
+      return { ok: true, status: 200, async json() { return { ok: true }; } };
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  // Caso 1: primer intento 500 -> reintenta automáticamente con la misma X-Idempotency-Key y completa en 1 clic
+  await sandbox.generarEnlaceFirmaMovil();
+  assert.equal(calls.length, 2, 'Debe reintentar automáticamente 1 vez ante HTTP 500');
+  assert.ok(calls[0].headerKey && calls[0].headerKey.startsWith('fsol_'), 'Debe generar X-Idempotency-Key');
+  assert.equal(calls[0].headerKey, calls[0].bodyKey, 'Header y body deben llevar la misma clave');
+  assert.equal(calls[1].headerKey, calls[0].headerKey, 'El reinteto automático debe reutilizar la misma clave');
+
+  // Caso 2: si fallan ambos intentos y el operador presiona una 2da vez, reutiliza la misma clave para evitar duplicados
+  calls.length = 0;
+  mode = 'always_500';
+  await sandbox.generarEnlaceFirmaMovil();
+  assert.equal(calls.length, 2);
+  const failedKey = calls[0].headerKey;
+
+  mode = 'ok';
+  await sandbox.generarEnlaceFirmaMovil();
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].headerKey, failedKey, 'Un 2do clic tras error 500 debe reutilizar la misma X-Idempotency-Key');
+
+  // Caso 3: tras éxito, un nuevo envío genera una clave distinta
+  await sandbox.generarEnlaceFirmaMovil();
+  assert.equal(calls.length, 4);
+  assert.notEqual(calls[3].headerKey, failedKey, 'Una nueva solicitud tras éxito debe usar una clave nueva');
+});
+

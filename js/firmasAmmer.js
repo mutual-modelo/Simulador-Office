@@ -378,7 +378,9 @@
         const tokActual = obtenerAuthHeaders().Authorization;
         if (tokActual) global.setApiAuthToken(null);
       }
-      throw new Error((data && (data.detail || data.message)) || `Error HTTP ${resp.status}`);
+      const httpErr = new Error((data && (data.detail || data.message)) || `Error HTTP ${resp.status}`);
+      httpErr.status = resp.status;
+      throw httpErr;
     }
     return data;
   }
@@ -2196,6 +2198,7 @@
     state.asignacionCamposGenerar = {};
     state.ultimoPdfPreviewB64 = '';
     state.filtroExpedienteGenerar = '';
+    state._ultimaIntencionCreacionFirma = null;
     state.firmantesGenerar = [
       { clave: 'firmante_1', etiqueta: 'Titular / Asociado', nombre: '', dni: '', telefono: '' },
     ];
@@ -2348,6 +2351,57 @@
     }
     if (lblBtnGen) lblBtnGen.textContent = '⏳ Generando y enviando...';
 
+    const payloadCrear = {
+      plantilla_id: tpl ? tpl.id : null,
+      plantillas_ids: tpls.map((t) => t.id),
+      plantilla_nombre: nombreDocLabel,
+      campos_asignacion: camposAsig,
+      validaciones: vals,
+      expediente_id: exp ? String(exp.id_definitivo || exp.id_provisorio || exp.id) : null,
+      dni_solicitante: firmantesPayload[0].dni || ctx.solicitante.dni || '',
+      nombre_solicitante: firmantesPayload[0].nombre || ctx.solicitante.nombre || 'Asociado/a',
+      telefono_whatsapp: firmantesPayload[0].telefono || telWa,
+      email_solicitante: firmantesPayload[0].email || emailPin || null,
+      canal_pin: canalPin,
+      email_provider: emailProvider,
+      contexto: ctx,
+      selloPngBase64: (!esSinPdf && state.selloPngBase64) ? state.selloPngBase64 : null,
+      firmantes: firmantesPayload,
+      orden_secuencial: ordenSecuencial,
+      enviar_whatsapp_auto: enviarWaAuto,
+      enviar_email_auto: enviarEmailAuto,
+      quitar_resaltados: vals.tapar_resaltados !== false,
+      base_url_firma: baseFirma,
+    };
+    const fingerprintCreacion = JSON.stringify({
+      p: payloadCrear.plantilla_id,
+      ps: payloadCrear.plantillas_ids,
+      pn: payloadCrear.plantilla_nombre,
+      ex: payloadCrear.expediente_id,
+      dni: payloadCrear.dni_solicitante,
+      tel: payloadCrear.telefono_whatsapp,
+      em: payloadCrear.email_solicitante,
+      cp: payloadCrear.canal_pin,
+      v: payloadCrear.validaciones,
+      f: payloadCrear.firmantes,
+      os: payloadCrear.orden_secuencial,
+    });
+    let idemKey = '';
+    if (
+      state._ultimaIntencionCreacionFirma
+      && state._ultimaIntencionCreacionFirma.fingerprint === fingerprintCreacion
+      && state._ultimaIntencionCreacionFirma.key
+    ) {
+      idemKey = state._ultimaIntencionCreacionFirma.key;
+    } else {
+      const randPart = (global.crypto && typeof global.crypto.randomUUID === 'function')
+        ? global.crypto.randomUUID()
+        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      idemKey = `fsol_${randPart}`;
+      state._ultimaIntencionCreacionFirma = { fingerprint: fingerprintCreacion, key: idemKey };
+    }
+    payloadCrear.idempotency_key = idemKey;
+
     notify(
       esSinPdf
         ? 'Generando enlace seguro de validación modular (24hs)...'
@@ -2355,31 +2409,29 @@
       'info'
     );
     try {
-      const res = await apiFetchJson('/api/firmas/solicitudes', {
-        method: 'POST',
-        body: JSON.stringify({
-          plantilla_id: tpl ? tpl.id : null,
-          plantillas_ids: tpls.map((t) => t.id),
-          plantilla_nombre: nombreDocLabel,
-          campos_asignacion: camposAsig,
-          validaciones: vals,
-          expediente_id: exp ? String(exp.id_definitivo || exp.id_provisorio || exp.id) : null,
-          dni_solicitante: firmantesPayload[0].dni || ctx.solicitante.dni || '',
-          nombre_solicitante: firmantesPayload[0].nombre || ctx.solicitante.nombre || 'Asociado/a',
-          telefono_whatsapp: firmantesPayload[0].telefono || telWa,
-          email_solicitante: firmantesPayload[0].email || emailPin || null,
-          canal_pin: canalPin,
-          email_provider: emailProvider,
-          contexto: ctx,
-          selloPngBase64: (!esSinPdf && state.selloPngBase64) ? state.selloPngBase64 : null,
-          firmantes: firmantesPayload,
-          orden_secuencial: ordenSecuencial,
-          enviar_whatsapp_auto: enviarWaAuto,
-          enviar_email_auto: enviarEmailAuto,
-          quitar_resaltados: vals.tapar_resaltados !== false,
-          base_url_firma: baseFirma,
-        }),
-      });
+      let res = null;
+      const bodyStr = JSON.stringify(payloadCrear);
+      for (let intento = 0; intento < 2; intento++) {
+        try {
+          res = await apiFetchJson('/api/firmas/solicitudes', {
+            method: 'POST',
+            headers: { 'X-Idempotency-Key': idemKey },
+            body: bodyStr,
+          });
+          break;
+        } catch (errReq) {
+          const st = Number(errReq && errReq.status);
+          const msgReq = String((errReq && errReq.message) || '');
+          const esTransitorio = (st >= 500 && st < 600)
+            || /error interno del servidor|error http 5\d\d|tiempo de espera agotado|error de conexi[oó]n|failed to fetch|load failed/i.test(msgReq);
+          if (intento === 0 && esTransitorio) {
+            await new Promise((r) => setTimeout(r, 700));
+            continue;
+          }
+          throw errReq;
+        }
+      }
+      state._ultimaIntencionCreacionFirma = null;
 
       state.ultimoPdfPreviewB64 = res.pdfBase64 || '';
       const box = document.getElementById('firmaEnlaceGeneradoBox');
@@ -2787,7 +2839,7 @@
     try {
       notify('Enviando notificación por WhatsApp...', 'info');
       const cached = obtenerEnlaceCacheadoSolicitud_(solId) || {};
-      const solObj = (Array.isArray(state.solicitudes) ? state.solicitudes : []).find((s) => String(s.id) === String(solId)) || null;
+      const solObj = (Array.isArray(state.solicitudesFirma) ? state.solicitudesFirma : []).find((s) => String(s.id) === String(solId)) || null;
       const esPinEmail = solObj && String(solObj.canal_pin || '').toLowerCase() === 'email';
       const bodyPayload = {
         tipo: tipo || 'recordatorio',

@@ -258,7 +258,8 @@ test('ejecutarValidacionDniAudit20 conserva el dictamen previo si falla la re-va
 test('Auditoría 2.0 y Firmas AMMER soportan modo Original y Mejorada para Foto Aislada del DNI', async () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.match(html, /js\/auditoria20\.js\?v=20/, 'index.html debe referenciar auditoria20.js?v=20');
-  assert.match(html, /js\/firmasAmmer\.js\?v=77/, 'index.html debe referenciar firmasAmmer.js?v=77');
+  const mFirmasVer = html.match(/js\/firmasAmmer\.js\?v=(\d+)/);
+  assert.ok(mFirmasVer && Number(mFirmasVer[1]) >= 77, 'index.html debe referenciar firmasAmmer.js con cache-bust >= v=77');
 
   const auditCode = fs.readFileSync(path.join(ROOT, 'js/auditoria20.js'), 'utf8');
   const firmasCode = fs.readFileSync(path.join(ROOT, 'js/firmasAmmer.js'), 'utf8');

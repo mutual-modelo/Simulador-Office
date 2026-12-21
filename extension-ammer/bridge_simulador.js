@@ -166,6 +166,20 @@
       return;
     }
 
+    if (t === 'AMMER_SIDECREER_PREFILL_LINK') {
+      sendRuntimeMessageSafe(
+        { accion: 'SIDECREER_GUARDAR_PREFILL', campos: ev.data.campos || {} },
+        () => {
+          sendRuntimeMessageSafe({
+            action: 'OPEN_SPLIT_URL',
+            url: ev.data.url || 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login',
+            payload: { origen: 'sidecreer_prefill' },
+          });
+        }
+      );
+      return;
+    }
+
     if (t === 'AMMER_CLOSE_RENAPER_SPLIT' || t === 'AMMER_CLOSE_SPLIT_URL') {
       sendRuntimeMessageSafe(
         { action: 'CLOSE_RENAPER_SPLIT', tabId: ev.data.tabId || null },

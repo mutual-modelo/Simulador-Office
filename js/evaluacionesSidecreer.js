@@ -1,0 +1,1007 @@
+// ============================================================================
+// MÓDULO FRONTEND: HUB «EVALUACIONES SIDECREER» (AMMER — Mutual Modelo)
+// 3 Subpestañas:
+//   1) Evaluaciones & Lotes (Consulta individual, CSV, Padrón AMMER, Tabla Viva)
+//   2) Portal Sidecreer Pagos (Conciliación Mis Operaciones, Links Enviados, CSV)
+//   3) Asistente Link de Pago (Pre-llenado seguro vía extension-ammer v4.1)
+// Incluye Modo Pruebas (SANDBOX) aislado y limpieza en 1 clic.
+// ============================================================================
+(function (global) {
+  'use strict';
+
+  const SIDECREER_PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
+  const LOTE_POLL_MS = 2000;
+
+  const state = {
+    containerId: 'mpMvpPanel_evaluaciones_sidecreer',
+    subtab: 'evaluaciones', // evaluaciones | portal | link_pago
+    portalTab: 'operaciones', // operaciones | links
+    modoPruebas: true,
+    whatsappConfigurado: false,
+    extDetectada: false,
+    extVersion: '',
+    // Evaluaciones & lotes
+    evaluaciones: [],
+    resumenEval: { evaluadas: 0, con_disponible: 0, sin_disponible: 0, por_vencer: 0, suma_disponible_cuotas: 0 },
+    modoPersistencia: 'memoria',
+    filtroQ: '',
+    filtroEstado: '',
+    filtroSoloDisp: false,
+    filtroPorVencer: false,
+    colaCsv: [],
+    archivoCsvNombre: '',
+    loteActivo: null,
+    lotePollTimer: null,
+    cargandoEval: false,
+    // Portal Sidecreer Pagos
+    operaciones: [],
+    resumenOps: { total: 0, autorizadas: 0, rechazadas: 0, duplicados_sospechosos: 0, monto_autorizado: 0 },
+    links: [],
+    filtroOpsSoloAlertas: false,
+    // Asistente Link de Pago
+    linkPreparado: null,
+  };
+
+  function _apiBase() {
+    if (typeof global.RENDER_API_URL === 'string' && global.RENDER_API_URL) {
+      return global.RENDER_API_URL.replace(/\/+$/, '');
+    }
+    if (global.CONFIG && typeof global.CONFIG.RENDER_API_URL === 'string' && global.CONFIG.RENDER_API_URL) {
+      return global.CONFIG.RENDER_API_URL.replace(/\/+$/, '');
+    }
+    return 'https://ammer-auditor-api.onrender.com';
+  }
+
+  function _esc(v) {
+    if (typeof global.sanitizeHTML === 'function') return global.sanitizeHTML(String(v == null ? '' : v));
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _toast(msg) {
+    if (typeof global.showToast === 'function') global.showToast(msg);
+    else console.info('[SIDECREER]', msg);
+  }
+
+  function _pesos(val) {
+    if (val === null || val === undefined || val === '') return '—';
+    const n = Number(val);
+    if (!Number.isFinite(n)) return '—';
+    return '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function _fechaAr(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    try {
+      return d.toLocaleString('es-AR', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    } catch (_) {
+      return d.toISOString().slice(0, 16).replace('T', ' ');
+    }
+  }
+
+  function _authHeaders(extra) {
+    const tok =
+      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ammer_session_token')) ||
+      (typeof localStorage !== 'undefined' &&
+        (localStorage.getItem('ammer_session_token') || localStorage.getItem('AMMER_SESSION_TOKEN'))) ||
+      '';
+    const h = Object.assign({}, extra || {});
+    if (tok) h.Authorization = 'Bearer ' + tok;
+    return h;
+  }
+
+  async function _apiFetch(path, opts) {
+    const url = _apiBase() + path;
+    const isForm = opts && opts.body instanceof FormData;
+    const headers = _authHeaders(isForm ? {} : { 'Content-Type': 'application/json' });
+    const req = Object.assign({ method: 'GET' }, opts || {}, { headers });
+    const fn = typeof global.fetchConTimeout === 'function' ? global.fetchConTimeout : global.fetch;
+    const resp = fn === global.fetch ? await fn(url, req) : await fn(url, req, 45000);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error((data && (data.detail || data.mensaje || data.error)) || 'HTTP ' + resp.status);
+    }
+    return data;
+  }
+
+  function _detectarExtension() {
+    try {
+      const ver = document.documentElement && document.documentElement.dataset && document.documentElement.dataset.ammerSplitExt;
+      state.extDetectada = Boolean(ver);
+      state.extVersion = ver || '';
+    } catch (_) {
+      state.extDetectada = false;
+      state.extVersion = '';
+    }
+  }
+
+  function _badgeEstadoEval(est) {
+    const e = String(est || 'PENDIENTE').toUpperCase();
+    if (e === 'CON_DISPONIBLE') return '<span class="mpmvp-badge mpmvp-badge--ok">Con Disponible</span>';
+    if (e === 'SIN_DISPONIBLE') return '<span class="mpmvp-badge mpmvp-badge--warn">Sin Margen</span>';
+    if (e === 'PLASTICO_VENCIDO') return '<span class="mpmvp-badge mpmvp-badge--err">Plástico Vencido</span>';
+    if (e === 'BLOQUEADA_QUIEBRA') return '<span class="mpmvp-badge mpmvp-badge--err">Quiebra (No otorgar)</span>';
+    if (e === 'INHABILITADA') return '<span class="mpmvp-badge mpmvp-badge--err">Inhabilitada</span>';
+    if (e === 'ERROR') return '<span class="mpmvp-badge mpmvp-badge--err">Error consulta</span>';
+    return '<span class="mpmvp-badge">' + _esc(e) + '</span>';
+  }
+
+  function _parsearCsvTarjetas(texto) {
+    const lineas = String(texto || '')
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lineas.length) return [];
+    const sep = lineas[0].split(';').length >= lineas[0].split(',').length ? ';' : ',';
+    const splitRow = (line) => line.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
+
+    const primera = splitRow(lineas[0]).map((h) => h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    const tieneHeader = primera.some((h) => /tarjeta|dni|nombre|venc/.test(h));
+    const startIdx = tieneHeader ? 1 : 0;
+
+    const idxTarjeta = tieneHeader ? primera.findIndex((h) => /tarjeta|pan/.test(h)) : 0;
+    const idxDni = tieneHeader ? primera.findIndex((h) => /dni|doc/.test(h)) : 1;
+    const idxNombre = tieneHeader ? primera.findIndex((h) => /nombre|apell|titular/.test(h)) : 2;
+    const idxVenc = tieneHeader ? primera.findIndex((h) => /venc/.test(h)) : 3;
+    const idxSup = tieneHeader ? primera.findIndex((h) => /suplente|salud/.test(h)) : -1;
+
+    const items = [];
+    for (let i = startIdx; i < lineas.length; i++) {
+      const cols = splitRow(lineas[i]);
+      const tarjetaRaw = cols[idxTarjeta >= 0 ? idxTarjeta : 0] || '';
+      const digits = tarjetaRaw.replace(/\D/g, '');
+      if (digits.length < 12 || digits.length > 16) continue;
+      items.push({
+        numero_tarjeta: digits,
+        dni: idxDni >= 0 ? (cols[idxDni] || '').replace(/\D/g, '') : '',
+        apellido_nombre: idxNombre >= 0 ? cols[idxNombre] || '' : '',
+        vencimiento: idxVenc >= 0 ? cols[idxVenc] || '' : '',
+        suplente_salud: idxSup >= 0 ? /^(si|1|true|x)$/i.test(cols[idxSup] || '') : false,
+      });
+    }
+    return items;
+  }
+
+  function _rootEl() {
+    return typeof state.containerId === 'string' ? document.getElementById(state.containerId) : state.containerId;
+  }
+
+  function _detenerPollingLote() {
+    if (state.lotePollTimer) {
+      clearInterval(state.lotePollTimer);
+      state.lotePollTimer = null;
+    }
+  }
+
+  function _iniciarPollingLote() {
+    _detenerPollingLote();
+    state.lotePollTimer = setInterval(async () => {
+      try {
+        const res = await _apiFetch('/api/sidecreer/lotes/activo');
+        const activo = res && res.lote ? res.lote : null;
+        if (activo) {
+          state.loteActivo = activo;
+          await cargarEvaluaciones(true);
+        } else {
+          _detenerPollingLote();
+          if (state.loteActivo && state.loteActivo.id) {
+            const fin = await _apiFetch('/api/sidecreer/lotes/' + encodeURIComponent(state.loteActivo.id)).catch(() => null);
+            if (fin && fin.lote) state.loteActivo = fin.lote;
+          }
+          await cargarEvaluaciones(false);
+        }
+        render();
+      } catch (_) {
+        _detenerPollingLote();
+      }
+    }, LOTE_POLL_MS);
+  }
+
+  async function cargarConfig() {
+    try {
+      const cfg = await _apiFetch('/api/sidecreer/config');
+      state.modoPruebas = cfg.sandbox_default !== false;
+      state.whatsappConfigurado = Boolean(cfg.whatsapp_worker_configurado);
+    } catch (_) {
+      state.modoPruebas = true;
+    }
+  }
+
+  async function cargarEvaluaciones(silencioso) {
+    if (!silencioso) state.cargandoEval = true;
+    try {
+      const params = new URLSearchParams();
+      params.set('incluir_pruebas', 'true');
+      if (state.filtroEstado) params.set('estado', state.filtroEstado);
+      if (state.filtroSoloDisp) params.set('solo_con_disponible', 'true');
+      if (state.filtroPorVencer) params.set('solo_por_vencer', 'true');
+      if (state.filtroQ) params.set('q', state.filtroQ);
+      const data = await _apiFetch('/api/sidecreer/evaluaciones?' + params.toString());
+      state.evaluaciones = Array.isArray(data.evaluaciones) ? data.evaluaciones : [];
+      state.resumenEval = data.resumen || state.resumenEval;
+      state.modoPersistencia = data.modo_persistencia || 'memoria';
+    } catch (err) {
+      if (!silencioso) _toast('⚠️ No se pudieron cargar evaluaciones Sidecreer: ' + err.message);
+    } finally {
+      state.cargandoEval = false;
+    }
+  }
+
+  async function cargarPortalData() {
+    try {
+      const qs = state.filtroOpsSoloAlertas ? '?incluir_pruebas=true&solo_alertas=true' : '?incluir_pruebas=true';
+      const [ops, lnks] = await Promise.all([
+        _apiFetch('/api/sidecreer/portal/operaciones' + qs),
+        _apiFetch('/api/sidecreer/portal/links?incluir_pruebas=true'),
+      ]);
+      state.operaciones = Array.isArray(ops.operaciones) ? ops.operaciones : [];
+      state.resumenOps = ops.resumen || state.resumenOps;
+      state.links = Array.isArray(lnks.links) ? lnks.links : [];
+    } catch (err) {
+      _toast('⚠️ Error cargando datos de Sidecreer Pagos: ' + err.message);
+    }
+  }
+
+  function _emailUsuarioActual() {
+    try {
+      const raw = sessionStorage.getItem('session') || localStorage.getItem('session') || '{}';
+      const s = JSON.parse(raw);
+      return (s && (s.email || s.correo || '')) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function render() {
+    const root = _rootEl();
+    if (!root) return;
+    _detectarExtension();
+
+    const bannerSandbox = state.modoPruebas
+      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;margin-bottom:14px;">
+           <div style="font-size:13px;">
+             <strong>🧪 ENTORNO DE PRUEBAS (SANDBOX ACTIVO)</strong> — Las consultas y lotes usan simulador seguro sin tocar WhatsApp ni operaciones reales en Sidecreer.
+           </div>
+           <div style="display:flex;align-items:center;gap:8px;">
+             <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubLimpiarSandbox()">🗑️ Limpiar pruebas</button>
+             <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubToggleModo(false)">Cambiar a Modo Real</button>
+           </div>
+         </div>`
+      : `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#e8f1fa;border:1px solid #93c5fd;color:#0f2744;margin-bottom:14px;">
+           <div style="font-size:13px;">
+             <strong>🟢 MODO OPERATIVO REAL</strong> — Consultas de saldo vía Bot WhatsApp Sidecreer ${state.whatsappConfigurado ? '(conectado)' : '(pendiente de configurar)'} y conciliación de portal en solo lectura.
+           </div>
+           <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubToggleModo(true)">🧪 Volver a Modo Pruebas</button>
+         </div>`;
+
+    const tabsHtml = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid #cbd5e1;padding-bottom:10px;">
+        <button type="button" class="mp-btn ${state.subtab === 'evaluaciones' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('evaluaciones')">
+          💳 Evaluaciones & Lotes
+        </button>
+        <button type="button" class="mp-btn ${state.subtab === 'portal' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('portal')">
+          🏦 Portal Sidecreer Pagos ${state.resumenOps.duplicados_sospechosos > 0 ? '<span class="mpmvp-badge mpmvp-badge--err" style="margin-left:4px;">' + state.resumenOps.duplicados_sospechosos + '</span>' : ''}
+        </button>
+        <button type="button" class="mp-btn ${state.subtab === 'link_pago' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('link_pago')">
+          🔗 Asistente Link de Pago
+        </button>
+      </div>
+    `;
+
+    let bodyHtml = '';
+    if (state.subtab === 'evaluaciones') bodyHtml = _renderSubtabEvaluaciones();
+    else if (state.subtab === 'portal') bodyHtml = _renderSubtabPortal();
+    else bodyHtml = _renderSubtabLinkPago();
+
+    root.innerHTML = `<div style="max-width:1280px;">${bannerSandbox}${tabsHtml}${bodyHtml}</div>`;
+  }
+
+  function _renderSubtabEvaluaciones() {
+    const r = state.resumenEval;
+    const kpis = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">
+        <div class="mp-card" style="padding:14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Tarjetas Evaluadas</div>
+          <div class="tabular-nums" style="font-size:24px;font-weight:800;color:#0f2744;margin-top:4px;">${r.evaluadas}</div>
+          <div style="font-size:12px;color:#475569;">${r.con_disponible} con disponible · ${r.sin_disponible} sin margen</div>
+        </div>
+        <div class="mp-card" style="padding:14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Disponible Cuotas Acumulado</div>
+          <div class="tabular-nums" style="font-size:24px;font-weight:800;color:#065f46;margin-top:4px;">${_pesos(r.suma_disponible_cuotas)}</div>
+          <div style="font-size:12px;color:#475569;">Apertura de saldos Sidecreer: día 21</div>
+        </div>
+        <div class="mp-card" style="padding:14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Alertas de Plástico</div>
+          <div class="tabular-nums" style="font-size:24px;font-weight:800;color:${r.por_vencer > 0 ? '#b45309' : '#0f2744'};margin-top:4px;">${r.por_vencer}</div>
+          <div style="font-size:12px;color:#475569;">Vencidos o por vencer (&lt; 60 días)</div>
+        </div>
+      </div>
+    `;
+
+    const loteBanner = state.loteActivo
+      ? `<div style="padding:12px 14px;border-radius:12px;border:1px solid #93c5fd;background:#eff6ff;margin-bottom:14px;">
+           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+             <div>
+               <strong>Lote ${ _esc(state.loteActivo.estado) } (${_esc(state.loteActivo.modo_ejecucion)})</strong> ·
+               <span class="tabular-nums">${state.loteActivo.procesados}/${state.loteActivo.total} (${state.loteActivo.porcentaje}%)</span> —
+               ${_esc(state.loteActivo.mensaje || '')}
+             </div>
+             ${['PENDIENTE', 'PROCESANDO'].includes(state.loteActivo.estado)
+               ? `<button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubCancelarLote('${_esc(state.loteActivo.id)}')">⏹️ Cancelar lote</button>`
+               : ''}
+           </div>
+           <div style="height:8px;background:#dbeafe;border-radius:999px;overflow:hidden;margin-top:8px;">
+             <div style="height:100%;width:${state.loteActivo.porcentaje}%;background:#135596;transition:width .25s;"></div>
+           </div>
+         </div>`
+      : '';
+
+    const formIndiv = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px;">
+        <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
+          <h4 style="margin:0 0 10px;font-size:15px;color:#0f2744;">🔍 Consulta Individual</h4>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <label for="scEvalTarjeta" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">N° Tarjeta Sidecreer</label>
+              <input id="scEvalTarjeta" type="text" inputmode="numeric" placeholder="5049 6200 1234 5678" class="mp-input tabular-nums" style="width:100%;" />
+            </div>
+            <div>
+              <label for="scEvalDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI (autocompleta desde Ficha)</label>
+              <input id="scEvalDni" type="text" inputmode="numeric" placeholder="30111222" class="mp-input tabular-nums" style="width:100%;" />
+            </div>
+            <div>
+              <label for="scEvalNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Titular (opcional)</label>
+              <input id="scEvalNombre" type="text" placeholder="Apellido y Nombre" class="mp-input" style="width:100%;" />
+            </div>
+            <div>
+              <label for="scEvalVenc" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Vencimiento (MM/AA)</label>
+              <input id="scEvalVenc" type="text" placeholder="12/29" class="mp-input tabular-nums" style="width:100%;" />
+            </div>
+          </div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;font-size:12px;color:#334155;">
+            <label style="display:inline-flex;align-items:center;gap:5px;"><input id="scEvalSuplente" type="checkbox" /> Suplente de Salud (máx. 18 c.)</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;"><input id="scEvalQuiebra" type="checkbox" /> Registra Quiebra</label>
+          </div>
+          <button type="button" class="mp-btn mp-btn-primary" style="width:100%;min-height:38px;" onclick="window.sidecreerHubEvaluarIndividual()">
+            ${state.modoPruebas ? '🧪 Evaluar en Sandbox' : '🔍 Consultar Disponible Sidecreer'}
+          </button>
+        </div>
+
+        <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
+          <h4 style="margin:0 0 10px;font-size:15px;color:#0f2744;">📦 Evaluación Masiva por Lote</h4>
+          <p style="margin:0 0 10px;font-size:12px;color:#475569;">
+            Subí un CSV con tarjetas Sidecreer o evaluá directamente los asociados que ya tienen tarjeta cargada en su ficha AMMER.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <input id="scLoteCsvInput" type="file" accept=".csv,.txt" onchange="window.sidecreerHubLeerCsv(this)" style="font-size:12px;max-width:100%;" />
+          </div>
+          ${state.colaCsv.length ? `<div style="font-size:12px;color:#065f46;font-weight:700;margin-bottom:8px;">✅ ${_esc(state.archivoCsvNombre)}: ${state.colaCsv.length} tarjetas válidas listas.</div>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubLanzarLoteCsv()" ${state.colaCsv.length ? '' : 'disabled'}>
+              🚀 Ejecutar Lote CSV (${state.colaCsv.length})
+            </button>
+            <button type="button" class="mp-btn" style="min-height:38px;" onclick="window.sidecreerHubLanzarLotePadron()">
+              👥 Evaluar Padrón AMMER
+            </button>
+            <button type="button" class="mp-btn" style="min-height:38px;" onclick="window.sidecreerHubDescargarPlantilla()">
+              📄 Plantilla CSV
+            </button>
+          </div>
+          <details class="ui-accordion" style="margin-top:10px;">
+            <summary style="font-size:12px;cursor:pointer;font-weight:700;color:#475569;">⚙️ Opciones avanzadas de lote (cadencia y caché)</summary>
+            <div class="ui-accordion-body" style="padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label for="scLoteDelayMs" style="display:block;font-size:11px;font-weight:700;">Pausa entre tarjetas (ms)</label>
+                <input id="scLoteDelayMs" type="number" class="mp-input tabular-nums" value="${state.modoPruebas ? 40 : 4500}" min="0" max="30000" style="width:100%;" />
+              </div>
+              <div>
+                <label for="scLoteOmitirH" style="display:block;font-size:11px;font-weight:700;">Omitir consultadas hace (&lt; hs)</label>
+                <input id="scLoteOmitirH" type="number" class="mp-input tabular-nums" value="24" min="0" max="720" style="width:100%;" />
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    `;
+
+    const filas = state.evaluaciones
+      .map((ev) => {
+        const cuotaSug = Number(ev.cuota_objetivo_sugerida || 0);
+        const badgesExtra = [
+          ev.es_prueba ? '<span class="mpmvp-badge mpmvp-badge--warn">PRUEBA</span>' : '',
+          ev.suplente_salud ? '<span class="mpmvp-badge">Máx 18c</span>' : '',
+          ev.alerta_vencimiento ? '<span class="mpmvp-badge mpmvp-badge--warn">' + _esc(ev.alerta_vencimiento) + '</span>' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `
+          <tr>
+            <td class="tabular-nums"><strong>${_esc(ev.tarjeta_enmascarada)}</strong><div style="font-size:11px;color:#64748b;">DNI: ${_esc(ev.dni || '—')}</div></td>
+            <td>${_esc(ev.apellido_nombre || 'Sin titular')}<div style="margin-top:2px;">${badgesExtra}</div></td>
+            <td>${_badgeEstadoEval(ev.estado)}</td>
+            <td class="tabular-nums" style="font-weight:800;color:#065f46;">${_pesos(ev.saldo_cuotas)}</td>
+            <td class="tabular-nums">${_pesos(ev.saldo_contado)}</td>
+            <td style="font-size:12px;color:#475569;">${_fechaAr(ev.ultima_consulta_en)}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${cuotaSug > 0
+                  ? `<button type="button" class="mp-btn mp-btn-primary" style="font-size:11px;padding:5px 8px;" onclick="window.sidecreerHubSimularCuota(${cuotaSug}, ${ev.max_cuotas_permitidas || 48})">⚡ Simular</button>`
+                  : ''}
+                <button type="button" class="mp-btn" style="font-size:11px;padding:5px 8px;" onclick="window.sidecreerHubIrLinkPago('${_esc(ev.dni || '')}', '${_esc(ev.apellido_nombre || '')}', ${cuotaSug}, ${ev.suplente_salud ? 'true' : 'false'}, ${ev.alerta_quiebra ? 'true' : 'false'})">🔗 Link</button>
+                <button type="button" class="mp-btn" aria-label="Eliminar evaluación" style="font-size:11px;padding:5px 8px;" onclick="window.sidecreerHubEliminarEval('${_esc(ev.tarjeta_clave)}')">🗑️</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const tabla = `
+      <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="search" placeholder="Buscar DNI, titular o últimos 4..." value="${_esc(state.filtroQ)}" oninput="window.sidecreerHubFiltrar('q', this.value)" class="mp-input" style="min-width:210px;" />
+            <label style="font-size:12px;"><input type="checkbox" ${state.filtroSoloDisp ? 'checked' : ''} onchange="window.sidecreerHubFiltrar('disp', this.checked)" /> Solo con disponible</label>
+            <label style="font-size:12px;"><input type="checkbox" ${state.filtroPorVencer ? 'checked' : ''} onchange="window.sidecreerHubFiltrar('venc', this.checked)" /> Por vencer</label>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubRefrescar()">🔄 Actualizar</button>
+            <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubExportarCsv()">⬇️ Exportar CSV</button>
+          </div>
+        </div>
+        ${state.evaluaciones.length
+          ? `<div style="overflow-x:auto;"><table class="mp-table" style="width:100%;border-collapse:collapse;font-size:13px;">
+               <thead><tr><th>Tarjeta / DNI</th><th>Titular</th><th>Estado</th><th>Disp. Cuotas</th><th>Contado</th><th>Última Consulta</th><th>Acciones</th></tr></thead>
+               <tbody>${filas}</tbody>
+             </table></div>`
+          : `<div class="mpmvp-empty" style="padding:24px;text-align:center;color:#64748b;">
+               Todavía no hay tarjetas Sidecreer evaluadas. Probá una consulta individual en modo Sandbox o cargá la plantilla CSV para iniciar un lote de prueba.
+             </div>`}
+      </div>
+    `;
+
+    return kpis + loteBanner + formIndiv + tabla;
+  }
+
+  function _renderSubtabPortal() {
+    const r = state.resumenOps;
+    const extBadge = state.extDetectada
+      ? `<span class="mpmvp-badge mpmvp-badge--ok">Extensión AMMER v${_esc(state.extVersion)} conectada</span>`
+      : `<span class="mpmvp-badge mpmvp-badge--warn">Extensión Chrome AMMER no detectada (podés importar CSV manualmente)</span>`;
+
+    const topBar = `
+      <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h4 style="margin:0 0 4px;font-size:15px;color:#0f2744;">🏦 Puente Seguro con pagos.sidecreer.com.ar (IP Oficina · Solo Lectura)</h4>
+            <div>${extBadge}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubAbrirPortalSplit()">📑 Abrir Sidecreer Pagos (Vista Dividida)</button>
+            <label class="mp-btn" style="cursor:pointer;">
+              📥 Importar Archivo de Movimientos (CSV)
+              <input type="file" accept=".csv,.txt" style="display:none;" onchange="window.sidecreerHubImportarMovimientos(this)" />
+            </label>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px;">
+          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;">AUTORIZADAS</div>
+            <div class="tabular-nums" style="font-size:20px;font-weight:800;color:#065f46;">${r.autorizadas} · ${_pesos(r.monto_autorizado)}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;">RECHAZADAS</div>
+            <div class="tabular-nums" style="font-size:20px;font-weight:800;color:${r.rechazadas > 0 ? '#b91c1c' : '#0f2744'};">${r.rechazadas}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;">POSIBLES DOBLES COBROS</div>
+            <div class="tabular-nums" style="font-size:20px;font-weight:800;color:${r.duplicados_sospechosos > 0 ? '#b45309' : '#0f2744'};">${r.duplicados_sospechosos}</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const switcher = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="mp-btn ${state.portalTab === 'operaciones' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubPortalTab('operaciones')">📋 Mis Operaciones (${state.operaciones.length})</button>
+          <button type="button" class="mp-btn ${state.portalTab === 'links' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubPortalTab('links')">🔗 Links Enviados (${state.links.length})</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          ${state.portalTab === 'operaciones' ? `<label style="font-size:12px;"><input type="checkbox" ${state.filtroOpsSoloAlertas ? 'checked' : ''} onchange="window.sidecreerHubToggleAlertasOps(this.checked)" /> Solo rechazos y duplicados</label>` : ''}
+          <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubRefrescarPortal()">🔄 Refrescar</button>
+        </div>
+      </div>
+    `;
+
+    if (state.portalTab === 'links') {
+      const lRows = state.links
+        .map(
+          (l) => `
+          <tr>
+            <td>${_esc(l.nro_referencia || '—')} ${l.es_prueba ? '<span class="mpmvp-badge mpmvp-badge--warn">PRUEBA</span>' : ''}</td>
+            <td>${_esc(l.producto || '—')}</td>
+            <td class="tabular-nums"><strong>${_pesos(l.importe)}</strong></td>
+            <td class="tabular-nums">${_esc(l.fecha_emision || '—')} → ${_esc(l.fecha_vencimiento || '—')}</td>
+            <td>${_esc(l.email_destino || '—')}</td>
+            <td>${l.link_url ? `<button type="button" class="mp-btn" style="font-size:11px;padding:4px 8px;" onclick="navigator.clipboard && navigator.clipboard.writeText('${_esc(l.link_url)}'); window.showToast && window.showToast('📋 Link copiado')">📋 Copiar Link</button>` : '—'}</td>
+          </tr>`
+        )
+        .join('');
+      return (
+        topBar +
+        `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${
+          state.links.length
+            ? `<div style="overflow-x:auto;"><table class="mp-table" style="width:100%;font-size:13px;"><thead><tr><th>Referencia</th><th>Producto</th><th>Importe</th><th>Emisión / Venc.</th><th>Email</th><th>Link</th></tr></thead><tbody>${lRows}</tbody></table></div>`
+            : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">Aún no hay Links Enviados sincronizados. Abrí Sidecreer Pagos → Links Enviados y tocá <strong>📥 Sincronizar con AMMER</strong> desde la extensión Chrome.</div>`
+        }</div>`
+      );
+    }
+
+    const opRows = state.operaciones
+      .map((op) => {
+        const resBadge =
+          op.resultado === 'AUTORIZADO'
+            ? '<span class="mpmvp-badge mpmvp-badge--ok">Autorizado</span>'
+            : op.resultado === 'RECHAZADO'
+            ? '<span class="mpmvp-badge mpmvp-badge--err">Rechazado</span>'
+            : '<span class="mpmvp-badge">' + _esc(op.resultado) + '</span>';
+        const alerta = op.es_duplicado_sospechoso
+          ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--warn">⚠️ Posible doble cobro</span></div>'
+          : op.alerta_motivo
+          ? '<div style="font-size:11px;color:#b91c1c;margin-top:2px;">' + _esc(op.alerta_motivo) + '</div>'
+          : '';
+        return `
+          <tr>
+            <td class="tabular-nums">${_esc(op.fecha_operacion || '—')}<div style="font-size:11px;color:#64748b;">Tx #${_esc(op.nro_transaccion)} · Aut: ${_esc(op.nro_autorizacion || '—')}</div></td>
+            <td class="tabular-nums"><strong>${_pesos(op.importe)}</strong><div style="font-size:11px;color:#64748b;">Plan ${_esc(op.codigo_plan || '—')} · ${_esc(op.cuotas || '—')} cuotas</div></td>
+            <td class="tabular-nums">${_esc(op.tarjeta_enmascarada || '—')}<div style="font-size:11px;color:#0f2744;">${op.asociado_nombre ? _esc(op.asociado_nombre) + ' (DNI ' + _esc(op.asociado_dni) + ')' : 'Sin vincular en ficha'}</div></td>
+            <td>${resBadge} ${op.es_prueba ? '<span class="mpmvp-badge mpmvp-badge--warn">PRUEBA</span>' : ''}${alerta}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    return (
+      topBar +
+      `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${
+        state.operaciones.length
+          ? `<div style="overflow-x:auto;"><table class="mp-table" style="width:100%;font-size:13px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan</th><th>Tarjeta / Asociado</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>`
+          : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">Sin operaciones sincronizadas. Usá la extensión Chrome AMMER en <strong>Mis Operaciones</strong> (o en el portal mock de pruebas) o importá el CSV de <strong>Archivo de Movimientos</strong>.</div>`
+      }</div>`
+    );
+  }
+
+  function _renderSubtabLinkPago() {
+    const prep = state.linkPreparado;
+    const emailDef = _emailUsuarioActual();
+    const previewHtml = prep
+      ? `<div style="margin-top:14px;padding:14px;border-radius:12px;border:1px solid ${prep.bloqueante ? '#f87171' : '#93c5fd'};background:${prep.bloqueante ? '#fef2f2' : '#f0f9ff'};">
+           <h5 style="margin:0 0 8px;font-size:14px;color:#0f2744;">${prep.bloqueante ? '⛔ Operación Bloqueada por Reglas del Convenio' : '✅ Paquete Listo para «Enviar Link de Pago»'}</h5>
+           ${(prep.alertas || []).length ? `<ul style="margin:0 0 10px;padding-left:18px;font-size:12px;color:#b45309;">${prep.alertas.map((a) => '<li>' + _esc(a) + '</li>').join('')}</ul>` : ''}
+           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;font-size:12px;background:#fff;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">
+             <div><strong>Referencia:</strong> ${_esc(prep.campos_portal.referencia)}</div>
+             <div><strong>Código:</strong> ${_esc(prep.campos_portal.codigo_producto)}</div>
+             <div><strong>Nombre (Cuotas):</strong> <span class="tabular-nums">${_esc(prep.campos_portal.nombre_producto)}</span></div>
+             <div><strong>Importe ($):</strong> <span class="tabular-nums">${_esc(prep.campos_portal.importe_formateado)}</span></div>
+             <div><strong>Vigencia (24 hs):</strong> <span class="tabular-nums">${_esc(prep.campos_portal.fecha_vigencia)}</span></div>
+             <div><strong>Email Comercial:</strong> ${_esc(prep.campos_portal.email_comercial)}</div>
+           </div>
+           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+             ${!prep.bloqueante
+               ? `<button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubEnviarPrellenadoExt()">🚀 Abrir y Pre-llenar en Sidecreer Pagos (sin auto-enviar)</button>`
+               : ''}
+             <button type="button" class="mp-btn" onclick="window.sidecreerHubCopiarResumenLink()">📋 Copiar campos al portapapeles</button>
+           </div>
+           <p style="margin:8px 0 0;font-size:11px;color:#475569;">
+             ⚠️ Recordatorio del Instructivo: elegir siempre <strong>Plan 3</strong> en el checkout y presionar <strong>un solo clic</strong> en Pagar (la extensión AMMER v4.1 bloquea dobles clics accidentales).
+           </p>
+         </div>`
+      : '';
+
+    return `
+      <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;max-width:780px;">
+        <h4 style="margin:0 0 6px;font-size:15px;color:#0f2744;">🔗 Asistente Seguro de Link de Pago (Convenio Sidecreer)</h4>
+        <p style="margin:0 0 12px;font-size:12px;color:#475569;">
+          Valida reglas del instructivo y prepara los campos exactos para pre-llenar el modal <em>Enviar Link de Pago</em> vía extensión Chrome sin ejecutar cobros automáticos.
+        </p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+          <div>
+            <label for="scLinkCuota" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Valor de Cuota ($)</label>
+            <input id="scLinkCuota" type="number" step="0.01" placeholder="15267.50" class="mp-input tabular-nums" style="width:100%;" />
+          </div>
+          <div>
+            <label for="scLinkCuotas" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Cantidad de Cuotas</label>
+            <select id="scLinkCuotas" class="mp-input tabular-nums" style="width:100%;">
+              <option value="6">6 cuotas</option>
+              <option value="12" selected>12 cuotas</option>
+              <option value="18">18 cuotas</option>
+              <option value="24">24 cuotas</option>
+              <option value="36">36 cuotas</option>
+              <option value="48">48 cuotas</option>
+            </select>
+          </div>
+          <div>
+            <label for="scLinkEmail" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Email del COMERCIAL (no del asociado)</label>
+            <input id="scLinkEmail" type="email" value="${_esc(emailDef)}" placeholder="comercial@ammer.com.ar" class="mp-input" style="width:100%;" />
+          </div>
+          <div>
+            <label for="scLinkDisp" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Disponible cuotas (opcional)</label>
+            <input id="scLinkDisp" type="number" step="0.01" placeholder="Ej: 45000" class="mp-input tabular-nums" style="width:100%;" />
+          </div>
+          <div>
+            <label for="scLinkDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI Asociado (opcional)</label>
+            <input id="scLinkDni" type="text" class="mp-input tabular-nums" style="width:100%;" />
+          </div>
+          <div>
+            <label for="scLinkNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Asociado (opcional)</label>
+            <input id="scLinkNombre" type="text" class="mp-input" style="width:100%;" />
+          </div>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;font-size:12px;">
+          <label><input id="scLinkSuplente" type="checkbox" /> Suplente de Salud (máx. 18 cuotas)</label>
+          <label><input id="scLinkQuiebra" type="checkbox" /> Registra Quiebra</label>
+        </div>
+        <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubPrepararLink()">
+          ✅ Validar y Preparar Link de Pago
+        </button>
+        ${previewHtml}
+      </div>
+    `;
+  }
+
+  // ==========================================================================
+  // ACCIONES EXPUESTAS EN WINDOW
+  // ==========================================================================
+  global.mountEvaluacionesSidecreerPanel = async function (containerOrId) {
+    state.containerId = containerOrId || 'mpMvpPanel_evaluaciones_sidecreer';
+    await cargarConfig();
+    await Promise.all([cargarEvaluaciones(false), cargarPortalData()]);
+    const act = await _apiFetch('/api/sidecreer/lotes/activo').catch(() => null);
+    if (act && act.lote) {
+      state.loteActivo = act.lote;
+      _iniciarPollingLote();
+    }
+    render();
+  };
+
+  global.sidecreerHubSubtab = async function (tab) {
+    state.subtab = tab;
+    if (tab === 'portal') await cargarPortalData();
+    render();
+  };
+
+  global.sidecreerHubPortalTab = function (t) {
+    state.portalTab = t;
+    render();
+  };
+
+  global.sidecreerHubToggleModo = function (esPruebas) {
+    state.modoPruebas = Boolean(esPruebas);
+    _toast(state.modoPruebas ? '🧪 Modo Pruebas (Sandbox) activado.' : '🟢 Modo Operativo Real activado.');
+    render();
+  };
+
+  global.sidecreerHubEvaluarIndividual = async function () {
+    const tarjeta = (document.getElementById('scEvalTarjeta') || {}).value || '';
+    const dni = (document.getElementById('scEvalDni') || {}).value || '';
+    const nombre = (document.getElementById('scEvalNombre') || {}).value || '';
+    const venc = (document.getElementById('scEvalVenc') || {}).value || '';
+    const suplente = Boolean((document.getElementById('scEvalSuplente') || {}).checked);
+    const quiebra = Boolean((document.getElementById('scEvalQuiebra') || {}).checked);
+    try {
+      const res = await _apiFetch('/api/sidecreer/evaluar-individual', {
+        method: 'POST',
+        body: JSON.stringify({
+          numero_tarjeta: tarjeta || null,
+          dni: dni || null,
+          apellido_nombre: nombre || null,
+          vencimiento: venc || null,
+          suplente_salud: suplente,
+          alerta_quiebra: quiebra,
+          modo: state.modoPruebas ? 'SANDBOX' : 'REAL',
+        }),
+      });
+      _toast(res.ok ? '✅ Evaluación Sidecreer registrada.' : '⚠️ Evaluación registrada con observación.');
+      await cargarEvaluaciones(false);
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubLeerCsv = function (input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.archivoCsvNombre = file.name;
+      state.colaCsv = _parsearCsvTarjetas(reader.result || '');
+      _toast(state.colaCsv.length ? `📄 ${state.colaCsv.length} tarjetas listas para evaluar.` : '⚠️ No se detectaron tarjetas válidas (12-16 dígitos).');
+      render();
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
+  global.sidecreerHubLanzarLoteCsv = async function () {
+    if (!state.colaCsv.length) return;
+    const delayMs = Number((document.getElementById('scLoteDelayMs') || {}).value || (state.modoPruebas ? 40 : 4500));
+    const omitirH = Number((document.getElementById('scLoteOmitirH') || {}).value || 0);
+    try {
+      const res = await _apiFetch('/api/sidecreer/lotes', {
+        method: 'POST',
+        body: JSON.stringify({
+          origen: 'CSV',
+          archivo_nombre: state.archivoCsvNombre || 'lote_sidecreer.csv',
+          modo_ejecucion: state.modoPruebas ? 'SANDBOX' : 'REAL',
+          delay_ms: delayMs,
+          omitir_recientes_horas: omitirH,
+          items: state.colaCsv,
+        }),
+      });
+      state.loteActivo = res.lote;
+      state.colaCsv = [];
+      _iniciarPollingLote();
+      _toast('🚀 Lote Sidecreer iniciado en segundo plano.');
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubLanzarLotePadron = async function () {
+    const delayMs = Number((document.getElementById('scLoteDelayMs') || {}).value || (state.modoPruebas ? 40 : 4500));
+    const omitirH = Number((document.getElementById('scLoteOmitirH') || {}).value || 24);
+    try {
+      const res = await _apiFetch('/api/sidecreer/lotes', {
+        method: 'POST',
+        body: JSON.stringify({
+          origen: 'PADRON_ASOCIADOS',
+          archivo_nombre: 'Padron_Sidecreer_AMMER',
+          modo_ejecucion: state.modoPruebas ? 'SANDBOX' : 'REAL',
+          delay_ms: delayMs,
+          omitir_recientes_horas: omitirH,
+          items: [],
+        }),
+      });
+      state.loteActivo = res.lote;
+      _iniciarPollingLote();
+      _toast('👥 Evaluando padrón Sidecreer de AMMER...');
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubCancelarLote = async function (loteId) {
+    try {
+      const res = await _apiFetch('/api/sidecreer/lotes/' + encodeURIComponent(loteId) + '/cancelar', { method: 'POST' });
+      state.loteActivo = res.lote;
+      _detenerPollingLote();
+      _toast('⏹️ Cancelación de lote solicitada.');
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubDescargarPlantilla = function () {
+    const csv = [
+      'numero_tarjeta;dni;apellido_nombre;vencimiento;suplente_salud',
+      '5049620012345671;30111222;PEREZ JUAN CARLOS;12/28;NO',
+      '5049620012345670;32444555;GOMEZ LAURA MARIA;03/27;SI',
+      '5049620012345678;28999111;LOPEZ ROBERTO;01/26;NO',
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'PLANTILLA_EVALUACIONES_SIDECREER.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  };
+
+  global.sidecreerHubExportarCsv = function () {
+    const cols = ['tarjeta_enmascarada', 'dni', 'apellido_nombre', 'estado', 'saldo_cuotas', 'saldo_contado', 'cuota_objetivo_sugerida', 'vencimiento', 'ultima_consulta_en'];
+    const lines = [cols.join(';')];
+    for (const ev of state.evaluaciones) {
+      lines.push(cols.map((c) => '"' + String(ev[c] == null ? '' : ev[c]).replace(/"/g, '""') + '"').join(';'));
+    }
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'EVALUACIONES_SIDECREER_AMMER.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  };
+
+  global.sidecreerHubFiltrar = async function (campo, val) {
+    if (campo === 'q') state.filtroQ = val;
+    if (campo === 'disp') state.filtroSoloDisp = Boolean(val);
+    if (campo === 'venc') state.filtroPorVencer = Boolean(val);
+    await cargarEvaluaciones(true);
+    render();
+  };
+
+  global.sidecreerHubRefrescar = async function () {
+    await cargarEvaluaciones(false);
+    render();
+  };
+
+  global.sidecreerHubEliminarEval = async function (clave) {
+    try {
+      await _apiFetch('/api/sidecreer/evaluaciones/' + encodeURIComponent(clave), { method: 'DELETE' });
+      await cargarEvaluaciones(true);
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubSimularCuota = function (cuotaSug, maxCuotas) {
+    try {
+      if (typeof global.cambiarPestana === 'function') global.cambiarPestana('view-simulador');
+      if (typeof global.setModo === 'function') global.setModo('cuota');
+      if (typeof global.setQuickAmount === 'function') global.setQuickAmount(Math.floor(Number(cuotaSug || 0)));
+      _toast(`⚡ Cuota Objetivo cargada con $ ${Math.floor(Number(cuotaSug || 0)).toLocaleString('es-AR')} (máx. ${maxCuotas} cuotas).`);
+    } catch (_) {}
+  };
+
+  global.sidecreerHubIrLinkPago = function (dni, nombre, cuotaSug, suplente, quiebra) {
+    state.subtab = 'link_pago';
+    render();
+    setTimeout(() => {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = String(v); };
+      setVal('scLinkDni', dni);
+      setVal('scLinkNombre', nombre);
+      if (cuotaSug > 0) {
+        setVal('scLinkCuota', cuotaSug);
+        setVal('scLinkDisp', cuotaSug);
+      }
+      const cSup = document.getElementById('scLinkSuplente');
+      if (cSup) cSup.checked = Boolean(suplente);
+      const cQ = document.getElementById('scLinkQuiebra');
+      if (cQ) cQ.checked = Boolean(quiebra);
+    }, 30);
+  };
+
+  global.sidecreerHubAbrirPortalSplit = function () {
+    if (state.extDetectada) {
+      global.postMessage(
+        { type: 'AMMER_OPEN_SPLIT_URL', url: SIDECREER_PORTAL_URL, payload: { origen: 'evaluaciones_sidecreer' } },
+        global.location.origin
+      );
+      _toast('📑 Abriendo Sidecreer Pagos en Vista Dividida...');
+    } else {
+      global.open(SIDECREER_PORTAL_URL, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  global.sidecreerHubImportarMovimientos = async function (input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('archivo', file);
+    try {
+      const res = await _apiFetch('/api/sidecreer/portal/importar-archivo?es_prueba=' + (state.modoPruebas ? 'true' : 'false'), {
+        method: 'POST',
+        body: fd,
+      });
+      _toast(`✅ Movimientos importados: ${res.total} ops (${res.duplicados_sospechosos} posibles duplicados, ${res.rechazadas} rechazadas).`);
+      await cargarPortalData();
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    } finally {
+      input.value = '';
+    }
+  };
+
+  global.sidecreerHubToggleAlertasOps = async function (solo) {
+    state.filtroOpsSoloAlertas = Boolean(solo);
+    await cargarPortalData();
+    render();
+  };
+
+  global.sidecreerHubRefrescarPortal = async function () {
+    await cargarPortalData();
+    render();
+  };
+
+  global.sidecreerHubPrepararLink = async function () {
+    const cuota = Number((document.getElementById('scLinkCuota') || {}).value || 0);
+    const cuotas = Number((document.getElementById('scLinkCuotas') || {}).value || 12);
+    const email = ((document.getElementById('scLinkEmail') || {}).value || '').trim();
+    const dispRaw = (document.getElementById('scLinkDisp') || {}).value;
+    const dni = ((document.getElementById('scLinkDni') || {}).value || '').trim();
+    const nombre = ((document.getElementById('scLinkNombre') || {}).value || '').trim();
+    const suplente = Boolean((document.getElementById('scLinkSuplente') || {}).checked);
+    const quiebra = Boolean((document.getElementById('scLinkQuiebra') || {}).checked);
+    try {
+      state.linkPreparado = await _apiFetch('/api/sidecreer/link-pago/preparar', {
+        method: 'POST',
+        body: JSON.stringify({
+          cuota_mensual: cuota,
+          cantidad_cuotas: cuotas,
+          email_comercial: email,
+          disponible_cuotas: dispRaw !== '' ? Number(dispRaw) : null,
+          dni: dni || null,
+          apellido_nombre: nombre || null,
+          suplente_salud: suplente,
+          alerta_quiebra: quiebra,
+        }),
+      });
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubEnviarPrellenadoExt = function () {
+    if (!state.linkPreparado || !state.linkPreparado.campos_portal) return;
+    if (state.extDetectada) {
+      global.postMessage(
+        {
+          type: 'AMMER_SIDECREER_PREFILL_LINK',
+          url: SIDECREER_PORTAL_URL,
+          campos: state.linkPreparado.campos_portal,
+        },
+        global.location.origin
+      );
+      _toast('🚀 Paquete enviado a la Extensión AMMER para pre-llenar Sidecreer Pagos (revisión manual obligatoria).');
+    } else {
+      global.sidecreerHubCopiarResumenLink();
+      global.open(SIDECREER_PORTAL_URL, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  global.sidecreerHubCopiarResumenLink = function () {
+    if (!state.linkPreparado || !state.linkPreparado.campos_portal) return;
+    const c = state.linkPreparado.campos_portal;
+    const txt = [
+      `Referencia: ${c.referencia}`,
+      `Código: ${c.codigo_producto}`,
+      `Nombre (Cuotas): ${c.nombre_producto}`,
+      `Importe ($): ${c.importe_formateado}`,
+      `Vigencia: ${c.fecha_vigencia}`,
+      `Email Comercial: ${c.email_comercial}`,
+      `Plan en Checkout: ${c.plan_checkout_obligatorio}`,
+    ].join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    _toast('📋 Campos de Link de Pago copiados al portapapeles.');
+  };
+
+  global.sidecreerHubLimpiarSandbox = async function () {
+    try {
+      await _apiFetch('/api/sidecreer/sandbox/limpiar', { method: 'DELETE' });
+      state.loteActivo = null;
+      _detenerPollingLote();
+      await Promise.all([cargarEvaluaciones(true), cargarPortalData()]);
+      _toast('🗑️ Datos de prueba Sandbox eliminados.');
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  // Exportación para pruebas unitarias en Node
+  global.__SidecreerHubTestApi = {
+    parsearCsvTarjetas: _parsearCsvTarjetas,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

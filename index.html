@@ -7666,7 +7666,10 @@
         'view-historial-teleprom': 'view-historial-teleprom',
         'evaluaciones-cuad': 'view-evaluaciones-cuad',
         'cuad': 'view-evaluaciones-cuad',
-        'view-evaluaciones-cuad': 'view-evaluaciones-cuad'
+        'view-evaluaciones-cuad': 'view-evaluaciones-cuad',
+        'evaluaciones-sidecreer': 'view-evaluaciones-sidecreer',
+        'sidecreer': 'view-evaluaciones-sidecreer',
+        'view-evaluaciones-sidecreer': 'view-evaluaciones-sidecreer'
       };
       const targetViewId = mapaVistas[k] || vistaKey;
       cambiarPestana(targetViewId);
@@ -7790,6 +7793,9 @@
         } else if (viewId === 'view-evaluaciones-cuad') {
           titleEl.textContent = 'Evaluaciones CUAD';
           subEl.textContent = 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná';
+        } else if (viewId === 'view-evaluaciones-sidecreer') {
+          titleEl.textContent = 'Evaluaciones SIDECREER';
+          subEl.textContent = 'Evaluaciones de disponible, lotes masivos, conciliación Sidecreer Pagos y asistente Link de Pago';
         } else if (viewId === 'view-comercializador') {
           titleEl.textContent = sess.es_titular_organizacion ? 'Gestiones Organización' : 'Mis Gestiones';
           subEl.textContent = 'Seguimiento operativo y alta de solicitudes de ayuda económica';
@@ -7902,6 +7908,15 @@
         }, 250);
         return;
       }
+      if (viewId === 'view-evaluaciones-sidecreer') {
+        cambiarPestana('view-mutual-pay');
+        setTimeout(() => {
+          if (typeof window.cambiarSubtabMpMvp === 'function') {
+            window.cambiarSubtabMpMvp('evaluaciones_sidecreer');
+          }
+        }, 250);
+        return;
+      }
     }
 
     const MODULOS_LAZY_AMMER = {
@@ -7912,15 +7927,16 @@
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=8', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
       evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=19', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
+      evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=1', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
       mutualPay: {
-        src: 'js/mutualPayMvpBackoffice.js?v=52',
-        extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9', 'js/evaluacionesCuad.js?v=8', 'js/evaluacionesFedem.js?v=19'],
-        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function' && typeof window.mountEvaluacionesCuadPanel === 'function' && typeof window.mountEvaluacionesFedemPanel === 'function'
+        src: 'js/mutualPayMvpBackoffice.js?v=53',
+        extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9', 'js/evaluacionesCuad.js?v=8', 'js/evaluacionesFedem.js?v=19', 'js/evaluacionesSidecreer.js?v=1'],
+        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function' && typeof window.mountEvaluacionesCuadPanel === 'function' && typeof window.mountEvaluacionesFedemPanel === 'function' && typeof window.mountEvaluacionesSidecreerPanel === 'function'
       }
     };
     const _modulosLazyPromesas = {};

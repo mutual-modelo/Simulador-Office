@@ -257,6 +257,7 @@
         'promociones',
         'evaluaciones_cuad',
         'evaluaciones_fedem',
+        'evaluaciones_sidecreer',
         'ctacte',
         'liquidaciones',
         'notificaciones',
@@ -273,6 +274,7 @@
       'comercios',
       'evaluaciones_cuad',
       'evaluaciones_fedem',
+      'evaluaciones_sidecreer',
     ];
   }
 
@@ -769,6 +771,12 @@
       adminSub: 'Auditoría documental, validaciones y seguimiento de operaciones FEDEM.',
       analystSub: 'Auditoría documental y seguimiento operativo de gestiones FEDEM.',
     },
+    evaluaciones_sidecreer: {
+      icon: '💳',
+      title: 'Evaluaciones SIDECREER',
+      adminSub: 'Consultas y lotes de disponible Sidecreer, conciliación de Sidecreer Pagos (vía extensión) y asistente de Link de Pago.',
+      analystSub: 'Evaluaciones de disponible, lotes y conciliación segura con Sidecreer Pagos.',
+    },
     ctacte: {
       icon: '📒',
       title: 'Cuentas Corrientes y Cobranzas',
@@ -872,6 +880,7 @@
         items: [
           { id: 'evaluaciones_cuad', icon: '📊', label: 'Evaluaciones CUAD' },
           { id: 'evaluaciones_fedem', icon: '🏛️', label: 'Evaluaciones FEDEM' },
+          { id: 'evaluaciones_sidecreer', icon: '💳', label: 'Evaluaciones SIDECREER' },
         ],
       },
       ...(isAdmin
@@ -1569,6 +1578,32 @@
               desc: esc(err && err.message || 'Error de red'),
               ctaLabel: '🔄 Reintentar',
               ctaOnclick: `window.cambiarSubtabMpMvp('evaluaciones_fedem')`,
+            });
+          }
+        }).finally(() => setTopbarLoadingMpMvp(false));
+      }
+    }
+    if (safeTab === 'evaluaciones_sidecreer') {
+      const panSidecreer = document.getElementById('mpMvpPanel_evaluaciones_sidecreer');
+      if (typeof global.mountEvaluacionesSidecreerPanel === 'function') {
+        global.mountEvaluacionesSidecreerPanel(panSidecreer || 'mpMvpPanel_evaluaciones_sidecreer');
+      } else if (typeof global.cargarModuloOnDemand === 'function') {
+        if (panSidecreer && !panSidecreer.innerHTML.trim()) {
+          panSidecreer.innerHTML = renderSkeletonPanelHtml('table', 'Cargando Evaluaciones SIDECREER...');
+        }
+        setTopbarLoadingMpMvp(true, 'Cargando Evaluaciones SIDECREER...');
+        global.cargarModuloOnDemand('evaluacionesSidecreer').then(() => {
+          if (typeof global.mountEvaluacionesSidecreerPanel === 'function') {
+            global.mountEvaluacionesSidecreerPanel('mpMvpPanel_evaluaciones_sidecreer');
+          }
+        }).catch((err) => {
+          if (panSidecreer) {
+            panSidecreer.innerHTML = renderEmptyStateHtml({
+              icon: '⚠️',
+              title: 'No se pudo cargar Evaluaciones SIDECREER',
+              desc: esc(err && err.message || 'Error de red'),
+              ctaLabel: '🔄 Reintentar',
+              ctaOnclick: `window.cambiarSubtabMpMvp('evaluaciones_sidecreer')`,
             });
           }
         }).finally(() => setTopbarLoadingMpMvp(false));

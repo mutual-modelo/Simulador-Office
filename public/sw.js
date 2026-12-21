@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
               }
               return resp;
             })
-            .catch(() => cached);
+            .catch(() => cached || Response.error());
           return cached || networkFetch;
         })
       )
@@ -44,6 +44,6 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(event.request).catch(() => caches.match(event.request).then((m) => m || Response.error()))
   );
 });

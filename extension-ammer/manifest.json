@@ -24,6 +24,8 @@
     "https://*.datuar.com/*",
     "https://pagos.sidecreer.com.ar/*",
     "https://mutual-modelo.github.io/*",
+    "https://*.mutualmodelo.com.ar/*",
+    "https://simulador-office.pier-ia.workers.dev/*",
     "https://*.onrender.com/*",
     "https://*.supabase.co/*",
     "https://drive.google.com/*",
@@ -76,6 +78,8 @@
     {
       "matches": [
         "https://mutual-modelo.github.io/Simulador-Office/*",
+        "https://*.mutualmodelo.com.ar/*",
+        "https://simulador-office.pier-ia.workers.dev/*",
         "http://localhost:*/*",
         "http://127.0.0.1:*/*"
       ],
@@ -104,6 +108,8 @@
     {
       "matches": [
         "https://mutual-modelo.github.io/*",
+        "https://*.mutualmodelo.com.ar/*",
+        "https://simulador-office.pier-ia.workers.dev/*",
         "https://*.onrender.com/*",
         "http://localhost:*/*",
         "http://127.0.0.1:*/*"

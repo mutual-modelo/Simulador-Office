@@ -103,6 +103,7 @@
         "http://127.0.0.1:*/*sidecreer_portal_mock*"
       ],
       "js": ["sidecreer_pagos_helper.js"],
+      "all_frames": true,
       "run_at": "document_idle"
     },
     {

@@ -277,10 +277,50 @@
     });
   }
 
+  let _ultimoHashAutoSync = '';
+
+  function _autoSincronizarSiHayDatos() {
+    const halladas = detectarTablasSidecreer(document);
+    if (halladas.operaciones && halladas.operaciones.rows.length) {
+      const fp = 'ops:' + halladas.operaciones.rows.length + ':' + JSON.stringify(halladas.operaciones.rows[0]);
+      if (fp !== _ultimoHashAutoSync) {
+        _ultimoHashAutoSync = fp;
+        _sincronizarTablaConApi('operaciones', halladas.operaciones.rows);
+      }
+    } else if (halladas.links && halladas.links.rows.length) {
+      const fp = 'lnk:' + halladas.links.rows.length + ':' + JSON.stringify(halladas.links.rows[0]);
+      if (fp !== _ultimoHashAutoSync) {
+        _ultimoHashAutoSync = fp;
+        _sincronizarTablaConApi('links', halladas.links.rows);
+      }
+    }
+  }
+
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg && msg.accion === 'SIDECREER_PULL_NOW') {
+        const halladas = detectarTablasSidecreer(document);
+        if (halladas.operaciones && halladas.operaciones.rows.length) {
+          _sincronizarTablaConApi('operaciones', halladas.operaciones.rows);
+          sendResponse({ ok: true, tipo: 'operaciones', count: halladas.operaciones.rows.length });
+          return true;
+        }
+        if (halladas.links && halladas.links.rows.length) {
+          _sincronizarTablaConApi('links', halladas.links.rows);
+          sendResponse({ ok: true, tipo: 'links', count: halladas.links.rows.length });
+          return true;
+        }
+        sendResponse({ ok: false, count: 0 });
+        return true;
+      }
+    });
+  }
+
   if (typeof document !== 'undefined') {
     const boot = () => {
       _inyectarBarraFlotante();
       _intentarPrefillPendiente();
+      _autoSincronizarSiHayDatos();
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', boot, { once: true });
@@ -290,6 +330,7 @@
     const obs = new MutationObserver(() => {
       _inyectarBarraFlotante();
       _intentarPrefillPendiente();
+      _autoSincronizarSiHayDatos();
     });
     if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   }

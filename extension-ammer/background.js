@@ -407,6 +407,14 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
           return;
         }
         sendResponse({ ok: true, ...data });
+        chrome.tabs.query({}, (tabs) => {
+          for (const t of tabs || []) {
+            if (!t.id || !t.url) continue;
+            if (/Simulador-Office|mutualmodelo\.com\.ar|pier-ia\.workers\.dev|localhost|127\.0\.0\.1/i.test(t.url)) {
+              chrome.tabs.sendMessage(t.id, { action: "SIDECREER_SYNCED", tipo: request.tipo || "operaciones", data }).catch(() => {});
+            }
+          }
+        });
       } catch (err) {
         sendResponse({ ok: false, error: (err && err.message) || "Error de red al sincronizar con AMMER." });
       }

@@ -1046,6 +1046,15 @@
     }
   };
 
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('message', async (ev) => {
+      if (!ev || ev.source !== global || !ev.data || ev.data.type !== 'AMMER_SIDECREER_SYNCED') return;
+      await cargarPortalData();
+      _toast('✅ Datos de Sidecreer Pagos sincronizados automáticamente desde tu navegador.');
+      if (state.subtab === 'portal') render();
+    });
+  }
+
   // Exportación para pruebas unitarias en Node
   global.__SidecreerHubTestApi = {
     parsearCsvTarjetas: _parsearCsvTarjetas,

@@ -213,6 +213,8 @@
         window.postMessage({ type: 'AMMER_CAPTURA_EXTERNA', payload: msg.payload || {} }, window.location.origin);
       } else if (msg.action === 'AMMER_PDF_CAPTURADO_DRIVE') {
         window.postMessage({ type: 'AMMER_PDF_CAPTURADO_DRIVE', payload: msg.payload || {} }, window.location.origin);
+      } else if (msg.action === 'SIDECREER_SYNCED') {
+        window.postMessage({ type: 'AMMER_SIDECREER_SYNCED', tipo: msg.tipo || 'operaciones', payload: msg.data || {} }, window.location.origin);
       }
     });
   }

@@ -84,8 +84,27 @@ test('extension-ammer v4.1 manifest, helper y portal mock están completos y vá
   const agentZip = path.join(ROOT, 'downloads', 'ammer-sidecreer-agent.zip');
   assert.ok(fs.existsSync(agentZip), 'Debe existir downloads/ammer-sidecreer-agent.zip');
   assert.ok(fs.statSync(agentZip).size > 2000);
-  assert.ok(fs.existsSync(path.join(ROOT, 'sidecreer-sync-agent', 'INSTALAR_AGENTE.bat')));
-  assert.ok(fs.existsSync(path.join(ROOT, 'sidecreer-sync-agent', 'EJECUTAR_OCULTO.vbs')));
+  const batPath = path.join(ROOT, 'sidecreer-sync-agent', 'INSTALAR_AGENTE.bat');
+  const uninstPath = path.join(ROOT, 'sidecreer-sync-agent', 'DESINSTALAR_AGENTE.bat');
+  const ps1Path = path.join(ROOT, 'sidecreer-sync-agent', 'instalar.ps1');
+  const vbsPath = path.join(ROOT, 'sidecreer-sync-agent', 'EJECUTAR_OCULTO.vbs');
+  assert.ok(fs.existsSync(batPath));
+  assert.ok(fs.existsSync(ps1Path));
+  assert.ok(fs.existsSync(vbsPath));
+
+  // Garantizar ASCII puro + CRLF en .bat/.ps1 para evitar fallos de cmd.exe ("ho" no se reconoce)
+  for (const p of [batPath, uninstPath, ps1Path]) {
+    const raw = fs.readFileSync(p, 'utf-8');
+    assert.ok(!/[^\x00-\x7F]/.test(raw), `${path.basename(p)} debe ser ASCII puro`);
+    assert.ok(raw.includes('\r\n'), `${path.basename(p)} debe usar saltos de linea CRLF`);
+    assert.ok(!/(?<!\r)\n/.test(raw), `${path.basename(p)} no debe tener LF sueltos`);
+  }
+  const ps1Src = fs.readFileSync(ps1Path, 'utf-8');
+  assert.ok(ps1Src.includes('nodejs.org/dist/v'), 'instalar.ps1 debe auto-descargar Node.js portable si falta');
+  assert.ok(ps1Src.includes('playwright-core install chromium'), 'instalar.ps1 debe tener fallback automatico de Chromium');
+  const vbsSrc = fs.readFileSync(vbsPath, 'utf-8');
+  assert.ok(vbsSrc.includes('\\node\\node.exe'), 'EJECUTAR_OCULTO.vbs debe priorizar Node.js portable');
+
   const hubSrc = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesSidecreer.js'), 'utf-8');
   assert.ok(hubSrc.includes('sidecreerHubAbrirModalAgente'));
   assert.ok(hubSrc.includes('downloads/ammer-sidecreer-agent.zip'));

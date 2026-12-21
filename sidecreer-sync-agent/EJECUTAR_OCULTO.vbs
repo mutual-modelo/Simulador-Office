@@ -1,4 +1,16 @@
 Set WshShell = CreateObject("WScript.Shell")
-strDir = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)
+Set fso = CreateObject("Scripting.FileSystemObject")
+strDir = fso.GetParentFolderName(WScript.ScriptFullName)
 WshShell.CurrentDirectory = strDir
-WshShell.Run "node.exe """ & strDir & "\agent.mjs""", 0, False
+
+nodeExe = strDir & "\node\node.exe"
+If Not fso.FileExists(nodeExe) Then
+  progFiles = WshShell.ExpandEnvironmentStrings("%ProgramFiles%") & "\nodejs\node.exe"
+  If fso.FileExists(progFiles) Then
+    nodeExe = progFiles
+  Else
+    nodeExe = "node.exe"
+  End If
+End If
+
+WshShell.Run """" & nodeExe & """ """ & strDir & "\agent.mjs""", 0, False

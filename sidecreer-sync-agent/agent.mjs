@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -118,7 +118,11 @@ async function sincronizarPortalReal(cfg, tipoJob) {
     try {
       browser = await chromium.launch({ channel: 'chrome', headless: true });
     } catch (_) {
-      browser = await chromium.launch({ channel: 'msedge', headless: true });
+      try {
+        browser = await chromium.launch({ channel: 'msedge', headless: true });
+      } catch (__) {
+        browser = await chromium.launch({ headless: true });
+      }
     }
     const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'es-AR' });
     const page = await context.newPage();

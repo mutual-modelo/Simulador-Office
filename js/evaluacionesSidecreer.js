@@ -267,9 +267,50 @@
     }
   }
 
+  function _asegurarEstilos() {
+    if (typeof document === 'undefined' || document.getElementById('sc-hub-styles')) return;
+    const st = document.createElement('style');
+    st.id = 'sc-hub-styles';
+    st.textContent = `
+      .sc-hub-card { background: var(--bg-surface, #ffffff); border: 1px solid var(--border-color, #cbd5e1); border-radius: 12px; padding: 16px; }
+      .sc-hub-kpi { background: var(--bg-surface, #ffffff); border: 1px solid var(--border-color, #cbd5e1); border-radius: 12px; padding: 14px 16px; }
+      .sc-hub-label { display: block; font-size: 0.76rem; font-weight: 700; color: var(--text-main, #0f2744); margin-bottom: 5px; }
+      .sc-hub-input, .sc-hub-select {
+        width: 100%; box-sizing: border-box; min-height: 38px; padding: 0.45rem 0.72rem;
+        border-radius: 9px; border: 1px solid var(--border-color, #cbd5e1);
+        background: var(--bg-surface, #ffffff); color: var(--text-main, #0f172a);
+        font-family: inherit; font-size: 0.84rem; transition: border-color .15s ease, box-shadow .15s ease;
+      }
+      .sc-hub-input:focus, .sc-hub-select:focus {
+        outline: none; border-color: #135596; box-shadow: 0 0 0 3px rgba(19, 85, 150, 0.14);
+      }
+      .sc-hub-input::placeholder { color: #94a3b8; }
+      .sc-hub-check {
+        display: inline-flex; align-items: center; gap: 6px; font-size: 0.79rem;
+        font-weight: 600; color: var(--text-main, #334155); cursor: pointer; user-select: none;
+      }
+      .sc-hub-check input[type="checkbox"] {
+        width: 16px; height: 16px; accent-color: #135596; cursor: pointer; margin: 0;
+      }
+      .sc-hub-file-drop {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px;
+        border: 1px dashed #94a3b8; background: var(--bg-subtle, #f8fafc);
+        color: var(--text-main, #334155); font-size: 0.8rem; cursor: pointer;
+        transition: border-color .15s ease, background .15s ease;
+      }
+      .sc-hub-file-drop:hover { border-color: #135596; background: #eff6ff; }
+      .sc-hub-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--border-color, #cbd5e1); padding-bottom: 10px; }
+      [data-theme="dark"] .sc-hub-file-drop { background: rgba(255,255,255,0.03); border-color: #475569; }
+      [data-theme="dark"] .sc-hub-file-drop:hover { background: rgba(59,130,246,0.12); border-color: #60a5fa; }
+    `;
+    document.head.appendChild(st);
+  }
+
   function render() {
     const root = _rootEl();
     if (!root) return;
+    _asegurarEstilos();
     _detectarExtension();
 
     const bannerSandbox = state.modoPruebas
@@ -358,26 +399,26 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <div>
               <label for="scEvalTarjeta" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">N° Tarjeta Sidecreer</label>
-              <input id="scEvalTarjeta" type="text" inputmode="numeric" placeholder="5049 6200 1234 5678" class="mp-input tabular-nums" style="width:100%;" />
+              <input id="scEvalTarjeta" type="text" inputmode="numeric" placeholder="5049 6200 1234 5678" class="sc-hub-input tabular-nums" style="width:100%;" />
             </div>
             <div>
               <label for="scEvalDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI (autocompleta desde Ficha)</label>
-              <input id="scEvalDni" type="text" inputmode="numeric" placeholder="30111222" class="mp-input tabular-nums" style="width:100%;" />
+              <input id="scEvalDni" type="text" inputmode="numeric" placeholder="30111222" class="sc-hub-input tabular-nums" style="width:100%;" />
             </div>
             <div>
               <label for="scEvalNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Titular (opcional)</label>
-              <input id="scEvalNombre" type="text" placeholder="Apellido y Nombre" class="mp-input" style="width:100%;" />
+              <input id="scEvalNombre" type="text" placeholder="Apellido y Nombre" class="sc-hub-input" style="width:100%;" />
             </div>
             <div>
               <label for="scEvalVenc" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Vencimiento (MM/AA)</label>
-              <input id="scEvalVenc" type="text" placeholder="12/29" class="mp-input tabular-nums" style="width:100%;" />
+              <input id="scEvalVenc" type="text" placeholder="12/29" class="sc-hub-input tabular-nums" style="width:100%;" />
             </div>
           </div>
-          <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;font-size:12px;color:#334155;">
-            <label style="display:inline-flex;align-items:center;gap:5px;"><input id="scEvalSuplente" type="checkbox" /> Suplente de Salud (máx. 18 c.)</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;"><input id="scEvalQuiebra" type="checkbox" /> Registra Quiebra</label>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin:12px 0;">
+            <label class="sc-hub-check"><input id="scEvalSuplente" type="checkbox" /> Suplente de Salud (máx. 18 c.)</label>
+            <label class="sc-hub-check"><input id="scEvalQuiebra" type="checkbox" /> Registra Quiebra</label>
           </div>
-          <button type="button" class="mp-btn mp-btn-primary" style="width:100%;min-height:38px;" onclick="window.sidecreerHubEvaluarIndividual()">
+          <button type="button" class="mp-btn mp-btn-primary" style="width:100%;min-height:40px;justify-content:center;" onclick="window.sidecreerHubEvaluarIndividual()">
             ${state.modoPruebas ? '🧪 Evaluar en Sandbox' : '🔍 Consultar Disponible Sidecreer'}
           </button>
         </div>
@@ -387,8 +428,12 @@
           <p style="margin:0 0 10px;font-size:12px;color:#475569;">
             Subí un CSV con tarjetas Sidecreer o evaluá directamente los asociados que ya tienen tarjeta cargada en su ficha AMMER.
           </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-            <input id="scLoteCsvInput" type="file" accept=".csv,.txt" onchange="window.sidecreerHubLeerCsv(this)" style="font-size:12px;max-width:100%;" />
+          <div style="margin-bottom:10px;">
+            <label class="sc-hub-file-drop" for="scLoteCsvInput">
+              <span>📎 ${state.archivoCsvNombre ? _esc(state.archivoCsvNombre) : 'Seleccionar archivo CSV de tarjetas...'}</span>
+              <span class="mp-btn" style="pointer-events:none;font-size:11px;padding:4px 10px;">Elegir CSV</span>
+              <input id="scLoteCsvInput" type="file" accept=".csv,.txt" onchange="window.sidecreerHubLeerCsv(this)" style="display:none;" />
+            </label>
           </div>
           ${state.colaCsv.length ? `<div style="font-size:12px;color:#065f46;font-weight:700;margin-bottom:8px;">✅ ${_esc(state.archivoCsvNombre)}: ${state.colaCsv.length} tarjetas válidas listas.</div>` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -407,11 +452,11 @@
             <div class="ui-accordion-body" style="padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div>
                 <label for="scLoteDelayMs" style="display:block;font-size:11px;font-weight:700;">Pausa entre tarjetas (ms)</label>
-                <input id="scLoteDelayMs" type="number" class="mp-input tabular-nums" value="${state.modoPruebas ? 40 : 4500}" min="0" max="30000" style="width:100%;" />
+                <input id="scLoteDelayMs" type="number" class="sc-hub-input tabular-nums" value="${state.modoPruebas ? 40 : 4500}" min="0" max="30000" style="width:100%;" />
               </div>
               <div>
                 <label for="scLoteOmitirH" style="display:block;font-size:11px;font-weight:700;">Omitir consultadas hace (&lt; hs)</label>
-                <input id="scLoteOmitirH" type="number" class="mp-input tabular-nums" value="24" min="0" max="720" style="width:100%;" />
+                <input id="scLoteOmitirH" type="number" class="sc-hub-input tabular-nums" value="24" min="0" max="720" style="width:100%;" />
               </div>
             </div>
           </details>
@@ -454,10 +499,10 @@
     const tabla = `
       <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input type="search" placeholder="Buscar DNI, titular o últimos 4..." value="${_esc(state.filtroQ)}" oninput="window.sidecreerHubFiltrar('q', this.value)" class="mp-input" style="min-width:210px;" />
-            <label style="font-size:12px;"><input type="checkbox" ${state.filtroSoloDisp ? 'checked' : ''} onchange="window.sidecreerHubFiltrar('disp', this.checked)" /> Solo con disponible</label>
-            <label style="font-size:12px;"><input type="checkbox" ${state.filtroPorVencer ? 'checked' : ''} onchange="window.sidecreerHubFiltrar('venc', this.checked)" /> Por vencer</label>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <input type="search" placeholder="Buscar DNI, titular o últimos 4..." value="${_esc(state.filtroQ)}" oninput="window.sidecreerHubFiltrar('q', this.value)" class="sc-hub-input" style="width:240px;" />
+            <label class="sc-hub-check"><input type="checkbox" ${state.filtroSoloDisp ? 'checked' : ''} onchange="window.sidecreerHubFiltrar('disp', this.checked)" /> Solo con disponible</label>
+            <label class="sc-hub-check"><input type="checkbox" ${state.filtroPorVencer ? 'checked' : ''} onchange="window.sidecreerHubFiltrar('venc', this.checked)" /> Por vencer</label>
           </div>
           <div style="display:flex;gap:8px;">
             <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubRefrescar()">🔄 Actualizar</button>
@@ -465,7 +510,7 @@
           </div>
         </div>
         ${state.evaluaciones.length
-          ? `<div style="overflow-x:auto;"><table class="mp-table" style="width:100%;border-collapse:collapse;font-size:13px;">
+          ? `<div style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;border-collapse:collapse;font-size:13px;">
                <thead><tr><th>Tarjeta / DNI</th><th>Titular</th><th>Estado</th><th>Disp. Cuotas</th><th>Contado</th><th>Última Consulta</th><th>Acciones</th></tr></thead>
                <tbody>${filas}</tbody>
              </table></div>`
@@ -547,7 +592,7 @@
         topBar +
         `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${
           state.links.length
-            ? `<div style="overflow-x:auto;"><table class="mp-table" style="width:100%;font-size:13px;"><thead><tr><th>Referencia</th><th>Producto</th><th>Importe</th><th>Emisión / Venc.</th><th>Email</th><th>Link</th></tr></thead><tbody>${lRows}</tbody></table></div>`
+            ? `<div style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Referencia</th><th>Producto</th><th>Importe</th><th>Emisión / Venc.</th><th>Email</th><th>Link</th></tr></thead><tbody>${lRows}</tbody></table></div>`
             : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">Aún no hay Links Enviados sincronizados. Abrí Sidecreer Pagos → Links Enviados y tocá <strong>📥 Sincronizar con AMMER</strong> desde la extensión Chrome.</div>`
         }</div>`
       );
@@ -581,7 +626,7 @@
       topBar +
       `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${
         state.operaciones.length
-          ? `<div style="overflow-x:auto;"><table class="mp-table" style="width:100%;font-size:13px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan</th><th>Tarjeta / Asociado</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>`
+          ? `<div class="mpmvp-table-wrap"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan</th><th>Tarjeta / Asociado</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>`
           : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">Sin operaciones sincronizadas. Usá la extensión Chrome AMMER en <strong>Mis Operaciones</strong> (o en el portal mock de pruebas) o importá el CSV de <strong>Archivo de Movimientos</strong>.</div>`
       }</div>`
     );
@@ -623,11 +668,11 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <div>
             <label for="scLinkCuota" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Valor de Cuota ($)</label>
-            <input id="scLinkCuota" type="number" step="0.01" placeholder="15267.50" class="mp-input tabular-nums" style="width:100%;" />
+            <input id="scLinkCuota" type="number" step="0.01" placeholder="15267.50" class="sc-hub-input tabular-nums" style="width:100%;" />
           </div>
           <div>
             <label for="scLinkCuotas" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Cantidad de Cuotas</label>
-            <select id="scLinkCuotas" class="mp-input tabular-nums" style="width:100%;">
+            <select id="scLinkCuotas" class="sc-hub-input tabular-nums" style="width:100%;">
               <option value="6">6 cuotas</option>
               <option value="12" selected>12 cuotas</option>
               <option value="18">18 cuotas</option>
@@ -638,19 +683,19 @@
           </div>
           <div>
             <label for="scLinkEmail" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Email del COMERCIAL (no del asociado)</label>
-            <input id="scLinkEmail" type="email" value="${_esc(emailDef)}" placeholder="comercial@ammer.com.ar" class="mp-input" style="width:100%;" />
+            <input id="scLinkEmail" type="email" value="${_esc(emailDef)}" placeholder="comercial@ammer.com.ar" class="sc-hub-input" style="width:100%;" />
           </div>
           <div>
             <label for="scLinkDisp" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Disponible cuotas (opcional)</label>
-            <input id="scLinkDisp" type="number" step="0.01" placeholder="Ej: 45000" class="mp-input tabular-nums" style="width:100%;" />
+            <input id="scLinkDisp" type="number" step="0.01" placeholder="Ej: 45000" class="sc-hub-input tabular-nums" style="width:100%;" />
           </div>
           <div>
             <label for="scLinkDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI Asociado (opcional)</label>
-            <input id="scLinkDni" type="text" class="mp-input tabular-nums" style="width:100%;" />
+            <input id="scLinkDni" type="text" class="sc-hub-input tabular-nums" style="width:100%;" />
           </div>
           <div>
             <label for="scLinkNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Asociado (opcional)</label>
-            <input id="scLinkNombre" type="text" class="mp-input" style="width:100%;" />
+            <input id="scLinkNombre" type="text" class="sc-hub-input" style="width:100%;" />
           </div>
         </div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;font-size:12px;">

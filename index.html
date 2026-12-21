@@ -7911,7 +7911,7 @@
       firmas: { src: 'js/firmasAmmer.js?v=78', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=7', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
-      evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=18', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
+      evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=19', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
@@ -7919,7 +7919,7 @@
       },
       mutualPay: {
         src: 'js/mutualPayMvpBackoffice.js?v=52',
-        extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9', 'js/evaluacionesCuad.js?v=7', 'js/evaluacionesFedem.js?v=18'],
+        extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9', 'js/evaluacionesCuad.js?v=7', 'js/evaluacionesFedem.js?v=19'],
         check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function' && typeof window.mountEvaluacionesCuadPanel === 'function' && typeof window.mountEvaluacionesFedemPanel === 'function'
       }
     };

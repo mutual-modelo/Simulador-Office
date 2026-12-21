@@ -11,15 +11,15 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=18'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=19'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=\d+/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=18/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=19/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=\d+/);
   assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
   assert.match(mpMvpJs, /abrirEvaluacionesFedemMpMvp/);
-  assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem',\s*'notificaciones'/);
-  assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem'\]/);
+  assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem'/);
+  assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem',?\s*\]/);
   // Pre-procesamiento automático IAFAS (marca de agua + 0,00 -> 0,01)
   assert.match(fedemJs, /docSanearIafas:\s*true/);
   assert.match(fedemJs, /id="chkFedemSanearIafas"/);
@@ -591,5 +591,133 @@ test('Evaluaciones FEDEM: extraerAlertasFedemUi y flujo con carteles/avisos no b
   assert.match(lanzOut.innerHTML, /id="fedemLanzAlertasBox"/);
   assert.ok(fetchCalls.every((c) => c.url.startsWith('/api/fedem-gya/')), 'Solo se llamaron rutas simuladas');
 });
+
+test('Evaluaciones FEDEM v560: cartel obligatorio NotificacionesDelDocumento, filtro de falsos positivos IA y badges Ficha 360°', async () => {
+  const elements = new Map();
+  const makeEl = (id, extra = {}) => {
+    const el = Object.assign({
+      id,
+      value: '',
+      checked: false,
+      disabled: false,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      options: [],
+      selectedIndex: 0,
+      selectedOptions: [],
+      setAttribute() {},
+      getAttribute() { return ''; },
+    }, extra);
+    elements.set(id, el);
+    return el;
+  };
+
+  const mockRoutes = new Map();
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    Promise,
+    setTimeout,
+    clearTimeout,
+    RENDER_API_URL: 'https://test.local',
+    showToast() {},
+    document: {
+      getElementById: (id) => elements.get(id) || null,
+      querySelectorAll: () => [],
+    },
+    fetch: async (url) => {
+      const key = String(url).replace(/^https:\/\/test\.local/, '');
+      const data = mockRoutes.has(key) ? mockRoutes.get(key) : {};
+      return { ok: true, status: 200, json: async () => data };
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  // 1) Filtro de falsos positivos en extraerResumenDisponibleFedemUi (Referencia, Calculos numéricos y Validacion IA = Todo OK)
+  const resumen = sandbox.extraerResumenDisponibleFedemUi([
+    { dato3: 'Validacion', campo: 'Referencia', renglon: 'AFECTADO' },
+    { dato3: 'Validacion', campo: 'Referencia', renglon: 'NO_COMPUTABLE' },
+    { dato3: 'Validacion', campo: 'Validacion IA', renglon: 'Todo OK' },
+    { dato3: 'Validacion', campo: 'Calculos', renglon: 'Subtotal1= 1266524.32' },
+    { dato3: 'Validacion', campo: 'Calculos', renglon: 'Afectado= -633203.22' },
+    { dato3: 'Validacion', campo: 'Calculos', renglon: 'DISPONIBLE para Cuota con gastos = 145066.68' },
+    { dato3: 'Validacion', campo: 'Oferta en 12', renglon: '$948.203 en 12 cuotas fijas de $144.764' },
+  ]);
+  assert.equal(resumen.disponibleCuota, 145066.68);
+  assert.equal(resumen.alertasValidacion.length, 0, 'No debe generar alertas falsas por Referencia/Calculos/Todo OK');
+
+  // 2) Flujo v560 pasoConfirmarAnalizarDocFedem: consulta /documentos/notificaciones y exige checkbox "Leí las notificaciones"
+  makeEl('inpFedemDocDni', { value: '25684014' });
+  makeEl('selFedemDocTipo', {
+    value: '31000',
+    selectedOptions: [{ textContent: 'Ultimo recibo SUELDO - Formato 2025' }],
+  });
+  makeEl('chkFedemDocRefi', { checked: false });
+  const confBox = makeEl('fedemDocAnalizarConfirm');
+  // Precargar archivo vía puente Auditoría IA
+  sandbox._ultimoReciboAuditoriaIA = {
+    dni: '25684014',
+    titular: 'PEREZ JUAN',
+    conceptos: [],
+    archivo: { nombre: 'recibo.pdf', mimeType: 'application/pdf', dataUrl: 'data:application/pdf;base64,JVBERi0=' },
+  };
+  sandbox.importarDesdeAuditoriaIaFedem();
+  mockRoutes.set('/api/fedem-gya/documentos/notificaciones', {
+    ok: true,
+    requiere_confirmacion: true,
+    notificaciones: [
+      'AVISO - Ya tiene 2 mutuales asociadas.',
+      'El DNI tiene 3 préstamo(s) vigente(s).',
+    ],
+  });
+  await sandbox.pasoConfirmarAnalizarDocFedem();
+  assert.match(confBox.innerHTML, /id="fedemNotifDocPreviasBox"/);
+  assert.match(confBox.innerHTML, /Ya tiene 2 mutuales asociadas/);
+  assert.match(confBox.innerHTML, /3 préstamo\(s\) vigente\(s\)/);
+  assert.match(confBox.innerHTML, /id="chkFedemNotifDocLeidas"/);
+  assert.match(confBox.innerHTML, /id="btnFedemConfirmAnalizar" disabled/);
+
+  // Simular botón en DOM y tilde "Leí las notificaciones"
+  const btnConf = makeEl('btnFedemConfirmAnalizar', { disabled: true, style: {} });
+  sandbox.toggleNotifDocLeidasFedem(true);
+  assert.equal(btnConf.disabled, false);
+  sandbox.toggleNotifDocLeidasFedem(false);
+  assert.equal(btnConf.disabled, true);
+
+  // 3) Ficha 360° muestra badges v560 (elegibilidad crédito, mutuales activas y certificados refinanciación)
+  const f360Wrap = makeEl('fedemFicha360Container');
+  mockRoutes.set('/api/fedem-gya/asociados/9915194487/ficha-360', {
+    ok: true,
+    codigo_cliente: '9915194487',
+    datos_principales: { apellido: 'PEREZ', nombre: 'JUAN', documento: '25684014', activo: true },
+    contactos: { domicilios: [], telefonos_mails: [] },
+    crm: [],
+    prestamos: [],
+    documentos: [],
+    validacion_solicitud_credito: { puede_solicitar: true, mensaje: '' },
+    mutuales_activas: ['15230', '15324'],
+    certificados_refinanciacion: [{ IdCertificado: 688 }],
+    alertas: [{ nivel: 'info', mensaje: 'ASOCIADO CON REGIMEN ESPECIAL', bloqueante: false }],
+    catalogos: { crm_acciones: [], estados_convenio: [], tipos_documento: [] },
+  });
+  await sandbox.cargarFicha360Fedem('9915194487');
+  assert.match(f360Wrap.innerHTML, /id="badgeFedemValCredOk"/);
+  assert.match(f360Wrap.innerHTML, /id="badgeFedemMutualesActivas"/);
+  assert.match(f360Wrap.innerHTML, /2 mutuales activas/);
+  assert.match(f360Wrap.innerHTML, /id="badgeFedemCertsRefi"/);
+  assert.match(f360Wrap.innerHTML, /id="fedemFicha360NotificacionesBox"/);
+});
+
 
 

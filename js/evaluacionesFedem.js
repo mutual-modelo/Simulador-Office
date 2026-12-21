@@ -61,6 +61,10 @@
     archivoB64: '',
     archivoMime: 'application/pdf',
     archivoNombre: '',
+    archivoBytes: 0,
+    docMaxBytesIa: null,
+    docNotifPrevias: [],
+    docNotifLeidas: false,
     prestamosRefinanciables: [],
     // 3. Ayuda Económica
     lineasCargadas: false,
@@ -1240,12 +1244,42 @@
         })
       : '';
 
+    const alertasFichaHtml = Array.isArray(f.alertas) && f.alertas.length
+      ? _renderAlertasFedemHtml(f.alertas, {
+          id: 'fedemFicha360NotificacionesBox',
+          titulo: '🔔 Notificaciones y Avisos de la Ficha FEDEM'
+        })
+      : '';
+
+    const valCred = f.validacion_solicitud_credito && typeof f.validacion_solicitud_credito === 'object'
+      ? f.validacion_solicitud_credito
+      : null;
+    const mutAct = Array.isArray(f.mutuales_activas) ? f.mutuales_activas : [];
+    const certsRefi = Array.isArray(f.certificados_refinanciacion) ? f.certificados_refinanciacion : [];
+    const badgesV560 = [];
+    if (valCred) {
+      badgesV560.push(valCred.puede_solicitar
+        ? '<span id="badgeFedemValCredOk" style="padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.7rem;font-weight:800;">✅ Habilitado p/ Crédito FEDEM</span>'
+        : `<span id="badgeFedemValCredNo" style="padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:0.7rem;font-weight:800;" title="${_esc(valCred.mensaje || '')}">⚠️ Restricción Crédito FEDEM</span>`);
+    }
+    if (mutAct.length) {
+      const esTope = mutAct.length >= 2;
+      badgesV560.push(`<span id="badgeFedemMutualesActivas" style="padding:2px 8px;border-radius:999px;background:${esTope ? '#fef3c7' : '#eff6ff'};color:${esTope ? '#92400e' : '#1e40af'};border:1px solid ${esTope ? '#fcd34d' : '#bfdbfe'};font-size:0.7rem;font-weight:800;">🏛️ ${mutAct.length} mutual${mutAct.length === 1 ? '' : 'es'} activa${mutAct.length === 1 ? '' : 's'}</span>`);
+    }
+    if (certsRefi.length) {
+      badgesV560.push(`<span id="badgeFedemCertsRefi" style="padding:2px 8px;border-radius:999px;background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe;font-size:0.7rem;font-weight:800;">📑 ${certsRefi.length} cert. refinanciación</span>`);
+    }
+
     wrap.innerHTML = `
       <div id="fedemFicha360Card" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <div style="font-size:0.88rem;font-weight:800;color:var(--text-main,#0f172a);">📂 Ficha 360° FEDEM — Gestión Integral del Asociado #${_esc(f.codigo_cliente)}</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:0.88rem;font-weight:800;color:var(--text-main,#0f172a);">📂 Ficha 360° FEDEM — Gestión Integral del Asociado #${_esc(f.codigo_cliente)}</span>
+            ${badgesV560.join('')}
+          </div>
           ${state.ficha360Loading ? '<span style="font-size:0.74rem;color:#135596;font-weight:700;">⏳ Actualizando...</span>' : ''}
         </div>
+        ${alertasFichaHtml}
         ${ultimoAvisoHtml}
         <div role="tablist" aria-label="Pestañas Ficha 360 FEDEM" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding:5px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);">
           ${innerTabs.map((t) => {
@@ -2694,8 +2728,14 @@
         }
       }
 
-      // 4) Otras filas de Validacion relevantes (mensajes, topes, rechazos)
-      if (seccion.includes('VALIDACION') && (campoRaw || valRaw)) {
+      // 4) Otras filas de Validacion relevantes (mensajes, topes, rechazos reales)
+      // Excluir leyendas de grilla (`Referencia`), métricas numéricas (`Calculos: X = 123`) y estado limpio (`Todo OK`).
+      const esLeyendaRef = campoNorm === 'REFERENCIA' || campoNorm === 'REFERENCIAS';
+      const esMetricaCalc = (campoNorm === 'CALCULOS' || campoNorm === 'CALCULO')
+        && /^[A-Z0-9 _.-]+\s*=\s*[-+]?\$?\s*[\d.,]+$/.test(valNorm);
+      const esValidacionOk = campoNorm.includes('VALIDACION')
+        && ['OK', 'TODO OK', 'SIN ERRORES', 'CORRECTO', 'VALIDO', 'APROBADO'].includes(valNorm);
+      if (seccion.includes('VALIDACION') && (campoRaw || valRaw) && !esLeyendaRef && !esMetricaCalc && !esValidacionOk) {
         alertasValidacion.push({ campo: campoRaw, valor: valRaw });
       }
     }
@@ -3319,6 +3359,7 @@
       ]);
       state.tiposDocumento = Array.isArray(cat.tipos_documento) ? cat.tipos_documento : [];
       state.tiposOperacion = Array.isArray(cat.tipos_operacion) ? cat.tipos_operacion : [];
+      state.docMaxBytesIa = (cat && Number(cat.max_bytes_archivo_ia) > 0) ? Number(cat.max_bytes_archivo_ia) : null;
       state.docsLista = Array.isArray(lista.items) ? lista.items : [];
       state.docsTotal = Number(lista.total || state.docsLista.length);
       state.docsCatalogoCargado = true;
@@ -3373,11 +3414,23 @@
     if (!file) {
       state.archivoB64 = '';
       state.archivoNombre = '';
+      state.archivoBytes = 0;
       if (info) info.textContent = 'Ningún archivo seleccionado.';
+      return;
+    }
+    if (state.docMaxBytesIa && file.size > state.docMaxBytesIa) {
+      const maxMb = (state.docMaxBytesIa / 1000000).toFixed(2);
+      state.archivoB64 = '';
+      state.archivoNombre = '';
+      state.archivoBytes = 0;
+      if (inputEl) inputEl.value = '';
+      if (info) info.textContent = `⛔ El archivo supera el tamaño máximo permitido por FEDEM (${maxMb} MB).`;
+      _toast(`⛔ El archivo supera el tamaño máximo permitido por FEDEM (${maxMb} MB).`);
       return;
     }
     state.archivoNombre = file.name;
     state.archivoMime = file.type || 'application/pdf';
+    state.archivoBytes = Number(file.size || 0);
     state.docDesdeAuditoriaMsg = '';
     const reader = new FileReader();
     reader.onload = () => {
@@ -3405,30 +3458,106 @@
       const data = await _apiFedem(`/documentos/refinanciables/${encodeURIComponent(dni)}`);
       state.prestamosRefinanciables = Array.isArray(data.prestamos) ? data.prestamos : [];
       box.innerHTML = state.prestamosRefinanciables.length
-        ? `<div style="font-size:0.76rem;padding:8px;border-radius:8px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);"><strong>Préstamos refinanciables:</strong><br/>${state.prestamosRefinanciables.map((p) => `<label style="display:block;margin-top:4px;"><input type="checkbox" class="chk-fedem-refi-item" value="${_esc(p.idConvenioPago || p.IdConvenioPago || '')}"/> #${_esc(p.idConvenioPago || p.IdConvenioPago || '')} — ${_esc(p.descripcion || p.label || '')}</label>`).join('')}</div>`
+        ? `<div style="font-size:0.76rem;padding:8px;border-radius:8px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);"><strong>Préstamos refinanciables (máx. 20 · misma mutual):</strong><br/>${state.prestamosRefinanciables.map((p) => {
+            const idP = p.idConvenioPago || p.IdConvenioPago || '';
+            const codM = p.codigoMutual || p.CodigoMutual || '';
+            const lbl = p.label || p.descripcion || (p.nombreMutual ? `${p.nombreMutual}` : '');
+            return `<label style="display:block;margin-top:4px;"><input type="checkbox" class="chk-fedem-refi-item" value="${_esc(idP)}" data-mutual="${_esc(codM)}"/> #${_esc(idP)} — ${_esc(lbl)}</label>`;
+          }).join('')}</div>`
         : '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">No se encontraron préstamos refinanciables para este DNI.</div>';
     } catch (err) {
       box.innerHTML = `<div style="font-size:0.76rem;color:#b91c1c;">⚠️ ${_esc((err && err.message) || 'Error')}</div>`;
     }
   }
 
-  function pasoConfirmarAnalizarDocFedem() {
+  function toggleNotifDocLeidasFedem(checked) {
+    state.docNotifLeidas = Boolean(checked);
+    const btn = document.getElementById('btnFedemConfirmAnalizar');
+    if (btn) {
+      const req = Array.isArray(state.docNotifPrevias) && state.docNotifPrevias.length > 0;
+      btn.disabled = req && !state.docNotifLeidas;
+      btn.style.opacity = btn.disabled ? '0.55' : '1';
+      btn.style.cursor = btn.disabled ? 'not-allowed' : 'pointer';
+    }
+  }
+
+  async function pasoConfirmarAnalizarDocFedem() {
     const dni = _soloDigitos(document.getElementById('inpFedemDocDni')?.value || state.docDniInput);
     const sel = document.getElementById('selFedemDocTipo');
     const cod = sel ? sel.value : state.docTipoSel;
     const desc = sel && sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : cod;
+    const esRefi = Boolean(document.getElementById('chkFedemDocRefi')?.checked);
     if (!dni) { _toast('Ingresá el DNI del asociado.'); return; }
     if (!cod) { _toast('Seleccioná el tipo de recibo.'); return; }
     if (!state.archivoB64) { _toast('Adjuntá un archivo PDF o imagen del recibo.'); return; }
+    if (state.docMaxBytesIa && state.archivoBytes > state.docMaxBytesIa) {
+      const maxMb = (state.docMaxBytesIa / 1000000).toFixed(2);
+      _toast(`⛔ El archivo supera el tamaño máximo permitido por FEDEM (${maxMb} MB).`);
+      return;
+    }
+    if (esRefi) {
+      const refiEls = Array.from(document.querySelectorAll('.chk-fedem-refi-item:checked'));
+      if (refiEls.length > 20) {
+        _toast('⛔ FEDEM permite refinanciar como máximo 20 préstamos a la vez.');
+        return;
+      }
+      const mutuales = refiEls.map((el) => String(el.getAttribute('data-mutual') || '').trim()).filter(Boolean);
+      if (mutuales.length > 1 && mutuales.some((m) => m !== mutuales[0])) {
+        _toast('⛔ Los préstamos a refinanciar tienen que ser todos de la misma mutual.');
+        return;
+      }
+    }
     const box = document.getElementById('fedemDocAnalizarConfirm');
     if (!box) return;
+    state.docNotifPrevias = [];
+    state.docNotifLeidas = false;
     box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.84rem;">⏳ Verificando notificaciones previas en FEDEM (v560)...</div>
+      <div style="font-size:0.77rem;margin-top:4px;">DNI <strong class="tabular-nums">${_esc(dni)}</strong> · Tipo: <strong>${_esc(desc)}</strong></div>
+    `;
+
+    let notificaciones = [];
+    let avisoConsulta = '';
+    try {
+      const resNotif = await _apiFedem('/documentos/notificaciones', {
+        method: 'POST',
+        body: JSON.stringify({
+          dni,
+          codigoTipoDoc: cod,
+          esRefinanciacion: esRefi
+        })
+      }, 25000);
+      if (resNotif && Array.isArray(resNotif.notificaciones)) {
+        notificaciones = resNotif.notificaciones.filter((x) => typeof x === 'string' && x.trim());
+      }
+    } catch (errNotif) {
+      avisoConsulta = (errNotif && errNotif.message) ? String(errNotif.message) : '';
+    }
+
+    state.docNotifPrevias = notificaciones;
+    state.docNotifLeidas = notificaciones.length === 0;
+    const reqCheck = notificaciones.length > 0;
+    const notifHtml = reqCheck ? `
+      <div id="fedemNotifDocPreviasBox" style="margin-top:10px;padding:10px 12px;border-radius:9px;border:1px solid #f59e0b;background:#ffffff;color:#78350f;">
+        <div style="font-weight:800;font-size:0.81rem;margin-bottom:6px;">🔔 Notificaciones de FEDEM para DNI ${_esc(dni)} (${notificaciones.length})</div>
+        <ol style="margin:0 0 8px;padding-left:20px;font-size:0.79rem;display:flex;flex-direction:column;gap:4px;">
+          ${notificaciones.map((n) => `<li><strong>${_esc(n)}</strong></li>`).join('')}
+        </ol>
+        <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.79rem;font-weight:800;color:#92400e;cursor:pointer;">
+          <input type="checkbox" id="chkFedemNotifDocLeidas" onchange="window.toggleNotifDocLeidasFedem && window.toggleNotifDocLeidasFedem(this.checked)"/>
+          Leí las notificaciones
+        </label>
+      </div>
+    ` : (avisoConsulta ? `<div style="margin-top:6px;font-size:0.73rem;color:#92400e;">ℹ️ No se pudieron consultar notificaciones previas (${_esc(avisoConsulta)}). Podés continuar normalmente.</div>` : '');
+
     box.innerHTML = `
       <div style="font-weight:800;font-size:0.86rem;">⚠️ Paso 2 de 2 — Confirmar Envío a Motor IA de FEDEM</div>
       <div style="font-size:0.8rem;margin-top:4px;">DNI <strong class="tabular-nums">${_esc(dni)}</strong> · Tipo: <strong>${_esc(desc)}</strong> · Archivo: <strong>${_esc(state.archivoNombre)}</strong></div>
+      ${notifHtml}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
         <button type="button" onclick="document.getElementById('fedemDocAnalizarConfirm').style.display='none'" style="min-height:34px;padding:0.3rem 0.75rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.78rem;font-weight:700;cursor:pointer;">Cancelar</button>
-        <button type="button" id="btnFedemConfirmAnalizar" onclick="window.confirmarAnalizarDocFedem && window.confirmarAnalizarDocFedem()" style="min-height:34px;padding:0.3rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:pointer;">✅ Confirmar y Analizar en FEDEM</button>
+        <button type="button" id="btnFedemConfirmAnalizar" ${reqCheck ? 'disabled' : ''} onclick="window.confirmarAnalizarDocFedem && window.confirmarAnalizarDocFedem()" style="min-height:34px;padding:0.3rem 0.9rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:${reqCheck ? 'not-allowed' : 'pointer'};opacity:${reqCheck ? '0.55' : '1'};">✅ Confirmar y Analizar en FEDEM</button>
       </div>
     `;
   }
@@ -4948,6 +5077,7 @@
   global.cerrarDetalleDocFedem = cerrarDetalleDocFedem;
   global.seleccionarArchivoDocFedem = seleccionarArchivoDocFedem;
   global.toggleRefiDocFedem = toggleRefiDocFedem;
+  global.toggleNotifDocLeidasFedem = toggleNotifDocLeidasFedem;
   global.pasoConfirmarAnalizarDocFedem = pasoConfirmarAnalizarDocFedem;
   global.confirmarAnalizarDocFedem = confirmarAnalizarDocFedem;
   global.toggleSelDocFedem = toggleSelDocFedem;

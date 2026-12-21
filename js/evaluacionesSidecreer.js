@@ -38,6 +38,20 @@
     resumenOps: { total: 0, autorizadas: 0, rechazadas: 0, duplicados_sospechosos: 0, monto_autorizado: 0 },
     links: [],
     filtroOpsSoloAlertas: false,
+    filtroOpsQ: '',
+    filtroOpsMes: '',
+    filtroOpsDesde: '',
+    filtroOpsHasta: '',
+    filtroOpsResultado: '',
+    filtroOpsCuotas: '',
+    filtroOpsSoloReales: false,
+    ordenOps: 'fecha_desc',
+    opsPage: 1,
+    opsPageSize: 25,
+    filtroLinksQ: '',
+    filtroLinksMes: '',
+    linksPage: 1,
+    linksPageSize: 25,
     // Agente Silencioso Multi-PC
     agentes: [],
     resumenAgentes: { total: 0, activos: 0, online: 0, auth_circuit_breaker: false },
@@ -252,9 +266,8 @@
 
   async function cargarPortalData() {
     try {
-      const qs = state.filtroOpsSoloAlertas ? '?incluir_pruebas=true&solo_alertas=true' : '?incluir_pruebas=true';
       const [ops, lnks] = await Promise.all([
-        _apiFetch('/api/sidecreer/portal/operaciones' + qs),
+        _apiFetch('/api/sidecreer/portal/operaciones?incluir_pruebas=true'),
         _apiFetch('/api/sidecreer/portal/links?incluir_pruebas=true'),
       ]);
       state.operaciones = Array.isArray(ops.operaciones) ? ops.operaciones : [];
@@ -583,8 +596,231 @@
     return kpis + loteBanner + formIndiv + tabla;
   }
 
+  const _MESES_ES = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
+
+  function _parseFechaPortal(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    // DD/MM/YYYY o DD-MM-YYYY (opcional hora)
+    let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (m) {
+      const dd = m[1].padStart(2, '0');
+      const mm = m[2].padStart(2, '0');
+      const yyyy = m[3];
+      const iso = `${yyyy}-${mm}-${dd}`;
+      return { iso, ym: `${yyyy}-${mm}`, ts: Date.parse(iso + 'T12:00:00Z') || 0 };
+    }
+    // YYYY-MM-DD
+    m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    if (m) {
+      const yyyy = m[1];
+      const mm = m[2].padStart(2, '0');
+      const dd = m[3].padStart(2, '0');
+      const iso = `${yyyy}-${mm}-${dd}`;
+      return { iso, ym: `${yyyy}-${mm}`, ts: Date.parse(iso + 'T12:00:00Z') || 0 };
+    }
+    const ts = Date.parse(s);
+    if (!Number.isNaN(ts)) {
+      const d = new Date(ts);
+      const yyyy = String(d.getUTCFullYear());
+      const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(d.getUTCDate()).padStart(2, '0');
+      return { iso: `${yyyy}-${mm}-${dd}`, ym: `${yyyy}-${mm}`, ts };
+    }
+    return null;
+  }
+
+  function _nombreMes(ym) {
+    const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+    if (!m) return ym || '';
+    const idx = parseInt(m[2], 10) - 1;
+    return (_MESES_ES[idx] || m[2]) + ' ' + m[1];
+  }
+
+  function _normBusq(s) {
+    return String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function _filtrarYOrdenarOperaciones(opsInput) {
+    const ops = Array.isArray(opsInput) ? opsInput : state.operaciones;
+    const mesesSet = new Set();
+    const cuotasSet = new Set();
+    for (const op of ops) {
+      const f = _parseFechaPortal(op.fecha_operacion || op.sincronizado_en);
+      if (f && f.ym) mesesSet.add(f.ym);
+      if (op.cuotas !== null && op.cuotas !== undefined && String(op.cuotas).trim() !== '') {
+        cuotasSet.add(String(op.cuotas).trim());
+      }
+    }
+    const mesesDisponibles = Array.from(mesesSet).sort((a, b) => b.localeCompare(a));
+    const cuotasDisponibles = Array.from(cuotasSet).sort((a, b) => Number(a) - Number(b));
+
+    const q = _normBusq(state.filtroOpsQ).trim();
+    const mes = String(state.filtroOpsMes || '').trim();
+    const desde = String(state.filtroOpsDesde || '').trim();
+    const hasta = String(state.filtroOpsHasta || '').trim();
+    const resFil = String(state.filtroOpsResultado || '').trim().toUpperCase();
+    const cuotasFil = String(state.filtroOpsCuotas || '').trim();
+
+    const filtradas = ops.filter((op) => {
+      if (state.filtroOpsSoloReales && op.es_prueba) return false;
+      if (state.filtroOpsSoloAlertas && !(op.es_duplicado_sospechoso || op.resultado === 'RECHAZADO')) return false;
+      if (resFil === 'DUPLICADOS' && !op.es_duplicado_sospechoso) return false;
+      if ((resFil === 'AUTORIZADO' || resFil === 'RECHAZADO') && String(op.resultado || '').toUpperCase() !== resFil) return false;
+      if (cuotasFil && String(op.cuotas || '').trim() !== cuotasFil) return false;
+
+      if (mes || desde || hasta) {
+        const fp = _parseFechaPortal(op.fecha_operacion || op.sincronizado_en);
+        if (!fp) return false;
+        if (mes && fp.ym !== mes) return false;
+        if (desde && fp.iso < desde) return false;
+        if (hasta && fp.iso > hasta) return false;
+      }
+
+      if (q) {
+        const hay = _normBusq(
+          [
+            op.nro_transaccion,
+            op.nro_autorizacion,
+            op.tarjeta_enmascarada,
+            op.asociado_nombre,
+            op.asociado_dni,
+            op.origen_pago,
+            op.codigo_plan,
+            op.cuotas,
+            op.fecha_operacion,
+            op.resultado,
+            op.importe,
+            op.alerta_motivo,
+          ].join(' ')
+        );
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const orden = state.ordenOps || 'fecha_desc';
+    filtradas.sort((a, b) => {
+      if (orden === 'importe_desc') return Number(b.importe || 0) - Number(a.importe || 0);
+      if (orden === 'importe_asc') return Number(a.importe || 0) - Number(b.importe || 0);
+      const fa = _parseFechaPortal(a.fecha_operacion || a.sincronizado_en);
+      const fb = _parseFechaPortal(b.fecha_operacion || b.sincronizado_en);
+      const ta = fa ? fa.ts : 0;
+      const tb = fb ? fb.ts : 0;
+      if (ta !== tb) return orden === 'fecha_asc' ? ta - tb : tb - ta;
+      return String(b.nro_transaccion || '').localeCompare(String(a.nro_transaccion || ''), undefined, { numeric: true });
+    });
+
+    let autorizadas = 0;
+    let rechazadas = 0;
+    let duplicados_sospechosos = 0;
+    let monto_autorizado = 0;
+    for (const op of filtradas) {
+      if (op.resultado === 'AUTORIZADO') {
+        autorizadas += 1;
+        monto_autorizado += Number(op.importe || 0);
+      } else if (op.resultado === 'RECHAZADO') {
+        rechazadas += 1;
+      }
+      if (op.es_duplicado_sospechoso) duplicados_sospechosos += 1;
+    }
+
+    return {
+      filtradas,
+      mesesDisponibles,
+      cuotasDisponibles,
+      resumenFiltrado: {
+        total: filtradas.length,
+        autorizadas,
+        rechazadas,
+        duplicados_sospechosos,
+        monto_autorizado: Math.round(monto_autorizado * 100) / 100,
+      },
+    };
+  }
+
+  function _filtrarYOrdenarLinks(linksInput) {
+    const links = Array.isArray(linksInput) ? linksInput : state.links;
+    const mesesSet = new Set();
+    for (const l of links) {
+      const f = _parseFechaPortal(l.fecha_emision || l.sincronizado_en);
+      if (f && f.ym) mesesSet.add(f.ym);
+    }
+    const mesesDisponibles = Array.from(mesesSet).sort((a, b) => b.localeCompare(a));
+    const q = _normBusq(state.filtroLinksQ).trim();
+    const mes = String(state.filtroLinksMes || '').trim();
+
+    const filtradas = links.filter((l) => {
+      if (state.filtroOpsSoloReales && l.es_prueba) return false;
+      if (mes) {
+        const f = _parseFechaPortal(l.fecha_emision || l.sincronizado_en);
+        if (!f || f.ym !== mes) return false;
+      }
+      if (q) {
+        const hay = _normBusq([l.nro_referencia, l.producto, l.email_destino, l.importe, l.fecha_emision, l.fecha_vencimiento].join(' '));
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    filtradas.sort((a, b) => {
+      const fa = _parseFechaPortal(a.fecha_emision || a.sincronizado_en);
+      const fb = _parseFechaPortal(b.fecha_emision || b.sincronizado_en);
+      return (fb ? fb.ts : 0) - (fa ? fa.ts : 0);
+    });
+
+    return { filtradas, mesesDisponibles };
+  }
+
+  function _renderPaginacionPortal(tipo, page, pageSize, total) {
+    if (!total) return '';
+    const size = Number(pageSize) || 25;
+    const totalPages = size >= 999999 ? 1 : Math.max(1, Math.ceil(total / size));
+    const cur = Math.min(Math.max(1, Number(page) || 1), totalPages);
+    const from = (cur - 1) * (size >= 999999 ? total : size) + 1;
+    const to = size >= 999999 ? total : Math.min(total, cur * size);
+    const fnPage = tipo === 'links' ? 'sidecreerHubSetLinksPage' : 'sidecreerHubSetOpsPage';
+    const fnSize = tipo === 'links' ? 'sidecreerHubSetLinksPageSize' : 'sidecreerHubSetOpsPageSize';
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;color:#475569;">
+        <div class="tabular-nums">Mostrando <strong>${from}–${to}</strong> de <strong>${total}</strong> registros</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:4px;">
+            Por página:
+            <select class="sc-hub-input" style="min-height:30px;padding:2px 6px;font-size:12px;width:auto;" onchange="window.${fnSize}(this.value)">
+              ${[25, 50, 100, 250, 999999].map((n) => `<option value="${n}" ${size === n ? 'selected' : ''}>${n >= 999999 ? 'Todas' : n}</option>`).join('')}
+            </select>
+          </label>
+          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(1)">⏮</button>
+          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(${cur - 1})">◀ Anterior</button>
+          <span class="tabular-nums" style="padding:0 6px;font-weight:700;color:#0f2744;">Pág. ${cur} / ${totalPages}</span>
+          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur >= totalPages ? 'disabled' : ''} onclick="window.${fnPage}(${cur + 1})">Siguiente ▶</button>
+          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur >= totalPages ? 'disabled' : ''} onclick="window.${fnPage}(${totalPages})">⏭</button>
+        </div>
+      </div>
+    `;
+  }
+
   function _renderSubtabPortal() {
-    const r = state.resumenOps;
+    const { filtradas: opsFiltradas, mesesDisponibles, cuotasDisponibles, resumenFiltrado: r } = _filtrarYOrdenarOperaciones();
+    const { filtradas: linksFiltrados, mesesDisponibles: mesesLinks } = _filtrarYOrdenarLinks();
+    const hayFiltroOps = Boolean(
+      state.filtroOpsQ ||
+      state.filtroOpsMes ||
+      state.filtroOpsDesde ||
+      state.filtroOpsHasta ||
+      state.filtroOpsResultado ||
+      state.filtroOpsCuotas ||
+      state.filtroOpsSoloAlertas ||
+      state.filtroOpsSoloReales
+    );
+
     const agOn = Number(state.resumenAgentes.online || 0);
     const agBadge = agOn > 0
       ? `<span class="mpmvp-badge mpmvp-badge--ok tabular-nums">🟢 ${agOn} ${agOn === 1 ? 'PC en línea' : 'PCs en línea'} (Agente Silencioso)</span>`
@@ -608,7 +844,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${agBadge}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubSincronizarEnFondo('SYNC_TODO')">🔄 Sincronizar ahora (Fondo)</button>
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubSincronizarEnFondo('SYNC_TODO', false)">🔄 Sincronizar Portal Real (Fondo)</button>
             <button type="button" class="mp-btn" onclick="window.sidecreerHubAbrirModalAgente()">🤖 Agente Silencioso</button>
             <label class="mp-btn" style="cursor:pointer;">
               📥 Importar CSV
@@ -617,7 +853,11 @@
           </div>
         </div>
         ${jobActivoHtml}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px;">
+          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;">MOVIMIENTOS ${hayFiltroOps ? '(FILTRADOS)' : '(TOTAL)'}</div>
+            <div class="tabular-nums" style="font-size:20px;font-weight:800;color:#0f2744;">${r.total}${hayFiltroOps ? ` <span style="font-size:12px;font-weight:600;color:#64748b;">de ${state.operaciones.length}</span>` : ''}</div>
+          </div>
           <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
             <div style="font-size:11px;font-weight:700;color:#64748b;">AUTORIZADAS</div>
             <div class="tabular-nums" style="font-size:20px;font-weight:800;color:#065f46;">${r.autorizadas} · ${_pesos(r.monto_autorizado)}</div>
@@ -635,20 +875,39 @@
     `;
 
     const switcher = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="mp-btn ${state.portalTab === 'operaciones' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubPortalTab('operaciones')">📋 Mis Operaciones (${state.operaciones.length})</button>
-          <button type="button" class="mp-btn ${state.portalTab === 'links' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubPortalTab('links')">🔗 Links Enviados (${state.links.length})</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="mp-btn ${state.portalTab === 'operaciones' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubPortalTab('operaciones')">📋 Mis Operaciones (${opsFiltradas.length}${opsFiltradas.length !== state.operaciones.length ? '/' + state.operaciones.length : ''})</button>
+          <button type="button" class="mp-btn ${state.portalTab === 'links' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubPortalTab('links')">🔗 Links Enviados (${linksFiltrados.length}${linksFiltrados.length !== state.links.length ? '/' + state.links.length : ''})</button>
         </div>
-        <div style="display:flex;gap:10px;align-items:center;">
-          ${state.portalTab === 'operaciones' ? `<label style="font-size:12px;"><input type="checkbox" ${state.filtroOpsSoloAlertas ? 'checked' : ''} onchange="window.sidecreerHubToggleAlertasOps(this.checked)" /> Solo rechazos y duplicados</label>` : ''}
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          ${state.portalTab === 'operaciones' && opsFiltradas.length ? `<button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubExportarOpsCsv()">📊 Exportar CSV</button>` : ''}
           <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubRefrescarPortal()">🔄 Refrescar</button>
         </div>
       </div>
     `;
 
     if (state.portalTab === 'links') {
-      const lRows = state.links
+      const lSize = Number(state.linksPageSize) || 25;
+      const lTotalPages = lSize >= 999999 ? 1 : Math.max(1, Math.ceil(linksFiltrados.length / lSize));
+      const lPage = Math.min(Math.max(1, Number(state.linksPage) || 1), lTotalPages);
+      const lSlice = lSize >= 999999 ? linksFiltrados : linksFiltrados.slice((lPage - 1) * lSize, lPage * lSize);
+
+      const filtrosLinksHtml = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+          <input id="scFiltroLinksQ" type="search" class="sc-hub-input" style="flex:1;min-width:200px;min-height:34px;font-size:12.5px;" placeholder="🔍 Buscar por referencia, producto, email, importe..." value="${_esc(state.filtroLinksQ)}" oninput="window.sidecreerHubSetFiltroLinks('filtroLinksQ', this.value)" />
+          <select class="sc-hub-input" style="width:auto;min-width:160px;min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroLinks('filtroLinksMes', this.value)">
+            <option value="">📅 Todos los meses</option>
+            ${mesesLinks.map((ym) => `<option value="${_esc(ym)}" ${state.filtroLinksMes === ym ? 'selected' : ''}>${_esc(_nombreMes(ym))}</option>`).join('')}
+          </select>
+          <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
+            <input type="checkbox" ${state.filtroOpsSoloReales ? 'checked' : ''} onchange="window.sidecreerHubSetFiltroOps('filtroOpsSoloReales', this.checked)" /> Solo reales
+          </label>
+          ${(state.filtroLinksQ || state.filtroLinksMes || state.filtroOpsSoloReales) ? `<button type="button" class="mp-btn" style="min-height:34px;font-size:12px;" onclick="window.sidecreerHubLimpiarFiltrosPortal()">🧹 Limpiar</button>` : ''}
+        </div>
+      `;
+
+      const lRows = lSlice
         .map(
           (l) => `
           <tr>
@@ -663,15 +922,63 @@
         .join('');
       return (
         topBar +
-        `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${
-          state.links.length
-            ? `<div style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Referencia</th><th>Producto</th><th>Importe</th><th>Emisión / Venc.</th><th>Email</th><th>Link</th></tr></thead><tbody>${lRows}</tbody></table></div>`
-            : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">Aún no hay Links Enviados sincronizados. Abrí Sidecreer Pagos → Links Enviados y tocá <strong>📥 Sincronizar con AMMER</strong> desde la extensión Chrome.</div>`
+        `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${filtrosLinksHtml}${
+          lSlice.length
+            ? `<div style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Referencia</th><th>Producto</th><th>Importe</th><th>Emisión / Venc.</th><th>Email</th><th>Link</th></tr></thead><tbody>${lRows}</tbody></table></div>${_renderPaginacionPortal('links', lPage, lSize, linksFiltrados.length)}`
+            : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.links.length ? 'No hay Links Enviados que coincidan con los filtros seleccionados.' : 'Aún no hay Links Enviados sincronizados. Tocá <strong>🔄 Sincronizar Portal Real (Fondo)</strong> para traerlos automáticamente.'}</div>`
         }</div>`
       );
     }
 
-    const opRows = state.operaciones
+    const oSize = Number(state.opsPageSize) || 25;
+    const oTotalPages = oSize >= 999999 ? 1 : Math.max(1, Math.ceil(opsFiltradas.length / oSize));
+    const oPage = Math.min(Math.max(1, Number(state.opsPage) || 1), oTotalPages);
+    const oSlice = oSize >= 999999 ? opsFiltradas : opsFiltradas.slice((oPage - 1) * oSize, oPage * oSize);
+
+    const filtrosOpsHtml = `
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:center;">
+          <input id="scFiltroOpsQ" type="search" class="sc-hub-input" style="grid-column:span 2;min-height:34px;font-size:12.5px;" placeholder="🔍 Buscar Tx, autorización, tarjeta, asociado, DNI, importe..." value="${_esc(state.filtroOpsQ)}" oninput="window.sidecreerHubSetFiltroOps('filtroOpsQ', this.value)" />
+          <select class="sc-hub-input" style="min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroOps('filtroOpsMes', this.value)">
+            <option value="">📅 Todos los meses</option>
+            ${mesesDisponibles.map((ym) => `<option value="${_esc(ym)}" ${state.filtroOpsMes === ym ? 'selected' : ''}>${_esc(_nombreMes(ym))}</option>`).join('')}
+          </select>
+          <select class="sc-hub-input" style="min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroOps('filtroOpsResultado', this.value)">
+            <option value="">🎯 Todos los resultados</option>
+            <option value="AUTORIZADO" ${state.filtroOpsResultado === 'AUTORIZADO' ? 'selected' : ''}>✅ Autorizados</option>
+            <option value="RECHAZADO" ${state.filtroOpsResultado === 'RECHAZADO' ? 'selected' : ''}>❌ Rechazados</option>
+            <option value="DUPLICADOS" ${state.filtroOpsResultado === 'DUPLICADOS' ? 'selected' : ''}>⚠️ Posibles dobles cobros</option>
+          </select>
+          <select class="sc-hub-input" style="min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroOps('filtroOpsCuotas', this.value)">
+            <option value="">💳 Todas las cuotas</option>
+            ${cuotasDisponibles.map((c) => `<option value="${_esc(c)}" ${state.filtroOpsCuotas === c ? 'selected' : ''}>${_esc(c)} cuotas</option>`).join('')}
+          </select>
+          <select class="sc-hub-input" style="min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroOps('ordenOps', this.value)">
+            <option value="fecha_desc" ${state.ordenOps === 'fecha_desc' ? 'selected' : ''}>⬇️ Más recientes primero</option>
+            <option value="fecha_asc" ${state.ordenOps === 'fecha_asc' ? 'selected' : ''}>⬆️ Más antiguos primero</option>
+            <option value="importe_desc" ${state.ordenOps === 'importe_desc' ? 'selected' : ''}>💰 Mayor importe</option>
+            <option value="importe_asc" ${state.ordenOps === 'importe_asc' ? 'selected' : ''}>💰 Menor importe</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;color:#475569;">
+          <label style="display:inline-flex;align-items:center;gap:4px;">
+            Desde: <input type="date" class="sc-hub-input" style="min-height:30px;padding:2px 6px;font-size:12px;width:auto;" value="${_esc(state.filtroOpsDesde)}" onchange="window.sidecreerHubSetFiltroOps('filtroOpsDesde', this.value)" />
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;">
+            Hasta: <input type="date" class="sc-hub-input" style="min-height:30px;padding:2px 6px;font-size:12px;width:auto;" value="${_esc(state.filtroOpsHasta)}" onchange="window.sidecreerHubSetFiltroOps('filtroOpsHasta', this.value)" />
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;">
+            <input type="checkbox" ${state.filtroOpsSoloAlertas ? 'checked' : ''} onchange="window.sidecreerHubSetFiltroOps('filtroOpsSoloAlertas', this.checked)" /> Solo rechazos y duplicados
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;">
+            <input type="checkbox" ${state.filtroOpsSoloReales ? 'checked' : ''} onchange="window.sidecreerHubSetFiltroOps('filtroOpsSoloReales', this.checked)" /> Ocultar registros PRUEBA
+          </label>
+          ${hayFiltroOps ? `<button type="button" class="mp-btn" style="min-height:30px;padding:4px 10px;font-size:12px;margin-left:auto;" onclick="window.sidecreerHubLimpiarFiltrosPortal()">🧹 Limpiar filtros</button>` : ''}
+        </div>
+      </div>
+    `;
+
+    const opRows = oSlice
       .map((op) => {
         const resBadge =
           op.resultado === 'AUTORIZADO'
@@ -697,10 +1004,10 @@
 
     return (
       topBar +
-      `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${
-        state.operaciones.length
-          ? `<div class="mpmvp-table-wrap"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan</th><th>Tarjeta / Asociado</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>`
-          : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">Sin operaciones sincronizadas. Usá la extensión Chrome AMMER en <strong>Mis Operaciones</strong> (o en el portal mock de pruebas) o importá el CSV de <strong>Archivo de Movimientos</strong>.</div>`
+      `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${filtrosOpsHtml}${
+        oSlice.length
+          ? `<div class="mpmvp-table-wrap"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan</th><th>Tarjeta / Asociado</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>${_renderPaginacionPortal('operaciones', oPage, oSize, opsFiltradas.length)}`
+          : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.operaciones.length ? 'No hay operaciones que coincidan con los filtros actuales.' : 'Sin operaciones sincronizadas. Tocá <strong>🔄 Sincronizar Portal Real (Fondo)</strong> o importá el CSV de <strong>Archivo de Movimientos</strong>.'}</div>`
       }</div>`
     );
   }
@@ -830,7 +1137,7 @@
                 <input id="scNuevoAgenteNombre" type="text" class="sc-hub-input" placeholder="PC-OFICINA-1" />
               </div>
               <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">🔑 Generar y Bajar Config</button>
-              <a href="downloads/ammer-sidecreer-agent.zip?v=2" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip)</a>
+              <a href="downloads/ammer-sidecreer-agent.zip?v=3" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip)</a>
             </div>
             <div style="font-size:11.5px;color:#475569;margin-top:8px;">
               <strong>3.</strong> Descomprimí el <code>.zip</code> en la PC Windows y hacé doble clic en <code>INSTALAR_AGENTE.bat</code>. Instala automáticamente todo lo necesario (incluyendo Node.js si falta, sin permisos de administrador), te pide usuario/clave de Sidecreer Pagos una sola vez y queda corriendo oculto al iniciar Windows.
@@ -930,18 +1237,19 @@
     }
   };
 
-  global.sidecreerHubSincronizarEnFondo = async function (tipo) {
+  global.sidecreerHubSincronizarEnFondo = async function (tipo, forzarPrueba) {
     try {
+      const esPrueba = forzarPrueba === true;
       const res = await _apiFetch('/api/sidecreer/portal/jobs', {
         method: 'POST',
-        body: JSON.stringify({ tipo: tipo || 'SYNC_TODO', es_prueba: Boolean(state.modoPruebas) }),
+        body: JSON.stringify({ tipo: tipo || 'SYNC_TODO', es_prueba: esPrueba }),
       });
       state.jobEnCurso = res.job;
       _iniciarPollingJob(res.job.id);
       if (Number(res.agentes_online || 0) === 0) {
         _toast('⏳ Solicitud encolada. Instalá o encendé al menos 1 PC con el Agente Silencioso para procesarla.');
       } else {
-        _toast('🔄 Sincronización enviada a tu Agente Silencioso en segundo plano...');
+        _toast('🔄 Sincronización real enviada a tu Agente Silencioso en segundo plano...');
       }
       render();
     } catch (err) {
@@ -950,7 +1258,7 @@
   };
 
   global.sidecreerHubPingAgente = async function () {
-    await global.sidecreerHubSincronizarEnFondo('PING_TEST');
+    await global.sidecreerHubSincronizarEnFondo('PING_TEST', false);
   };
 
   global.sidecreerHubSubtab = async function (tab) {
@@ -1184,10 +1492,130 @@
     }
   };
 
-  global.sidecreerHubToggleAlertasOps = async function (solo) {
-    state.filtroOpsSoloAlertas = Boolean(solo);
-    await cargarPortalData();
+  function _renderPreservandoFoco(inputId) {
+    let selStart = null;
+    let selEnd = null;
+    const prev = inputId && typeof document !== 'undefined' ? document.getElementById(inputId) : null;
+    if (prev && typeof prev.selectionStart === 'number') {
+      selStart = prev.selectionStart;
+      selEnd = prev.selectionEnd;
+    }
     render();
+    if (inputId && typeof document !== 'undefined') {
+      const next = document.getElementById(inputId);
+      if (next) {
+        next.focus();
+        if (selStart !== null && typeof next.setSelectionRange === 'function') {
+          try { next.setSelectionRange(selStart, selEnd); } catch (_) {}
+        }
+      }
+    }
+  }
+
+  global.sidecreerHubToggleAlertasOps = function (solo) {
+    state.filtroOpsSoloAlertas = Boolean(solo);
+    state.opsPage = 1;
+    render();
+  };
+
+  global.sidecreerHubSetFiltroOps = function (campo, valor) {
+    if (campo === 'filtroOpsSoloAlertas' || campo === 'filtroOpsSoloReales') {
+      state[campo] = Boolean(valor);
+    } else {
+      state[campo] = String(valor == null ? '' : valor);
+    }
+    state.opsPage = 1;
+    if (campo === 'filtroOpsQ') _renderPreservandoFoco('scFiltroOpsQ');
+    else render();
+  };
+
+  global.sidecreerHubSetFiltroLinks = function (campo, valor) {
+    state[campo] = String(valor == null ? '' : valor);
+    state.linksPage = 1;
+    if (campo === 'filtroLinksQ') _renderPreservandoFoco('scFiltroLinksQ');
+    else render();
+  };
+
+  global.sidecreerHubSetOpsPage = function (p) {
+    state.opsPage = Math.max(1, Number(p) || 1);
+    render();
+  };
+
+  global.sidecreerHubSetOpsPageSize = function (sz) {
+    state.opsPageSize = Math.max(1, Number(sz) || 25);
+    state.opsPage = 1;
+    render();
+  };
+
+  global.sidecreerHubSetLinksPage = function (p) {
+    state.linksPage = Math.max(1, Number(p) || 1);
+    render();
+  };
+
+  global.sidecreerHubSetLinksPageSize = function (sz) {
+    state.linksPageSize = Math.max(1, Number(sz) || 25);
+    state.linksPage = 1;
+    render();
+  };
+
+  global.sidecreerHubLimpiarFiltrosPortal = function () {
+    state.filtroOpsQ = '';
+    state.filtroOpsMes = '';
+    state.filtroOpsDesde = '';
+    state.filtroOpsHasta = '';
+    state.filtroOpsResultado = '';
+    state.filtroOpsCuotas = '';
+    state.filtroOpsSoloAlertas = false;
+    state.filtroOpsSoloReales = false;
+    state.ordenOps = 'fecha_desc';
+    state.opsPage = 1;
+    state.filtroLinksQ = '';
+    state.filtroLinksMes = '';
+    state.linksPage = 1;
+    render();
+  };
+
+  global.sidecreerHubExportarOpsCsv = function () {
+    const { filtradas } = _filtrarYOrdenarOperaciones();
+    if (!filtradas.length) {
+      _toast('No hay movimientos para exportar con los filtros actuales.');
+      return;
+    }
+    const headers = [
+      'Fecha', 'Nro Transaccion', 'Nro Autorizacion', 'Importe', 'Plan', 'Cuotas',
+      'Tarjeta', 'Asociado', 'DNI', 'Origen', 'Resultado', 'Posible Doble Cobro', 'Es Prueba',
+    ];
+    const escCsv = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [headers.join(';')];
+    for (const op of filtradas) {
+      lines.push(
+        [
+          op.fecha_operacion || '',
+          op.nro_transaccion || '',
+          op.nro_autorizacion || '',
+          op.importe != null ? String(op.importe).replace('.', ',') : '',
+          op.codigo_plan || '',
+          op.cuotas || '',
+          op.tarjeta_enmascarada || '',
+          op.asociado_nombre || '',
+          op.asociado_dni || '',
+          op.origen_pago || '',
+          op.resultado || '',
+          op.es_duplicado_sospechoso ? 'SI' : 'NO',
+          op.es_prueba ? 'SI' : 'NO',
+        ]
+          .map(escCsv)
+          .join(';')
+      );
+    }
+    const sufijo = state.filtroOpsMes || new Date().toISOString().slice(0, 10);
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sidecreer_operaciones_${sufijo}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    _toast(`📊 Exportados ${filtradas.length} movimientos a CSV.`);
   };
 
   global.sidecreerHubRefrescarPortal = async function () {
@@ -1285,5 +1713,8 @@
   // Exportación para pruebas unitarias en Node
   global.__SidecreerHubTestApi = {
     parsearCsvTarjetas: _parsearCsvTarjetas,
+    parseFechaPortal: _parseFechaPortal,
+    filtrarYOrdenarOperaciones: _filtrarYOrdenarOperaciones,
+    setState: (patch) => Object.assign(state, patch || {}),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

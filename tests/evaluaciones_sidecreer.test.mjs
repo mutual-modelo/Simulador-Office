@@ -108,4 +108,48 @@ test('extension-ammer v4.1 manifest, helper y portal mock están completos y vá
   const hubSrc = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesSidecreer.js'), 'utf-8');
   assert.ok(hubSrc.includes('sidecreerHubAbrirModalAgente'));
   assert.ok(hubSrc.includes('downloads/ammer-sidecreer-agent.zip'));
+  assert.ok(hubSrc.includes('sidecreerHubSetFiltroOps'));
+  assert.ok(hubSrc.includes('sidecreerHubSetOpsPage'));
+  assert.ok(hubSrc.includes('sidecreerHubExportarOpsCsv'));
+});
+
+test('Portal Sidecreer Pagos filtra por mes, búsqueda, resultado, cuotas y ordena correctamente', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesSidecreer.js'), 'utf-8');
+  const sandbox = {
+    window: {},
+    document: { documentElement: { dataset: {} } },
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    URLSearchParams,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(src, sandbox);
+
+  const api = sandbox.__SidecreerHubTestApi;
+  assert.equal(api.parseFechaPortal('15/11/2026').ym, '2026-11');
+  assert.equal(api.parseFechaPortal('2026-12-03').ym, '2026-12');
+
+  const sampleOps = [
+    { nro_transaccion: '101', fecha_operacion: '10/12/2026', importe: 50000, cuotas: 12, resultado: 'AUTORIZADO', asociado_nombre: 'PEREZ JUAN', es_prueba: false },
+    { nro_transaccion: '102', fecha_operacion: '02/12/2026', importe: 120000, cuotas: 24, resultado: 'RECHAZADO', asociado_nombre: 'GOMEZ LAURA', es_prueba: false },
+    { nro_transaccion: '103', fecha_operacion: '20/11/2026', importe: 80000, cuotas: 12, resultado: 'AUTORIZADO', asociado_nombre: 'LOPEZ CARLOS', es_prueba: false },
+    { nro_transaccion: '999', fecha_operacion: '21/12/2026', importe: 1000, cuotas: 12, resultado: 'AUTORIZADO', asociado_nombre: 'TEST SANDBOX', es_prueba: true },
+  ];
+
+  api.setState({ operaciones: sampleOps, filtroOpsMes: '2026-12', filtroOpsSoloReales: true, ordenOps: 'importe_desc' });
+  const r1 = api.filtrarYOrdenarOperaciones();
+  assert.deepEqual(Array.from(r1.mesesDisponibles), ['2026-12', '2026-11']);
+  assert.equal(r1.filtradas.length, 2);
+  assert.equal(r1.filtradas[0].nro_transaccion, '102');
+  assert.equal(r1.resumenFiltrado.autorizadas, 1);
+  assert.equal(r1.resumenFiltrado.monto_autorizado, 50000);
+
+  api.setState({ filtroOpsMes: '', filtroOpsQ: 'lopez', filtroOpsSoloReales: false });
+  const r2 = api.filtrarYOrdenarOperaciones();
+  assert.equal(r2.filtradas.length, 1);
+  assert.equal(r2.filtradas[0].nro_transaccion, '103');
 });

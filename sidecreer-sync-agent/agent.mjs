@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -151,40 +151,122 @@ async function sincronizarPortalReal(cfg, tipoJob) {
       throw err;
     }
 
+const NEXT_BTN_SELECTOR = [
+  'button[title*="Siguiente"]',
+  'a[title*="Siguiente"]',
+  'button[aria-label*="Siguiente"]',
+  'a[aria-label*="Siguiente"]',
+  'button[title*="Next"]',
+  'a[title*="Next"]',
+  'button[aria-label*="Next"]',
+  'a[aria-label*="Next"]',
+  'li.a-IRR-pagination-item--next button',
+  'li.a-IRR-pagination-item--next a',
+  '.a-GV-pageButton--next',
+  'a.t-Report-paginationLink--next',
+  'button:has-text(">")',
+].join(', ');
+
+async function intentarMaximizarFilasPorPagina(page) {
+  for (const fr of page.frames()) {
+    try {
+      const changed = await fr.evaluate(() => {
+        const selects = Array.from(document.querySelectorAll('select[id*="row"], select[name*="row"], select.a-IRR-selectList'));
+        for (const sel of selects) {
+          const opts = Array.from(sel.options || []);
+          let bestVal = null;
+          let bestNum = 0;
+          for (const o of opts) {
+            const txt = String(o.textContent || o.value || '').trim().toLowerCase();
+            if (txt === 'all' || txt === 'todos' || txt === 'todas') {
+              bestVal = o.value;
+              bestNum = 999999;
+              break;
+            }
+            const n = parseInt(txt.replace(/\D/g, ''), 10);
+            if (Number.isFinite(n) && n > bestNum) {
+              bestNum = n;
+              bestVal = o.value;
+            }
+          }
+          if (bestVal && sel.value !== bestVal && bestNum >= 50) {
+            sel.value = bestVal;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+          }
+        }
+        return false;
+      });
+      if (changed) {
+        await page.waitForTimeout(1800);
+        return true;
+      }
+    } catch (_) {}
+  }
+  return false;
+}
+
+async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs) {
+  await intentarMaximizarFilasPorPagina(page);
+  const acum = [];
+  const vistas = new Set();
+  let ultimaFirma = '';
+
+  for (let pag = 0; pag < maxPaginas; pag++) {
+    if (Date.now() > deadlineMs) {
+      log(`Límite de tiempo preventivo alcanzado en ${tipoObjetivo} (pág ${pag + 1}, ${acum.length} filas).`);
+      break;
+    }
+    const filas = await extraerTablasEnFrames(page, tipoObjetivo);
+    const firmaActual = filas.length ? JSON.stringify(filas[0]) + '|' + filas.length : '';
+    let nuevas = 0;
+    for (const f of filas) {
+      const k = JSON.stringify(f);
+      if (!vistas.has(k)) {
+        vistas.add(k);
+        acum.push(f);
+        nuevas += 1;
+      }
+    }
+    if (!nuevas && pag > 0) break;
+    ultimaFirma = firmaActual;
+
+    let avanzo = false;
+    for (const fr of page.frames()) {
+      const nextBtn = fr.locator(NEXT_BTN_SELECTOR).first();
+      if ((await nextBtn.count()) && (await nextBtn.isVisible().catch(() => false)) && (await nextBtn.isEnabled().catch(() => false))) {
+        const disabledAttr = await nextBtn.getAttribute('disabled').catch(() => null);
+        const ariaDisabled = await nextBtn.getAttribute('aria-disabled').catch(() => null);
+        if (disabledAttr !== null || ariaDisabled === 'true') continue;
+
+        await nextBtn.click().catch(() => {});
+        // Esperar dinámicamente hasta 4 s a que cambie la primera fila de la tabla
+        for (let w = 0; w < 10; w++) {
+          await page.waitForTimeout(400);
+          const check = await extraerTablasEnFrames(page, tipoObjetivo);
+          const firmaNueva = check.length ? JSON.stringify(check[0]) + '|' + check.length : '';
+          if (firmaNueva && firmaNueva !== ultimaFirma) break;
+        }
+        avanzo = true;
+        break;
+      }
+    }
+    if (!avanzo) break;
+  }
+  return acum;
+}
+
     let operaciones = [];
     let links = [];
+    const deadlineMs = Date.now() + 100000;
 
-    // 1) Mis Operaciones (incluye paginación hasta 5 páginas)
+    // 1) Mis Operaciones (todas las páginas disponibles, hasta 150)
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_OPERACIONES') {
       const btnOps = page.locator('text=Mis Operaciones').first();
       if (await btnOps.count()) {
         await btnOps.click();
-        await page.waitForTimeout(2500);
-        const vistas = new Set();
-        for (let pag = 0; pag < 5; pag++) {
-          const filas = await extraerTablasEnFrames(page, 'operaciones');
-          let nuevas = 0;
-          for (const f of filas) {
-            const k = JSON.stringify(f);
-            if (!vistas.has(k)) {
-              vistas.add(k);
-              operaciones.push(f);
-              nuevas += 1;
-            }
-          }
-          if (!nuevas) break;
-          let avanzo = false;
-          for (const fr of page.frames()) {
-            const nextBtn = fr.locator('button[title*="Siguiente"], a[title*="Siguiente"], .a-GV-pageButton--next, button:has-text(">")').first();
-            if ((await nextBtn.count()) && (await nextBtn.isEnabled().catch(() => false))) {
-              await nextBtn.click().catch(() => {});
-              await page.waitForTimeout(1400);
-              avanzo = true;
-              break;
-            }
-          }
-          if (!avanzo) break;
-        }
+        await page.waitForTimeout(2200);
+        operaciones = await extraerTodasLasPaginas(page, 'operaciones', 150, deadlineMs);
         // Cerrar modal APEX si está abierto
         const btnCerrar = page.locator('button:has-text("Cerrar"), button.ui-dialog-titlebar-close').first();
         if (await btnCerrar.count()) {
@@ -194,13 +276,13 @@ async function sincronizarPortalReal(cfg, tipoJob) {
       }
     }
 
-    // 2) Links Enviados
+    // 2) Links Enviados (todas las páginas disponibles, hasta 50)
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_LINKS') {
       const btnLinks = page.locator('text=Links enviados').first();
       if (await btnLinks.count()) {
         await btnLinks.click();
-        await page.waitForTimeout(2500);
-        links = await extraerTablasEnFrames(page, 'links');
+        await page.waitForTimeout(2200);
+        links = await extraerTodasLasPaginas(page, 'links', 50, deadlineMs);
       }
     }
 

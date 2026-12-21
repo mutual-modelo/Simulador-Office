@@ -1,0 +1,13 @@
+{
+  "name": "ammer-sidecreer-sync-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Agente Silencioso Multi-PC AMMER para sincronización en segundo plano con pagos.sidecreer.com.ar",
+  "scripts": {
+    "start": "node agent.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

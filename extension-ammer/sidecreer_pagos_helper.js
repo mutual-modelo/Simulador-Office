@@ -221,12 +221,20 @@
     );
   }
 
+  let _ultimaFirmaBarra = '';
+
   function _inyectarBarraFlotante() {
     if (typeof document === 'undefined' || !document.body) return;
     const halladas = detectarTablasSidecreer(document);
     activarGuardCheckout(document);
 
-    const hayAlgo = Boolean(halladas.operaciones || halladas.links);
+    const opsN = halladas.operaciones ? halladas.operaciones.rows.length : 0;
+    const lnkN = halladas.links ? halladas.links.rows.length : 0;
+    const firma = `${opsN}|${lnkN}`;
+    if (firma === _ultimaFirmaBarra) return;
+    _ultimaFirmaBarra = firma;
+
+    const hayAlgo = opsN > 0 || lnkN > 0;
     let bar = document.getElementById('ammer-sidecreer-floating-bar');
     if (!hayAlgo) {
       if (bar) bar.style.display = 'none';
@@ -246,20 +254,26 @@
     badge.textContent = esEntornoMockLocal() ? '🧪 AMMER Sandbox' : '💳 AMMER Solo Lectura';
     bar.appendChild(badge);
 
-    if (halladas.operaciones) {
+    if (opsN > 0) {
       const bOps = document.createElement('button');
       bOps.type = 'button';
-      bOps.textContent = `📥 Sincronizar Operaciones (${halladas.operaciones.rows.length})`;
+      bOps.textContent = `📥 Sincronizar Operaciones (${opsN})`;
       bOps.style.cssText = 'background:#135596;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;';
-      bOps.onclick = () => _sincronizarTablaConApi('operaciones', detectarTablasSidecreer(document).operaciones.rows);
+      bOps.onclick = () => {
+        const cur = detectarTablasSidecreer(document).operaciones;
+        if (cur) _sincronizarTablaConApi('operaciones', cur.rows);
+      };
       bar.appendChild(bOps);
     }
-    if (halladas.links) {
+    if (lnkN > 0) {
       const bLnk = document.createElement('button');
       bLnk.type = 'button';
-      bLnk.textContent = `🔗 Sincronizar Links (${halladas.links.rows.length})`;
+      bLnk.textContent = `🔗 Sincronizar Links (${lnkN})`;
       bLnk.style.cssText = 'background:#0d9488;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;';
-      bLnk.onclick = () => _sincronizarTablaConApi('links', detectarTablasSidecreer(document).links.rows);
+      bLnk.onclick = () => {
+        const cur = detectarTablasSidecreer(document).links;
+        if (cur) _sincronizarTablaConApi('links', cur.rows);
+      };
       bar.appendChild(bLnk);
     }
   }
@@ -316,21 +330,31 @@
     });
   }
 
+  function _esMutacionPropia(mut) {
+    const t = mut && mut.target;
+    if (!t || typeof t.closest !== 'function') return false;
+    return Boolean(t.closest('#ammer-sidecreer-floating-bar, #ammer-sidecreer-toast'));
+  }
+
   if (typeof document !== 'undefined') {
-    const boot = () => {
+    let _obsTimer = null;
+    const ejecutarEscaneo = () => {
       _inyectarBarraFlotante();
       _intentarPrefillPendiente();
       _autoSincronizarSiHayDatos();
     };
+    const programarEscaneo = () => {
+      if (_obsTimer) clearTimeout(_obsTimer);
+      _obsTimer = setTimeout(ejecutarEscaneo, 350);
+    };
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', boot, { once: true });
+      document.addEventListener('DOMContentLoaded', programarEscaneo, { once: true });
     } else {
-      boot();
+      programarEscaneo();
     }
-    const obs = new MutationObserver(() => {
-      _inyectarBarraFlotante();
-      _intentarPrefillPendiente();
-      _autoSincronizarSiHayDatos();
+    const obs = new MutationObserver((mutations) => {
+      if (mutations.every(_esMutacionPropia)) return;
+      programarEscaneo();
     });
     if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   }

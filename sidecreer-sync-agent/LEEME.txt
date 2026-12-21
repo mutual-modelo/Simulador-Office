@@ -1,0 +1,16 @@
+AMMER — Agente Silencioso Multi-PC para Sidecreer Pagos (v1.0.0)
+================================================================
+
+Requisitos en la PC de oficina (Windows):
+- Google Chrome instalado (o Microsoft Edge).
+- Node.js LTS instalado (https://nodejs.org).
+
+Instalación en 3 pasos:
+1. En Simulador-Office > Evaluaciones SIDECREER > botón "Agente Silencioso",
+   generá el archivo `agente_config.json` para esta PC (se baja a Descargas).
+2. Descomprimí este ZIP en cualquier carpeta.
+3. Hacé doble clic en `INSTALAR_AGENTE.bat`, ingresá usuario/clave de
+   Sidecreer Pagos (se guardan únicamente en esta PC) y listo.
+
+Podés repetir estos pasos en 2, 3 o más PCs (cada una con su propio nombre
+y `agente_config.json`). Si una PC se apaga, otra toma el relevo sola.

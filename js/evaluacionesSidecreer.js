@@ -38,6 +38,14 @@
     resumenOps: { total: 0, autorizadas: 0, rechazadas: 0, duplicados_sospechosos: 0, monto_autorizado: 0 },
     links: [],
     filtroOpsSoloAlertas: false,
+    // Agente Silencioso Multi-PC
+    agentes: [],
+    resumenAgentes: { total: 0, activos: 0, online: 0, auth_circuit_breaker: false },
+    jobsRecientes: [],
+    jobEnCurso: null,
+    jobPollTimer: null,
+    modalAgenteAbierto: false,
+    nuevoAgenteCreado: null,
     // Asistente Link de Pago
     linkPreparado: null,
   };
@@ -307,6 +315,47 @@
     document.head.appendChild(st);
   }
 
+  async function cargarAgentes() {
+    try {
+      const data = await _apiFetch('/api/sidecreer/agentes');
+      state.agentes = Array.isArray(data.agentes) ? data.agentes : [];
+      state.resumenAgentes = data.resumen || state.resumenAgentes;
+      state.jobsRecientes = Array.isArray(data.jobs_recientes) ? data.jobs_recientes : [];
+    } catch (_) {}
+  }
+
+  function _detenerPollingJob() {
+    if (state.jobPollTimer) {
+      clearInterval(state.jobPollTimer);
+      state.jobPollTimer = null;
+    }
+  }
+
+  function _iniciarPollingJob(jobId) {
+    _detenerPollingJob();
+    let ticks = 0;
+    state.jobPollTimer = setInterval(async () => {
+      ticks += 1;
+      try {
+        const res = await _apiFetch('/api/sidecreer/portal/jobs/' + encodeURIComponent(jobId));
+        const job = res && res.job ? res.job : null;
+        if (job) state.jobEnCurso = job;
+        if (!job || ['COMPLETADO', 'ERROR', 'ERROR_AUTH'].includes(job.estado) || ticks > 60) {
+          _detenerPollingJob();
+          await Promise.all([cargarPortalData(), cargarAgentes()]);
+          if (job && job.estado === 'COMPLETADO') {
+            _toast('✅ ' + ((job.resultado_json && job.resultado_json.mensaje) || 'Sincronización en segundo plano completada.'));
+          } else if (job && (job.estado === 'ERROR' || job.estado === 'ERROR_AUTH')) {
+            _toast('⚠️ ' + (job.error_mensaje || 'Error en el Agente Silencioso.'));
+          }
+        }
+        render();
+      } catch (_) {
+        _detenerPollingJob();
+      }
+    }, 2000);
+  }
+
   function render() {
     const root = _rootEl();
     if (!root) return;
@@ -325,21 +374,31 @@
          </div>`
       : `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#e8f1fa;border:1px solid #93c5fd;color:#0f2744;margin-bottom:14px;">
            <div style="font-size:13px;">
-             <strong>🟢 MODO OPERATIVO REAL</strong> — Consultas de saldo vía Bot WhatsApp Sidecreer ${state.whatsappConfigurado ? '(conectado)' : '(pendiente de configurar)'} y conciliación de portal en solo lectura.
+             <strong>🟢 MODO OPERATIVO REAL</strong> — Consultas de saldo vía Bot WhatsApp Sidecreer ${state.whatsappConfigurado ? '(conectado)' : '(pendiente de configurar)'} y sincronización en segundo plano con Sidecreer Pagos.
            </div>
            <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubToggleModo(true)">🧪 Volver a Modo Pruebas</button>
          </div>`;
 
+    const agOn = Number(state.resumenAgentes.online || 0);
+    const badgeAg = agOn > 0
+      ? `<span class="mpmvp-badge mpmvp-badge--ok tabular-nums" style="margin-left:4px;">${agOn} en línea</span>`
+      : `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">Sin PCs</span>`;
+
     const tabsHtml = `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid #cbd5e1;padding-bottom:10px;">
-        <button type="button" class="mp-btn ${state.subtab === 'evaluaciones' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('evaluaciones')">
-          💳 Evaluaciones & Lotes
-        </button>
-        <button type="button" class="mp-btn ${state.subtab === 'portal' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('portal')">
-          🏦 Portal Sidecreer Pagos ${state.resumenOps.duplicados_sospechosos > 0 ? '<span class="mpmvp-badge mpmvp-badge--err" style="margin-left:4px;">' + state.resumenOps.duplicados_sospechosos + '</span>' : ''}
-        </button>
-        <button type="button" class="mp-btn ${state.subtab === 'link_pago' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('link_pago')">
-          🔗 Asistente Link de Pago
+      <div class="sc-hub-tabs" style="justify-content:space-between;align-items:center;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="mp-btn ${state.subtab === 'evaluaciones' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('evaluaciones')">
+            💳 Evaluaciones & Lotes
+          </button>
+          <button type="button" class="mp-btn ${state.subtab === 'portal' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('portal')">
+            🏦 Portal Sidecreer Pagos ${state.resumenOps.duplicados_sospechosos > 0 ? '<span class="mpmvp-badge mpmvp-badge--err" style="margin-left:4px;">' + state.resumenOps.duplicados_sospechosos + '</span>' : ''}
+          </button>
+          <button type="button" class="mp-btn ${state.subtab === 'link_pago' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('link_pago')">
+            🔗 Asistente Link de Pago
+          </button>
+        </div>
+        <button type="button" class="mp-btn" onclick="window.sidecreerHubAbrirModalAgente()" title="Instalar o administrar PCs con el Agente Silencioso de sincronización en segundo plano">
+          🤖 Agente Silencioso ${badgeAg}
         </button>
       </div>
     `;
@@ -349,7 +408,8 @@
     else if (state.subtab === 'portal') bodyHtml = _renderSubtabPortal();
     else bodyHtml = _renderSubtabLinkPago();
 
-    root.innerHTML = `<div style="max-width:1280px;">${bannerSandbox}${tabsHtml}${bodyHtml}</div>`;
+    const modalHtml = state.modalAgenteAbierto ? _renderModalAgenteSilencioso() : '';
+    root.innerHTML = `<div style="max-width:1280px;">${bannerSandbox}${tabsHtml}${bodyHtml}${modalHtml}</div>`;
   }
 
   function _renderSubtabEvaluaciones() {
@@ -525,26 +585,38 @@
 
   function _renderSubtabPortal() {
     const r = state.resumenOps;
-    const extBadge = state.extDetectada
-      ? `<span class="mpmvp-badge mpmvp-badge--ok">Extensión AMMER v${_esc(state.extVersion)} conectada</span>`
-      : `<span class="mpmvp-badge mpmvp-badge--warn">Extensión Chrome AMMER no detectada (podés importar CSV manualmente)</span>`;
+    const agOn = Number(state.resumenAgentes.online || 0);
+    const agBadge = agOn > 0
+      ? `<span class="mpmvp-badge mpmvp-badge--ok tabular-nums">🟢 ${agOn} ${agOn === 1 ? 'PC en línea' : 'PCs en línea'} (Agente Silencioso)</span>`
+      : `<span class="mpmvp-badge mpmvp-badge--warn">🔴 Ningún Agente Silencioso conectado — instalalo en 1 o más PCs de oficina</span>`;
+
+    const jobActivoHtml = state.jobEnCurso && ['PENDIENTE', 'PROCESANDO'].includes(state.jobEnCurso.estado)
+      ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;color:#0f2744;">
+           ⏳ <strong>Sincronizando en segundo plano</strong> (${_esc(state.jobEnCurso.estado)}${state.jobEnCurso.agente_nombre ? ' · ejecutando en ' + _esc(state.jobEnCurso.agente_nombre) : ' · aguardando una PC encendida'})...
+         </div>`
+      : (state.resumenAgentes.auth_circuit_breaker
+          ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#fef2f2;border:1px solid #f87171;font-size:12px;color:#991b1b;">
+               🛑 <strong>Auto-sync pausado por seguridad:</strong> el último intento reportó error de usuario/clave en Sidecreer Pagos. Revisá las credenciales del agente antes de reintentar.
+             </div>`
+          : '');
 
     const topBar = `
-      <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;margin-bottom:14px;">
+      <div class="sc-hub-card" style="margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
-            <h4 style="margin:0 0 4px;font-size:15px;color:#0f2744;">🏦 Puente Seguro con pagos.sidecreer.com.ar (IP Oficina · Solo Lectura)</h4>
-            <div>${extBadge}</div>
+            <h4 style="margin:0 0 6px;font-size:15px;color:#0f2744;">🏦 Sincronización en Segundo Plano con pagos.sidecreer.com.ar</h4>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${agBadge}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <a href="downloads/ammer-extension-v4.1.0.zip" download class="mp-btn" style="text-decoration:none;">⬇️ Extensión AMMER v4.1 (.zip)</a>
-            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubAbrirPortalSplit()">📑 Abrir Sidecreer Pagos (Vista Dividida)</button>
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubSincronizarEnFondo('SYNC_TODO')">🔄 Sincronizar ahora (Fondo)</button>
+            <button type="button" class="mp-btn" onclick="window.sidecreerHubAbrirModalAgente()">🤖 Agente Silencioso</button>
             <label class="mp-btn" style="cursor:pointer;">
-              📥 Importar Archivo de Movimientos (CSV)
+              📥 Importar CSV
               <input type="file" accept=".csv,.txt" style="display:none;" onchange="window.sidecreerHubImportarMovimientos(this)" />
             </label>
           </div>
         </div>
+        ${jobActivoHtml}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px;">
           <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
             <div style="font-size:11px;font-weight:700;color:#64748b;">AUTORIZADAS</div>
@@ -711,19 +783,174 @@
     `;
   }
 
+  function _renderModalAgenteSilencioso() {
+    const agRows = state.agentes
+      .map((a) => {
+        const bEstado =
+          a.estado === 'ONLINE'
+            ? '<span class="mpmvp-badge mpmvp-badge--ok">🟢 EN LÍNEA</span>'
+            : a.estado === 'REVOCADO'
+            ? '<span class="mpmvp-badge mpmvp-badge--err">Revocado</span>'
+            : '<span class="mpmvp-badge mpmvp-badge--warn">🔴 OFFLINE</span>';
+        return `
+          <tr>
+            <td><strong>${_esc(a.nombre_pc)}</strong><div style="font-size:11px;color:#64748b;">${_esc(a.hostname || 'Aguardando primera conexión')} ${a.version_agente ? '· v' + _esc(a.version_agente) : ''}</div></td>
+            <td>${bEstado}</td>
+            <td style="font-size:12px;">${_fechaAr(a.ultimo_heartbeat_en)}</td>
+            <td style="font-size:12px;">${_fechaAr(a.ultima_sync_ok_en)}${a.ultimo_error ? '<div style="color:#b91c1c;font-size:11px;">' + _esc(a.ultimo_error) + '</div>' : ''}</td>
+            <td>${a.activo ? `<button type="button" class="mp-btn" style="font-size:11px;padding:4px 8px;" onclick="window.sidecreerHubRevocarAgente('${_esc(a.id)}')">Revocar</button>` : '—'}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const recienCreado = state.nuevoAgenteCreado
+      ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #34d399;font-size:12px;color:#065f46;">
+           ✅ <strong>Token generado para ${_esc(state.nuevoAgenteCreado.nombre_pc)}</strong> y descargado como <code>agente_config.json</code>.
+           Ahora descargá el <code>.zip</code>, descomprimilo y hacé doble clic en <code>INSTALAR_AGENTE.bat</code> (detecta <code>agente_config.json</code> automáticamente desde Descargas).
+         </div>`
+      : '';
+
+    return `
+      <div role="dialog" aria-modal="true" aria-label="Agente Silencioso Multi-PC" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this) window.sidecreerHubCerrarModalAgente()">
+        <div class="sc-hub-card" style="width:100%;max-width:780px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 50px rgba(15,23,42,.3);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0;font-size:17px;color:#0f2744;">🤖 Agente Silencioso Sidecreer (Multi-PC · \$0/mes)</h3>
+              <p style="margin:4px 0 0;font-size:12px;color:#475569;">Podés instalarlo en 2, 3 o más PCs de oficina con Google Chrome. Solo 1 PC sincroniza a la vez; si se apaga, otra toma el relevo automáticamente.</p>
+            </div>
+            <button type="button" class="mp-btn" aria-label="Cerrar" onclick="window.sidecreerHubCerrarModalAgente()">✕</button>
+          </div>
+
+          <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:800;color:#0f2744;margin-bottom:8px;">➕ Instalar en una nueva computadora (3 pasos)</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
+              <div style="flex:1;min-width:210px;">
+                <label class="sc-hub-label" for="scNuevoAgenteNombre">1. Nombre de la PC (ej. PC-ADMIN-01, PC-CAJA-02)</label>
+                <input id="scNuevoAgenteNombre" type="text" class="sc-hub-input" placeholder="PC-OFICINA-1" />
+              </div>
+              <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">🔑 Generar y Bajar Config</button>
+              <a href="downloads/ammer-sidecreer-agent.zip" download class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip)</a>
+            </div>
+            <div style="font-size:11.5px;color:#475569;margin-top:8px;">
+              <strong>3.</strong> Descomprimí el <code>.zip</code> en la PC Windows y hacé doble clic en <code>INSTALAR_AGENTE.bat</code>. Te pide usuario/clave de Sidecreer Pagos una sola vez (quedan guardados solo en esa PC) y queda corriendo oculto al iniciar Windows.
+            </div>
+            ${recienCreado}
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <strong style="font-size:13px;color:#0f2744;">💻 PCs registradas (${state.resumenAgentes.online} en línea de ${state.resumenAgentes.activos} activas)</strong>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubPingAgente()">🧪 Probar Conexión (Ping)</button>
+              <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubRefrescarAgentes()">🔄 Actualizar</button>
+            </div>
+          </div>
+
+          ${state.agentes.length
+            ? `<div class="mpmvp-table-wrap"><table class="mpmvp-table" style="width:100%;font-size:12.5px;"><thead><tr><th>Computadora</th><th>Estado</th><th>Último Pulso</th><th>Última Sync OK</th><th>Acción</th></tr></thead><tbody>${agRows}</tbody></table></div>`
+            : `<div class="mpmvp-empty" style="padding:18px;text-align:center;color:#64748b;">Todavía no registraste ninguna computadora. Creá tu primera PC arriba para descargar <code>agente_config.json</code>.</div>`}
+        </div>
+      </div>
+    `;
+  }
+
   // ==========================================================================
   // ACCIONES EXPUESTAS EN WINDOW
   // ==========================================================================
   global.mountEvaluacionesSidecreerPanel = async function (containerOrId) {
     state.containerId = containerOrId || 'mpMvpPanel_evaluaciones_sidecreer';
     await cargarConfig();
-    await Promise.all([cargarEvaluaciones(false), cargarPortalData()]);
+    await Promise.all([cargarEvaluaciones(false), cargarPortalData(), cargarAgentes()]);
     const act = await _apiFetch('/api/sidecreer/lotes/activo').catch(() => null);
     if (act && act.lote) {
       state.loteActivo = act.lote;
       _iniciarPollingLote();
     }
     render();
+  };
+
+  global.sidecreerHubAbrirModalAgente = async function () {
+    state.modalAgenteAbierto = true;
+    await cargarAgentes();
+    render();
+  };
+
+  global.sidecreerHubCerrarModalAgente = function () {
+    state.modalAgenteAbierto = false;
+    state.nuevoAgenteCreado = null;
+    render();
+  };
+
+  global.sidecreerHubRefrescarAgentes = async function () {
+    await cargarAgentes();
+    render();
+  };
+
+  global.sidecreerHubCrearAgente = async function () {
+    const inp = document.getElementById('scNuevoAgenteNombre');
+    const nombrePc = ((inp && inp.value) || '').trim();
+    if (nombrePc.length < 2) {
+      _toast('⚠️ Ingresá un nombre para la PC (ej. PC-ADMIN-01).');
+      return;
+    }
+    try {
+      const res = await _apiFetch('/api/sidecreer/agentes/crear', {
+        method: 'POST',
+        body: JSON.stringify({ nombre_pc: nombrePc }),
+      });
+      const cfgObj = {
+        nombre_pc: nombrePc,
+        api_base: _apiBase(),
+        agent_token: res.agent_token,
+        auto_sync: true,
+      };
+      const blob = new Blob([JSON.stringify(cfgObj, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'agente_config.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      state.nuevoAgenteCreado = { nombre_pc: nombrePc };
+      await cargarAgentes();
+      _toast('✅ agente_config.json descargado para ' + nombrePc);
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubRevocarAgente = async function (agenteId) {
+    try {
+      await _apiFetch('/api/sidecreer/agentes/' + encodeURIComponent(agenteId), { method: 'DELETE' });
+      await cargarAgentes();
+      _toast('🔒 Agente revocado. Esa PC ya no podrá sincronizar.');
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubSincronizarEnFondo = async function (tipo) {
+    try {
+      const res = await _apiFetch('/api/sidecreer/portal/jobs', {
+        method: 'POST',
+        body: JSON.stringify({ tipo: tipo || 'SYNC_TODO', es_prueba: Boolean(state.modoPruebas) }),
+      });
+      state.jobEnCurso = res.job;
+      _iniciarPollingJob(res.job.id);
+      if (Number(res.agentes_online || 0) === 0) {
+        _toast('⏳ Solicitud encolada. Instalá o encendé al menos 1 PC con el Agente Silencioso para procesarla.');
+      } else {
+        _toast('🔄 Sincronización enviada a tu Agente Silencioso en segundo plano...');
+      }
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubPingAgente = async function () {
+    await global.sidecreerHubSincronizarEnFondo('PING_TEST');
   };
 
   global.sidecreerHubSubtab = async function (tab) {

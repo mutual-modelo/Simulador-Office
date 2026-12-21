@@ -74,4 +74,19 @@ test('extension-ammer v4.1 manifest, helper y portal mock están completos y vá
   assert.ok(mockHtml.includes('Links enviados'));
   assert.ok(mockHtml.includes('Plan 3'));
   assert.ok(mockHtml.includes('-1507'));
+
+  // Verificar hotfix anti-bucle en sidecreer_pagos_helper.js
+  const helperCode = fs.readFileSync(path.join(ROOT, 'extension-ammer', 'sidecreer_pagos_helper.js'), 'utf-8');
+  assert.ok(helperCode.includes('_esMutacionPropia'), 'Debe filtrar mutaciones propias del MutationObserver');
+  assert.ok(helperCode.includes('_ultimaFirmaBarra'), 'Debe evitar reconstruir la barra si no cambió');
+
+  // Verificar paquete Agente Silencioso Multi-PC y archivos instaladores
+  const agentZip = path.join(ROOT, 'downloads', 'ammer-sidecreer-agent.zip');
+  assert.ok(fs.existsSync(agentZip), 'Debe existir downloads/ammer-sidecreer-agent.zip');
+  assert.ok(fs.statSync(agentZip).size > 2000);
+  assert.ok(fs.existsSync(path.join(ROOT, 'sidecreer-sync-agent', 'INSTALAR_AGENTE.bat')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'sidecreer-sync-agent', 'EJECUTAR_OCULTO.vbs')));
+  const hubSrc = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesSidecreer.js'), 'utf-8');
+  assert.ok(hubSrc.includes('sidecreerHubAbrirModalAgente'));
+  assert.ok(hubSrc.includes('downloads/ammer-sidecreer-agent.zip'));
 });

@@ -130,6 +130,11 @@
       elegibilidad_motivo: String(r.elegibilidad_motivo || r.elegibilidad_plazos?.motivo || '').trim(),
       ayudas_modelo_previas: r.ayudas_modelo_previas ?? r.elegibilidad_plazos?.ayudas_previas ?? null,
       max_cuotas_modelo: r.max_cuotas_modelo ?? r.elegibilidad_plazos?.max_cuotas_historico ?? null,
+      disponible_pre_cierre: r.disponible_pre_cierre !== undefined && r.disponible_pre_cierre !== null && r.disponible_pre_cierre !== '' ? Number(r.disponible_pre_cierre) : null,
+      tiene_disponible_pre_cierre: r.tiene_disponible_pre_cierre != null ? Boolean(r.tiene_disponible_pre_cierre) : null,
+      estado_pre_cierre: String(r.estado_pre_cierre || '').trim().toUpperCase(),
+      disponible_pre_cierre_periodo: String(r.disponible_pre_cierre_periodo || '').trim(),
+      disponible_pre_cierre_en: r.disponible_pre_cierre_en || null,
       ultima_consulta_en: r.ultima_consulta_en || r.consultado_en || new Date().toISOString()
     };
   }
@@ -154,6 +159,13 @@
         norm.elegibilidad_motivo = prev.elegibilidad_motivo;
         norm.ayudas_modelo_previas = prev.ayudas_modelo_previas;
         norm.max_cuotas_modelo = prev.max_cuotas_modelo;
+      }
+      if (prev && norm.disponible_pre_cierre === null && prev.disponible_pre_cierre !== null && prev.disponible_pre_cierre !== undefined) {
+        norm.disponible_pre_cierre = prev.disponible_pre_cierre;
+        norm.tiene_disponible_pre_cierre = prev.tiene_disponible_pre_cierre;
+        norm.estado_pre_cierre = prev.estado_pre_cierre;
+        norm.disponible_pre_cierre_periodo = prev.disponible_pre_cierre_periodo;
+        norm.disponible_pre_cierre_en = prev.disponible_pre_cierre_en;
       }
       mapa.set(norm.dni, norm);
     }
@@ -273,6 +285,7 @@
     }
     const headers = [
       'apellido_nombre', 'dni', 'disponible_cuad', 'disponible_pct', 'estado',
+      'disponible_pre_cierre', 'periodo_pre_cierre',
       'cupo', 'afectado', 'bruto', 'neto', 'deuda', 'nro_legajo', 'sector', 'ultima_consulta_ar'
     ];
     const escCsv = (v) => {
@@ -287,6 +300,8 @@
         r.disponible != null ? r.disponible : '',
         r.disponible_pct != null ? r.disponible_pct : '',
         r.estado || '',
+        r.disponible_pre_cierre != null ? r.disponible_pre_cierre : '',
+        r.disponible_pre_cierre_periodo || '',
         r.cupo != null ? r.cupo : '',
         r.afectado != null ? r.afectado : '',
         r.bruto != null ? r.bruto : '',
@@ -324,6 +339,8 @@
         'Disponible CUAD': r.disponible != null ? r.disponible : '',
         'Disponible %': r.disponible_pct != null ? r.disponible_pct : '',
         'Estado': r.estado || '',
+        'Disponible Pre-Cierre (Día 18)': r.disponible_pre_cierre != null ? r.disponible_pre_cierre : '',
+        'Período Pre-Cierre': r.disponible_pre_cierre_periodo || '',
         'Plazos Ayuda (MODELO)': r.elegibilidad_label || '',
         'Cupo': r.cupo != null ? r.cupo : '',
         'Afectado': r.afectado != null ? r.afectado : '',
@@ -527,7 +544,7 @@
       const msgVacio = state.evaluaciones.length
         ? 'No hay asociados que coincidan con el filtro aplicado.'
         : 'Todavía no hay evaluaciones CUAD registradas. Cargá una plantilla CSV o realizá una consulta individual arriba.';
-      tbody.innerHTML = `<tr><td colspan="5" style="padding:2rem 1rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.86rem;">${_esc(msgVacio)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="padding:2rem 1rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.86rem;">${_esc(msgVacio)}</td></tr>`;
       _renderPaginacionCuad(pag);
       return;
     }
@@ -548,6 +565,15 @@
         dispHtml = `<div class="tabular-nums" style="color:var(--text-muted,#64748b);font-size:0.84rem;">—</div>`;
       }
 
+      let preCierreHtml = '<span style="font-size:0.78rem;color:var(--text-muted,#94a3b8);">—</span>';
+      if (r.disponible_pre_cierre !== null && r.disponible_pre_cierre !== undefined) {
+        const colPc = Number(r.disponible_pre_cierre) > 0 ? '#1d4ed8' : '#64748b';
+        const perPill = r.disponible_pre_cierre_periodo
+          ? `<div style="margin-top:3px;"><span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;">${_esc(r.disponible_pre_cierre_periodo)}</span></div>`
+          : '';
+        preCierreHtml = `<div class="tabular-nums" style="font-weight:800;color:${colPc};font-size:0.86rem;">${_esc(_formatPesosAr(r.disponible_pre_cierre))}</div>${perPill}`;
+      }
+
       const safeDni = _esc(r.dni);
       const safeNomAttr = _esc(r.apellido_nombre || '');
       const puedeOp = _puedeOperarCuad();
@@ -562,6 +588,7 @@
             ${dispHtml}
             <div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${_badgeEstadoHtml(r.estado)}${_badgePlazosCuadHtml(r)}</div>
           </td>
+          <td style="padding:0.7rem 0.75rem;">${preCierreHtml}</td>
           <td class="tabular-nums" style="padding:0.7rem 0.75rem;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(_formatFechaAr(r.ultima_consulta_en))}</td>
           <td style="padding:0.7rem 0.75rem;text-align:right;">
             <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -582,7 +609,7 @@
   async function cargarEvaluacionesCuad(silencioso = false) {
     const tbody = document.getElementById('tbodyEvaluacionesCuad');
     if (tbody && !state.evaluaciones.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="padding:1.5rem;text-align:center;color:var(--text-muted,#64748b);">⏳ Cargando evaluaciones CUAD...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="padding:1.5rem;text-align:center;color:var(--text-muted,#64748b);">⏳ Cargando evaluaciones CUAD...</td></tr>';
     }
     try {
       const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/evaluaciones?limit=2000`, { method: 'GET' }, 30000);
@@ -1174,123 +1201,329 @@
 
   function _buildEvaluacionesCuadMarkup() {
     return `
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
         <div>
           <h3 style="margin:0;font-size:1.12rem;font-weight:800;color:var(--text-main,#0f172a);">Evaluaciones CUAD — Municipalidad de Paraná</h3>
-          <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted,#475569);">Consultá el disponible CUAD individual o por lote Excel (.xlsx) / CSV en segundo plano y mantené actualizada la base de asociados evaluados.</p>
+          <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted,#475569);">Padrón y disponible pre-cierre (día 18), gestión de pendientes de alta durante el cierre (19–31) y altas masivas por planilla Excel con informe de cobranza.</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" id="btnDescargarPlantillaXlsxCuad" onclick="window.descargarPlantillaXlsxCuad && window.descargarPlantillaXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📥 Plantilla Excel (.xlsx)</button>
+          <button type="button" id="btnDescargarPlantillaXlsxCuad" onclick="window.descargarPlantillaXlsxCuad && window.descargarPlantillaXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📥 Plantilla Padrón (.xlsx)</button>
           <button type="button" id="btnDescargarPlantillaCuad" onclick="window.descargarPlantillaCsvCuad && window.descargarPlantillaCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📄 Plantilla CSV</button>
           <button type="button" id="btnExportarXlsxCuad" onclick="window.exportarResultadosXlsxCuad && window.exportarResultadosXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📊 Exportar Excel</button>
           <button type="button" id="btnExportarCsvCuad" onclick="window.exportarResultadosCsvCuad && window.exportarResultadosCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📤 Exportar CSV</button>
-          <button type="button" id="btnRefrescarCuad" onclick="window.cargarEvaluacionesCuad && window.cargarEvaluacionesCuad(false)" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🔄 Actualizar</button>
+          <button type="button" id="btnRefrescarCuad" onclick="window.cargarEvaluacionesCuad && window.cargarEvaluacionesCuad(false); window.cargarResumenPreCierreCuad && window.cargarResumenPreCierreCuad(true);" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🔄 Actualizar</button>
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px;">
-        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
-          <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Asociados Evaluados</div>
-          <div id="cuadKpiTotal" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:var(--text-main,#0f172a);margin-top:4px;">0</div>
-        </div>
-        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
-          <div style="font-size:0.74rem;font-weight:700;color:#059669;text-transform:uppercase;">Con Disponible</div>
-          <div id="cuadKpiConDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#059669;margin-top:4px;">0</div>
-        </div>
-        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
-          <div style="font-size:0.74rem;font-weight:700;color:#d97706;text-transform:uppercase;">Sin Disponible / Suspendidos</div>
-          <div id="cuadKpiSinDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#d97706;margin-top:4px;">0</div>
-        </div>
+      <!-- Banner de Alerta Día 29 / Programación Automática 30-31 -->
+      <div id="cuadAlertaDia29Banner" style="display:none;margin-bottom:14px;padding:12px 16px;border-radius:12px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+
+      <!-- Sub-pestañas Evaluaciones CUAD -->
+      <div id="cuadSubTabsNav" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:6px;background:var(--bg-subtle,#f1f5f9);border-radius:12px;border:1px solid var(--border-color,#cbd5e1);">
+        <button type="button" id="btnCuadSubTab_padron" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('padron')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">📊 Padrón y Pre-Cierre (Día 18)</button>
+        <button type="button" id="btnCuadSubTab_pendientes" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('pendientes')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:transparent;color:var(--text-main,#334155);font-size:0.82rem;font-weight:700;cursor:pointer;">⏳ Pendientes de Alta (19–31) <span id="cuadBadgePendientesCount" style="display:none;margin-left:6px;padding:1px 7px;border-radius:999px;background:#d97706;color:#ffffff;font-size:0.72rem;font-weight:800;">0</span></button>
+        <button type="button" id="btnCuadSubTab_excel" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('excel')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:transparent;color:var(--text-main,#334155);font-size:0.82rem;font-weight:700;cursor:pointer;">📥 Altas Masivas por Excel</button>
       </div>
 
-      <div id="cuadTablaPendienteNotice" style="display:none;margin-bottom:14px;padding:0.75rem 1rem;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.8rem;">
-        ℹ️ <strong>Base Supabase pendiente:</strong> ejecutá <code>supabase_evaluaciones_cuad.sql</code> en el SQL Editor de Supabase para persistencia compartida entre operadores.
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-bottom:16px;">
-        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
-          <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Consulta Individual</h4>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-            <div style="flex:1;min-width:150px;">
-              <label for="inpCuadDniIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
-              <input type="text" id="inpCuadDniIndividual" class="tabular-nums" inputmode="numeric" placeholder="Ej: 24399734" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
-            </div>
-            <div style="width:120px;">
-              <label for="inpCuadLegajoIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Legajo (opc.)</label>
-              <input type="text" id="inpCuadLegajoIndividual" class="tabular-nums" inputmode="numeric" placeholder="Opcional" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
-            </div>
-            <button type="button" id="btnConsultarIndividualCuad" onclick="window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Consultar Disponible</button>
-          </div>
-          <div id="cuadResultadoIndividual" style="display:none;margin-top:12px;"></div>
-        </div>
-
-        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
-          <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Evaluación Masiva por Excel (.xlsx) o CSV</h4>
-          <div style="display:flex;flex-direction:column;gap:10px;">
+      <!-- ==================== SUB-TAB 1: PADRÓN Y PRE-CIERRE (DÍA 18) ==================== -->
+      <div id="cuadSubTabPanel_padron">
+        <!-- Tarjeta Barrido Masivo Pre-Cierre (Día 18) -->
+        <div id="cuadPreCierreCard" style="background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);border:1px solid #bfdbfe;border-radius:14px;padding:14px 16px;margin-bottom:16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
             <div>
-              <label for="inpCuadArchivoCsv" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Archivo Excel / CSV / TXT (columnas: <code>dni</code> y <code>apellido_nombre</code>)</label>
-              <input type="file" id="inpCuadArchivoCsv" accept=".xlsx,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onchange="window.manejarSeleccionArchivoCsvCuad && window.manejarSeleccionArchivoCsvCuad(this)" style="width:100%;font-size:0.8rem;padding:0.35rem;border:1px dashed var(--border-color,#94a3b8);border-radius:8px;background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);"/>
-              <div id="cuadCsvPreviewInfo" style="margin-top:6px;font-size:0.76rem;color:var(--text-muted,#64748b);">Ningún archivo seleccionado. Podés descargar la plantilla Excel o CSV arriba.</div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:0.92rem;font-weight:800;color:#1e3a8a;">🗓️ Barrido Masivo Pre-Cierre (Día 18 · 19:00 hs ARG)</span>
+                <span id="cuadVentanaCierreBadge" style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dbeafe;color:#1e40af;">Cargando estado...</span>
+              </div>
+              <div id="cuadPreCierreMeta" style="margin-top:5px;font-size:0.78rem;color:#334155;">Consultando último snapshot pre-cierre guardado...</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <button type="button" id="btnEjecutarLoteCuad" onclick="window.ejecutarEvaluacionLoteCuad && window.ejecutarEvaluacionLoteCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">⚡ Evaluar Lote en CUAD</button>
-              <button type="button" id="btnDetenerLoteCuad" onclick="window.detenerEvaluacionLoteCuad && window.detenerEvaluacionLoteCuad()" style="display:none;min-height:38px;padding:0.5rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⏹️ Detener</button>
+              <select id="selCuadPreCierrePeriodo" onchange="window.cargarResumenPreCierreCuad && window.cargarResumenPreCierreCuad(false, this.value)" aria-label="Período pre-cierre" style="min-height:36px;padding:0.35rem 0.65rem;border-radius:8px;border:1px solid #93c5fd;background:#ffffff;color:#0f172a;font-size:0.8rem;font-weight:700;">
+                <option value="">Período actual</option>
+              </select>
+              <button type="button" id="btnExportarPreCierreXlsx" onclick="window.exportarSnapshotPreCierreXlsxCuad && window.exportarSnapshotPreCierreXlsxCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid #93c5fd;background:#ffffff;color:#1e3a8a;font-size:0.78rem;font-weight:700;cursor:pointer;">📊 Snapshot Excel</button>
+              <button type="button" id="btnEjecutarPreCierreCuad" onclick="window.ejecutarBarridoPreCierreCuad && window.ejecutarBarridoPreCierreCuad()" style="min-height:36px;padding:0.45rem 0.95rem;border-radius:9px;border:none;background:#1d4ed8;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">⚡ Ejecutar Barrido Pre-Cierre Ahora</button>
             </div>
-            <div id="cuadLoteProgressWrap" style="display:none;">
-              <div style="height:8px;width:100%;background:#e2e8f0;border-radius:999px;overflow:hidden;">
-                <div id="cuadLoteProgressBar" style="height:100%;width:0%;background:#135596;transition:width 0.25s ease;"></div>
-              </div>
-              <div id="cuadLoteProgressText" class="tabular-nums" style="margin-top:5px;font-size:0.75rem;color:var(--text-muted,#475569);font-weight:600;">Preparando lote...</div>
-              <div id="cuadLoteBgMeta" style="display:none;margin-top:4px;font-size:0.73rem;color:var(--text-muted,#475569);"></div>
-            </div>
-            <details id="cuadPegadoManualAccordion" class="ui-accordion">
-              <summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">O pegar lista manual de DNIs (sin archivo)</summary>
-              <div class="ui-accordion-body" style="padding-top:8px;">
-                <label for="txtCuadDnisManual" style="display:block;font-size:0.74rem;color:var(--text-muted,#475569);margin-bottom:4px;">Un DNI por línea (opcional: <code>dni;apellido_nombre</code>)</label>
-                <textarea id="txtCuadDnisManual" rows="4" placeholder="24399734&#10;30111222;PEREZ JUAN" style="width:100%;padding:0.5rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-family:var(--font-mono,monospace);font-size:0.8rem;"></textarea>
-              </div>
-            </details>
           </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px;">
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
+            <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Asociados Evaluados</div>
+            <div id="cuadKpiTotal" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:var(--text-main,#0f172a);margin-top:4px;">0</div>
+          </div>
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
+            <div style="font-size:0.74rem;font-weight:700;color:#059669;text-transform:uppercase;">Con Disponible</div>
+            <div id="cuadKpiConDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#059669;margin-top:4px;">0</div>
+          </div>
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
+            <div style="font-size:0.74rem;font-weight:700;color:#d97706;text-transform:uppercase;">Sin Disponible / Suspendidos</div>
+            <div id="cuadKpiSinDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#d97706;margin-top:4px;">0</div>
+          </div>
+        </div>
+
+        <div id="cuadTablaPendienteNotice" style="display:none;margin-bottom:14px;padding:0.75rem 1rem;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.8rem;">
+          ℹ️ <strong>Base Supabase pendiente:</strong> ejecutá <code>supabase_evaluaciones_cuad.sql</code> y <code>supabase_cuad_pre_cierre_y_altas.sql</code> en el SQL Editor de Supabase para persistencia compartida entre operadores.
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-bottom:16px;">
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+            <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Consulta Individual</h4>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+              <div style="flex:1;min-width:150px;">
+                <label for="inpCuadDniIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
+                <input type="text" id="inpCuadDniIndividual" class="tabular-nums" inputmode="numeric" placeholder="Ej: 24399734" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+              </div>
+              <div style="width:120px;">
+                <label for="inpCuadLegajoIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Legajo (opc.)</label>
+                <input type="text" id="inpCuadLegajoIndividual" class="tabular-nums" inputmode="numeric" placeholder="Opcional" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+              </div>
+              <button type="button" id="btnConsultarIndividualCuad" onclick="window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Consultar Disponible</button>
+            </div>
+            <div id="cuadResultadoIndividual" style="display:none;margin-top:12px;"></div>
+          </div>
+
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+            <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Evaluación Masiva por Excel (.xlsx) o CSV</h4>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div>
+                <label for="inpCuadArchivoCsv" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Archivo Excel / CSV / TXT (columnas: <code>dni</code> y <code>apellido_nombre</code>)</label>
+                <input type="file" id="inpCuadArchivoCsv" accept=".xlsx,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onchange="window.manejarSeleccionArchivoCsvCuad && window.manejarSeleccionArchivoCsvCuad(this)" style="width:100%;font-size:0.8rem;padding:0.35rem;border:1px dashed var(--border-color,#94a3b8);border-radius:8px;background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);"/>
+                <div id="cuadCsvPreviewInfo" style="margin-top:6px;font-size:0.76rem;color:var(--text-muted,#64748b);">Ningún archivo seleccionado. Podés descargar la plantilla Excel o CSV arriba.</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="btnEjecutarLoteCuad" onclick="window.ejecutarEvaluacionLoteCuad && window.ejecutarEvaluacionLoteCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">⚡ Evaluar Lote en CUAD</button>
+                <button type="button" id="btnDetenerLoteCuad" onclick="window.detenerEvaluacionLoteCuad && window.detenerEvaluacionLoteCuad()" style="display:none;min-height:38px;padding:0.5rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⏹️ Detener</button>
+              </div>
+              <div id="cuadLoteProgressWrap" style="display:none;">
+                <div style="height:8px;width:100%;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+                  <div id="cuadLoteProgressBar" style="height:100%;width:0%;background:#135596;transition:width 0.25s ease;"></div>
+                </div>
+                <div id="cuadLoteProgressText" class="tabular-nums" style="margin-top:5px;font-size:0.75rem;color:var(--text-muted,#475569);font-weight:600;">Preparando lote...</div>
+                <div id="cuadLoteBgMeta" style="display:none;margin-top:4px;font-size:0.73rem;color:var(--text-muted,#475569);"></div>
+              </div>
+              <details id="cuadPegadoManualAccordion" class="ui-accordion">
+                <summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">O pegar lista manual de DNIs (sin archivo)</summary>
+                <div class="ui-accordion-body" style="padding-top:8px;">
+                  <label for="txtCuadDnisManual" style="display:block;font-size:0.74rem;color:var(--text-muted,#475569);margin-bottom:4px;">Un DNI por línea (opcional: <code>dni;apellido_nombre</code>)</label>
+                  <textarea id="txtCuadDnisManual" rows="4" placeholder="24399734&#10;30111222;PEREZ JUAN" style="width:100%;padding:0.5rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-family:var(--font-mono,monospace);font-size:0.8rem;"></textarea>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <div id="cuadEvaluacionesCard" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+            <div>
+              <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Base de Asociados Evaluados en CUAD</h4>
+              <div id="cuadResultadosCount" class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#64748b);margin-top:2px;">0 de 0 asociados</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="search" id="inpCuadFiltroTexto" oninput="window.filtrarTablaEvaluacionesCuad && window.filtrarTablaEvaluacionesCuad()" placeholder="Buscar apellido, nombre o DNI..." aria-label="Filtrar evaluaciones CUAD por nombre o DNI" style="min-height:36px;min-width:210px;padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;"/>
+              <select id="selCuadFiltroEstado" onchange="window.filtrarTablaEvaluacionesCuad && window.filtrarTablaEvaluacionesCuad()" aria-label="Filtrar por estado CUAD" style="min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">
+                <option value="TODOS">Todos los estados</option>
+                <option value="CON_DISPONIBLE">Con Disponible</option>
+                <option value="SIN_DISPONIBLE">Sin Disponible</option>
+                <option value="SUSPENDIDO">Suspendido</option>
+                <option value="NO_ENCONTRADO">No Encontrado</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table" style="width:100%;border-collapse:collapse;text-align:left;">
+              <thead>
+                <tr style="border-bottom:2px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);">
+                  <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Apellido y Nombre</th>
+                  <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">DNI</th>
+                  <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Disponible CUAD</th>
+                  <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:#1e40af;text-transform:uppercase;">Disp. Pre-Cierre (18)</th>
+                  <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Última Consulta</th>
+                  <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;text-align:right;">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyEvaluacionesCuad">
+                <tr>
+                  <td colspan="6" style="padding:2rem 1rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.86rem;">Todavía no hay evaluaciones CUAD registradas.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="cuadEvaluacionesPaginacion" class="crm-pagination-bar" style="display:none;margin-top:10px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);"></div>
         </div>
       </div>
 
-      <div id="cuadEvaluacionesCard" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
-          <div>
-            <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Base de Asociados Evaluados en CUAD</h4>
-            <div id="cuadResultadosCount" class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#64748b);margin-top:2px;">0 de 0 asociados</div>
+      <!-- ==================== SUB-TAB 2: PENDIENTES DE ALTA (19-31) Y CIERRE ==================== -->
+      <div id="cuadSubTabPanel_pendientes" style="display:none;">
+        <!-- Control Día 29 + Aprobación Auto-Ejecución 30/31 -->
+        <div id="cuadCierreProgCard" style="background:var(--bg-surface,#ffffff);border:1px solid #cbd5e1;border-radius:14px;padding:16px;margin-bottom:16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h4 style="margin:0;font-size:0.96rem;font-weight:800;color:var(--text-main,#0f172a);">🔔 Control Día 29 y Programación de Apertura CUAD (30 / 31)</h4>
+                <span id="cuadProgEstadoBadge" style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#f1f5f9;color:#475569;">Cargando...</span>
+              </div>
+              <div id="cuadProgDetalleMeta" style="margin-top:6px;font-size:0.8rem;color:var(--text-muted,#475569);">Verificá la cola de pendientes, simulá en CUAD sin cobrar y aprobá la ejecución automática para el último día del mes (30 o 31).</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" onclick="window.cargarPendientesAltaCuad && window.cargarPendientesAltaCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">🔄 Actualizar Cola</button>
+              <button type="button" onclick="window.abrirModalNuevoPendienteCuad && window.abrirModalNuevoPendienteCuad()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:9px;border:none;background:#0f766e;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">➕ Nuevo Consumo Pendiente</button>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input type="search" id="inpCuadFiltroTexto" oninput="window.filtrarTablaEvaluacionesCuad && window.filtrarTablaEvaluacionesCuad()" placeholder="Buscar apellido, nombre o DNI..." aria-label="Filtrar evaluaciones CUAD por nombre o DNI" style="min-height:36px;min-width:210px;padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;"/>
-            <select id="selCuadFiltroEstado" onchange="window.filtrarTablaEvaluacionesCuad && window.filtrarTablaEvaluacionesCuad()" aria-label="Filtrar por estado CUAD" style="min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">
-              <option value="TODOS">Todos los estados</option>
-              <option value="CON_DISPONIBLE">Con Disponible</option>
-              <option value="SIN_DISPONIBLE">Sin Disponible</option>
-              <option value="SUSPENDIDO">Suspendido</option>
-              <option value="NO_ENCONTRADO">No Encontrado</option>
-            </select>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px;padding:12px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);">
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
+              <input type="checkbox" id="chkCuadPendPermitirParcial" checked style="width:16px;height:16px;"/>
+              Permitir cobro parcial (dejar saldo restante pendiente)
+            </label>
+            <div>
+              <label for="inpCuadPendMinParcial" style="display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Monto mínimo parcial ($)</label>
+              <input type="number" id="inpCuadPendMinParcial" min="1" step="10" value="100" style="width:100%;min-height:34px;padding:0.3rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);font-size:0.82rem;"/>
+            </div>
+            <div>
+              <label for="inpCuadProgFechaObjetivo" style="display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Fecha ejecución automática (30/31)</label>
+              <input type="date" id="inpCuadProgFechaObjetivo" style="width:100%;min-height:34px;padding:0.3rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);font-size:0.82rem;"/>
+            </div>
+            <div>
+              <label for="inpCuadProgObservacion" style="display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Observación de control (opc.)</label>
+              <input type="text" id="inpCuadProgObservacion" placeholder="Ej: Controlado OK día 29" style="width:100%;min-height:34px;padding:0.3rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);font-size:0.82rem;"/>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;">
+            <button type="button" id="btnCuadPendSimular" onclick="window.procesarPendientesAltaCuad && window.procesarPendientesAltaCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">🔎 Simular en CUAD (sin cobrar)</button>
+            <button type="button" id="btnCuadProgAprobar" onclick="window.pasoConfirmarAprobacionAutoCuad && window.pasoConfirmarAprobacionAutoCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#059669;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">✅ Confirmar Control y Aprobar Auto-Ejecución (30/31)</button>
+            <button type="button" id="btnCuadProgRevocar" onclick="window.revocarAprobacionAutoCuad && window.revocarAprobacionAutoCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⛔ Revocar Aprobación</button>
+            <button type="button" id="btnCuadPendEjecutarAhora" onclick="window.pasoConfirmarEjecucionPendientesCuad && window.pasoConfirmarEjecucionPendientesCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">⚡ Ejecutar Alta Masiva Ahora (Manual)</button>
+          </div>
+          <div id="cuadPendConfirmBox" style="display:none;margin-top:12px;padding:12px 14px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+        </div>
+
+        <!-- KPIs Pendientes -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;">
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:12px 14px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#d97706;text-transform:uppercase;">Elegibles para Cobro</div>
+            <div id="cuadPendKpiElegibles" class="tabular-nums" style="font-size:1.45rem;font-weight:800;color:#d97706;margin-top:4px;">0</div>
+          </div>
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:12px 14px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#2563eb;text-transform:uppercase;">Parciales con Saldo</div>
+            <div id="cuadPendKpiParciales" class="tabular-nums" style="font-size:1.45rem;font-weight:800;color:#2563eb;margin-top:4px;">0</div>
+          </div>
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:12px 14px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#b91c1c;text-transform:uppercase;">Saldo Pendiente Total</div>
+            <div id="cuadPendKpiMontoPend" class="tabular-nums" style="font-size:1.35rem;font-weight:800;color:#b91c1c;margin-top:4px;">$ 0,00</div>
+          </div>
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:12px 14px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#059669;text-transform:uppercase;">Monto Cobrado Acum.</div>
+            <div id="cuadPendKpiMontoCob" class="tabular-nums" style="font-size:1.35rem;font-weight:800;color:#059669;margin-top:4px;">$ 0,00</div>
           </div>
         </div>
 
-        <div class="mpmvp-table-wrap">
-          <table class="mpmvp-table" style="width:100%;border-collapse:collapse;text-align:left;">
-            <thead>
-              <tr style="border-bottom:2px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);">
-                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Apellido y Nombre</th>
-                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">DNI</th>
-                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Disponible CUAD</th>
-                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;">Última Consulta</th>
-                <th style="padding:0.65rem 0.75rem;font-size:0.75rem;font-weight:800;color:var(--text-muted,#475569);text-transform:uppercase;text-align:right;">Acción</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyEvaluacionesCuad">
-              <tr>
-                <td colspan="5" style="padding:2rem 1rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.86rem;">Todavía no hay evaluaciones CUAD registradas.</td>
-              </tr>
-            </tbody>
-          </table>
+        <!-- Tabla de Pendientes -->
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;margin-bottom:16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+            <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Cola de Consumos Pendientes de Alta</h4>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="search" id="inpCuadPendFiltroQ" oninput="window.renderTablaPendientesCuad && window.renderTablaPendientesCuad()" placeholder="Buscar DNI, nombre u obs..." style="min-height:34px;min-width:190px;padding:0.35rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);font-size:0.8rem;"/>
+              <select id="selCuadPendFiltroEstado" onchange="window.cargarPendientesAltaCuad && window.cargarPendientesAltaCuad()" style="min-height:34px;padding:0.35rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);font-size:0.8rem;">
+                <option value="ELEGIBLES">Elegibles (Pendiente / Parcial / No cobrado)</option>
+                <option value="TODOS">Todos los estados</option>
+                <option value="PENDIENTE_ALTA">Pendiente de Alta</option>
+                <option value="COBRADO_PARCIAL">Cobrado Parcial (con saldo)</option>
+                <option value="NO_COBRADO">No Cobrado</option>
+                <option value="COBRADO_TOTAL">Cobrado Total</option>
+                <option value="CANCELADO">Cancelado</option>
+              </select>
+              <select id="selCuadPendFiltroOrigen" onchange="window.cargarPendientesAltaCuad && window.cargarPendientesAltaCuad()" style="min-height:34px;padding:0.35rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);font-size:0.8rem;">
+                <option value="TODOS">Todos los orígenes</option>
+                <option value="VENTA_QR">App Mutual Pay (QR)</option>
+                <option value="MANUAL">Carga Manual</option>
+                <option value="SALDO_PARCIAL">Saldo de Cobro Parcial</option>
+                <option value="EXCEL">Excel</option>
+              </select>
+            </div>
+          </div>
+          <div class="mpmvp-table-wrap">
+            <table class="mpmvp-table" style="width:100%;border-collapse:collapse;text-align:left;">
+              <thead>
+                <tr style="border-bottom:2px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.73rem;color:var(--text-muted,#475569);text-transform:uppercase;">
+                  <th style="padding:0.6rem 0.65rem;">Asociado / DNI</th>
+                  <th style="padding:0.6rem 0.65rem;">Origen / Período</th>
+                  <th style="padding:0.6rem 0.65rem;">Plan Original</th>
+                  <th style="padding:0.6rem 0.65rem;">Cobrado / Saldo Pendiente</th>
+                  <th style="padding:0.6rem 0.65rem;">Estado y Causa</th>
+                  <th style="padding:0.6rem 0.65rem;text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyCuadPendientes">
+                <tr><td colspan="6" style="padding:1.8rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.85rem;">Sin consumos pendientes cargados todavía.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div id="cuadEvaluacionesPaginacion" class="crm-pagination-bar" style="display:none;margin-top:10px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);"></div>
+
+        <!-- Progreso e Informe de Cobranza compartido -->
+        <div id="cuadAltasProgressWrap_pend" style="display:none;margin-bottom:16px;"></div>
+        <div id="cuadInformeCobranzaWrap_pend" style="display:none;"></div>
+      </div>
+
+      <!-- ==================== SUB-TAB 3: ALTAS MASIVAS POR EXCEL ==================== -->
+      <div id="cuadSubTabPanel_excel" style="display:none;">
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;margin-bottom:16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+            <div>
+              <h4 style="margin:0;font-size:0.96rem;font-weight:800;color:var(--text-main,#0f172a);">📥 Herramienta de Altas Masivas por Planilla Excel (.xlsx / .csv)</h4>
+              <p style="margin:4px 0 0;font-size:0.8rem;color:var(--text-muted,#475569);">Subí tu planilla con los consumos/cuotas a dar de alta en CUAD, elegí cobro completo o parcial por disponible menor y descargá el informe de cobranza completo.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" onclick="window.descargarPlantillaAltasMasivasXlsxCuad && window.descargarPlantillaAltasMasivasXlsxCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid #93c5fd;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:700;cursor:pointer;">📥 Plantilla Altas Masivas (.xlsx)</button>
+              <button type="button" onclick="window.descargarPlantillaAltasMasivasCsvCuad && window.descargarPlantillaAltasMasivasCsvCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:#ffffff;color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📄 Plantilla CSV</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <label for="inpCuadAltasExcelFile" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Seleccioná archivo Excel o CSV (columnas: <code>dni</code>, <code>apellido_nombre</code>, <code>cuotas</code>, <code>importe_cuota</code>, <code>observacion</code>, <code>permitir_parcial</code>)</label>
+            <input type="file" id="inpCuadAltasExcelFile" accept=".xlsx,.xls,.csv,.txt" onchange="window.manejarArchivoAltasMasivasCuad && window.manejarArchivoAltasMasivasCuad(this)" style="width:100%;font-size:0.82rem;padding:0.4rem;border:1px dashed #64748b;border-radius:9px;background:var(--bg-subtle,#f8fafc);"/>
+            <div id="cuadAltasExcelPreviewMeta" style="margin-top:6px;font-size:0.78rem;color:var(--text-muted,#64748b);">Ninguna planilla seleccionada.</div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding:12px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);margin-bottom:12px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
+              <input type="checkbox" id="chkCuadExcelPermitirParcial" checked style="width:16px;height:16px;"/>
+              Permitir cobro parcial si tiene menor disponible
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
+              <input type="checkbox" id="chkCuadExcelGuardarSaldoPend" checked style="width:16px;height:16px;"/>
+              Guardar saldo restante en Pendientes de Alta
+            </label>
+            <div>
+              <label for="inpCuadExcelMinParcial" style="display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Monto mínimo cobro parcial ($)</label>
+              <input type="number" id="inpCuadExcelMinParcial" min="1" step="10" value="100" style="width:100%;min-height:34px;padding:0.3rem 0.6rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);font-size:0.82rem;"/>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="btnCuadExcelSimular" onclick="window.ejecutarLoteAltasExcelCuad && window.ejecutarLoteAltasExcelCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">🔎 Simular Planilla en CUAD (sin cobrar)</button>
+            <button type="button" id="btnCuadExcelConfirmarPaso" onclick="window.pasoConfirmarAltasExcelCuad && window.pasoConfirmarAltasExcelCuad()" style="min-height:38px;padding:0.45rem 1.05rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">🚀 Ejecutar Altas Masivas en CUAD →</button>
+            <button type="button" id="btnCuadAltasDetener" onclick="window.detenerLoteAltasMasivasCuad && window.detenerLoteAltasMasivasCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⏹️ Detener Lote</button>
+          </div>
+
+          <div id="cuadExcelConfirmBox" style="display:none;margin-top:12px;padding:12px 14px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
+          <div id="cuadExcelPreviewTableWrap" style="display:none;margin-top:14px;"></div>
+        </div>
+
+        <!-- Progreso, Historial e Informe de Cobranza -->
+        <div id="cuadAltasProgressWrap_excel" style="display:none;margin-bottom:16px;"></div>
+        <div id="cuadInformeCobranzaWrap_excel" style="display:none;margin-bottom:16px;"></div>
+
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <h4 style="margin:0;font-size:0.92rem;font-weight:800;color:var(--text-main,#0f172a);">📑 Historial de Lotes de Altas Masivas e Informes de Cobranza</h4>
+            <button type="button" onclick="window.cargarHistorialLotesAltasCuad && window.cargarHistorialLotesAltasCuad()" style="min-height:32px;padding:0.3rem 0.75rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Actualizar Historial</button>
+          </div>
+          <div id="cuadHistorialLotesAltasWrap" style="font-size:0.82rem;color:var(--text-muted,#64748b);">Todavía no hay lotes de altas masivas registrados.</div>
+        </div>
       </div>
     `;
   }
@@ -1707,7 +1940,10 @@
         <div id="cuadAltaConfirmBox" style="display:none;margin-top:14px;padding:14px;border-radius:12px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
 
         <div id="cuadAltaFooterActions" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--border-color,#e2e8f0);">
-          <button type="button" id="btnCuadAltaControlar" onclick="window.cuadAltaControlarCupo && window.cuadAltaControlarCupo()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🛡️ Controlar Cupo en CUAD</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btnCuadAltaControlar" onclick="window.cuadAltaControlarCupo && window.cuadAltaControlarCupo()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🛡️ Controlar Cupo en CUAD</button>
+            <button type="button" id="btnCuadAltaGuardarPendiente" onclick="window.cuadAltaGuardarComoPendiente && window.cuadAltaGuardarComoPendiente()" title="Guardar este consumo en la cola Pendientes de Alta para cargarlo al abrir CUAD" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-size:0.8rem;font-weight:700;cursor:pointer;">⏳ Guardar como Pendiente (19–31)</button>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
             <button type="button" id="btnCuadAltaRevisar" ${emp.suspendido ? 'disabled' : ''} onclick="window.cuadAltaPasoConfirmar && window.cuadAltaPasoConfirmar()" style="min-height:38px;padding:0.45rem 1.05rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;${emp.suspendido ? 'opacity:0.5;cursor:not-allowed;' : ''}">Revisar y Confirmar Alta →</button>
@@ -2338,6 +2574,1297 @@
     }
   }
 
+  // =========================================================================
+  // PRE-CIERRE (DÍA 18), PENDIENTES DE ALTA (19-31), ALERTA DÍA 29 + AUTO 30/31
+  // Y ALTAS MASIVAS POR PLANILLA EXCEL CON INFORME DE COBRANZA
+  // =========================================================================
+  const altasState = {
+    subTab: 'padron',
+    preCierreResumen: null,
+    pendientes: [],
+    pendientesKpis: null,
+    programacion: null,
+    fechasCierre: null,
+    excelFilasValidas: [],
+    excelErrores: [],
+    excelArchivoNombre: '',
+    loteAltasActivo: null,
+    informeActual: null,
+    historialLotes: [],
+    pollTimer: null
+  };
+
+  function parsearNumeroArCuad(raw) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+    const s = String(raw ?? '').trim().replace(/\$/g, '').replace(/\s+/g, '');
+    if (!s) return NaN;
+    const hasComma = s.includes(',');
+    const hasDot = s.includes('.');
+    if (hasComma && hasDot) {
+      if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+        return Number(s.replace(/\./g, '').replace(',', '.'));
+      }
+      return Number(s.replace(/,/g, ''));
+    }
+    if (hasComma) {
+      const parts = s.split(',');
+      if (parts.length === 2 && parts[1].length <= 2) {
+        return Number(s.replace(',', '.'));
+      }
+      return Number(s.replace(/,/g, ''));
+    }
+    if (hasDot) {
+      const parts = s.split('.');
+      if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {
+        return Number(s.replace(/\./g, ''));
+      }
+    }
+    return Number(s);
+  }
+
+  function _normHeaderKey(k) {
+    return String(k || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+  }
+
+  function parsearPlanillaAltasMasivasCuad(filasMatriz) {
+    const validas = [];
+    const errores = [];
+    if (!Array.isArray(filasMatriz) || !filasMatriz.length) {
+      return { validas, errores, montoTotal: 0 };
+    }
+
+    let headerRowIdx = -1;
+    let colMap = null;
+    const aliases = {
+      dni: ['dni', 'documento', 'nro_doc', 'nro_documento', 'cuil_dni'],
+      apellido_nombre: ['apellido_nombre', 'apellidonombre', 'nombre', 'apellido_y_nombre', 'asociado', 'titular'],
+      nro_legajo: ['nro_legajo', 'legajo', 'nrolegajo'],
+      cuotas: ['cuotas', 'cant_cuotas', 'cantidad_cuotas', 'plazo'],
+      importe_cuota: ['importe_cuota', 'cuota', 'importe', 'monto_cuota', 'valor_cuota'],
+      monto_total: ['monto_total', 'capital', 'monto', 'total', 'importe_total'],
+      tasa: ['tasa', 'tna'],
+      sellado: ['sellado'],
+      gastos: ['gastos'],
+      svr_nombre: ['servicio', 'svr_nombre', 'concepto', 'rubro'],
+      observacion: ['observacion', 'observaciones', 'detalle', 'nota'],
+      permitir_parcial: ['permitir_parcial', 'parcial', 'cobro_parcial']
+    };
+
+    for (let r = 0; r < Math.min(5, filasMatriz.length); r++) {
+      const row = Array.isArray(filasMatriz[r]) ? filasMatriz[r] : [];
+      const mapped = {};
+      row.forEach((cell, cIdx) => {
+        const key = _normHeaderKey(cell);
+        if (!key) return;
+        for (const [field, list] of Object.entries(aliases)) {
+          if (mapped[field] === undefined && list.includes(key)) {
+            mapped[field] = cIdx;
+          }
+        }
+      });
+      if (mapped.dni !== undefined && (mapped.importe_cuota !== undefined || mapped.monto_total !== undefined)) {
+        headerRowIdx = r;
+        colMap = mapped;
+        break;
+      }
+    }
+
+    // Fallback posicional si no hay encabezados reconocidos: [dni, apellido_nombre, cuotas, importe_cuota, observacion]
+    const startIdx = headerRowIdx >= 0 ? headerRowIdx + 1 : 0;
+    if (!colMap) {
+      colMap = { dni: 0, apellido_nombre: 1, cuotas: 2, importe_cuota: 3, observacion: 4, permitir_parcial: 5 };
+    }
+
+    const dnisVistos = new Map();
+    let montoTotal = 0;
+
+    for (let i = startIdx; i < filasMatriz.length; i++) {
+      const row = Array.isArray(filasMatriz[i]) ? filasMatriz[i] : [];
+      const nonEmpty = row.some((c) => String(c ?? '').trim() !== '');
+      if (!nonEmpty) continue;
+
+      const getVal = (field) => (colMap[field] !== undefined ? row[colMap[field]] : undefined);
+      const dniRaw = String(getVal('dni') ?? '').trim();
+      const dni = _soloDigitos(dniRaw);
+      const nroFila = i + 1;
+
+      if (!dni || dni.length < 6 || dni.length > 11) {
+        errores.push({ fila: nroFila, dni: dniRaw, motivo: 'DNI inválido (debe tener entre 6 y 11 dígitos).' });
+        continue;
+      }
+
+      const cuotasRaw = getVal('cuotas');
+      const cuotasNum = cuotasRaw !== undefined && String(cuotasRaw).trim() !== ''
+        ? Math.round(parsearNumeroArCuad(cuotasRaw))
+        : 1;
+      if (!Number.isFinite(cuotasNum) || cuotasNum < 1 || cuotasNum > 60) {
+        errores.push({ fila: nroFila, dni, motivo: `Cantidad de cuotas inválida (${cuotasRaw}).` });
+        continue;
+      }
+
+      let impCuota = parsearNumeroArCuad(getVal('importe_cuota'));
+      let montoTot = parsearNumeroArCuad(getVal('monto_total'));
+      if ((!Number.isFinite(impCuota) || impCuota <= 0) && Number.isFinite(montoTot) && montoTot > 0) {
+        impCuota = _round2(montoTot / cuotasNum);
+      }
+      if ((!Number.isFinite(montoTot) || montoTot <= 0) && Number.isFinite(impCuota) && impCuota > 0) {
+        montoTot = _round2(impCuota * cuotasNum);
+      }
+      if (!Number.isFinite(impCuota) || impCuota <= 0) {
+        errores.push({ fila: nroFila, dni, motivo: 'Importe de cuota inválido o menor/igual a 0.' });
+        continue;
+      }
+
+      impCuota = _round2(impCuota);
+      montoTot = _round2(cuotasNum * impCuota);
+
+      const ppRaw = getVal('permitir_parcial');
+      let permitirParcial = true;
+      if (ppRaw !== undefined && String(ppRaw).trim() !== '') {
+        const sPp = String(ppRaw).trim().toLowerCase();
+        permitirParcial = !['0', 'false', 'no', 'n', 'off'].includes(sPp);
+      }
+
+      const tasa = Math.max(0, _round2(Number.isFinite(parsearNumeroArCuad(getVal('tasa'))) ? parsearNumeroArCuad(getVal('tasa')) : 0));
+      const sellado = Math.max(0, _round2(Number.isFinite(parsearNumeroArCuad(getVal('sellado'))) ? parsearNumeroArCuad(getVal('sellado')) : 0));
+      const gastos = Math.max(0, _round2(Number.isFinite(parsearNumeroArCuad(getVal('gastos'))) ? parsearNumeroArCuad(getVal('gastos')) : 0));
+
+      const duplicado = dnisVistos.has(dni);
+      dnisVistos.set(dni, (dnisVistos.get(dni) || 0) + 1);
+
+      montoTotal = _round2(montoTotal + montoTot);
+      validas.push({
+        fila: nroFila,
+        dni,
+        apellido_nombre: String(getVal('apellido_nombre') ?? '').trim(),
+        nro_legajo: _soloDigitos(getVal('nro_legajo')),
+        cuotas: cuotasNum,
+        importe_cuota: impCuota,
+        monto_total: montoTot,
+        tasa,
+        sellado,
+        gastos,
+        svr_nombre: String(getVal('svr_nombre') ?? '').trim(),
+        observacion: String(getVal('observacion') ?? '').trim(),
+        permitir_parcial: permitirParcial,
+        advertencia: duplicado ? 'DNI repetido en la planilla' : ''
+      });
+    }
+
+    return { validas, errores, montoTotal };
+  }
+
+  function construirResumenInformeCobranzaUi(items) {
+    const out = {
+      total: 0,
+      cobradosTotal: 0,
+      cobradosParcial: 0,
+      noCobrados: 0,
+      errores: 0,
+      montoObjetivo: 0,
+      montoCobrado: 0,
+      saldoPendiente: 0,
+      porCausa: {}
+    };
+    for (const it of items || []) {
+      out.total += 1;
+      const est = String(it.estado_item || '').toUpperCase();
+      const obj = _round2(it.monto_total_solicitado);
+      const cob = _round2(it.monto_cobrado);
+      const sal = _round2(it.saldo_pendiente_generado);
+      out.montoObjetivo = _round2(out.montoObjetivo + obj);
+      if (est === 'COBRADO_TOTAL' || est === 'SIMULADO_TOTAL') {
+        out.cobradosTotal += 1;
+        out.montoCobrado = _round2(out.montoCobrado + cob);
+      } else if (est === 'COBRADO_PARCIAL' || est === 'SIMULADO_PARCIAL') {
+        out.cobradosParcial += 1;
+        out.montoCobrado = _round2(out.montoCobrado + cob);
+        out.saldoPendiente = _round2(out.saldoPendiente + sal);
+      } else if (est === 'NO_COBRADO' || est === 'SIMULADO_NO_COBRABLE') {
+        out.noCobrados += 1;
+        out.saldoPendiente = _round2(out.saldoPendiente + (sal || obj));
+      } else if (est === 'ERROR' || est === 'REVISAR_MANUAL') {
+        out.errores += 1;
+        out.saldoPendiente = _round2(out.saldoPendiente + (sal || obj));
+      }
+      const causa = String(it.codigo_causa || est || 'OTRO').toUpperCase();
+      out.porCausa[causa] = (out.porCausa[causa] || 0) + 1;
+    }
+    return out;
+  }
+
+  function cambiarSubTabCuad(tab) {
+    const valid = ['padron', 'pendientes', 'excel'];
+    const target = valid.includes(tab) ? tab : 'padron';
+    altasState.subTab = target;
+    for (const t of valid) {
+      const panel = document.getElementById(`cuadSubTabPanel_${t}`);
+      const btn = document.getElementById(`btnCuadSubTab_${t}`);
+      if (panel) panel.style.display = t === target ? '' : 'none';
+      if (btn) {
+        btn.style.background = t === target ? '#135596' : 'transparent';
+        btn.style.color = t === target ? '#ffffff' : 'var(--text-main,#334155)';
+        btn.style.fontWeight = t === target ? '800' : '700';
+      }
+    }
+    if (target === 'pendientes') {
+      cargarPendientesAltaCuad();
+      sincronizarLoteAltasActivoCuad();
+    } else if (target === 'excel') {
+      cargarHistorialLotesAltasCuad();
+      sincronizarLoteAltasActivoCuad();
+    } else {
+      cargarResumenPreCierreCuad(true);
+    }
+  }
+
+  function _renderAlertaDia29Banner(progData) {
+    const el = document.getElementById('cuadAlertaDia29Banner');
+    if (!el) return;
+    if (!progData || !progData.programacion) {
+      el.style.display = 'none';
+      return;
+    }
+    const p = progData.programacion;
+    const est = String(p.estado || '').toUpperCase();
+    const pend = Number(progData.pendientes_actuales ?? p.cantidad_pendientes_snapshot ?? 0);
+    const monto = Number(progData.monto_pendiente_actual ?? p.monto_total_snapshot ?? 0);
+
+    const badge = document.getElementById('cuadBadgePendientesCount');
+    if (badge) {
+      badge.textContent = String(pend);
+      badge.style.display = pend > 0 ? 'inline-block' : 'none';
+    }
+
+    if (progData.alerta_activa_ui && pend > 0) {
+      el.style.display = '';
+      el.style.borderColor = '#f59e0b';
+      el.style.background = '#fffbeb';
+      el.style.color = '#78350f';
+      el.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-weight:800;font-size:0.88rem;">🔔 ALERTA DÍA 29 — Control de Pendientes CUAD (${_esc(p.periodo || '')})</div>
+            <div style="font-size:0.8rem;margin-top:3px;">Tenés <strong>${pend} consumo(s)</strong> en <code>PENDIENTE_ALTA</code> por <strong>${_esc(_formatPesosAr(monto))}</strong>. Revisalos y confirmá la ejecución automática para el <strong>${_esc(p.fecha_ejecucion_objetivo || '30/31')}</strong>.</div>
+          </div>
+          <button type="button" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('pendientes')" style="min-height:36px;padding:0.45rem 0.95rem;border-radius:9px;border:none;background:#d97706;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">Revisar y Confirmar →</button>
+        </div>
+      `;
+      return;
+    }
+
+    if (est === 'APROBADO_AUTO') {
+      el.style.display = '';
+      el.style.borderColor = '#10b981';
+      el.style.background = '#ecfdf5';
+      el.style.color = '#065f46';
+      el.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-weight:800;font-size:0.86rem;">✅ Ejecución Automática Aprobada — Período ${_esc(p.periodo || '')}</div>
+            <div style="font-size:0.79rem;margin-top:2px;">Aprobado por <strong>${_esc(p.aprobado_por || 'Admin')}</strong> para ejecutarse automáticamente el <strong>${_esc(p.fecha_ejecucion_objetivo || '')}</strong> al abrir CUAD (${pend} casos · ${_esc(_formatPesosAr(monto))}).</div>
+          </div>
+          <button type="button" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('pendientes')" style="min-height:34px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid #059669;background:#ffffff;color:#065f46;font-size:0.78rem;font-weight:700;cursor:pointer;">Ver Programación</button>
+        </div>
+      `;
+      return;
+    }
+
+    el.style.display = 'none';
+  }
+
+  async function cargarResumenPreCierreCuad(silencioso = true, periodoOverride = '') {
+    try {
+      const q = periodoOverride ? `?periodo=${encodeURIComponent(periodoOverride)}` : '';
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/pre-cierre/resumen${q}`, { method: 'GET' }, 20000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) return;
+      altasState.preCierreResumen = data;
+      altasState.programacion = data.programacion || null;
+      altasState.fechasCierre = data.fechas || null;
+
+      const badge = document.getElementById('cuadVentanaCierreBadge');
+      const meta = document.getElementById('cuadPreCierreMeta');
+      const sel = document.getElementById('selCuadPreCierrePeriodo');
+
+      if (badge && data.fechas) {
+        if (data.fechas.en_ventana_cierre) {
+          badge.textContent = `🔒 Ventana de Cierre Activa (19–${data.fechas.ultimo_dia_mes})`;
+          badge.style.background = '#fef3c7';
+          badge.style.color = '#92400e';
+        } else {
+          badge.textContent = `🟢 Operación Normal (próx. barrido día 18 · ${data.fechas.fecha_barrido_pre_cierre})`;
+          badge.style.background = '#dcfce7';
+          badge.style.color = '#166534';
+        }
+      }
+      if (meta) {
+        const capTxt = data.ultima_captura_en ? _formatFechaAr(data.ultima_captura_en) : 'Sin barrido registrado aún';
+        meta.innerHTML = `Período <strong>${_esc(data.periodo)}</strong> · Último snapshot: <strong>${_esc(capTxt)}</strong> · Guardados: <strong>${data.total_snapshot || 0}</strong> (Con disponible: <strong style="color:#059669;">${data.con_disponible || 0}</strong> · Sin disponible: <strong>${data.sin_disponible || 0}</strong>) · Universo municipal estimado: <strong>${data.universo_estimado || 0}</strong> DNIs.`;
+      }
+      if (sel) {
+        const currentVal = periodoOverride || data.periodo || '';
+        const periodos = Array.from(new Set([data.periodo, ...(data.periodos_disponibles || [])].filter(Boolean)));
+        sel.innerHTML = periodos.map((p) => `<option value="${_esc(p)}" ${p === currentVal ? 'selected' : ''}>${_esc(p)}</option>`).join('');
+      }
+
+      _renderAlertaDia29Banner(data);
+    } catch (err) {
+      if (!silencioso) _toast('⚠️ No se pudo consultar el resumen pre-cierre CUAD.');
+    }
+  }
+
+  async function ejecutarBarridoPreCierreCuad() {
+    const sel = document.getElementById('selCuadPreCierrePeriodo');
+    const periodo = sel && sel.value ? sel.value : null;
+    if (!confirm(`¿Ejecutar el Barrido Masivo Pre-Cierre en CUAD para el período ${periodo || 'actual'}? Se consultará todo el universo de asociados municipales y se guardará su disponible_pre_cierre.`)) {
+      return;
+    }
+    const btn = document.getElementById('btnEjecutarPreCierreCuad');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Encolando barrido...'; }
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/pre-cierre/ejecutar`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ periodo, delayMs: 150 })
+        },
+        30000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.detail || 'No se pudo iniciar el barrido pre-cierre.');
+      }
+      _toast(`🗓️ Barrido Pre-Cierre iniciado (${data.lote?.total || 0} asociados). Seguí el progreso abajo.`);
+      if (data.lote) {
+        _iniciarPollingLoteCuad(data.lote);
+      }
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error iniciando barrido pre-cierre.'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ Ejecutar Barrido Pre-Cierre Ahora'; }
+    }
+  }
+
+  async function exportarSnapshotPreCierreXlsxCuad() {
+    const sel = document.getElementById('selCuadPreCierrePeriodo');
+    const periodo = sel && sel.value ? sel.value : '';
+    try {
+      const q = periodo ? `?periodo=${encodeURIComponent(periodo)}&limit=5000` : '?limit=5000';
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/pre-cierre/historial${q}`, { method: 'GET' }, 30000);
+      const data = await resp.json().catch(() => ({}));
+      const snaps = data.snapshots || [];
+      if (!snaps.length) {
+        _toast('No hay registros de snapshot pre-cierre para ese período.');
+        return;
+      }
+      const XLSX = await cargarSheetJsCuad();
+      const rows = snaps.map((s) => ({
+        'Período': s.periodo || '',
+        'DNI': s.dni || '',
+        'Apellido y Nombre': s.apellido_nombre || '',
+        'Legajo': s.nro_legajo || '',
+        'Disponible Pre-Cierre': s.disponible != null ? Number(s.disponible) : '',
+        'Estado': s.estado || '',
+        'Cupo': s.cupo != null ? Number(s.cupo) : '',
+        'Afectado': s.afectado != null ? Number(s.afectado) : '',
+        'Capturado Por': s.capturado_por || '',
+        'Capturado En (AR)': _formatFechaAr(s.capturado_en)
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'PreCierre_CUAD');
+      XLSX.writeFile(wb, `cuad_pre_cierre_${data.periodo || 'actual'}.xlsx`);
+      _toast(`📊 Snapshot Pre-Cierre (${rows.length} filas) exportado a Excel.`);
+    } catch (err) {
+      _toast('❌ Error exportando snapshot pre-cierre: ' + ((err && err.message) || ''));
+    }
+  }
+
+  // ---- Guardar como Pendiente desde Modal Alta Individual ----
+  async function cuadAltaGuardarComoPendiente() {
+    const vals = _leerValoresFormAlta();
+    const emp = modalState.alta.prep?.empleado || {};
+    const dni = _soloDigitos(emp.documento || modalState.alta.prefill?.dni);
+    if (!dni || !vals.importeCuota || vals.importeCuota <= 0) {
+      _toast('Completá un DNI válido y un importe de cuota mayor a 0 antes de guardar como pendiente.');
+      return;
+    }
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/pendientes`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dni,
+            apellidoNombre: emp.apellido_nombre || modalState.alta.prefill?.apellidoNombre || '',
+            nroLegajo: emp.nro_legajo || '',
+            cuotas: vals.cuotas || 1,
+            importeCuota: vals.importeCuota,
+            montoOriginal: _round2((vals.cuotas || 1) * vals.importeCuota),
+            tasa: vals.tasa || 0,
+            sellado: vals.sellado || 0,
+            gastos: vals.gastos || 0,
+            svrId: vals.svrId || null,
+            svrNombre: vals.svrNombre || null,
+            observacion: vals.observacion || 'Guardado desde Alta CUAD (cierre 19-31)',
+            permitirParcial: true,
+            origen: 'MANUAL'
+          })
+        },
+        20000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'No se pudo guardar en Pendientes de Alta.');
+      _toast('⏳ Consumo guardado en Pendientes de Alta CUAD.');
+      cerrarModalCuad();
+      cargarResumenPreCierreCuad(true);
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error guardando pendiente de alta.'));
+    }
+  }
+
+  // ---- Sub-tab 2: Pendientes de Alta (19-31) y Control Día 29 / Auto 30-31 ----
+  function _renderCardProgramacionCierre() {
+    const prog = altasState.programacion;
+    const fechas = altasState.fechasCierre;
+    const badge = document.getElementById('cuadProgEstadoBadge');
+    const meta = document.getElementById('cuadProgDetalleMeta');
+    const inpFecha = document.getElementById('inpCuadProgFechaObjetivo');
+    const btnAprobar = document.getElementById('btnCuadProgAprobar');
+    const btnRevocar = document.getElementById('btnCuadProgRevocar');
+
+    if (!prog) return;
+    const est = String(prog.estado || 'PENDIENTE_REVISION').toUpperCase();
+    if (inpFecha && !inpFecha.value) {
+      inpFecha.value = prog.fecha_ejecucion_objetivo || fechas?.fecha_ejecucion_objetivo || '';
+    }
+    if (badge) {
+      const map = {
+        PENDIENTE_REVISION: { txt: 'Pendiente de Revisión (Día 29)', bg: '#f1f5f9', fg: '#475569' },
+        ALERTA_ENVIADA: { txt: '🔔 Alerta Día 29 Activa — Requiere Confirmación', bg: '#fef3c7', fg: '#92400e' },
+        APROBADO_AUTO: { txt: `✅ Aprobado Auto (${prog.fecha_ejecucion_objetivo || ''})`, bg: '#dcfce7', fg: '#166534' },
+        EJECUTANDO: { txt: '⏳ Ejecutando Auto-Cobranza...', bg: '#dbeafe', fg: '#1e40af' },
+        EJECUTADO: { txt: '🏁 Ejecutado Automáticamente', bg: '#ecfdf5', fg: '#065f46' }
+      };
+      const cfg = map[est] || map.PENDIENTE_REVISION;
+      badge.textContent = cfg.txt;
+      badge.style.background = cfg.bg;
+      badge.style.color = cfg.fg;
+    }
+    if (meta) {
+      if (est === 'APROBADO_AUTO') {
+        meta.innerHTML = `Confirmado por <strong>${_esc(prog.aprobado_por || 'Admin')}</strong> el ${_esc(_formatFechaAr(prog.aprobado_en))} · Se ejecutará automáticamente al abrir CUAD el <strong>${_esc(prog.fecha_ejecucion_objetivo || '')}</strong> (Parcial: <strong>${prog.permitir_parcial ? 'SÍ' : 'NO'}</strong>, mín. ${_esc(_formatPesosAr(prog.monto_minimo_parcial))}). ${prog.ultimo_chequeo_detalle ? `<br><span style="color:#64748b;">Último chequeo: ${_esc(prog.ultimo_chequeo_detalle)}</span>` : ''}`;
+      } else if (est === 'EJECUTADO') {
+        meta.innerHTML = `Ejecutado automáticamente el ${_esc(_formatFechaAr(prog.ejecutado_en))} · ${_esc(prog.ultimo_chequeo_detalle || '')} ${prog.lote_id ? `<button type="button" onclick="window.verInformeLoteAltasCuad && window.verInformeLoteAltasCuad('${_esc(prog.lote_id)}')" style="margin-left:6px;padding:2px 8px;border-radius:6px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.74rem;font-weight:700;cursor:pointer;">Ver Informe</button>` : ''}`;
+      } else {
+        meta.innerHTML = `Período <strong>${_esc(prog.periodo || '')}</strong> · Fecha alerta: <strong>${_esc(prog.fecha_alerta_objetivo || fechas?.fecha_alerta_objetivo || '')}</strong> · Fecha apertura objetivo: <strong>${_esc(prog.fecha_ejecucion_objetivo || fechas?.fecha_ejecucion_objetivo || '')}</strong>. Sin confirmación explícita del administrador, no se dispara ningún descuento automático.`;
+      }
+    }
+    if (btnAprobar) btnAprobar.style.display = (est === 'APROBADO_AUTO' || est === 'EJECUTANDO') ? 'none' : '';
+    if (btnRevocar) btnRevocar.style.display = est === 'APROBADO_AUTO' ? '' : 'none';
+  }
+
+  async function cargarPendientesAltaCuad() {
+    const selEst = document.getElementById('selCuadPendFiltroEstado');
+    const selOri = document.getElementById('selCuadPendFiltroOrigen');
+    const est = selEst ? selEst.value : 'ELEGIBLES';
+    const ori = selOri ? selOri.value : 'TODOS';
+    try {
+      const qs = new URLSearchParams({ estado: est, origen: ori, limit: '2000' });
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/pendientes?${qs.toString()}`, { method: 'GET' }, 25000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'Error cargando pendientes de alta.');
+      altasState.pendientes = Array.isArray(data.pendientes) ? data.pendientes : [];
+      altasState.pendientesKpis = data.kpis || {};
+      altasState.programacion = data.programacion || null;
+      altasState.fechasCierre = data.fechas || null;
+
+      const k = altasState.pendientesKpis;
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('cuadPendKpiElegibles', String(k.elegibles_cobro || 0));
+      setTxt('cuadPendKpiParciales', String(k.cobrados_parcial || 0));
+      setTxt('cuadPendKpiMontoPend', _formatPesosAr(k.monto_pendiente_total || 0));
+      setTxt('cuadPendKpiMontoCob', _formatPesosAr(k.monto_cobrado_total || 0));
+
+      _renderCardProgramacionCierre();
+      _renderAlertaDia29Banner({
+        programacion: data.programacion,
+        alerta_activa_ui: data.alerta_activa_ui,
+        pendientes_actuales: k.elegibles_cobro || 0,
+        monto_pendiente_actual: k.monto_pendiente_total || 0
+      });
+      renderTablaPendientesCuad();
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'No se pudieron cargar los pendientes CUAD.'));
+    }
+  }
+
+  function _badgeEstadoPendienteHtml(est) {
+    const e = String(est || 'PENDIENTE_ALTA').toUpperCase();
+    const map = {
+      PENDIENTE_ALTA: { t: 'Pendiente de Alta', bg: '#fef3c7', fg: '#92400e' },
+      COBRADO_PARCIAL: { t: 'Cobrado Parcial', bg: '#dbeafe', fg: '#1e40af' },
+      COBRADO_TOTAL: { t: 'Cobrado Total', bg: '#dcfce7', fg: '#166534' },
+      NO_COBRADO: { t: 'No Cobrado', bg: '#fee2e2', fg: '#991b1b' },
+      PROCESANDO: { t: 'Procesando...', bg: '#e0e7ff', fg: '#3730a3' },
+      REVISAR_MANUAL: { t: 'Revisar Manual', bg: '#fce7f3', fg: '#9d174d' },
+      CANCELADO: { t: 'Cancelado', bg: '#f1f5f9', fg: '#64748b' }
+    };
+    const c = map[e] || { t: e, bg: '#f1f5f9', fg: '#475569' };
+    return `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${c.bg};color:${c.fg};">${_esc(c.t)}</span>`;
+  }
+
+  function renderTablaPendientesCuad() {
+    const tbody = document.getElementById('tbodyCuadPendientes');
+    if (!tbody) return;
+    const q = String(document.getElementById('inpCuadPendFiltroQ')?.value || '').trim().toLowerCase();
+    const rows = altasState.pendientes.filter((r) => {
+      if (!q) return true;
+      return `${r.dni || ''} ${r.apellido_nombre || ''} ${r.observacion || ''} ${r.codigo_causa || ''}`.toLowerCase().includes(q);
+    });
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="padding:1.8rem;text-align:center;color:var(--text-muted,#64748b);font-size:0.85rem;">No hay consumos pendientes con el filtro actual.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map((r) => {
+      const est = String(r.estado || '').toUpperCase();
+      const puedeCancelar = !['COBRADO_TOTAL', 'CANCELADO', 'PROCESANDO'].includes(est);
+      return `
+        <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+          <td style="padding:0.65rem;">
+            <div style="font-weight:700;font-size:0.84rem;color:var(--text-main,#0f172a);">${_esc(r.apellido_nombre || '(Sin nombre)')}</div>
+            <div class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);">DNI ${_esc(r.dni)}${r.nro_legajo ? ` · Leg. ${_esc(r.nro_legajo)}` : ''}</div>
+            ${r.observacion ? `<div style="font-size:0.73rem;color:#475569;margin-top:2px;">${_esc(r.observacion)}</div>` : ''}
+          </td>
+          <td style="padding:0.65rem;font-size:0.78rem;">
+            <div><strong>${_esc(r.origen || 'MANUAL')}</strong></div>
+            <div style="color:var(--text-muted,#64748b);">${_esc(r.periodo_origen || '')} · ${_esc(_formatFechaAr(r.creado_en))}</div>
+          </td>
+          <td class="tabular-nums" style="padding:0.65rem;font-size:0.8rem;">
+            <div><strong>${r.cuotas_original || 1} × ${_esc(_formatPesosAr(r.importe_cuota_original))}</strong></div>
+            <div style="color:var(--text-muted,#64748b);">Total ${_esc(_formatPesosAr(r.monto_original))}</div>
+          </td>
+          <td class="tabular-nums" style="padding:0.65rem;font-size:0.8rem;">
+            <div style="color:#059669;font-weight:700;">Cobrado: ${_esc(_formatPesosAr(r.monto_cobrado_acumulado || 0))}</div>
+            <div style="color:${Number(r.monto_pendiente || 0) > 0 ? '#b91c1c' : '#64748b'};font-weight:800;">Saldo: ${_esc(_formatPesosAr(r.monto_pendiente || 0))} ${Number(r.cuotas_pendientes || 0) > 0 ? `(${r.cuotas_pendientes} × ${_esc(_formatPesosAr(r.importe_cuota_pendiente))})` : ''}</div>
+          </td>
+          <td style="padding:0.65rem;font-size:0.76rem;">
+            <div>${_badgeEstadoPendienteHtml(est)}</div>
+            ${r.codigo_causa && r.codigo_causa !== est ? `<div style="margin-top:3px;font-weight:700;color:#991b1b;">${_esc(r.codigo_causa)}</div>` : ''}
+            ${r.motivo_ultimo_intento ? `<div style="margin-top:2px;color:#475569;max-width:260px;">${_esc(r.motivo_ultimo_intento)}</div>` : ''}
+          </td>
+          <td style="padding:0.65rem;text-align:right;">
+            ${puedeCancelar ? `<button type="button" onclick="window.cancelarPendienteAltaCuad && window.cancelarPendienteAltaCuad('${_esc(r.id)}')" style="min-height:30px;padding:0.25rem 0.65rem;border-radius:7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:0.74rem;font-weight:700;cursor:pointer;">Cancelar</button>` : '<span style="font-size:0.74rem;color:#94a3b8;">—</span>'}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function abrirModalNuevoPendienteCuad() {
+    _renderModalShell(
+      '⏳ Nuevo Consumo Pendiente de Alta CUAD (19–31)',
+      'Guardá un consumo para ejecutarlo masivamente apenas reabra CUAD.',
+      `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+          <div>
+            <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">DNI *</label>
+            <input type="text" id="inpNewPendDni" inputmode="numeric" placeholder="Ej: 24399734" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">Apellido y Nombre</label>
+            <input type="text" id="inpNewPendNom" placeholder="Ej: PEREZ JUAN" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">Cuotas *</label>
+            <input type="number" id="inpNewPendCuotas" min="1" max="60" value="1" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">Importe Cuota ($) *</label>
+            <input type="number" id="inpNewPendImp" min="1" step="0.01" placeholder="Ej: 10000" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
+          </div>
+        </div>
+        <div style="margin-top:10px;">
+          <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">Observación</label>
+          <input type="text" id="inpNewPendObs" placeholder="Ej: Consumo cierre 19-31" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:0.8rem;font-weight:700;">
+          <input type="checkbox" id="chkNewPendParcial" checked/> Permitir cobro parcial si tiene menor disponible
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-weight:700;cursor:pointer;">Cancelar</button>
+          <button type="button" onclick="window.guardarNuevoPendienteCuad && window.guardarNuevoPendienteCuad()" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#0f766e;color:#ffffff;font-weight:800;cursor:pointer;">Guardar Pendiente</button>
+        </div>
+      `
+    );
+  }
+
+  async function guardarNuevoPendienteCuad() {
+    const dni = _soloDigitos(document.getElementById('inpNewPendDni')?.value);
+    const nom = String(document.getElementById('inpNewPendNom')?.value || '').trim();
+    const cuotas = Math.max(1, parseInt(document.getElementById('inpNewPendCuotas')?.value || '1', 10) || 1);
+    const imp = _round2(Number(document.getElementById('inpNewPendImp')?.value || 0));
+    const obs = String(document.getElementById('inpNewPendObs')?.value || '').trim();
+    const parcial = Boolean(document.getElementById('chkNewPendParcial')?.checked);
+    if (!dni || imp <= 0) {
+      _toast('Ingresá DNI válido e importe de cuota mayor a 0.');
+      return;
+    }
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/pendientes`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dni, apellidoNombre: nom, cuotas, importeCuota: imp,
+            montoOriginal: _round2(cuotas * imp), observacion: obs,
+            permitirParcial: parcial, origen: 'MANUAL'
+          })
+        },
+        20000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'Error creando pendiente.');
+      cerrarModalCuad();
+      _toast('✅ Consumo agregado a Pendientes de Alta.');
+      cargarPendientesAltaCuad();
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error creando pendiente.'));
+    }
+  }
+
+  async function cancelarPendienteAltaCuad(id) {
+    if (!confirm('¿Cancelar este consumo pendiente de alta? No se procesará al abrir CUAD.')) return;
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/pendientes/${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ estado: 'CANCELADO' })
+        },
+        15000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'No se pudo cancelar.');
+      _toast('Consumo pendiente cancelado.');
+      cargarPendientesAltaCuad();
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error cancelando pendiente.'));
+    }
+  }
+
+  function pasoConfirmarAprobacionAutoCuad() {
+    const box = document.getElementById('cuadPendConfirmBox');
+    if (!box) return;
+    const k = altasState.pendientesKpis || {};
+    const fechaObj = document.getElementById('inpCuadProgFechaObjetivo')?.value || altasState.fechasCierre?.fecha_ejecucion_objetivo || '';
+    const parcial = Boolean(document.getElementById('chkCuadPendPermitirParcial')?.checked);
+    const minP = _round2(Number(document.getElementById('inpCuadPendMinParcial')?.value || 100));
+    box.style.display = '';
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.86rem;">⚠️ Confirmación de Control Día 29 — Ejecución Automática el ${_esc(fechaObj)}</div>
+      <p style="margin:6px 0 10px;font-size:0.8rem;">Confirmás que revisaste los <strong>${k.elegibles_cobro || 0} consumos pendientes</strong> por <strong>${_esc(_formatPesosAr(k.monto_pendiente_total || 0))}</strong> y autorizás al sistema a registrar los descuentos reales en CUAD automáticamente el <strong>${_esc(fechaObj)}</strong> apenas abra CUAD (Cobro parcial: <strong>${parcial ? `SÍ, mín. ${_esc(_formatPesosAr(minP))}` : 'NO'}</strong>).</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" onclick="window.confirmarAprobacionAutoCuad && window.confirmarAprobacionAutoCuad()" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">✅ Sí, Aprobar Auto-Ejecución</button>
+        <button type="button" onclick="document.getElementById('cuadPendConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function confirmarAprobacionAutoCuad() {
+    const fechaObj = document.getElementById('inpCuadProgFechaObjetivo')?.value || null;
+    const parcial = Boolean(document.getElementById('chkCuadPendPermitirParcial')?.checked);
+    const minP = _round2(Number(document.getElementById('inpCuadPendMinParcial')?.value || 100));
+    const obs = String(document.getElementById('inpCuadProgObservacion')?.value || '').trim();
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/cierre/programacion/aprobar`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            periodo: altasState.programacion?.periodo || null,
+            fechaEjecucionObjetivo: fechaObj,
+            permitirParcial: parcial,
+            montoMinimoParcial: minP,
+            observacion: obs,
+            confirmado: true
+          })
+        },
+        20000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'No se pudo aprobar la ejecución automática.');
+      const box = document.getElementById('cuadPendConfirmBox');
+      if (box) box.style.display = 'none';
+      _toast('✅ ' + (data.mensaje || 'Ejecución automática aprobada.'));
+      cargarPendientesAltaCuad();
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error aprobando ejecución automática.'));
+    }
+  }
+
+  async function revocarAprobacionAutoCuad() {
+    if (!confirm('¿Revocar la aprobación automática de este período? No se ejecutará ningún alta automática el 30/31.')) return;
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/cierre/programacion/revocar`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ periodo: altasState.programacion?.periodo || null, motivo: 'Revocado desde Backoffice' })
+        },
+        15000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'No se pudo revocar.');
+      _toast('⛔ Aprobación automática revocada.');
+      cargarPendientesAltaCuad();
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error revocando aprobación.'));
+    }
+  }
+
+  function pasoConfirmarEjecucionPendientesCuad() {
+    const box = document.getElementById('cuadPendConfirmBox');
+    if (!box) return;
+    const k = altasState.pendientesKpis || {};
+    const parcial = Boolean(document.getElementById('chkCuadPendPermitirParcial')?.checked);
+    const minP = _round2(Number(document.getElementById('inpCuadPendMinParcial')?.value || 100));
+    box.style.display = '';
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.86rem;">⚠️ Confirmación de Altas REALES en CUAD (Descuento sobre haberes)</div>
+      <p style="margin:6px 0 10px;font-size:0.8rem;">Se enviarán a CUAD <strong>${k.elegibles_cobro || 0} consumos pendientes</strong> por un saldo objetivo de <strong>${_esc(_formatPesosAr(k.monto_pendiente_total || 0))}</strong> (Cobro parcial: <strong>${parcial ? `SÍ, mín. ${_esc(_formatPesosAr(minP))}` : 'NO'}</strong>).</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" onclick="window.procesarPendientesAltaCuad && window.procesarPendientesAltaCuad('REAL', true)" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">🚀 Confirmar y Ejecutar Altas Reales Ahora</button>
+        <button type="button" onclick="document.getElementById('cuadPendConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function procesarPendientesAltaCuad(modo = 'SIMULACION', confirmado = false) {
+    const parcial = Boolean(document.getElementById('chkCuadPendPermitirParcial')?.checked);
+    const minP = _round2(Number(document.getElementById('inpCuadPendMinParcial')?.value || 100));
+    const box = document.getElementById('cuadPendConfirmBox');
+    if (box) box.style.display = 'none';
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/pendientes/procesar`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            modo,
+            permitirParcial: parcial,
+            montoMinimoParcial: minP,
+            confirmado: Boolean(confirmado)
+          })
+        },
+        30000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'No se pudo iniciar el lote de pendientes.');
+      _toast(modo === 'SIMULACION' ? '🔎 Simulación de pendientes iniciada...' : '🚀 Carga masiva de pendientes iniciada en servidor...');
+      if (data.lote) _iniciarPollingLoteAltasCuad(data.lote);
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error procesando pendientes CUAD.'));
+    }
+  }
+
+  // ---- Sub-tab 3: Herramienta Altas Masivas por Planilla Excel ----
+  function descargarPlantillaAltasMasivasCsvCuad() {
+    const contenido = [
+      'dni;apellido_nombre;nro_legajo;cuotas;importe_cuota;tasa;sellado;gastos;servicio;observacion;permitir_parcial',
+      '24399734;PEREZ JUAN CARLOS;;1;10000;0;0;0;Orden de Compra;Cuota mensual;SI',
+      '30111222;GOMEZ MARIA LAURA;;3;8500;0;0;0;Orden de Compra;Plan 3 cuotas;SI'
+    ].join('\r\n') + '\r\n';
+    const blob = new Blob(['\uFEFF' + contenido], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'plantilla_altas_masivas_cuad.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    _toast('📄 Plantilla CSV de Altas Masivas descargada.');
+  }
+
+  async function descargarPlantillaAltasMasivasXlsxCuad() {
+    try {
+      const XLSX = await cargarSheetJsCuad();
+      const rows = [
+        ['dni', 'apellido_nombre', 'nro_legajo', 'cuotas', 'importe_cuota', 'tasa', 'sellado', 'gastos', 'servicio', 'observacion', 'permitir_parcial'],
+        ['24399734', 'PEREZ JUAN CARLOS', '', 1, 10000, 0, 0, 0, 'Orden de Compra', 'Cuota mensual', 'SI'],
+        ['30111222', 'GOMEZ MARIA LAURA', '', 3, 8500, 0, 0, 0, 'Orden de Compra', 'Plan 3 cuotas', 'SI']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Altas_CUAD');
+      XLSX.writeFile(wb, 'plantilla_altas_masivas_cuad.xlsx');
+      _toast('📥 Plantilla Excel (.xlsx) de Altas Masivas descargada.');
+    } catch (err) {
+      descargarPlantillaAltasMasivasCsvCuad();
+    }
+  }
+
+  async function manejarArchivoAltasMasivasCuad(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    const metaEl = document.getElementById('cuadAltasExcelPreviewMeta');
+    const wrapEl = document.getElementById('cuadExcelPreviewTableWrap');
+    altasState.excelFilasValidas = [];
+    altasState.excelErrores = [];
+    altasState.excelArchivoNombre = '';
+    if (!file) {
+      if (metaEl) metaEl.textContent = 'Ninguna planilla seleccionada.';
+      if (wrapEl) wrapEl.style.display = 'none';
+      return;
+    }
+    try {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      let matriz = [];
+      if (ext === 'xlsx' || ext === 'xls') {
+        const XLSX = await cargarSheetJsCuad();
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        matriz = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      } else {
+        const txt = await file.text();
+        const sep = txt.indexOf(';') >= 0 ? ';' : ',';
+        matriz = txt.split(/\r?\n/).map((line) => line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim()));
+      }
+      const parsed = parsearPlanillaAltasMasivasCuad(matriz);
+      altasState.excelFilasValidas = parsed.validas;
+      altasState.excelErrores = parsed.errores;
+      altasState.excelArchivoNombre = file.name;
+
+      if (metaEl) {
+        metaEl.innerHTML = `Archivo <strong>${_esc(file.name)}</strong>: <strong style="color:#059669;">${parsed.validas.length} fila(s) válidas</strong> (Objetivo total: <strong>${_esc(_formatPesosAr(parsed.montoTotal))}</strong>)${parsed.errores.length ? ` · <strong style="color:#b91c1c;">${parsed.errores.length} fila(s) con error</strong>` : ''}.`;
+      }
+      if (wrapEl) {
+        wrapEl.style.display = '';
+        const previewRows = parsed.validas.slice(0, 25).map((r) => `
+          <tr style="border-bottom:1px solid #e2e8f0;font-size:0.78rem;">
+            <td style="padding:5px 8px;">${r.fila}</td>
+            <td class="tabular-nums" style="padding:5px 8px;font-family:var(--font-mono,monospace);font-weight:700;">${_esc(r.dni)}</td>
+            <td style="padding:5px 8px;">${_esc(r.apellido_nombre || '—')}</td>
+            <td class="tabular-nums" style="padding:5px 8px;">${r.cuotas} × ${_esc(_formatPesosAr(r.importe_cuota))}</td>
+            <td class="tabular-nums" style="padding:5px 8px;font-weight:700;">${_esc(_formatPesosAr(r.monto_total))}</td>
+            <td style="padding:5px 8px;">${r.permitir_parcial ? 'SÍ' : 'NO'}${r.advertencia ? ` · <span style="color:#b45309;">⚠️ ${_esc(r.advertencia)}</span>` : ''}</td>
+          </tr>
+        `).join('');
+        const errHtml = parsed.errores.length
+          ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.76rem;"><strong>Filas descartadas por error (${parsed.errores.length}):</strong> ${parsed.errores.slice(0, 8).map((e) => `Fila ${e.fila}: ${_esc(e.motivo)}`).join(' · ')}</div>`
+          : '';
+        wrapEl.innerHTML = `
+          <div style="font-size:0.76rem;font-weight:700;color:#475569;margin-bottom:6px;">Vista previa (primeras ${Math.min(25, parsed.validas.length)} de ${parsed.validas.length} filas válidas):</div>
+          <div class="mpmvp-table-wrap" style="max-height:240px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;">
+            <table style="width:100%;border-collapse:collapse;text-align:left;">
+              <thead><tr style="background:#f8fafc;border-bottom:1px solid #cbd5e1;font-size:0.72rem;color:#475569;">
+                <th style="padding:5px 8px;">Fila</th><th style="padding:5px 8px;">DNI</th><th style="padding:5px 8px;">Asociado</th><th style="padding:5px 8px;">Plan</th><th style="padding:5px 8px;">Total</th><th style="padding:5px 8px;">Parcial</th>
+              </tr></thead>
+              <tbody>${previewRows || '<tr><td colspan="6" style="padding:1rem;text-align:center;color:#64748b;">Sin filas válidas.</td></tr>'}</tbody>
+            </table>
+          </div>
+          ${errHtml}
+        `;
+      }
+    } catch (err) {
+      _toast('❌ Error leyendo planilla: ' + ((err && err.message) || ''));
+    }
+  }
+
+  function pasoConfirmarAltasExcelCuad() {
+    if (!altasState.excelFilasValidas.length) {
+      _toast('Seleccioná primero una planilla Excel o CSV con filas válidas.');
+      return;
+    }
+    const box = document.getElementById('cuadExcelConfirmBox');
+    if (!box) return;
+    const tot = altasState.excelFilasValidas.reduce((acc, r) => acc + Number(r.monto_total || 0), 0);
+    const parcial = Boolean(document.getElementById('chkCuadExcelPermitirParcial')?.checked);
+    const guardarPend = Boolean(document.getElementById('chkCuadExcelGuardarSaldoPend')?.checked);
+    const minP = _round2(Number(document.getElementById('inpCuadExcelMinParcial')?.value || 100));
+    box.style.display = '';
+    box.innerHTML = `
+      <div style="font-weight:800;font-size:0.86rem;">⚠️ Confirmación de Altas Masivas REALES en CUAD</div>
+      <p style="margin:6px 0 10px;font-size:0.8rem;">Se enviarán <strong>${altasState.excelFilasValidas.length} altas reales</strong> desde <code>${_esc(altasState.excelArchivoNombre)}</code> por un total de <strong>${_esc(_formatPesosAr(tot))}</strong> · Cobro parcial: <strong>${parcial ? `SÍ (mín. ${_esc(_formatPesosAr(minP))})` : 'NO'}</strong> · Guardar saldo en Pendientes: <strong>${guardarPend ? 'SÍ' : 'NO'}</strong>.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" onclick="window.ejecutarLoteAltasExcelCuad && window.ejecutarLoteAltasExcelCuad('REAL', true)" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">🚀 Confirmar y Ejecutar Altas Reales</button>
+        <button type="button" onclick="document.getElementById('cuadExcelConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
+      </div>
+    `;
+  }
+
+  async function ejecutarLoteAltasExcelCuad(modo = 'SIMULACION', confirmado = false) {
+    if (!altasState.excelFilasValidas.length) {
+      _toast('Seleccioná primero una planilla Excel o CSV con filas válidas.');
+      return;
+    }
+    const box = document.getElementById('cuadExcelConfirmBox');
+    if (box) box.style.display = 'none';
+    const parcial = Boolean(document.getElementById('chkCuadExcelPermitirParcial')?.checked);
+    const guardarPend = Boolean(document.getElementById('chkCuadExcelGuardarSaldoPend')?.checked);
+    const minP = _round2(Number(document.getElementById('inpCuadExcelMinParcial')?.value || 100));
+    try {
+      const resp = await fetchConTimeout(
+        `${_apiBase()}/api/cuad/altas-masivas/lotes`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filas: altasState.excelFilasValidas,
+            archivoNombre: altasState.excelArchivoNombre || 'planilla_altas.xlsx',
+            modo,
+            permitirParcial: parcial,
+            montoMinimoParcial: minP,
+            guardarSaldoEnPendientes: guardarPend,
+            confirmado: Boolean(confirmado)
+          })
+        },
+        30000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'No se pudo iniciar el lote.');
+      _toast(modo === 'SIMULACION' ? '🔎 Simulación de planilla iniciada...' : '🚀 Lote de altas masivas iniciado en servidor...');
+      if (data.lote) _iniciarPollingLoteAltasCuad(data.lote);
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error ejecutando planilla de altas.'));
+    }
+  }
+
+  // ---- Polling, Progreso, Historial e Informe de Cobranza Compartido ----
+  function _detenerPollingLoteAltasCuad() {
+    if (altasState.pollTimer) {
+      clearInterval(altasState.pollTimer);
+      altasState.pollTimer = null;
+    }
+  }
+
+  function _renderProgresoLoteAltas(lote) {
+    const activo = lote && ['PENDIENTE', 'PROCESANDO'].includes(String(lote.estado || '').toUpperCase());
+    const btnStop = document.getElementById('btnCuadAltasDetener');
+    if (btnStop) btnStop.style.display = activo ? '' : 'none';
+
+    const html = !lote ? '' : `
+      <div style="background:var(--bg-surface,#ffffff);border:1px solid #93c5fd;border-radius:12px;padding:12px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <div style="font-size:0.84rem;font-weight:800;color:#1e3a8a;">${lote.modo === 'SIMULACION' ? '🔎 Simulación' : '⚡ Cobranza Masiva'} · ${_esc(lote.archivo_nombre || lote.origen_lote)} (${_esc(lote.estado)})</div>
+          <div class="tabular-nums" style="font-size:0.8rem;font-weight:800;color:#135596;">${lote.procesados || 0}/${lote.total_items || 0} (${lote.porcentaje || 0}%)</div>
+        </div>
+        <div style="height:8px;width:100%;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+          <div style="height:100%;width:${lote.porcentaje || 0}%;background:${lote.estado === 'ERROR' ? '#dc2626' : '#135596'};transition:width 0.25s ease;"></div>
+        </div>
+        <div style="margin-top:6px;font-size:0.77rem;color:#334155;">${_esc(lote.mensaje || '')}</div>
+      </div>
+    `;
+    for (const id of ['cuadAltasProgressWrap_pend', 'cuadAltasProgressWrap_excel']) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.style.display = lote ? '' : 'none';
+        el.innerHTML = html;
+      }
+    }
+  }
+
+  function _renderInformeCobranza(informe) {
+    altasState.informeActual = informe;
+    if (!informe || !informe.lote) return;
+    const l = informe.lote;
+    const causas = informe.resumen_causas || [];
+    const items = informe.items || [];
+    const esSim = l.modo === 'SIMULACION';
+
+    const causasHtml = causas.map((c) => `
+      <tr style="border-bottom:1px solid #e2e8f0;font-size:0.79rem;">
+        <td style="padding:6px 8px;font-weight:700;">${_esc(c.etiqueta)} <code style="font-size:0.7rem;color:#64748b;">${_esc(c.codigo_causa)}</code></td>
+        <td class="tabular-nums" style="padding:6px 8px;font-weight:800;">${c.cantidad}</td>
+        <td class="tabular-nums" style="padding:6px 8px;">${_esc(_formatPesosAr(c.monto_objetivo))}</td>
+        <td class="tabular-nums" style="padding:6px 8px;color:#059669;font-weight:700;">${_esc(_formatPesosAr(c.monto_cobrado))}</td>
+        <td class="tabular-nums" style="padding:6px 8px;color:#b91c1c;font-weight:700;">${_esc(_formatPesosAr(c.saldo_pendiente))}</td>
+      </tr>
+    `).join('');
+
+    const itemsHtml = items.map((it) => `
+      <tr style="border-bottom:1px solid #e2e8f0;font-size:0.77rem;">
+        <td class="tabular-nums" style="padding:6px 8px;font-family:var(--font-mono,monospace);font-weight:700;">${_esc(it.dni)}</td>
+        <td style="padding:6px 8px;">${_esc(it.apellido_nombre || '—')}</td>
+        <td class="tabular-nums" style="padding:6px 8px;">${it.cuotas_solicitadas} × ${_esc(_formatPesosAr(it.importe_cuota_solicitado))}</td>
+        <td class="tabular-nums" style="padding:6px 8px;">${it.disponible_cuad_previo != null ? _esc(_formatPesosAr(it.disponible_cuad_previo)) : '—'}</td>
+        <td class="tabular-nums" style="padding:6px 8px;color:#059669;font-weight:700;">${_esc(_formatPesosAr(it.monto_cobrado || 0))}</td>
+        <td class="tabular-nums" style="padding:6px 8px;color:${Number(it.saldo_pendiente_generado || 0) > 0 ? '#b91c1c' : '#64748b'};font-weight:700;">${_esc(_formatPesosAr(it.saldo_pendiente_generado || 0))}</td>
+        <td style="padding:6px 8px;">
+          <div><strong>${_esc(it.estado_item)}</strong>${it.trc_id ? ` · TRC #${_esc(it.trc_id)}` : ''}</div>
+          <div style="color:#475569;font-size:0.73rem;">${_esc(it.motivo_detalle || '')}</div>
+        </td>
+      </tr>
+    `).join('');
+
+    const html = `
+      <div style="background:var(--bg-surface,#ffffff);border:1px solid #cbd5e1;border-radius:14px;padding:16px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+          <div>
+            <h4 style="margin:0;font-size:0.96rem;font-weight:800;color:var(--text-main,#0f172a);">${esSim ? '🔎 Informe de Simulación (Sin Cobros Reales)' : '📊 Informe de Cobranza Masiva CUAD'}</h4>
+            <div style="font-size:0.76rem;color:#64748b;margin-top:2px;">${_esc(l.archivo_nombre || l.origen_lote)} · Finalizado: ${_esc(_formatFechaAr(l.finalizado_en || l.actualizado_en))} · Operador: ${_esc(l.creado_por || '')}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="window.exportarInformeCobranzaXlsxCuad && window.exportarInformeCobranzaXlsxCuad()" style="min-height:34px;padding:0.35rem 0.85rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:pointer;">📊 Descargar Informe Excel (.xlsx)</button>
+            <button type="button" onclick="window.exportarInformeCobranzaCsvCuad && window.exportarInformeCobranzaCsvCuad()" style="min-height:34px;padding:0.35rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.78rem;font-weight:700;cursor:pointer;">📤 Exportar CSV</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px;">
+          <div style="padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;">
+            <div style="font-size:0.68rem;font-weight:800;color:#065f46;text-transform:uppercase;">Cobrados Totales</div>
+            <div class="tabular-nums" style="font-size:1.3rem;font-weight:800;color:#059669;">${l.cobrados_total || 0}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;">
+            <div style="font-size:0.68rem;font-weight:800;color:#1e40af;text-transform:uppercase;">Cobrados Parciales</div>
+            <div class="tabular-nums" style="font-size:1.3rem;font-weight:800;color:#2563eb;">${l.cobrados_parcial || 0}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;">
+            <div style="font-size:0.68rem;font-weight:800;color:#991b1b;text-transform:uppercase;">No Cobrados / Err.</div>
+            <div class="tabular-nums" style="font-size:1.3rem;font-weight:800;color:#dc2626;">${(l.no_cobrados || 0) + (l.errores || 0)}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;">
+            <div style="font-size:0.68rem;font-weight:800;color:#475569;text-transform:uppercase;">Cobrado / Objetivo</div>
+            <div class="tabular-nums" style="font-size:0.95rem;font-weight:800;color:#059669;margin-top:2px;">${_esc(_formatPesosAr(l.monto_cobrado_total || 0))}</div>
+            <div class="tabular-nums" style="font-size:0.72rem;color:#64748b;">de ${_esc(_formatPesosAr(l.monto_objetivo_total || 0))}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;">
+            <div style="font-size:0.68rem;font-weight:800;color:#92400e;text-transform:uppercase;">Saldo Pendiente</div>
+            <div class="tabular-nums" style="font-size:1.05rem;font-weight:800;color:#b45309;margin-top:4px;">${_esc(_formatPesosAr(l.saldo_pendiente_total || 0))}</div>
+          </div>
+        </div>
+
+        ${causas.length ? `
+          <div style="margin-bottom:14px;">
+            <div style="font-size:0.78rem;font-weight:800;color:#334155;margin-bottom:6px;">Resumen por Resultado / Causa</div>
+            <div class="mpmvp-table-wrap"><table style="width:100%;border-collapse:collapse;text-align:left;">
+              <thead><tr style="background:#f8fafc;border-bottom:1px solid #cbd5e1;font-size:0.72rem;color:#475569;">
+                <th style="padding:6px 8px;">Causa</th><th style="padding:6px 8px;">Casos</th><th style="padding:6px 8px;">Objetivo</th><th style="padding:6px 8px;">Cobrado</th><th style="padding:6px 8px;">Saldo Pend.</th>
+              </tr></thead>
+              <tbody>${causasHtml}</tbody>
+            </table></div>
+          </div>
+        ` : ''}
+
+        <div style="font-size:0.78rem;font-weight:800;color:#334155;margin-bottom:6px;">Detalle Caso por Caso (${items.length})</div>
+        <div class="mpmvp-table-wrap" style="max-height:360px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;">
+          <table style="width:100%;border-collapse:collapse;text-align:left;">
+            <thead><tr style="background:#f8fafc;border-bottom:1px solid #cbd5e1;font-size:0.71rem;color:#475569;">
+              <th style="padding:6px 8px;">DNI</th><th style="padding:6px 8px;">Asociado</th><th style="padding:6px 8px;">Solicitado</th><th style="padding:6px 8px;">Disp. CUAD</th><th style="padding:6px 8px;">Cobrado</th><th style="padding:6px 8px;">Saldo Pend.</th><th style="padding:6px 8px;">Resultado / Motivo</th>
+            </tr></thead>
+            <tbody>${itemsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    for (const id of ['cuadInformeCobranzaWrap_pend', 'cuadInformeCobranzaWrap_excel']) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.style.display = '';
+        el.innerHTML = html;
+      }
+    }
+  }
+
+  async function verInformeLoteAltasCuad(loteId) {
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/altas-masivas/lotes/${encodeURIComponent(loteId)}`, { method: 'GET' }, 20000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.detail || 'No se pudo cargar el informe.');
+      _renderProgresoLoteAltas(data.lote);
+      _renderInformeCobranza(data);
+    } catch (err) {
+      _toast('❌ ' + ((err && err.message) || 'Error cargando informe de cobranza.'));
+    }
+  }
+
+  function _iniciarPollingLoteAltasCuad(lote) {
+    altasState.loteAltasActivo = lote;
+    _renderProgresoLoteAltas(lote);
+    _detenerPollingLoteAltasCuad();
+    if (!lote || !['PENDIENTE', 'PROCESANDO'].includes(String(lote.estado || '').toUpperCase())) {
+      if (lote && lote.id) verInformeLoteAltasCuad(lote.id);
+      return;
+    }
+    altasState.pollTimer = setInterval(async () => {
+      try {
+        const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/altas-masivas/lotes/${encodeURIComponent(lote.id)}`, { method: 'GET' }, 15000);
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok || !data.lote) return;
+        altasState.loteAltasActivo = data.lote;
+        _renderProgresoLoteAltas(data.lote);
+        if (!['PENDIENTE', 'PROCESANDO'].includes(String(data.lote.estado || '').toUpperCase())) {
+          _detenerPollingLoteAltasCuad();
+          _renderInformeCobranza(data);
+          cargarPendientesAltaCuad();
+          cargarHistorialLotesAltasCuad();
+          cargarEvaluacionesCuad(true);
+        }
+      } catch (_e) { /* reintentar en siguiente tick */ }
+    }, 2500);
+  }
+
+  async function sincronizarLoteAltasActivoCuad() {
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/altas-masivas/lotes/activo`, { method: 'GET' }, 15000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) return;
+      if (data.activo) {
+        _iniciarPollingLoteAltasCuad(data.activo);
+      } else if (Array.isArray(data.recientes) && data.recientes.length && !altasState.informeActual) {
+        verInformeLoteAltasCuad(data.recientes[0].id);
+      }
+    } catch (_e) { /* silencioso */ }
+  }
+
+  async function detenerLoteAltasMasivasCuad() {
+    const lid = altasState.loteAltasActivo?.id;
+    if (!lid) return;
+    try {
+      await fetchConTimeout(`${_apiBase()}/api/cuad/altas-masivas/lotes/${encodeURIComponent(lid)}/cancelar`, { method: 'POST' }, 15000);
+      _toast('⏹️ Detención solicitada para el lote de altas.');
+    } catch (_e) {}
+  }
+
+  async function cargarHistorialLotesAltasCuad() {
+    const wrap = document.getElementById('cuadHistorialLotesAltasWrap');
+    try {
+      const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/altas-masivas/lotes?limit=20`, { method: 'GET' }, 15000);
+      const data = await resp.json().catch(() => ({}));
+      const lotes = Array.isArray(data.lotes) ? data.lotes : [];
+      altasState.historialLotes = lotes;
+      if (!wrap) return;
+      if (!lotes.length) {
+        wrap.innerHTML = '<div style="color:#64748b;">Todavía no hay lotes de altas masivas registrados.</div>';
+        return;
+      }
+      wrap.innerHTML = `<div class="mpmvp-table-wrap"><table style="width:100%;border-collapse:collapse;text-align:left;font-size:0.78rem;">
+        <thead><tr style="background:#f8fafc;border-bottom:1px solid #cbd5e1;color:#475569;font-size:0.72rem;">
+          <th style="padding:6px 8px;">Fecha</th><th style="padding:6px 8px;">Origen / Modo</th><th style="padding:6px 8px;">Archivo</th><th style="padding:6px 8px;">Resultados</th><th style="padding:6px 8px;">Cobrado / Saldo</th><th style="padding:6px 8px;text-align:right;">Informe</th>
+        </tr></thead>
+        <tbody>${lotes.map((l) => `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td class="tabular-nums" style="padding:6px 8px;">${_esc(_formatFechaAr(l.creado_en))}</td>
+            <td style="padding:6px 8px;"><strong>${_esc(l.origen_lote)}</strong> · ${_esc(l.modo)}</td>
+            <td style="padding:6px 8px;">${_esc(l.archivo_nombre || '—')}</td>
+            <td class="tabular-nums" style="padding:6px 8px;">Tot: <strong>${l.cobrados_total}</strong> · Parc: <strong>${l.cobrados_parcial}</strong> · NoCob: <strong>${l.no_cobrados}</strong></td>
+            <td class="tabular-nums" style="padding:6px 8px;"><span style="color:#059669;font-weight:700;">${_esc(_formatPesosAr(l.monto_cobrado_total))}</span> / <span style="color:#b91c1c;">${_esc(_formatPesosAr(l.saldo_pendiente_total))}</span></td>
+            <td style="padding:6px 8px;text-align:right;"><button type="button" onclick="window.verInformeLoteAltasCuad && window.verInformeLoteAltasCuad('${_esc(l.id)}')" style="padding:3px 9px;border-radius:7px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.74rem;font-weight:700;cursor:pointer;">📊 Ver Informe</button></td>
+          </tr>
+        `).join('')}</tbody>
+      </table></div>`;
+    } catch (_e) {}
+  }
+
+  function exportarInformeCobranzaCsvCuad() {
+    const inf = altasState.informeActual;
+    if (!inf || !inf.items || !inf.items.length) {
+      _toast('No hay un informe de cobranza cargado para exportar.');
+      return;
+    }
+    const headers = [
+      'dni', 'apellido_nombre', 'cuotas_solicitadas', 'importe_cuota_solicitado', 'monto_total_solicitado',
+      'disponible_cuad_previo', 'estado_item', 'codigo_causa', 'cuotas_cobradas', 'importe_cuota_cobrado',
+      'monto_cobrado', 'cuotas_saldo_pendiente', 'importe_cuota_saldo_pendiente', 'saldo_pendiente_generado',
+      'trc_id', 'clave', 'periodo_desc', 'motivo_detalle'
+    ];
+    const escCsv = (v) => {
+      const s = v === null || v === undefined ? '' : String(v);
+      return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const lines = [headers.join(';')];
+    for (const it of inf.items) {
+      lines.push(headers.map((h) => escCsv(it[h])).join(';'));
+    }
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cuad_informe_cobranza_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    _toast('📤 Informe de cobranza exportado a CSV.');
+  }
+
+  async function exportarInformeCobranzaXlsxCuad() {
+    const inf = altasState.informeActual;
+    if (!inf || !inf.lote || !inf.items) {
+      _toast('No hay un informe de cobranza cargado para exportar.');
+      return;
+    }
+    try {
+      const XLSX = await cargarSheetJsCuad();
+      const l = inf.lote;
+      const wb = XLSX.utils.book_new();
+
+      // Hoja 1: Resumen y Causas
+      const resumenRows = [
+        { Concepto: 'Lote ID', Valor: l.id },
+        { Concepto: 'Origen / Modo', Valor: `${l.origen_lote} · ${l.modo}` },
+        { Concepto: 'Archivo', Valor: l.archivo_nombre || '' },
+        { Concepto: 'Operador', Valor: l.creado_por || '' },
+        { Concepto: 'Total Casos', Valor: l.total_items },
+        { Concepto: 'Cobrados Totales', Valor: l.cobrados_total },
+        { Concepto: 'Cobrados Parciales', Valor: l.cobrados_parcial },
+        { Concepto: 'No Cobrados', Valor: l.no_cobrados },
+        { Concepto: 'Errores', Valor: l.errores },
+        { Concepto: 'Monto Objetivo Total', Valor: l.monto_objetivo_total },
+        { Concepto: 'Monto Cobrado Total', Valor: l.monto_cobrado_total },
+        { Concepto: 'Saldo Pendiente Total', Valor: l.saldo_pendiente_total }
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumenRows), 'Resumen');
+
+      // Hoja 2: Detalle Completo
+      const detRows = inf.items.map((it) => ({
+        'DNI': it.dni,
+        'Apellido y Nombre': it.apellido_nombre || '',
+        'Cuotas Solicitadas': it.cuotas_solicitadas,
+        'Imp. Cuota Solicitado': it.importe_cuota_solicitado,
+        'Total Solicitado': it.monto_total_solicitado,
+        'Disponible CUAD Previo': it.disponible_cuad_previo != null ? it.disponible_cuad_previo : '',
+        'Estado': it.estado_item,
+        'Código Causa': it.codigo_causa || '',
+        'Cuotas Cobradas': it.cuotas_cobradas || 0,
+        'Imp. Cuota Cobrado': it.importe_cuota_cobrado || 0,
+        'Monto Cobrado': it.monto_cobrado || 0,
+        'Cuotas Saldo Pend.': it.cuotas_saldo_pendiente || 0,
+        'Imp. Cuota Saldo Pend.': it.importe_cuota_saldo_pendiente || 0,
+        'Saldo Pendiente': it.saldo_pendiente_generado || 0,
+        'TRC ID': it.trc_id || '',
+        'Clave': it.clave || '',
+        'Período Inicio': it.periodo_desc || '',
+        'Detalle / Motivo': it.motivo_detalle || ''
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detRows), 'Detalle_Cobranza');
+
+      // Hoja 3: No Cobrados y Saldos Pendientes
+      const pendRows = detRows.filter((r) => Number(r['Saldo Pendiente'] || 0) > 0);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pendRows.length ? pendRows : [{ Mensaje: 'Sin saldos pendientes.' }]), 'Saldos_Pendientes');
+
+      XLSX.writeFile(wb, `cuad_informe_cobranza_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      _toast('📊 Informe de cobranza multi-hoja descargado en Excel (.xlsx).');
+    } catch (err) {
+      exportarInformeCobranzaCsvCuad();
+    }
+  }
+
   function mountEvaluacionesCuadPanel(containerOrId) {
     const el = typeof containerOrId === 'string'
       ? document.getElementById(containerOrId)
@@ -2350,6 +3877,7 @@
       _renderEstadoLoteBg(state.loteActivo);
     }
     cargarEvaluacionesCuad(true);
+    cargarResumenPreCierreCuad(true);
     sincronizarLoteActivoCuad();
   }
 
@@ -2360,6 +3888,7 @@
       return;
     }
     cargarEvaluacionesCuad(true);
+    cargarResumenPreCierreCuad(true);
     sincronizarLoteActivoCuad();
   }
 
@@ -2392,6 +3921,7 @@
   global.cuadAltaControlarCupo = cuadAltaControlarCupo;
   global.cuadAltaPasoConfirmar = cuadAltaPasoConfirmar;
   global.cuadAltaConfirmarEnvio = cuadAltaConfirmarEnvio;
+  global.cuadAltaGuardarComoPendiente = cuadAltaGuardarComoPendiente;
   global.cuadOrdenesCargar = cuadOrdenesCargar;
   global.cuadOrdenesFiltrarClave = cuadOrdenesFiltrarClave;
   global.cuadOrdenesToggleVerTodos = cuadOrdenesToggleVerTodos;
@@ -2400,5 +3930,32 @@
   global.cuadOrdenesSeleccionarPendientes = cuadOrdenesSeleccionarPendientes;
   global.cuadOrdenesPasoConfirmarCancel = cuadOrdenesPasoConfirmarCancel;
   global.cuadOrdenesConfirmarCancel = cuadOrdenesConfirmarCancel;
+  global.cambiarSubTabCuad = cambiarSubTabCuad;
+  global.cargarResumenPreCierreCuad = cargarResumenPreCierreCuad;
+  global.ejecutarBarridoPreCierreCuad = ejecutarBarridoPreCierreCuad;
+  global.exportarSnapshotPreCierreXlsxCuad = exportarSnapshotPreCierreXlsxCuad;
+  global.cargarPendientesAltaCuad = cargarPendientesAltaCuad;
+  global.renderTablaPendientesCuad = renderTablaPendientesCuad;
+  global.abrirModalNuevoPendienteCuad = abrirModalNuevoPendienteCuad;
+  global.guardarNuevoPendienteCuad = guardarNuevoPendienteCuad;
+  global.cancelarPendienteAltaCuad = cancelarPendienteAltaCuad;
+  global.pasoConfirmarAprobacionAutoCuad = pasoConfirmarAprobacionAutoCuad;
+  global.confirmarAprobacionAutoCuad = confirmarAprobacionAutoCuad;
+  global.revocarAprobacionAutoCuad = revocarAprobacionAutoCuad;
+  global.pasoConfirmarEjecucionPendientesCuad = pasoConfirmarEjecucionPendientesCuad;
+  global.procesarPendientesAltaCuad = procesarPendientesAltaCuad;
+  global.descargarPlantillaAltasMasivasCsvCuad = descargarPlantillaAltasMasivasCsvCuad;
+  global.descargarPlantillaAltasMasivasXlsxCuad = descargarPlantillaAltasMasivasXlsxCuad;
+  global.manejarArchivoAltasMasivasCuad = manejarArchivoAltasMasivasCuad;
+  global.pasoConfirmarAltasExcelCuad = pasoConfirmarAltasExcelCuad;
+  global.ejecutarLoteAltasExcelCuad = ejecutarLoteAltasExcelCuad;
+  global.detenerLoteAltasMasivasCuad = detenerLoteAltasMasivasCuad;
+  global.cargarHistorialLotesAltasCuad = cargarHistorialLotesAltasCuad;
+  global.verInformeLoteAltasCuad = verInformeLoteAltasCuad;
+  global.exportarInformeCobranzaCsvCuad = exportarInformeCobranzaCsvCuad;
+  global.exportarInformeCobranzaXlsxCuad = exportarInformeCobranzaXlsxCuad;
+  global.parsearNumeroArCuad = parsearNumeroArCuad;
+  global.parsearPlanillaAltasMasivasCuad = parsearPlanillaAltasMasivasCuad;
+  global.construirResumenInformeCobranzaUi = construirResumenInformeCobranzaUi;
 })(typeof window !== 'undefined' ? window : globalThis);
 

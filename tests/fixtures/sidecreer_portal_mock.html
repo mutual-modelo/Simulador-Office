@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIDECREER Pagos — Portal Mock Local (Entorno de Pruebas AMMER)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f4f6f8; color: #1e293b; }
+    header { background: #5a8744; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .banner { background: #fef3c7; border-bottom: 1px solid #f59e0b; color: #78350f; padding: 8px 20px; font-size: 13px; font-weight: 700; }
+    main { max-width: 1120px; margin: 20px auto; padding: 0 16px 60px; display: grid; gap: 20px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
+    section h2 { margin: 0; padding: 12px 16px; background: #5a8744; color: #fff; font-size: 15px; }
+    .body { padding: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+    input, select { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
+    th { background: #6b7280; color: #fff; font-weight: 700; }
+    .btn { padding: 8px 16px; border-radius: 6px; border: 1px solid #475569; background: #5a8744; color: #fff; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>SIDECREER Pagos — ASOCIACION MUTUAL MODELO DE ENTRE RIOS</strong>
+    <span>🧪 SIMULADOR LOCAL DE PRUEBAS</span>
+  </header>
+  <div class="banner">
+    ENTORNO DE PRUEBAS LOCAL: esta página replica las pantallas reales del instructivo para validar extension-ammer v4.1 sin conectarse a pagos.sidecreer.com.ar.
+  </div>
+
+  <main>
+    <!-- 1. Modal Enviar Link de Pago (réplica de image38.png) -->
+    <section>
+      <h2>Enviar Link de Pago</h2>
+      <div class="body">
+        <div class="grid">
+          <div>
+            <label for="P10_REFERENCIA">Referencia Producto/ Servicio</label>
+            <input id="P10_REFERENCIA" type="text" placeholder="AYUDA ECONÓMICA" />
+          </div>
+          <div>
+            <label for="P10_CODIGO">Código Producto/ Servicio</label>
+            <input id="P10_CODIGO" type="text" placeholder="SIDECREER" />
+          </div>
+          <div>
+            <label for="P10_NOMBRE">Nombre Producto/Servicio</label>
+            <input id="P10_NOMBRE" type="text" placeholder="12" />
+          </div>
+          <div>
+            <label for="P10_IMPORTE">Importe ($)</label>
+            <input id="P10_IMPORTE" type="text" placeholder="183210,00" />
+          </div>
+          <div>
+            <label for="P10_VIGENCIA">Fecha vigencia link hasta</label>
+            <input id="P10_VIGENCIA" type="text" placeholder="DD/MM/YYYY" />
+          </div>
+          <div>
+            <label for="P10_EMAIL">Correo Electrónico</label>
+            <input id="P10_EMAIL" type="email" placeholder="correo_del_comercial@ammer.com.ar" />
+          </div>
+        </div>
+        <div style="margin-top:12px;text-align:right;">
+          <button type="button" class="btn" onclick="alert('Mock: Enviar Link de Pago (sin envío real)')">Enviar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Tabla Mis Operaciones (réplica de image57.png con caso duplicado y rechazado -1507) -->
+    <section>
+      <h2>Mis Operaciones</h2>
+      <div class="body" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Importe</th>
+              <th>Origen de pago</th>
+              <th>Código Plan</th>
+              <th>Cuotas</th>
+              <th>Tarjeta</th>
+              <th>N° Transacción</th>
+              <th>N° de Autorización</th>
+              <th>Com. Asociado</th>
+              <th>Resultado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>10/06/2025</td><td>$846000</td><td>Link de pago</td><td>3</td><td>12</td>
+              <td>5049620061443153</td><td>13604</td><td>6104990</td><td></td><td>Autorizado</td>
+            </tr>
+            <tr>
+              <td>10/06/2025</td><td>$846000</td><td>Link de pago</td><td>3</td><td>12</td>
+              <td>5049620061443153</td><td>13605</td><td>6104991</td><td></td><td>Autorizado</td>
+            </tr>
+            <tr>
+              <td>21/05/2025</td><td>$854400</td><td>Link de pago</td><td>3</td><td>24</td>
+              <td>5049621201177198</td><td>11573</td><td>-1507</td><td></td><td>Rechazado</td>
+            </tr>
+            <tr>
+              <td>21/05/2025</td><td>$43200</td><td>Link de pago</td><td>3</td><td>24</td>
+              <td>5049620184097142</td><td>11539</td><td>6103365</td><td></td><td>Autorizado</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Tabla Links Enviados (réplica de image62.png) -->
+    <section>
+      <h2>Links enviados</h2>
+      <div class="body" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Nro. de referencia</th>
+              <th>Producto</th>
+              <th>Importe</th>
+              <th>Fecha</th>
+              <th>Fecha de Venc</th>
+              <th>SMS?</th>
+              <th>MAIL?</th>
+              <th>Cód. Área</th>
+              <th>Teléfono</th>
+              <th>E-mail</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>AYUDA ECONOMICA</td><td>SIDECREER 12 CUOTAS</td><td>$183,210.00</td>
+              <td>27/12/2026</td><td>28/12/2026</td><td>NO</td><td>SI</td><td></td><td></td>
+              <td>serviciomutual@ammer.com.ar</td>
+              <td><a href="https://pagos.sidecreer.com.ar/mock-link-001">Ver link</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. Checkout Plan 3 + Botón Pagar (réplica de image61.jpg / image42.jpg) -->
+    <section>
+      <h2>Checkout Link de Pago (Prueba Guard Plan 3 + Anti Doble-Clic)</h2>
+      <div class="body">
+        <div class="grid">
+          <div>
+            <label for="P20_PLAN">Plan de cuotas</label>
+            <select id="P20_PLAN">
+              <option value="">Seleccione Plan de Pago</option>
+              <option value="3">Plan 3</option>
+              <option value="1">Plan 1 - Pago Contado</option>
+            </select>
+          </div>
+          <div>
+            <label for="P20_CUOTAS">Cantidad de Cuotas</label>
+            <select id="P20_CUOTAS">
+              <option value="12">12</option>
+              <option value="18" selected>18</option>
+              <option value="24">24</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">
+          <span id="mockPayCounter" style="font-size:12px;color:#475569;">Clics efectivos recibidos en Pagar: 0</span>
+          <button id="btnMockPagar" type="button" class="btn">Pagar</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let _clicks = 0;
+    document.getElementById('btnMockPagar').addEventListener('click', () => {
+      _clicks += 1;
+      document.getElementById('mockPayCounter').textContent = 'Clics efectivos recibidos en Pagar: ' + _clicks;
+    });
+  </script>
+</body>
+</html>

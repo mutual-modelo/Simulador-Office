@@ -371,6 +371,48 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     }, () => sendResponse({ ok: true }));
     return true;
   }
+  if (request.accion === "SIDECREER_GUARDAR_PREFILL") {
+    chrome.storage.local.set({
+      ammerSidecreerPendingPrefill: {
+        campos: request.campos || {},
+        ts: Date.now(),
+      },
+    }, () => sendResponse({ ok: true }));
+    return true;
+  }
+  if (request.accion === "SIDECREER_INGESTAR_PORTAL") {
+    chrome.storage.local.get({ ammerAuthContext: null }, async (res) => {
+      const auth = res && res.ammerAuthContext;
+      if (!auth || !auth.authToken || !auth.apiBase) {
+        sendResponse({ ok: false, error: "Iniciá sesión en Simulador-Office primero para sincronizar el token AMMER." });
+        return;
+      }
+      try {
+        const r = await fetch(`${auth.apiBase}/api/sidecreer/portal/ingestar`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${auth.authToken}`,
+          },
+          body: JSON.stringify({
+            tipo: request.tipo || "operaciones",
+            fuente: request.fuente || "EXTENSION_CHROME",
+            es_prueba: Boolean(request.es_prueba),
+            filas: Array.isArray(request.filas) ? request.filas : [],
+          }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          sendResponse({ ok: false, error: data.detail || `HTTP ${r.status}` });
+          return;
+        }
+        sendResponse({ ok: true, ...data });
+      } catch (err) {
+        sendResponse({ ok: false, error: (err && err.message) || "Error de red al sincronizar con AMMER." });
+      }
+    });
+    return true;
+  }
   if (request.accion === "SYNC_THEME") {
     const mode = request.theme === "dark" ? "dark" : "light";
     chrome.storage.local.set({ ammerTheme: mode }, () => sendResponse({ ok: true, theme: mode }));

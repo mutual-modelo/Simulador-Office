@@ -6,9 +6,9 @@ import path from "node:path";
 const ROOT = process.cwd();
 const EXT_DIR = path.join(ROOT, "extension-ammer");
 
-test("Manifest v4.0.0 habilita Side Panel, permisos y atajos de teclado", () => {
+test("Manifest v4.1.0 habilita Side Panel, permisos y atajos de teclado", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, "manifest.json"), "utf8"));
-  assert.equal(manifest.version, "4.0.0");
+  assert.equal(manifest.version, "4.1.0");
   assert.ok(manifest.permissions.includes("sidePanel"), "Debe incluir permiso sidePanel");
   assert.equal(manifest.side_panel?.default_path, "sidepanel.html");
   assert.ok(manifest.commands?._execute_action, "Debe incluir comando _execute_action");
@@ -38,7 +38,7 @@ test("Catalogo compartido v4.0 expone variables, tipos inteligentes y 3 plantill
   fn(sandbox);
   const cat = sandbox.AmmerCatalog;
   assert.ok(cat, "Debe exportar window.AmmerCatalog");
-  assert.equal(cat.VERSION, "4.0.0");
+  assert.equal(cat.VERSION, "4.1.0");
   assert.ok(cat.VARIABLES.some((v) => v.token === "{DNI}"));
   assert.ok(cat.VARIABLES.some((v) => v.token === "{TARJETA_SIDECREER}"));
   assert.ok(cat.VARIABLES.some((v) => v.token === "{TITULAR_SIDECREER}"));
@@ -70,18 +70,18 @@ test("Sistema de diseño Papel Mate soporta tema claro y oscuro sincronizado", (
   assert.ok(css.includes("#135596"));
   assert.ok(css.includes("#4D8FD6"));
   const bridge = fs.readFileSync(path.join(EXT_DIR, "bridge_simulador.js"), "utf8");
-  assert.ok(bridge.includes("EXT_VERSION = '4.0.0'"));
+  assert.ok(bridge.includes("EXT_VERSION = '4.1.0'"));
   assert.ok(bridge.includes("ammer_paper_theme"));
   assert.ok(bridge.includes("SYNC_THEME"));
 });
 
-test("Paquete downloads/ammer-extension-v4.0.0.zip existe y referencias de la app apuntan a v4.0.0", () => {
-  const zipPath = path.join(ROOT, "downloads", "ammer-extension-v4.0.0.zip");
-  assert.ok(fs.existsSync(zipPath), "Debe existir downloads/ammer-extension-v4.0.0.zip");
-  assert.ok(fs.statSync(zipPath).size > 20000, "El zip v4.0.0 debe contener todos los archivos");
+test("Paquete downloads/ammer-extension-v4.1.0.zip existe y referencias de la app apuntan a v4.1.0", () => {
+  const zipPath = path.join(ROOT, "downloads", "ammer-extension-v4.1.0.zip");
+  assert.ok(fs.existsSync(zipPath), "Debe existir downloads/ammer-extension-v4.1.0.zip");
+  assert.ok(fs.statSync(zipPath).size > 20000, "El zip v4.1.0 debe contener todos los archivos");
   const idx = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  assert.ok(idx.includes("AMMER_EXT_LATEST_VER = '4.0.0'"));
-  assert.ok(idx.includes("ammer-extension-v4.0.0.zip"));
+  assert.ok(idx.includes("AMMER_EXT_LATEST_VER = '4.1.0'"));
+  assert.ok(idx.includes("ammer-extension-v4.1.0.zip"));
   const firmas = fs.readFileSync(path.join(ROOT, "js", "firmasAmmer.js"), "utf8");
-  assert.ok(firmas.includes("downloads/ammer-extension-v4.0.0.zip"));
+  assert.ok(firmas.includes("downloads/ammer-extension-v4.1.0.zip"));
 });

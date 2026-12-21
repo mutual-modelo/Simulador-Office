@@ -537,6 +537,7 @@
             <div>${extBadge}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <a href="downloads/ammer-extension-v4.1.0.zip" download class="mp-btn" style="text-decoration:none;">⬇️ Extensión AMMER v4.1 (.zip)</a>
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubAbrirPortalSplit()">📑 Abrir Sidecreer Pagos (Vista Dividida)</button>
             <label class="mp-btn" style="cursor:pointer;">
               📥 Importar Archivo de Movimientos (CSV)

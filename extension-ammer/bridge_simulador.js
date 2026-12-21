@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const EXT_VERSION = '4.0.0';
+  const EXT_VERSION = '4.1.0';
   let authSyncTimer = null;
   let lastSyncedTheme = '';
 

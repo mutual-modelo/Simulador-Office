@@ -330,7 +330,7 @@
   };
 
   root.AmmerCatalog = {
-    VERSION: "4.0.0",
+    VERSION: "4.1.0",
     VARIABLES,
     CAMPOS_FICHA,
     TIPOS_PASO,

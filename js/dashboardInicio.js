@@ -646,10 +646,11 @@
             <div class="home-kpi-value tabular-nums">${m.totalExpedientes}</div>
             <div class="home-kpi-meta">${m.aprobadas} aprobado${m.aprobadas === 1 ? '' : 's'} / liquidado${m.aprobadas === 1 ? '' : 's'}</div>
           </article>
-          <article class="home-kpi-card home-kpi-card--${intTone}">
-            <div class="home-kpi-label">Integraciones y Agentes</div>
-            <div class="home-kpi-value tabular-nums">${_esc(intValue)}</div>
-            <div class="home-kpi-meta">${_esc(intSub)}</div>
+          <article class="home-kpi-card home-kpi-card--suggest" aria-label="Próximo paso sugerido">
+            <div class="home-kpi-label">Siguiente paso sugerido</div>
+            <div style="font-weight:700;font-size:.95rem;color:var(--mm-ink,#0F2744);margin:6px 0 4px;">${_esc(nextStepTitle)}</div>
+            <div class="home-kpi-meta" style="margin-bottom:10px;">${_esc(nextStepDesc)}</div>
+            <button type="button" class="btn-action-primary home-btn-sm" onclick="${nextStepCta.onclick}">${_esc(nextStepCta.label)}</button>
           </article>
         </section>
 
@@ -702,16 +703,6 @@
                 <button type="button" class="btn-outline home-btn-xs" onclick="if(typeof marcarTodasNotificacionesLeidas==='function')marcarTodasNotificacionesLeidas();setTimeout(()=>{const el=document.getElementById('homeNotifList');const src=document.getElementById('notifDropdownList');const cnt=document.getElementById('homeNotifCount');const scnt=document.getElementById('notifCountLabel');if(el&&src)el.innerHTML=src.innerHTML||'<div style=&quot;padding:12px 0;font-size:.8rem;color:var(--mm-muted);&quot;>Sin notificaciones pendientes.</div>';if(cnt&&scnt)cnt.textContent=scnt.textContent;},150);">Marcar leídas</button>
               </div>
               <div id="homeNotifList" class="home-notif-list" style="max-height:280px;overflow-y:auto;">${(document.getElementById('notifDropdownList')?.innerHTML || '').trim() || '<div style="padding:12px 0;font-size:.8rem;color:var(--mm-muted);">Sin notificaciones pendientes.</div>'}</div>
-            </section>
-
-            <section class="home-panel home-panel--suggest" aria-label="Próximo paso sugerido">
-              <div class="home-suggest-kicker">Siguiente paso sugerido</div>
-              <h3 class="home-panel-title">${_esc(nextStepTitle)}</h3>
-              <p class="home-panel-sub">${_esc(nextStepDesc)}</p>
-              <div class="home-suggest-actions">
-                <button type="button" class="btn-action-primary home-btn-sm" onclick="${nextStepCta.onclick}">${_esc(nextStepCta.label)}</button>
-                <button type="button" class="btn-outline home-btn-sm" onclick="window.abrirGuiaRapidaContextual('view-inicio')">? Guía rápida</button>
-              </div>
             </section>
 
             <section class="home-panel" aria-label="Accesos por dominio">

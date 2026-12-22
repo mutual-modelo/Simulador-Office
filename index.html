@@ -186,6 +186,94 @@
             <h1 class="header-page-title" id="headerPageTitle">Simulador Oficial</h1>
             <span class="header-page-subtitle" id="headerPageSubtitle">Calculador de Ayudas Económicas · Asociación Mutual Modelo de Entre Ríos</span>
           </div>
+          <nav class="mm-topbar-nav" id="mmTopbarNav" aria-label="Navegación principal">
+            <button type="button" class="mm-topnav-btn" data-mm-nav="inicio" onclick="window.mmCloseTopMenus();cambiarPestana('view-inicio')">Inicio</button>
+
+            <div class="mm-topnav-group" data-mm-group="operaciones">
+              <button type="button" class="mm-topnav-btn" aria-haspopup="true" aria-expanded="false" onclick="window.mmToggleTopMenu('operaciones', event)">
+                <span>Operaciones</span>
+                <svg class="mm-topnav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div class="mm-topnav-dropdown" role="menu">
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarPestana('view-simulador')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/></svg>
+                  <span>Simulador</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();var s=(typeof getSession==='function')?getSession():null;cambiarPestana((s&&['Admin','Analista','Asesor Mutual'].includes(s.rol))?'view-mutual-propias':'view-comercializador')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+                  <span>Mis Gestiones</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarPestana('view-mutual')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <span>Red Comercial</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mm-topnav-group" data-mm-group="asociados">
+              <button type="button" class="mm-topnav-btn" aria-haspopup="true" aria-expanded="false" onclick="window.mmToggleTopMenu('asociados', event)">
+                <span>Asociados</span>
+                <svg class="mm-topnav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div class="mm-topnav-dropdown" role="menu">
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('ficha-asociado')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                  <span>Fichas y Validaciones</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('evaluaciones-hub')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                  <span>Evaluaciones y Carteras</span>
+                </button>
+                <a href="https://drive.google.com/drive/folders/1jGnj7xiI76Ck9YQN5cWLSLJt9Tes1LL9" target="_blank" rel="noopener noreferrer" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();return abrir3en1Drive(event)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span>3en1 Drive</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="mm-topnav-group" data-mm-group="ecosistema">
+              <button type="button" class="mm-topnav-btn" aria-haspopup="true" aria-expanded="false" onclick="window.mmToggleTopMenu('ecosistema', event)">
+                <span>Ecosistema</span>
+                <svg class="mm-topnav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div class="mm-topnav-dropdown" role="menu">
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('mutual-pay')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                  <span>Mutual Modelo APP</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('puntos-mutual')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  <span>Puntos Mutual</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('metamap-hub')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  <span>Legajo Digital</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarPestana('view-whatsapp-bot')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                  <span>Canales WhatsApp</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mm-topnav-group" data-mm-group="soporte">
+              <button type="button" class="mm-topnav-btn" aria-haspopup="true" aria-expanded="false" onclick="window.mmToggleTopMenu('soporte', event)">
+                <span>Soporte</span>
+                <svg class="mm-topnav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div class="mm-topnav-dropdown" role="menu">
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();abrirModalFaqWiki()">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  <span>Centro de Ayuda (FAQ)</span>
+                </button>
+                <div class="mm-topnav-divider"></div>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();handleLogout()">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span>Cerrar sesión</span>
+                </button>
+              </div>
+            </div>
+          </nav>
         </div>
 
         <div class="header-right">
@@ -3313,13 +3401,140 @@
       </footer>
         </div>
       </main>
-      <button type="button" id="mobileFabNuevaSolicitud" class="ui-mobile-fab" onclick="if(typeof abrirNuevaSolicitudDesdeSimulador==='function')abrirNuevaSolicitudDesdeSimulador();else if(typeof abrirModalAltaSolicitud==='function')abrirModalAltaSolicitud();" aria-label="Nueva Solicitud rápida" title="Nueva Solicitud (+)">+</button>
-      <nav id="mobileBottomTabBar" class="ui-mobile-tabbar" aria-label="Navegación rápida móvil">
-        <button type="button" class="ui-mobile-tab-btn" onclick="cambiarPestana('view-simulador')"><svg class="ui-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/></svg><span>Simulador</span></button>
-        <button type="button" class="ui-mobile-tab-btn" onclick="var s=(typeof getSession==='function')?getSession():null;cambiarPestana((s&&['Admin','Analista','Asesor Mutual'].includes(s.rol))?'view-mutual-propias':'view-comercializador')"><svg class="ui-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span>Gestiones</span></button>
-        <button type="button" id="mobileTabAuditoria" class="ui-mobile-tab-btn" onclick="cambiarVistaPrincipal('ficha-asociado')"><svg class="ui-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Fichas</span></button>
-        <button type="button" class="ui-mobile-tab-btn" onclick="if(typeof toggleMobileSidebar==='function')toggleMobileSidebar()"><svg class="ui-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg><span>Menú</span></button>
+      <nav id="mobileBottomTabBar" class="ui-mobile-tabbar" aria-label="Navegación móvil">
+        <button type="button" class="ui-mobile-tab-btn" data-mm-mob="inicio" onclick="window.mmCloseMobileSheet();cambiarPestana('view-inicio')">
+          <svg class="ui-svg-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Inicio</span>
+        </button>
+        <button type="button" class="ui-mobile-tab-btn" data-mm-mob="operaciones" onclick="window.mmOpenMobileSheet('operaciones')">
+          <svg class="ui-svg-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+          <span>Operac.</span>
+        </button>
+        <button type="button" id="mobileTabAuditoria" class="ui-mobile-tab-btn" data-mm-mob="asociados" onclick="window.mmOpenMobileSheet('asociados')">
+          <svg class="ui-svg-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span>Asociados</span>
+        </button>
+        <button type="button" class="ui-mobile-tab-btn" data-mm-mob="ecosistema" onclick="window.mmOpenMobileSheet('ecosistema')">
+          <svg class="ui-svg-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>Ecosist.</span>
+        </button>
+        <button type="button" class="ui-mobile-tab-btn" data-mm-mob="soporte" onclick="window.mmOpenMobileSheet('soporte')">
+          <svg class="ui-svg-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Soporte</span>
+        </button>
       </nav>
+      <div id="mmMobileSheetBackdrop" class="mm-mobile-sheet-backdrop" onclick="window.mmCloseMobileSheet()"></div>
+      <div id="mmMobileSheet" class="mm-mobile-sheet" role="dialog" aria-modal="true" aria-label="Menú de sección">
+        <div class="mm-mobile-sheet-handle" aria-hidden="true"></div>
+        <h3 id="mmMobileSheetTitle" class="mm-mobile-sheet-title">Menú</h3>
+        <div id="mmMobileSheetList" class="mm-mobile-sheet-list"></div>
+      </div>
+      <script>
+        (function () {
+          function closeTopMenus() {
+            document.querySelectorAll('#mmTopbarNav .mm-topnav-group.is-open').forEach(function (g) {
+              g.classList.remove('is-open');
+              var b = g.querySelector('.mm-topnav-btn');
+              if (b) b.setAttribute('aria-expanded', 'false');
+            });
+          }
+          window.mmCloseTopMenus = closeTopMenus;
+          window.mmToggleTopMenu = function (group, ev) {
+            if (ev) ev.stopPropagation();
+            var target = document.querySelector('#mmTopbarNav .mm-topnav-group[data-mm-group="' + group + '"]');
+            if (!target) return;
+            var willOpen = !target.classList.contains('is-open');
+            closeTopMenus();
+            if (willOpen) {
+              target.classList.add('is-open');
+              var b = target.querySelector('.mm-topnav-btn');
+              if (b) b.setAttribute('aria-expanded', 'true');
+            }
+          };
+          document.addEventListener('click', function (ev) {
+            if (!ev.target || !ev.target.closest || !ev.target.closest('#mmTopbarNav')) {
+              closeTopMenus();
+            }
+          });
+          document.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') {
+              closeTopMenus();
+              if (typeof window.mmCloseMobileSheet === 'function') window.mmCloseMobileSheet();
+            }
+          });
+
+          var SHEET_MENUS = {
+            operaciones: {
+              title: 'Operaciones',
+              items: [
+                { label: 'Simulador', fn: function () { cambiarPestana('view-simulador'); } },
+                { label: 'Mis Gestiones', fn: function () { var s = typeof getSession === 'function' ? getSession() : null; cambiarPestana((s && ['Admin','Analista','Asesor Mutual'].includes(s.rol)) ? 'view-mutual-propias' : 'view-comercializador'); } },
+                { label: 'Red Comercial', fn: function () { cambiarPestana('view-mutual'); } }
+              ]
+            },
+            asociados: {
+              title: 'Asociados',
+              items: [
+                { label: 'Fichas y Validaciones', fn: function () { cambiarVistaPrincipal('ficha-asociado'); } },
+                { label: 'Evaluaciones y Carteras', fn: function () { cambiarVistaPrincipal('evaluaciones-hub'); } },
+                { label: '3en1 Drive', href: 'https://drive.google.com/drive/folders/1jGnj7xiI76Ck9YQN5cWLSLJt9Tes1LL9' }
+              ]
+            },
+            ecosistema: {
+              title: 'Ecosistema',
+              items: [
+                { label: 'Mutual Modelo APP', fn: function () { cambiarVistaPrincipal('mutual-pay'); } },
+                { label: 'Puntos Mutual', fn: function () { cambiarVistaPrincipal('puntos-mutual'); } },
+                { label: 'Legajo Digital', fn: function () { cambiarVistaPrincipal('metamap-hub'); } },
+                { label: 'Canales WhatsApp', fn: function () { cambiarPestana('view-whatsapp-bot'); } }
+              ]
+            },
+            soporte: {
+              title: 'Soporte',
+              items: [
+                { label: 'Centro de Ayuda (FAQ)', fn: function () { abrirModalFaqWiki(); } },
+                { label: 'Cambiar tema (Claro / Oscuro)', fn: function () { if (typeof window.toggleTemaEditorialAdmin === 'function') window.toggleTemaEditorialAdmin(); } },
+                { label: 'Cerrar sesión', fn: function () { handleLogout(); } }
+              ]
+            }
+          };
+
+          window.mmCloseMobileSheet = function () {
+            var bd = document.getElementById('mmMobileSheetBackdrop');
+            var sh = document.getElementById('mmMobileSheet');
+            if (bd) bd.classList.remove('is-open');
+            if (sh) sh.classList.remove('is-open');
+          };
+          window.mmOpenMobileSheet = function (key) {
+            var cfg = SHEET_MENUS[key];
+            if (!cfg) return;
+            var title = document.getElementById('mmMobileSheetTitle');
+            var list = document.getElementById('mmMobileSheetList');
+            var bd = document.getElementById('mmMobileSheetBackdrop');
+            var sh = document.getElementById('mmMobileSheet');
+            if (!title || !list || !bd || !sh) return;
+            title.textContent = cfg.title;
+            list.innerHTML = '';
+            cfg.items.forEach(function (it) {
+              var el = document.createElement(it.href ? 'a' : 'button');
+              el.className = 'mm-mobile-sheet-item';
+              el.textContent = it.label;
+              if (it.href) {
+                el.href = it.href;
+                el.target = '_blank';
+                el.rel = 'noopener noreferrer';
+                el.onclick = function (e) { window.mmCloseMobileSheet(); return abrir3en1Drive(e); };
+              } else {
+                el.type = 'button';
+                el.onclick = function () { window.mmCloseMobileSheet(); it.fn(); };
+              }
+              list.appendChild(el);
+            });
+            bd.classList.add('is-open');
+            sh.classList.add('is-open');
+          };
+        })();
+      </script>
     </div>
   </div>
 

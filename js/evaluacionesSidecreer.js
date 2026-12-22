@@ -826,6 +826,7 @@
       ? `<span class="mpmvp-badge mpmvp-badge--ok tabular-nums">🟢 ${agOn} ${agOn === 1 ? 'PC en línea' : 'PCs en línea'} (Agente Silencioso)</span>`
       : `<span class="mpmvp-badge mpmvp-badge--warn">🔴 Ningún Agente Silencioso conectado — instalalo en 1 o más PCs de oficina</span>`;
 
+    const ultimoJob = state.jobEnCurso || (state.jobsRecientes && state.jobsRecientes[0]) || null;
     const jobActivoHtml = state.jobEnCurso && ['PENDIENTE', 'PROCESANDO'].includes(state.jobEnCurso.estado)
       ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;color:#0f2744;">
            ⏳ <strong>Sincronizando en segundo plano</strong> (${_esc(state.jobEnCurso.estado)}${state.jobEnCurso.agente_nombre ? ' · ejecutando en ' + _esc(state.jobEnCurso.agente_nombre) : ' · aguardando una PC encendida'})...
@@ -834,7 +835,15 @@
           ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#fef2f2;border:1px solid #f87171;font-size:12px;color:#991b1b;">
                🛑 <strong>Auto-sync pausado por seguridad:</strong> el último intento reportó error de usuario/clave en Sidecreer Pagos. Revisá las credenciales del agente antes de reintentar.
              </div>`
-          : '');
+          : (ultimoJob && (ultimoJob.estado === 'ERROR' || ultimoJob.estado === 'ERROR_AUTH')
+              ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:12px;color:#991b1b;">
+                   ⚠️ <strong>Última sincronización con error</strong> (${_esc(ultimoJob.agente_nombre || 'Agente')} · ${_fechaAr(ultimoJob.finalizado_en || ultimoJob.creado_en)}): ${_esc(ultimoJob.error_mensaje || 'Error desconocido')}
+                 </div>`
+              : (ultimoJob && ultimoJob.estado === 'COMPLETADO' && ultimoJob.resultado_json && ultimoJob.resultado_json.mensaje
+                  ? `<div style="margin-top:10px;padding:8px 12px;border-radius:9px;background:#f0fdf4;border:1px solid #86efac;font-size:12px;color:#166534;">
+                       ✅ <strong>Última sincronización</strong> (${_fechaAr(ultimoJob.finalizado_en || ultimoJob.creado_en)}): ${_esc(ultimoJob.resultado_json.mensaje)}
+                     </div>`
+                  : '')));
 
     const topBar = `
       <div class="sc-hub-card" style="margin-bottom:14px;">
@@ -1137,7 +1146,7 @@
                 <input id="scNuevoAgenteNombre" type="text" class="sc-hub-input" placeholder="PC-OFICINA-1" />
               </div>
               <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">🔑 Generar y Bajar Config</button>
-              <a href="downloads/ammer-sidecreer-agent.zip?v=3" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip)</a>
+              <a href="downloads/ammer-sidecreer-agent.zip?v=4" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip)</a>
             </div>
             <div style="font-size:11.5px;color:#475569;margin-top:8px;">
               <strong>3.</strong> Descomprimí el <code>.zip</code> en la PC Windows y hacé doble clic en <code>INSTALAR_AGENTE.bat</code>. Instala automáticamente todo lo necesario (incluyendo Node.js si falta, sin permisos de administrador), te pide usuario/clave de Sidecreer Pagos una sola vez y queda corriendo oculto al iniciar Windows.

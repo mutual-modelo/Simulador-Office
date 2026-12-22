@@ -1,24 +1,43 @@
 /**
- * AMMER — Agente Silencioso Multi-PC para Sidecreer Pagos (v1.0.0)
+ * AMMER — Agente Silencioso Multi-PC para Sidecreer Pagos (v1.3.0)
  *
  * Corre oculto en segundo plano en una o varias PCs de la oficina (IP Argentina).
  * - Envía heartbeat y consulta cola de trabajos cada 10 s (HTTPS saliente, sin abrir puertos).
  * - El servidor garantiza exclusión mutua (lease 120 s): solo 1 PC opera a la vez.
  * - Si esta PC se apaga, otra PC encendida toma las sincronizaciones automáticamente.
- * - Usa el Google Chrome ya instalado en Windows en modo headless invisible (`channel: 'chrome'`).
+ * - Soporta Oracle APEX Universal Theme (tablas estándar, Sticky Header t-fht y Interactive Grid a-GV).
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const CONFIG_PATH = process.env.AMMER_AGENT_CONFIG || path.join(__dirname, 'config.json');
 const LOG_PATH = path.join(__dirname, 'agent.log');
+const DEBUG_SHOT_PATH = path.join(__dirname, 'last_debug.png');
+
+const NEXT_BTN_SELECTOR = [
+  'button[title*="Siguiente"]',
+  'a[title*="Siguiente"]',
+  'button[aria-label*="Siguiente"]',
+  'a[aria-label*="Siguiente"]',
+  'button[title*="Next"]',
+  'a[title*="Next"]',
+  'button[aria-label*="Next"]',
+  'a[aria-label*="Next"]',
+  'li.a-IRR-pagination-item--next button',
+  'li.a-IRR-pagination-item--next a',
+  '.a-GV-pageButton--next',
+  'a.t-Report-paginationLink--next',
+  'button.a-IRR-button--pagination[title*="Siguiente"]',
+  'button.a-IRR-button--pagination[title*="Next"]',
+  'button:has-text(">")',
+].join(', ');
 
 function log(msg) {
   const line = `[${new Date().toISOString()}] ${msg}\n`;
@@ -73,30 +92,82 @@ async function extraerTablasEnFrames(page, tipoObjetivo) {
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
             .replace(/\s+/g, ' ');
-        for (const tbl of Array.from(document.querySelectorAll('table'))) {
-          const ths = Array.from(tbl.querySelectorAll('thead th, tr:first-child th'));
-          const headers = ths.map((th) => String(th.textContent || '').trim());
-          if (!headers.length) continue;
-          const joined = norm(headers.join(' | '));
-          const esOps = joined.includes('transaccion') && joined.includes('resultado');
-          const esLinks = joined.includes('referencia') && (joined.includes('fecha de venc') || joined.includes('e-mail'));
-          if ((tipo === 'operaciones' && !esOps) || (tipo === 'links' && !esLinks)) continue;
 
+        const coincideTipo = (headers) => {
+          const joined = norm(headers.join(' | '));
+          if (!joined) return false;
+          if (tipo === 'operaciones') {
+            if (joined.includes('transaccion') && joined.includes('resultado')) return true;
+            if ((joined.includes('transaccion') || joined.includes('autorizacion') || joined.includes('tarjeta')) && (joined.includes('importe') || joined.includes('resultado'))) {
+              return true;
+            }
+            return false;
+          }
+          if (tipo === 'links') {
+            if (joined.includes('referencia') && (joined.includes('fecha de venc') || joined.includes('e-mail') || joined.includes('email'))) return true;
+            if (joined.includes('link') && (joined.includes('referencia') || joined.includes('producto') || joined.includes('venc'))) return true;
+            return false;
+          }
+          return false;
+        };
+
+        const extraerDePar = (hdrTable, bodyTable) => {
+          if (!hdrTable || !bodyTable) return [];
+          let ths = Array.from(hdrTable.querySelectorAll('thead th'));
+          if (!ths.length) {
+            const firstRow = hdrTable.querySelector('tr');
+            if (firstRow) ths = Array.from(firstRow.querySelectorAll('th'));
+          }
+          const headers = ths.map((th) => String(th.textContent || '').trim()).filter((h, idx, arr) => h !== '' || arr.length > 1);
+          if (!headers.length || !coincideTipo(headers)) return [];
+
+          const bodyRows = Array.from(bodyTable.querySelectorAll('tbody tr'));
           const rows = [];
-          for (const tr of Array.from(tbl.querySelectorAll('tbody tr'))) {
+          for (const tr of bodyRows) {
+            // Saltar fila de encabezado si está dentro de tbody (Oracle APEX IRR)
+            if (tr.querySelector('th') && !tr.querySelector('td')) continue;
             const tds = Array.from(tr.querySelectorAll('td'));
             if (!tds.length) continue;
             const obj = {};
             headers.forEach((h, i) => {
+              const key = h || `col_${i + 1}`;
               const td = tds[i];
               if (!td) return;
               const a = td.querySelector('a[href]');
-              obj[h] = /link/i.test(h) && a ? a.href : String(td.textContent || '').trim();
+              const btnUrl = td.querySelector('[data-link-url]');
+              if (/link/i.test(key) && (a || btnUrl)) {
+                obj[key] = (a && a.href) || (btnUrl && btnUrl.getAttribute('data-link-url')) || String(td.textContent || '').trim();
+              } else {
+                obj[key] = String(td.textContent || '').trim();
+              }
             });
-            if (Object.values(obj).some((v) => v !== '')) rows.push(obj);
+            if (Object.values(obj).some((v) => String(v || '').trim() !== '')) rows.push(obj);
           }
+          return rows;
+        };
+
+        // 1) Tablas divididas Oracle APEX Sticky Header (.t-fht-wrapper)
+        for (const wrap of Array.from(document.querySelectorAll('.t-fht-wrapper'))) {
+          const hdr = wrap.querySelector('.t-fht-thead table');
+          const bdy = wrap.querySelector('.t-fht-tbody table');
+          const rows = extraerDePar(hdr, bdy);
           if (rows.length) return rows;
         }
+
+        // 2) Tablas divididas Oracle APEX Interactive Grid (.a-GV)
+        for (const gv of Array.from(document.querySelectorAll('.a-GV'))) {
+          const hdr = gv.querySelector('.a-GV-hdr table');
+          const bdy = gv.querySelector('.a-GV-bdy table');
+          const rows = extraerDePar(hdr, bdy);
+          if (rows.length) return rows;
+        }
+
+        // 3) Tablas estándar (incluye APEX IRR sin sticky header y Classic Reports)
+        for (const tbl of Array.from(document.querySelectorAll('table'))) {
+          const rows = extraerDePar(tbl, tbl);
+          if (rows.length) return rows;
+        }
+
         return [];
       }, tipoObjetivo);
       if (Array.isArray(res) && res.length) return res;
@@ -105,67 +176,33 @@ async function extraerTablasEnFrames(page, tipoObjetivo) {
   return [];
 }
 
-async function sincronizarPortalReal(cfg, tipoJob) {
-  if (!cfg.sidecreer_user || !cfg.sidecreer_password) {
-    const err = new Error('Faltan usuario/clave de Sidecreer Pagos en config.json local.');
-    err.esAuth = true;
-    throw err;
-  }
-
-  const { chromium } = await import('playwright-core');
-  let browser = null;
-  try {
+async function diagnosticarPagina(page) {
+  const info = {
+    url: page.url(),
+    title: await page.title().catch(() => ''),
+    frames: page.frames().length,
+    tables: [],
+    menus: [],
+  };
+  for (const fr of page.frames()) {
     try {
-      browser = await chromium.launch({ channel: 'chrome', headless: true });
-    } catch (_) {
-      try {
-        browser = await chromium.launch({ channel: 'msedge', headless: true });
-      } catch (__) {
-        browser = await chromium.launch({ headless: true });
-      }
-    }
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'es-AR' });
-    const page = await context.newPage();
-    page.setDefaultTimeout(25000);
-
-    await page.goto(PORTAL_URL, { waitUntil: 'networkidle' });
-
-    const bodyText = await page.textContent('body').catch(() => '');
-    if (/zona no autorizada/i.test(bodyText || '')) {
-      throw new Error('Sidecreer Pagos respondió Zona no autorizada desde esta conexión.');
-    }
-
-    // Login Oracle APEX
-    const userInp = page.locator('input[type="text"], input[name*="USERNAME"], input[id*="USERNAME"]').first();
-    const passInp = page.locator('input[type="password"]').first();
-    await userInp.fill(cfg.sidecreer_user);
-    await passInp.fill(cfg.sidecreer_password);
-    await page.locator('button[type="submit"], button:has-text("Ingresar"), button:has-text("Iniciar"), button:has-text("Acceder")').first().click();
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(1500);
-
-    const postLoginTxt = (await page.textContent('body').catch(() => '')) || '';
-    if (/credenciales|incorrect|inv[aá]lid|bloquead/i.test(postLoginTxt) && /login/i.test(page.url())) {
-      const err = new Error('Sidecreer Pagos rechazó usuario o clave (revisar config.json).');
-      err.esAuth = true;
-      throw err;
-    }
-
-const NEXT_BTN_SELECTOR = [
-  'button[title*="Siguiente"]',
-  'a[title*="Siguiente"]',
-  'button[aria-label*="Siguiente"]',
-  'a[aria-label*="Siguiente"]',
-  'button[title*="Next"]',
-  'a[title*="Next"]',
-  'button[aria-label*="Next"]',
-  'a[aria-label*="Next"]',
-  'li.a-IRR-pagination-item--next button',
-  'li.a-IRR-pagination-item--next a',
-  '.a-GV-pageButton--next',
-  'a.t-Report-paginationLink--next',
-  'button:has-text(">")',
-].join(', ');
+      const fInfo = await fr.evaluate(() => {
+        const hdrs = Array.from(document.querySelectorAll('table'))
+          .map((t) => Array.from(t.querySelectorAll('th')).map((th) => String(th.textContent || '').trim()).filter(Boolean).slice(0, 8))
+          .filter((arr) => arr.length > 0);
+        const clicks = Array.from(document.querySelectorAll('a, button, .t-Card-title, .a-TreeView-label'))
+          .map((el) => String(el.textContent || '').trim().replace(/\s+/g, ' '))
+          .filter((t) => t.length >= 3 && t.length <= 45)
+          .slice(0, 15);
+        return { hdrs, clicks };
+      });
+      if (fInfo.hdrs.length) info.tables.push(...fInfo.hdrs.slice(0, 3));
+      if (fInfo.clicks.length) info.menus.push(...fInfo.clicks.slice(0, 8));
+    } catch (_) {}
+  }
+  info.menus = Array.from(new Set(info.menus)).slice(0, 12);
+  return info;
+}
 
 async function intentarMaximizarFilasPorPagina(page) {
   for (const fr of page.frames()) {
@@ -206,6 +243,51 @@ async function intentarMaximizarFilasPorPagina(page) {
   return false;
 }
 
+async function esperarTablaEnFrames(page, tipoObjetivo, timeoutMs = 12000) {
+  const fin = Date.now() + timeoutMs;
+  while (Date.now() < fin) {
+    const filas = await extraerTablasEnFrames(page, tipoObjetivo);
+    if (filas.length) return filas;
+    await page.waitForTimeout(500);
+  }
+  return [];
+}
+
+async function clickearMenuPorTexto(page, regexTextos) {
+  const intentarEnFrames = async () => {
+    for (const fr of page.frames()) {
+      for (const rx of regexTextos) {
+        const candidates = [
+          fr.locator('a, button, .t-Card, .a-TreeView-label, [role="treeitem"], [role="menuitem"], [role="button"], li').filter({ hasText: rx }),
+          fr.getByText(rx),
+        ];
+        for (const loc of candidates) {
+          const count = await loc.count().catch(() => 0);
+          for (let i = 0; i < Math.min(count, 6); i++) {
+            const item = loc.nth(i);
+            if (await item.isVisible().catch(() => false)) {
+              await item.click({ timeout: 5000 }).catch(() => {});
+              return true;
+            }
+          }
+        }
+      }
+    }
+    return false;
+  };
+
+  if (await intentarEnFrames()) return true;
+
+  // Si el menú lateral APEX está colapsado, intentar abrirlo
+  const navBtn = page.locator('#t_Button_navControl, button.t-Button--headerTree, button[aria-label*="Menu"], button[title*="Menu"]').first();
+  if ((await navBtn.count().catch(() => 0)) && (await navBtn.isVisible().catch(() => false))) {
+    await navBtn.click().catch(() => {});
+    await page.waitForTimeout(600);
+    return await intentarEnFrames();
+  }
+  return false;
+}
+
 async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs) {
   await intentarMaximizarFilasPorPagina(page);
   const acum = [];
@@ -240,7 +322,6 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
         if (disabledAttr !== null || ariaDisabled === 'true') continue;
 
         await nextBtn.click().catch(() => {});
-        // Esperar dinámicamente hasta 4 s a que cambie la primera fila de la tabla
         for (let w = 0; w < 10; w++) {
           await page.waitForTimeout(400);
           const check = await extraerTablasEnFrames(page, tipoObjetivo);
@@ -256,34 +337,170 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
   return acum;
 }
 
+async function hacerLoginApex(page, cfg) {
+  await page.waitForSelector('input[type="password"]', { state: 'visible', timeout: 20000 }).catch(() => {});
+  const passInp = page.locator('input[type="password"]:visible').first();
+  if (!(await passInp.count())) {
+    // Ya podría estar logueado o en una pantalla distinta
+    return;
+  }
+
+  const userSelectors = [
+    'input[id*="USERNAME"]:visible',
+    'input[name*="USERNAME"]:visible',
+    'input[id*="USER"]:visible',
+    'input[type="text"]:visible',
+    'input[type="email"]:visible',
+  ];
+  let userInp = null;
+  for (const sel of userSelectors) {
+    const loc = page.locator(sel).first();
+    if (await loc.count().catch(() => 0)) {
+      userInp = loc;
+      break;
+    }
+  }
+  if (!userInp) {
+    throw new Error('No se encontró el campo de usuario visible en el login de Sidecreer Pagos.');
+  }
+
+  await userInp.fill(cfg.sidecreer_user);
+  await passInp.fill(cfg.sidecreer_password);
+
+  // Oracle APEX suele usar <button type="button" class="t-Button t-Button--hot"> en lugar de type="submit"
+  const loginBtnSelectors = [
+    'button.t-Button--hot:visible',
+    'button:visible:has-text("Ingresar")',
+    'button:visible:has-text("Iniciar")',
+    'button:visible:has-text("Acceder")',
+    'button:visible:has-text("Entrar")',
+    'button:visible:has-text("Login")',
+    'button:visible:has-text("Sign In")',
+    'button[type="submit"]:visible',
+    'input[type="submit"]:visible',
+    'input[type="button"]:visible',
+  ];
+  let clicked = false;
+  for (const sel of loginBtnSelectors) {
+    const btn = page.locator(sel).first();
+    if (await btn.count().catch(() => 0)) {
+      await btn.click().catch(() => {});
+      clicked = true;
+      break;
+    }
+  }
+  if (!clicked) {
+    await passInp.press('Enter').catch(() => {});
+  }
+
+  // Esperar hasta 15s a que desaparezca el input de contraseña o cambie la URL
+  const fin = Date.now() + 15000;
+  while (Date.now() < fin) {
+    await page.waitForTimeout(500);
+    const siguePass = await page.locator('input[type="password"]:visible').count().catch(() => 0);
+    if (!siguePass) break;
+  }
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(1000);
+
+  const sigueEnLogin = (await page.locator('input[type="password"]:visible').count().catch(() => 0)) > 0;
+  if (sigueEnLogin) {
+    const postLoginTxt = ((await page.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+    await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
+    const esErrorCred = /credenciales|incorrect|inv[aá]lid|bloquead|usuario.*clave|clave.*incorrect|authentication/i.test(postLoginTxt);
+    const err = new Error(
+      esErrorCred
+        ? 'Sidecreer Pagos rechazó usuario o clave (revisar config.json local).'
+        : `No se pudo completar el login en Sidecreer Pagos (siguió en ${page.url()}). Ver last_debug.png.`
+    );
+    if (esErrorCred) err.esAuth = true;
+    throw err;
+  }
+}
+
+async function sincronizarPortalReal(cfg, tipoJob) {
+  if (!cfg.sidecreer_user || !cfg.sidecreer_password) {
+    const err = new Error('Faltan usuario/clave de Sidecreer Pagos en config.json local.');
+    err.esAuth = true;
+    throw err;
+  }
+
+  const { chromium } = await import('playwright-core');
+  let browser = null;
+  try {
+    try {
+      browser = await chromium.launch({ channel: 'chrome', headless: true });
+    } catch (_) {
+      try {
+        browser = await chromium.launch({ channel: 'msedge', headless: true });
+      } catch (__) {
+        browser = await chromium.launch({ headless: true });
+      }
+    }
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      locale: 'es-AR',
+      viewport: { width: 1440, height: 900 },
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(25000);
+
+    await page.goto(PORTAL_URL, { waitUntil: 'networkidle' });
+
+    const bodyText = await page.textContent('body').catch(() => '');
+    if (/zona no autorizada/i.test(bodyText || '')) {
+      throw new Error('Sidecreer Pagos respondió Zona no autorizada desde esta conexión.');
+    }
+
+    await hacerLoginApex(page, cfg);
+    log(`Login OK en Sidecreer Pagos -> ${page.url()}`);
+
     let operaciones = [];
     let links = [];
     const deadlineMs = Date.now() + 100000;
 
     // 1) Mis Operaciones (todas las páginas disponibles, hasta 150)
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_OPERACIONES') {
-      const btnOps = page.locator('text=Mis Operaciones').first();
-      if (await btnOps.count()) {
-        await btnOps.click();
-        await page.waitForTimeout(2200);
-        operaciones = await extraerTodasLasPaginas(page, 'operaciones', 150, deadlineMs);
-        // Cerrar modal APEX si está abierto
-        const btnCerrar = page.locator('button:has-text("Cerrar"), button.ui-dialog-titlebar-close').first();
-        if (await btnCerrar.count()) {
-          await btnCerrar.click().catch(() => {});
-          await page.waitForTimeout(700);
+      let yaVisible = await extraerTablasEnFrames(page, 'operaciones');
+      if (!yaVisible.length) {
+        const abrio = await clickearMenuPorTexto(page, [/mis\s+operaciones/i, /^operaciones$/i]);
+        if (abrio) {
+          await esperarTablaEnFrames(page, 'operaciones', 12000);
         }
+      }
+      operaciones = await extraerTodasLasPaginas(page, 'operaciones', 150, deadlineMs);
+      log(`Mis Operaciones extraídas: ${operaciones.length}`);
+
+      // Cerrar modal APEX si está abierto
+      const btnCerrar = page.locator('button.ui-dialog-titlebar-close:visible, button:visible:has-text("Cerrar")').first();
+      if (await btnCerrar.count().catch(() => 0)) {
+        await btnCerrar.click().catch(() => {});
+        await page.waitForTimeout(700);
       }
     }
 
     // 2) Links Enviados (todas las páginas disponibles, hasta 50)
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_LINKS') {
-      const btnLinks = page.locator('text=Links enviados').first();
-      if (await btnLinks.count()) {
-        await btnLinks.click();
-        await page.waitForTimeout(2200);
-        links = await extraerTodasLasPaginas(page, 'links', 50, deadlineMs);
+      let yaVisible = await extraerTablasEnFrames(page, 'links');
+      if (!yaVisible.length) {
+        const abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i]);
+        if (abrio) {
+          await esperarTablaEnFrames(page, 'links', 12000);
+        }
       }
+      links = await extraerTodasLasPaginas(page, 'links', 50, deadlineMs);
+      log(`Links Enviados extraídos: ${links.length}`);
+    }
+
+    if (operaciones.length === 0 && links.length === 0) {
+      await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
+      const diag = await diagnosticarPagina(page);
+      log(`DIAGNÓSTICO 0 FILAS: ${JSON.stringify(diag)}`);
+      return {
+        operaciones,
+        links,
+        mensaje: `0 ops y 0 links en ${os.hostname()} (URL: ${diag.url} · menús: ${diag.menus.slice(0, 5).join(', ') || 'ninguno'}). Ver agent.log / last_debug.png.`,
+      };
     }
 
     return {

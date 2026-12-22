@@ -1256,6 +1256,76 @@
       border: 1px solid #cbd5e1;
     }
 
+    .gps-guard-card {
+      border-radius: 12px;
+      padding: 0.75rem 0.9rem;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .gps-guard-card.is-ok {
+      background: #f0fdf4;
+      border-color: #86efac;
+      padding: 0.52rem 0.85rem;
+    }
+    .gps-guard-card.is-error {
+      background: #fffbeb;
+      border-color: #f59e0b;
+    }
+    .gps-guard-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+    .gps-guard-info {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      min-width: 0;
+      flex: 1 1 210px;
+    }
+    .gps-guard-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #0f2744;
+      line-height: 1.25;
+    }
+    .gps-guard-card.is-ok .gps-guard-title { color: #166534; }
+    .gps-guard-card.is-error .gps-guard-title { color: #92400e; }
+    .gps-guard-desc {
+      font-size: 0.8rem;
+      color: #475569;
+      line-height: 1.38;
+      margin-top: 2px;
+    }
+    .gps-guard-card.is-error .gps-guard-desc { color: #78350f; }
+    .gps-guard-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .gps-guard-help {
+      background: #ffffff;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 0.6rem 0.78rem;
+      font-size: 0.79rem;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .gps-guard-help strong { color: #0f2744; }
+    .gps-guard-help ol {
+      margin: 0.32rem 0 0 1.1rem;
+      padding: 0;
+    }
+    .gps-guard-help li { margin-bottom: 0.22rem; }
+
     .hash-box {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.72rem;
@@ -1698,6 +1768,28 @@
         <button type="button" onclick="this.parentElement.style.display='none'" style="border:none;background:transparent;color:#1e3a8a;font-weight:800;cursor:pointer;font-size:0.9rem;">✕</button>
       </div>
       <div id="wizardStepErrorBanner" class="alert alert-err" style="display:none;"></div>
+
+      <!-- TARJETA INTERACTIVA DE VALIDACIÓN GPS (SOLO CUANDO EL TRÁMITE TIENE GPS OBLIGATORIO) -->
+      <div id="gpsGuardCard" class="gps-guard-card" role="status" aria-live="polite" style="display:none;">
+        <div class="gps-guard-row">
+          <div class="gps-guard-info">
+            <span id="gpsGuardIcon" aria-hidden="true" style="font-size:1.1rem;line-height:1.2;">📍</span>
+            <div style="min-width:0;">
+              <div id="gpsGuardTitle" class="gps-guard-title">Validación de ubicación (GPS)</div>
+              <div id="gpsGuardDesc" class="gps-guard-desc">Este trámite requiere confirmar tu ubicación actual para poder finalizar.</div>
+            </div>
+          </div>
+          <div class="gps-guard-actions">
+            <button type="button" id="btnValidarGpsManual" class="btn btn-primary btn-sm" style="min-height:40px;padding:0.45rem 0.9rem;">
+              📍 Validar ubicación (GPS)
+            </button>
+            <button type="button" id="btnRecargarParaGps" class="btn btn-secondary btn-sm" style="display:none;min-height:40px;padding:0.45rem 0.8rem;" onclick="window.location.reload()">
+              🔄 Recargar
+            </button>
+          </div>
+        </div>
+        <div id="gpsGuardHelpBox" class="gps-guard-help" style="display:none;"></div>
+      </div>
 
       <!-- PASO 1 OPCIONAL: COMPLETAR DATOS DEL ASOCIADO -->
       <section class="card wizard-step-pane" id="paneStepDatos" style="display:none;">
@@ -3270,13 +3362,206 @@
         setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
       }
 
-      function solicitarGpsEnSegundoPlano() {
+      function _htmlAyudaPermisoGps() {
+        const ua = String(navigator.userAgent || '').toLowerCase();
+        const esIos = /iphone|ipad|ipod/.test(ua);
+        const esAndroid = /android/.test(ua);
+        if (esIos) {
+          return (
+            '<strong>¿Cómo activar la ubicación en iPhone / Safari?</strong>' +
+            '<ol>' +
+            '<li>Tocá <strong>AA</strong> o el ícono de ajustes (<strong>⚙️</strong>) en la barra de direcciones arriba o abajo.</li>' +
+            '<li>Entrá a <strong>Configuración del sitio web → Ubicación</strong> y elegí <strong>Permitir</strong>.</li>' +
+            '<li>Luego tocá <strong>📍 Validar ubicación (GPS)</strong> o <strong>🔄 Recargar</strong> (tus datos ya están guardados).</li>' +
+            '</ol>'
+          );
+        }
+        if (esAndroid) {
+          return (
+            '<strong>¿Cómo activar la ubicación en tu celular?</strong>' +
+            '<ol>' +
+            '<li>Tocá el ícono de <strong>candado 🔒</strong> o <strong>ajustes (⚙️)</strong> al lado de la dirección web arriba.</li>' +
+            '<li>Entrá en <strong>Permisos → Ubicación</strong> y marcá <strong>Permitir</strong> (asegurate de tener el GPS del celular encendido).</li>' +
+            '<li>Volvé y tocá <strong>📍 Validar ubicación (GPS)</strong>.</li>' +
+            '</ol>'
+          );
+        }
+        return (
+          '<strong>¿Cómo habilitar la ubicación en tu navegador?</strong>' +
+          '<ol>' +
+          '<li>Hacé clic en el ícono de <strong>candado 🔒</strong> o <strong>ajustes (⚙️)</strong> a la izquierda de la dirección web.</li>' +
+          '<li>Activá el permiso de <strong>Ubicación</strong> en <strong>Permitir</strong>.</li>' +
+          '<li>Luego hacé clic en <strong>📍 Validar ubicación (GPS)</strong> o <strong>🔄 Recargar</strong>.</li>' +
+          '</ol>'
+        );
+      }
+
+      let _gpsPermWatcherInit = false;
+      function iniciarObservadorPermisoGps_() {
+        if (_gpsPermWatcherInit) return;
+        _gpsPermWatcherInit = true;
+        if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+          navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+            status.onchange = () => {
+              if (status.state === 'granted' && appState.gps.lat == null) {
+                solicitarGpsEnSegundoPlano(false);
+              } else {
+                actualizarUiGps_();
+              }
+            };
+          }).catch(() => {});
+        }
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && appState.gpsObligatorio && appState.gps.lat == null && appState.gps.status !== 'loading') {
+            if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+              navigator.permissions.query({ name: 'geolocation' }).then((st) => {
+                if (st.state === 'granted') solicitarGpsEnSegundoPlano(false);
+              }).catch(() => {});
+            }
+          }
+        });
+      }
+
+      function actualizarUiGps_() {
         const badge = document.getElementById('badgeEstadoGeo');
-        if (!navigator.geolocation) {
-          appState.gps.status = 'unsupported';
-          if (badge) badge.textContent = '📍 Ubicación opcional';
+        const card = document.getElementById('gpsGuardCard');
+        const ico = document.getElementById('gpsGuardIcon');
+        const title = document.getElementById('gpsGuardTitle');
+        const desc = document.getElementById('gpsGuardDesc');
+        const btnVal = document.getElementById('btnValidarGpsManual');
+        const btnRel = document.getElementById('btnRecargarParaGps');
+        const helpBox = document.getElementById('gpsGuardHelpBox');
+
+        const st = appState.gps.status || 'pending';
+        const tieneCoords = appState.gps.lat != null && appState.gps.lng != null;
+
+        if (badge) {
+          if (tieneCoords) {
+            badge.textContent = '📍 Ubicación confirmada';
+            badge.style.background = '#dcfce7';
+            badge.style.color = '#166534';
+            badge.style.borderColor = '#86efac';
+            badge.style.cursor = 'default';
+            badge.title = 'Ubicación GPS validada';
+          } else if (st === 'loading') {
+            badge.textContent = '⏳ Validando ubicación...';
+            badge.style.background = '#eff6ff';
+            badge.style.color = '#1d4ed8';
+            badge.style.borderColor = '#bfdbfe';
+            badge.style.cursor = 'default';
+          } else if (st === 'denied' || st === 'timeout' || st === 'unavailable') {
+            badge.textContent = appState.gpsObligatorio ? '⚠️ Validar ubicación (GPS)' : '📍 Ubicación omitida';
+            badge.style.background = appState.gpsObligatorio ? '#fef2f2' : '#f1f5f9';
+            badge.style.color = appState.gpsObligatorio ? '#b91c1c' : '#475569';
+            badge.style.borderColor = appState.gpsObligatorio ? '#fecaca' : '#cbd5e1';
+            badge.style.cursor = appState.gpsObligatorio ? 'pointer' : 'default';
+            badge.title = appState.gpsObligatorio ? 'Tocá para validar tu ubicación GPS' : '';
+          } else if (st === 'unsupported') {
+            badge.textContent = appState.gpsObligatorio ? '⚠️ Navegador sin GPS' : '📍 Ubicación opcional';
+            badge.style.background = appState.gpsObligatorio ? '#fef2f2' : '#f1f5f9';
+            badge.style.color = appState.gpsObligatorio ? '#b91c1c' : '#475569';
+            badge.style.borderColor = appState.gpsObligatorio ? '#fecaca' : '#cbd5e1';
+          }
+        }
+
+        if (!card) return;
+        if (!appState.gpsObligatorio) {
+          card.style.display = 'none';
           return;
         }
+        card.style.display = 'flex';
+        card.classList.remove('is-ok', 'is-error');
+
+        if (tieneCoords) {
+          card.classList.add('is-ok');
+          if (ico) ico.textContent = '✅';
+          const prec = appState.gps.accuracy ? ` (precisión ±${Math.round(appState.gps.accuracy)} m)` : '';
+          if (title) title.textContent = 'Ubicación GPS validada';
+          if (desc) desc.textContent = `Tu ubicación quedó registrada correctamente${prec}.`;
+          if (btnVal) btnVal.style.display = 'none';
+          if (btnRel) btnRel.style.display = 'none';
+          if (helpBox) helpBox.style.display = 'none';
+          return;
+        }
+
+        if (st === 'loading') {
+          if (ico) ico.textContent = '⏳';
+          if (title) title.textContent = 'Validando ubicación GPS...';
+          if (desc) desc.textContent = 'Aceptá el permiso de ubicación en la ventana de tu navegador si aparece en pantalla.';
+          if (btnVal) {
+            btnVal.style.display = 'inline-flex';
+            btnVal.disabled = true;
+            btnVal.textContent = '⏳ Validando GPS...';
+          }
+          if (btnRel) btnRel.style.display = 'none';
+          if (helpBox) helpBox.style.display = 'none';
+          return;
+        }
+
+        if (st === 'denied' || st === 'timeout' || st === 'unavailable' || st === 'unsupported') {
+          card.classList.add('is-error');
+          if (ico) ico.textContent = '⚠️';
+          if (st === 'denied') {
+            if (title) title.textContent = 'Permiso de ubicación cancelado o bloqueado';
+            if (desc) desc.textContent = 'Este trámite requiere validar tu ubicación GPS. Tocá el botón para habilitarla.';
+            if (helpBox) {
+              helpBox.innerHTML = _htmlAyudaPermisoGps();
+              helpBox.style.display = 'block';
+            }
+            if (btnRel) btnRel.style.display = 'inline-flex';
+          } else if (st === 'timeout') {
+            if (title) title.textContent = 'Demoró en obtener tu ubicación GPS';
+            if (desc) desc.textContent = 'Verificá tener el GPS del celular encendido y tocá nuevamente "Validar ubicación (GPS)".';
+            if (helpBox) helpBox.style.display = 'none';
+            if (btnRel) btnRel.style.display = 'none';
+          } else if (st === 'unavailable') {
+            if (title) title.textContent = 'Ubicación del dispositivo desactivada';
+            if (desc) desc.textContent = 'Activá el GPS / Ubicación en los ajustes de tu celular y tocá "Validar ubicación (GPS)".';
+            if (helpBox) helpBox.style.display = 'none';
+            if (btnRel) btnRel.style.display = 'none';
+          } else {
+            if (title) title.textContent = 'Navegador sin soporte de ubicación GPS';
+            if (desc) desc.textContent = 'Abrí este enlace desde Google Chrome o Safari en tu celular para validar la ubicación.';
+            if (helpBox) helpBox.style.display = 'none';
+            if (btnRel) btnRel.style.display = 'none';
+          }
+          if (btnVal) {
+            btnVal.style.display = st === 'unsupported' ? 'none' : 'inline-flex';
+            btnVal.disabled = false;
+            btnVal.textContent = '📍 Validar ubicación (GPS)';
+          }
+          return;
+        }
+
+        // Estado pending inicial
+        if (ico) ico.textContent = '📍';
+        if (title) title.textContent = 'Validación de ubicación (GPS) requerida';
+        if (desc) desc.textContent = 'Tocá el botón para confirmar tu ubicación y poder finalizar el trámite.';
+        if (btnVal) {
+          btnVal.style.display = 'inline-flex';
+          btnVal.disabled = false;
+          btnVal.textContent = '📍 Validar ubicación (GPS)';
+        }
+        if (btnRel) btnRel.style.display = 'none';
+        if (helpBox) helpBox.style.display = 'none';
+      }
+
+      function enfocarTarjetaGps_() {
+        const card = document.getElementById('gpsGuardCard');
+        if (card && card.style.display !== 'none') {
+          try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+        }
+      }
+
+      function solicitarGpsEnSegundoPlano(esManual = false) {
+        iniciarObservadorPermisoGps_();
+        if (!navigator.geolocation) {
+          appState.gps.status = 'unsupported';
+          actualizarUiGps_();
+          return;
+        }
+        appState.gps.status = 'loading';
+        actualizarUiGps_();
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             appState.gps = {
@@ -3285,24 +3570,48 @@
               accuracy: Number((pos.coords.accuracy || 0).toFixed(1)),
               status: 'ok',
             };
-            if (badge) {
-              badge.textContent = '📍 Ubicación confirmada';
-              badge.style.background = '#dcfce7';
-              badge.style.color = '#166534';
-              badge.style.borderColor = '#86efac';
+            actualizarUiGps_();
+            const errBox = document.getElementById('wizardStepErrorBanner');
+            if (errBox && /ubicaci[óo]n|gps/i.test(errBox.textContent || '')) {
+              mostrarErrorEnPaso('');
             }
           },
-          () => {
-            appState.gps.status = 'denied';
-            if (badge) {
-              badge.textContent = appState.gpsObligatorio ? '⚠️ Ubicación requerida' : '📍 Ubicación omitida';
-              badge.style.background = appState.gpsObligatorio ? '#fef2f2' : '#f1f5f9';
-              badge.style.color = appState.gpsObligatorio ? '#b91c1c' : '#475569';
+          (err) => {
+            const code = err && typeof err.code === 'number' ? err.code : 1;
+            if (code === 1) {
+              appState.gps.status = 'denied';
+            } else if (code === 2) {
+              appState.gps.status = 'unavailable';
+            } else if (code === 3) {
+              appState.gps.status = 'timeout';
+            } else {
+              appState.gps.status = 'denied';
+            }
+            actualizarUiGps_();
+            if (esManual) {
+              enfocarTarjetaGps_();
             }
           },
-          { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+          { enableHighAccuracy: true, timeout: esManual ? 12000 : 9000, maximumAge: esManual ? 0 : 60000 }
         );
       }
+
+      (function bindEventosGpsManual_() {
+        const btnGps = document.getElementById('btnValidarGpsManual');
+        if (btnGps) {
+          btnGps.addEventListener('click', () => {
+            solicitarGpsEnSegundoPlano(true);
+          });
+        }
+        const badgeGps = document.getElementById('badgeEstadoGeo');
+        if (badgeGps) {
+          badgeGps.addEventListener('click', () => {
+            if (appState.gpsObligatorio && appState.gps.lat == null) {
+              solicitarGpsEnSegundoPlano(true);
+            }
+          });
+        }
+      })();
 
       async function renderizarPdfEnMovil(b64) {
         const cont = document.getElementById('pdfPaginasContainer');
@@ -5312,8 +5621,9 @@
 
       async function finalizarTramiteSinFirma_() {
         if (appState.gpsObligatorio && appState.gps.lat == null) {
-          mostrarErrorEnPaso('Este trámite pide activar la ubicación de tu dispositivo para poder finalizar.');
-          solicitarGpsEnSegundoPlano();
+          mostrarErrorEnPaso('Este trámite pide validar tu ubicación (GPS) para poder finalizar. Tocá "📍 Validar ubicación (GPS)" arriba.');
+          solicitarGpsEnSegundoPlano(true);
+          enfocarTarjetaGps_();
           return false;
         }
         const btnNext = document.getElementById('btnWizardNext');
@@ -5352,8 +5662,9 @@
           return;
         }
         if (appState.gpsObligatorio && appState.gps.lat == null) {
-          mostrarErrorEnPaso('Este trámite pide activar la ubicación de tu dispositivo para poder firmar.');
-          solicitarGpsEnSegundoPlano();
+          mostrarErrorEnPaso('Este trámite pide validar tu ubicación (GPS) para poder firmar. Tocá "📍 Validar ubicación (GPS)" arriba.');
+          solicitarGpsEnSegundoPlano(true);
+          enfocarTarjetaGps_();
           return;
         }
         if (appState.requierePinOtp) {

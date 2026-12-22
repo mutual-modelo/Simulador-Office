@@ -176,7 +176,7 @@
       state.verificaciones = band.verificaciones || [];
       state.checks = chks.checks || [];
     } catch (err) {
-      _toast('⚠️ No se pudo cargar Centro MetaMap & KYC: ' + (err.message || 'Error de red'));
+      _toast('⚠️ No se pudo cargar Legajo Digital Mutual Modelo: ' + (err.message || 'Error de red'));
     } finally {
       state.loading = false;
       render();
@@ -780,7 +780,7 @@
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span style="font-size:1.35rem;">🛡️</span>
-              <h2 style="margin:0;font-size:1.22rem;font-weight:800;">Centro Unificado MetaMap × AMMER</h2>
+              <h2 style="margin:0;font-size:1.22rem;font-weight:800;">Legajo Digital Mutual Modelo</h2>
               <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_sdk ? '#22c55e' : '#f59e0b'};color:#0f172a;">${creds.configurado_sdk ? 'SDK Activo' : 'Falta Client ID'}</span>
               <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_api ? '#38bdf8' : 'rgba(255,255,255,0.2)'};color:${creds.configurado_api ? '#0f172a' : '#fff'};">${creds.configurado_api ? 'API OAuth2 Lista' : 'Sin Client Secret'}</span>
               <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_webhook ? '#a7f3d0' : 'rgba(255,255,255,0.18)'};color:${creds.configurado_webhook ? '#065f46' : '#fff'};">${creds.configurado_webhook ? 'Webhook HMAC OK' : 'Polling Activo (sin webhook)'}</span>

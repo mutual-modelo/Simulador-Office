@@ -3249,9 +3249,9 @@
         <div id="evalHubPanel_sidecreer"></div>
       </section>
 
-      <!-- VISTA EXCLUSIVA ADMIN / ANALISTA: CENTRO METAMAP & KYC -->
+      <!-- VISTA EXCLUSIVA ADMIN / ANALISTA: LEGAJO DIGITAL MUTUAL MODELO -->
       <section id="view-metamap-hub" class="app-view">
-        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Centro MetaMap &amp; KYC</strong></div>
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Legajo Digital Mutual Modelo</strong></div>
         <div id="metamapHubRoot"></div>
       </section>
         </div>
@@ -8036,7 +8036,7 @@
           titleEl.textContent = 'Puntos Mutual Modelo';
           subEl.textContent = 'Gobernanza centralizada de tasas, catálogo de productos/servicios/beneficios y activación de puntos';
         } else if (viewId === 'view-metamap-hub') {
-          titleEl.textContent = 'Centro MetaMap & KYC';
+          titleEl.textContent = 'Legajo Digital Mutual Modelo';
           subEl.textContent = 'Gestión integral de validaciones MetaMap, AML/Riesgo, Flujos Red Unisol y Score Híbrido AMMER × MetaMap';
         } else if (viewId === 'view-comercializador') {
           titleEl.textContent = sess.es_titular_organizacion ? 'Gestiones Organización' : 'Mis Gestiones';
@@ -8122,7 +8122,7 @@
       }
       if (viewId === 'view-metamap-hub') {
         if (!tieneAccesoMutualPay(sess)) {
-          showToast('⛔ Acceso restringido: Centro MetaMap & KYC solo está habilitado para rol Admin o Analista.');
+          showToast('⛔ Acceso restringido: Legajo Digital Mutual Modelo solo está habilitado para rol Admin o Analista.');
           cambiarPestana('view-simulador');
           return;
         }
@@ -8130,7 +8130,7 @@
           if (typeof window.initMetamapHubBackoffice === 'function') {
             window.initMetamapHubBackoffice();
           }
-        }).catch((err) => showToast('⚠️ No se pudo cargar Centro MetaMap & KYC: ' + (err && err.message || 'Error de red')));
+        }).catch((err) => showToast('⚠️ No se pudo cargar Legajo Digital Mutual Modelo: ' + (err && err.message || 'Error de red')));
       }
       if (viewId === 'view-mutual-pay') {
         if (!tieneAccesoMutualPay(sess)) {
@@ -8222,21 +8222,21 @@
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=20', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=14', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=15', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=78', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=9', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
       evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=19', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
       evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=11', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
       puntosMutual: { src: 'js/puntosMutualBackoffice.js?v=2', check: () => typeof window.initPuntosMutualBackoffice === 'function' },
-      metamapHub: { src: 'js/metamapHub.js?v=2', check: () => typeof window.initMetamapHubBackoffice === 'function' },
+      metamapHub: { src: 'js/metamapHub.js?v=3', check: () => typeof window.initMetamapHubBackoffice === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
       mutualPay: {
-        src: 'js/mutualPayMvpBackoffice.js?v=56',
+        src: 'js/mutualPayMvpBackoffice.js?v=57',
         extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9'],
         check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function'
       }
@@ -8825,9 +8825,9 @@
             html += '<button type="button" id="btnNavPuntosMutual" class="sidebar-nav-item" data-view="view-puntos-mutual" data-tooltip="Puntos Mutual Modelo" onclick="cambiarVistaPrincipal(\'puntos-mutual\')">' +
               '<span class="sidebar-nav-icon" style="color:#f59e0b;">⭐</span>' +
               '<span class="sidebar-nav-label ' + textCls + '">Puntos Mutual</span></button>';
-            html += '<button type="button" id="btnNavMetamapHub" class="sidebar-nav-item" data-view="view-metamap-hub" data-tooltip="Centro MetaMap &amp; KYC" onclick="cambiarVistaPrincipal(\'metamap-hub\')">' +
+            html += '<button type="button" id="btnNavMetamapHub" class="sidebar-nav-item" data-view="view-metamap-hub" data-tooltip="Legajo Digital Mutual Modelo" onclick="cambiarVistaPrincipal(\'metamap-hub\')">' +
               '<span class="sidebar-nav-icon" style="color:#38bdf8;">🛡️</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '">MetaMap &amp; KYC</span></button>';
+              '<span class="sidebar-nav-label ' + textCls + '">Legajo Digital Mutual Modelo</span></button>';
             const waDefaultView = esAdminMenu ? 'view-whatsapp-bot' : 'view-historial-teleprom';
             html += '<button type="button" id="btnNavCanalesWhatsapp" class="sidebar-nav-item" data-view="' + waDefaultView + '" data-tooltip="Canales WhatsApp" onclick="cambiarPestana(\'' + waDefaultView + '\')">' +
               '<span class="sidebar-nav-icon" style="color:#4ade80;">' + iconWhatsappBot + '</span>' +
@@ -13126,7 +13126,7 @@
           base.push({ label: '📂 Análisis de Carteras', meta: 'Evaluaciones', run: () => { cambiarPestana('vistaAnalisisCarteras'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras(); } });
           base.push({ label: '💳 Mutual Modelo APP · Backoffice', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('mutual-pay') });
           base.push({ label: '⭐ Puntos Mutual Modelo (Panel Exclusivo)', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('puntos-mutual') });
-          base.push({ label: '🛡️ Centro MetaMap & KYC (Panel Exclusivo)', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('metamap-hub') });
+          base.push({ label: '🛡️ Legajo Digital Mutual Modelo (Panel Exclusivo)', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('metamap-hub') });
           base.push({ label: '💬 Historial Teleprom', meta: 'Canales', run: () => cambiarPestana('view-historial-teleprom') });
         }
         if (sess && String(sess.rol || '').toLowerCase().includes('admin')) {

@@ -2346,7 +2346,7 @@
                 </div>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal('metamap-hub')">🛡️ Abrir Centro MetaMap &amp; KYC</button>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal('metamap-hub')">🛡️ Abrir Legajo Digital Mutual Modelo</button>
                 <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.copiarTextoMpMvp('${esc(webhookUrl)}', 'URL de Webhook MetaMap')">📋 Copiar Webhook URL</button>
               </div>
             </div>
@@ -2452,7 +2452,7 @@
           const mmDash = a.onboarding_metamap_dashboard_url || '';
           const mmLink = a.metamap_direct_link || '';
           let onbBadge = '';
-          const mmHubBtn = `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Inspeccionar DNI ${esc(a.dni)} en Centro MetaMap &amp; KYC" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}else if(typeof window.cargarModuloOnDemand==='function'){await window.cargarModuloOnDemand('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${esc(a.dni)}');}else if(typeof window.cambiarVistaPrincipal==='function'){window.cambiarVistaPrincipal('metamap-hub');}})()">🛡️ Hub</button>`;
+          const mmHubBtn = `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Inspeccionar DNI ${esc(a.dni)} en Legajo Digital Mutual Modelo" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}else if(typeof window.cargarModuloOnDemand==='function'){await window.cargarModuloOnDemand('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${esc(a.dni)}');}else if(typeof window.cambiarVistaPrincipal==='function'){window.cambiarVistaPrincipal('metamap-hub');}})()">🛡️ Legajo</button>`;
           if (a.requiere_onboarding) {
             if (a.onboarding_completado) {
               const provLbl = provEf === 'METAMAP' ? ' · MetaMap' : '';

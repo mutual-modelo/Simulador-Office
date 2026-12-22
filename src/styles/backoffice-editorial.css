@@ -810,7 +810,7 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   box-shadow: var(--mm-shadow-xs);
 }
 
-/* Sistema de Botones Institucionales */
+/* Sistema unificado de Botones Institucionales */
 .app-view:not(#view-simulador) :is(
   .btn-action-primary,
   .btn-primary-action,
@@ -818,26 +818,15 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   .wa-hub-btn-primary,
   .firmas-btn-primary,
   .audit20-btn--primary
-) {
-  background: var(--mm-blue);
-  border: 1px solid var(--mm-blue);
+),
+#btnLoginSubmit {
+  background: #135596;
+  border: 1px solid #135596;
   color: #FFFFFF;
   border-radius: 10px;
   font-weight: 700;
   box-shadow: 0 2px 6px rgba(19, 85, 150, 0.20);
-  transition: background-color 0.14s ease, border-color 0.14s ease;
-}
-.app-view:not(#view-simulador) :is(
-  .btn-action-primary:hover,
-  .btn-primary-action:hover,
-  .mpmvp-btn-primary:hover,
-  .wa-hub-btn-primary:hover,
-  .firmas-btn-primary:hover,
-  .audit20-btn--primary:hover
-) {
-  background: var(--mm-navy);
-  border-color: var(--mm-navy);
-  color: #FFFFFF;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .app-view:not(#view-simulador) :is(
   .btn-outline,
@@ -845,30 +834,37 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   .firmas-btn-secondary,
   .audit20-btn--hero-ghost
 ) {
-  background: var(--mm-surface);
+  background: #FFFFFF;
   border: 1px solid var(--mm-border);
-  color: var(--mm-ink);
+  color: #0F2744;
   border-radius: 10px;
   font-weight: 700;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
+/* Hover unificado: azul oscuro */
 .app-view:not(#view-simulador) :is(
+  .btn-action-primary:hover,
+  .btn-primary-action:hover,
+  .mpmvp-btn-primary:hover,
+  .wa-hub-btn-primary:hover,
+  .firmas-btn-primary:hover,
+  .audit20-btn--primary:hover,
   .btn-outline:hover,
   .mpmvp-btn-secondary:hover,
   .firmas-btn-secondary:hover,
   .audit20-btn--hero-ghost:hover
-) {
-  background: var(--mm-paper);
-  border-color: var(--mm-blue);
-  color: var(--mm-blue);
+):not(:disabled):not([aria-busy="true"]):not(.is-loading),
+#btnLoginSubmit:hover:not(:disabled) {
+  background: #0F2744;
+  border-color: #0F2744;
+  color: #FFFFFF;
 }
 
-/* Estados unificados: Presionado (:active) y Bloqueado/Cargando (anti doble clic) */
+/* Estados unificados: Presionado (:active) y Bloqueado/Cargando -> gris azulado */
 @keyframes mmBtnSpin {
   to { transform: rotate(360deg); }
 }
 .app-view:not(#view-simulador) :is(
-  button,
   .btn-action-primary,
   .btn-primary-action,
   .btn-outline,
@@ -879,7 +875,11 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   .firmas-btn-secondary,
   .audit20-btn--primary,
   .audit20-btn--hero-ghost
-):not(:disabled):not([aria-busy="true"]):not(.is-loading):active {
+):not(:disabled):not([aria-busy="true"]):not(.is-loading):active,
+#btnLoginSubmit:not(:disabled):active {
+  background: #4A6583;
+  border-color: #4A6583;
+  color: #FFFFFF;
   transform: scale(0.985);
   transition: transform 0.08s ease;
 }
@@ -899,12 +899,14 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
 ),
 #btnLoginSubmit:disabled,
 #btnLoginSubmit[aria-busy="true"] {
-  opacity: 0.6;
+  background: #4A6583 !important;
+  border-color: #4A6583 !important;
+  color: #FFFFFF !important;
+  opacity: 0.9;
   cursor: not-allowed !important;
   pointer-events: none !important;
   transform: none !important;
   box-shadow: none !important;
-  filter: grayscale(0.2);
 }
 .app-view:not(#view-simulador) button:is([aria-busy="true"], .is-loading, .is-busy)::before,
 #btnLoginSubmit:is([aria-busy="true"], .is-loading)::before {

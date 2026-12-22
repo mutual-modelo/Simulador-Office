@@ -566,7 +566,7 @@
     let nextStepCta = { label: 'Ir al Simulador', onclick: "cambiarPestana('view-simulador')" };
     if (m.observadas > 0) {
       nextStepTitle = `Tenés ${m.observadas} expediente${m.observadas > 1 ? 's' : ''} observado${m.observadas > 1 ? 's' : ''}`;
-      nextStepDesc = 'Priorizá la revisión documental para destrabar las aprobaciones en curso.';
+      nextStepDesc = '';
       nextStepCta = { label: 'Ver Red Comercial', onclick: "cambiarPestana('view-mutual')" };
     } else if (puedeApp && _homeState.agentesSidecreer && _homeState.agentesSidecreer.online === 0) {
       nextStepTitle = 'Agente Silencioso Sidecreer sin conexión';

@@ -1146,7 +1146,7 @@
                 <input id="scNuevoAgenteNombre" type="text" class="sc-hub-input" placeholder="PC-OFICINA-1" />
               </div>
               <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">🔑 Generar y Bajar Config</button>
-              <a href="downloads/ammer-sidecreer-agent.zip?v=4" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip)</a>
+              <a href="downloads/ammer-sidecreer-agent.zip?v=5" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip)</a>
             </div>
             <div style="font-size:11.5px;color:#475569;margin-top:8px;">
               <strong>3.</strong> Descomprimí el <code>.zip</code> en la PC Windows y hacé doble clic en <code>INSTALAR_AGENTE.bat</code>. Instala automáticamente todo lo necesario (incluyendo Node.js si falta, sin permisos de administrador), te pide usuario/clave de Sidecreer Pagos una sola vez y queda corriendo oculto al iniciar Windows.

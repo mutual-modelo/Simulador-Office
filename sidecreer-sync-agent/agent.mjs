@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -341,20 +341,26 @@ async function hacerLoginApex(page, cfg) {
   await page.waitForSelector('input[type="password"]', { state: 'visible', timeout: 20000 }).catch(() => {});
   const passInp = page.locator('input[type="password"]:visible').first();
   if (!(await passInp.count())) {
-    // Ya podría estar logueado o en una pantalla distinta
     return;
   }
 
+  // Buscar campo usuario priorizando el mismo <form> que el input password
+  const formScope = passInp.locator('xpath=ancestor::form[1]');
+  const hasForm = (await formScope.count().catch(() => 0)) > 0;
+  const scope = hasForm ? formScope : page;
+
   const userSelectors = [
-    'input[id*="USERNAME"]:visible',
-    'input[name*="USERNAME"]:visible',
-    'input[id*="USER"]:visible',
+    'input[id*="USERNAME" i]:visible',
+    'input[name*="USERNAME" i]:visible',
+    'input[id*="USUARIO" i]:visible',
+    'input[placeholder*="usuario" i]:visible',
     'input[type="text"]:visible',
     'input[type="email"]:visible',
+    'input:not([type]):visible',
   ];
   let userInp = null;
   for (const sel of userSelectors) {
-    const loc = page.locator(sel).first();
+    const loc = scope.locator(sel).first();
     if (await loc.count().catch(() => 0)) {
       userInp = loc;
       break;
@@ -364,54 +370,102 @@ async function hacerLoginApex(page, cfg) {
     throw new Error('No se encontró el campo de usuario visible en el login de Sidecreer Pagos.');
   }
 
+  const userMeta = await userInp.evaluate((el) => el.id || el.name || el.placeholder || 'text').catch(() => 'text');
+  const passMeta = await passInp.evaluate((el) => el.id || el.name || 'password').catch(() => 'password');
+  await userInp.click().catch(() => {});
+  await userInp.fill('');
   await userInp.fill(cfg.sidecreer_user);
+  await passInp.click().catch(() => {});
+  await passInp.fill('');
   await passInp.fill(cfg.sidecreer_password);
+  log(`Login APEX: campos completados (user=${userMeta}, pass=${passMeta})`);
 
-  // Oracle APEX suele usar <button type="button" class="t-Button t-Button--hot"> en lugar de type="submit"
+  // Buscar botón de login dentro del mismo form/contenedor primero
   const loginBtnSelectors = [
-    'button.t-Button--hot:visible',
+    '.t-Login-buttons button:visible',
     'button:visible:has-text("Ingresar")',
     'button:visible:has-text("Iniciar")',
     'button:visible:has-text("Acceder")',
     'button:visible:has-text("Entrar")',
+    'button:visible:has-text("Aceptar")',
     'button:visible:has-text("Login")',
     'button:visible:has-text("Sign In")',
+    'button.t-Button--hot:visible',
     'button[type="submit"]:visible',
     'input[type="submit"]:visible',
-    'input[type="button"]:visible',
+    'a.t-Button--hot:visible',
   ];
-  let clicked = false;
+  let clickedLabel = '';
   for (const sel of loginBtnSelectors) {
-    const btn = page.locator(sel).first();
+    const btn = scope.locator(sel).first();
     if (await btn.count().catch(() => 0)) {
+      clickedLabel = ((await btn.textContent().catch(() => '')) || sel).trim();
       await btn.click().catch(() => {});
-      clicked = true;
       break;
     }
   }
-  if (!clicked) {
+  if (!clickedLabel) {
+    clickedLabel = 'Enter';
     await passInp.press('Enter').catch(() => {});
   }
+  log(`Login APEX: enviado con "${clickedLabel}"`);
 
-  // Esperar hasta 15s a que desaparezca el input de contraseña o cambie la URL
-  const fin = Date.now() + 15000;
-  while (Date.now() < fin) {
+  // Esperar hasta 6s; si no salió del login, reintentar con Enter
+  let salio = false;
+  for (let i = 0; i < 12; i++) {
     await page.waitForTimeout(500);
-    const siguePass = await page.locator('input[type="password"]:visible').count().catch(() => 0);
-    if (!siguePass) break;
+    if ((await page.locator('input[type="password"]:visible').count().catch(() => 0)) === 0) {
+      salio = true;
+      break;
+    }
   }
+  if (!salio && clickedLabel !== 'Enter') {
+    await passInp.press('Enter').catch(() => {});
+    for (let i = 0; i < 14; i++) {
+      await page.waitForTimeout(500);
+      if ((await page.locator('input[type="password"]:visible').count().catch(() => 0)) === 0) {
+        salio = true;
+        break;
+      }
+    }
+  }
+
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(1000);
 
   const sigueEnLogin = (await page.locator('input[type="password"]:visible').count().catch(() => 0)) > 0;
   if (sigueEnLogin) {
-    const postLoginTxt = ((await page.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ').trim();
     await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
-    const esErrorCred = /credenciales|incorrect|inv[aá]lid|bloquead|usuario.*clave|clave.*incorrect|authentication/i.test(postLoginTxt);
+    // Leer SOLO contenedores de error de APEX (evitar falsos positivos por texto estático del login)
+    const alertTxt = await page
+      .evaluate(() => {
+        const sels = [
+          '.a-Notification--error',
+          '.t-Alert--danger',
+          '.u-Notification--error',
+          '#APEX_ERROR_MESSAGE',
+          '.t-Form-error',
+          '[role="alert"]',
+        ];
+        const parts = [];
+        for (const s of sels) {
+          for (const el of Array.from(document.querySelectorAll(s))) {
+            const t = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (t) parts.push(t);
+          }
+        }
+        return Array.from(new Set(parts)).join(' | ').slice(0, 260);
+      })
+      .catch(() => '');
+
+    const esErrorCred =
+      Boolean(alertTxt) &&
+      /incorrect|inv[aá]lid|bloquead|err[oó]ne|no\s+v[aá]lid|authentication\s+failed|credenciales\s+inv/i.test(alertTxt);
+
     const err = new Error(
-      esErrorCred
-        ? 'Sidecreer Pagos rechazó usuario o clave (revisar config.json local).'
-        : `No se pudo completar el login en Sidecreer Pagos (siguió en ${page.url()}). Ver last_debug.png.`
+      alertTxt
+        ? `Sidecreer Pagos respondió en login: "${alertTxt}" (btn=${clickedLabel})`
+        : `No se pudo salir del login de Sidecreer Pagos (URL=${page.url()}, user=${userMeta}, btn=${clickedLabel}). Ver last_debug.png.`
     );
     if (esErrorCred) err.esAuth = true;
     throw err;

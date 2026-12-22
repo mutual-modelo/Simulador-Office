@@ -935,3 +935,111 @@ body {
   color: var(--v6-blue) !important;
   border: 1px solid #C8DDF2 !important;
 }
+
+/* --------------------------------------------------------------------------
+   12. SIMULADOR: DESPLEGABLE WHATSAPP CON SCROLL + AVISO LEGAL HORIZONTAL
+   -------------------------------------------------------------------------- */
+#simuladorWhatsappAccordion .wa-sim-accordion-body {
+  max-height: 460px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+#simuladorWhatsappAccordion .wa-header--v6 {
+  background: var(--v6-navy) !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+  padding: 10px 14px !important;
+  border-radius: 0 !important;
+}
+
+#simuladorWhatsappAccordion .wa-context-badge-v6 {
+  font-size: 0.7rem;
+  font-family: 'JetBrains Mono', monospace;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+#simuladorWhatsappAccordion .wa-chat-canvas--v6 {
+  background: var(--v6-paper) !important;
+  background-image: none !important;
+  padding: 12px 14px !important;
+}
+
+#simuladorWhatsappAccordion .wa-bubble-msg--v6 {
+  background: var(--v6-surface) !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: 10px !important;
+  max-width: 100% !important;
+  box-shadow: none !important;
+  padding: 10px 12px !important;
+}
+
+#simuladorWhatsappAccordion #txt-plantilla-whatsapp {
+  min-height: 120px;
+  max-height: 220px;
+  overflow-y: auto !important;
+  resize: vertical;
+  color: var(--v6-navy) !important;
+  background: transparent !important;
+  font-size: 0.84rem !important;
+  line-height: 1.5 !important;
+}
+
+#simuladorWhatsappAccordion .btn-wa-icon {
+  width: auto !important;
+  min-width: 34px;
+  padding: 0 10px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  background: var(--v6-surface) !important;
+  color: var(--v6-navy) !important;
+  border: 1px solid var(--v6-border) !important;
+}
+
+#simuladorWhatsappAccordion .btn-wa-icon:hover {
+  background: var(--v6-navy) !important;
+  border-color: var(--v6-navy) !important;
+  color: #FFFFFF !important;
+}
+
+.simulador-disclaimer-box--wide {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--v6-paper);
+  border: 1px solid var(--v6-border);
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 8px 18px;
+  align-items: start;
+}
+
+.simulador-disclaimer-box--wide .simulador-disclaimer-head {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--v6-navy);
+  padding-top: 2px;
+}
+
+.simulador-disclaimer-box--wide p {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--v6-muted);
+}
+
+@media (max-width: 768px) {
+  .simulador-disclaimer-box--wide {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

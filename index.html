@@ -553,14 +553,6 @@
                 <span>Convenio Municipal opera exclusivamente en 12 y 24 cuotas.</span>
               </div>
             </div>
-
-            <!-- RECUADRO DE DISCLAIMER FORMAL OBLIGATORIO -->
-            <div class="simulador-disclaimer-box" style="margin-top:0.85rem;padding:0.75rem 0.85rem;background:#f8fafc;border:1px solid #e2e8f0;border-left:3px solid var(--color-brand-blue);border-radius:6px;font-size:0.68rem;line-height:1.45;color:#475569;">
-              <div style="font-weight:700;color:#1e293b;margin-bottom:3px;display:flex;align-items:center;gap:4px;">
-                <span>⚖️ Aviso Legal y Condiciones de Simulación</span>
-              </div>
-              <p style="margin:0;">El presente simulador es una herramienta de carácter meramente informativo y orientativo, basada en los datos ingresados por el asociado. El resultado obtenido no constituye oferta vinculante, aceptación de solicitud ni compromiso de otorgamiento por parte de la Asociación Mutual Modelo de Entre Ríos. El efectivo otorgamiento de la Ayuda Económica Mutual, su monto, tasa de servicio y plazo se encuentran sujetos al previo análisis de capacidad de pago, verificación de identidad, antigüedad societaria y cumplimiento del Reglamento de Ayuda Económica vigente aprobado por el INAES. Los valores calculados son estimativos y pueden variar según la fecha exacta de liquidación, tributos aplicables (como el Impuesto de Sellos de la Provincia de Entre Ríos e IVA, de corresponder), cuota social y seguros contratados, entre otros.</p>
-            </div>
           </div>
         </div>
 
@@ -652,37 +644,37 @@
           <details id="simuladorWhatsappAccordion" class="ui-accordion">
             <summary>
               <span style="display:inline-flex;align-items:center;gap:6px;">
-                <span>💬 Gestor de Mensajes de WhatsApp</span>
+                <span>Gestor de Mensajes de WhatsApp</span>
               </span>
             </summary>
-            <div class="ui-accordion-body" style="padding:0;">
-          <div class="wa-card" style="border:none;border-radius:0 0 10px 10px;box-shadow:none;">
-            <div class="wa-header">
+            <div class="ui-accordion-body wa-sim-accordion-body" style="padding:0;">
+          <div class="wa-card wa-card--v6" style="border:none;border-radius:0 0 10px 10px;box-shadow:none;">
+            <div class="wa-header wa-header--v6">
               <div class="wa-header-brand">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12.031 2C6.495 2 2 6.495 2 12.031c0 1.968.563 3.864 1.63 5.498L2.016 22l4.636-1.594A9.976 9.976 0 0 0 12.031 22c5.536 0 10.031-4.495 10.031-10.031S17.567 2 12.031 2zm0 18.25c-1.745 0-3.447-.484-4.922-1.399l-.352-.218-2.756.947.957-2.697-.24-.378A8.204 8.204 0 0 1 3.781 12.03c0-4.549 3.701-8.25 8.25-8.25 4.549 0 8.25 3.701 8.25 8.25 0 4.549-3.701 8.25-8.25 8.25zm4.52-6.177c-.247-.124-1.464-.722-1.691-.805-.227-.082-.392-.124-.557.124-.165.247-.64 1.045-.784 1.21-.144.165-.288.185-.536.062-.247-.124-1.044-.385-1.988-1.227-.735-.655-1.232-1.465-1.376-1.712-.144-.247-.015-.381.108-.504.112-.111.247-.289.371-.433.124-.144.165-.247.247-.412.082-.165.041-.309-.021-.433-.062-.124-.557-1.34-.763-1.835-.201-.482-.405-.417-.557-.425l-.474-.008c-.165 0-.433.062-.66.309-.227.247-.866.846-.866 2.062 0 1.217.886 2.393 1.01 2.557.124.165 1.745 2.664 4.227 3.736.591.255 1.053.407 1.413.522.593.188 1.133.162 1.559.098.476-.071 1.464-.598 1.67-1.175.206-.577.206-1.072.144-1.175-.062-.103-.227-.165-.474-.289z"/>
                 </svg>
                 <span>Gestor de Mensajes de WhatsApp</span>
               </div>
-              <span id="waSimContextBadge" style="font-size:0.7rem;background:rgba(255,255,255,0.16);padding:0.2rem 0.55rem;border-radius:999px;font-weight:600;">FEDEM Provincial • Por Monto Solicitado</span>
+              <span id="waSimContextBadge" class="wa-context-badge-v6">FEDEM Provincial • Por Monto Solicitado</span>
             </div>
 
             <div class="wa-template-selector-bar">
               <label for="sel-version-plantilla">Plantilla:</label>
               <select id="sel-version-plantilla" class="wa-select-version" onchange="handleTemplateVersionChange(this.value)">
-                <option value="oficial">🏛️ Oficial AMMER</option>
-                <option value="resumida">⚡ Resumida / Directa</option>
-                <option value="personalizada">⭐ Personalizada</option>
+                <option value="oficial">Oficial AMMER</option>
+                <option value="resumida">Resumida / Directa</option>
+                <option value="personalizada">Personalizada</option>
               </select>
               <button type="button" id="btnToggleWaTemplateEditor" class="btn-wa-edit-tpl" onclick="toggleEditorPlantillaWhatsApp()" title="Personalizar texto introductorio, cierre y etiquetas dinámicas">
-                ✏️ Editar Plantilla
+                Editar Plantilla
               </button>
             </div>
 
             <!-- PANEL EDITOR DE PLANTILLA PERSONALIZADA (PERSISTENCIA EN LOCALSTORAGE) -->
             <div id="waCustomTemplateEditorPanel" class="wa-editor-drawer">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
-                <span style="font-size:0.75rem;font-weight:700;color:#0f172a;">⚙️ Editor de Plantilla Personalizada</span>
+                <span style="font-size:0.75rem;font-weight:700;color:#0f172a;">Editor de Plantilla Personalizada</span>
                 <span style="font-size:0.68rem;color:#64748b;">Haga clic en una variable para insertarla en el cursor:</span>
               </div>
               <div class="wa-var-chips">
@@ -695,7 +687,7 @@
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.5rem;">
                 <div>
                   <label for="inpWaCustomIntro" style="display:block;font-size:0.68rem;font-weight:700;color:#334155;margin-bottom:2px;">Texto Introductorio:</label>
-                  <textarea id="inpWaCustomIntro" class="wa-custom-input" rows="2" placeholder="¡Hola {nombre_asociado}! 👋 Te compartimos la simulación oficial de la Mutual Modelo ({linea}):" oninput="sincronizarEditorPlantillaPersonalizada('partes')"></textarea>
+                  <textarea id="inpWaCustomIntro" class="wa-custom-input" rows="2" placeholder="Hola {nombre_asociado}, te compartimos la simulación oficial de la Mutual Modelo ({linea}):" oninput="sincronizarEditorPlantillaPersonalizada('partes')"></textarea>
                 </div>
                 <div>
                   <label for="inpWaCustomCierre" style="display:block;font-size:0.68rem;font-weight:700;color:#334155;margin-bottom:2px;">Texto de Cierre:</label>
@@ -704,32 +696,32 @@
               </div>
               <div>
                 <label for="txtWaCustomTemplateRaw" style="display:block;font-size:0.68rem;font-weight:700;color:#334155;margin-bottom:2px;">Estructura Completa de la Plantilla (con variables dinámicas):</label>
-                <textarea id="txtWaCustomTemplateRaw" class="wa-custom-input" rows="5" placeholder="Escriba su plantilla usando {nombre_asociado}, {linea}, {planes}, {requisitos}, {contacto}..." oninput="sincronizarEditorPlantillaPersonalizada('raw')"></textarea>
+                <textarea id="txtWaCustomTemplateRaw" class="wa-custom-input" rows="4" placeholder="Escriba su plantilla usando {nombre_asociado}, {linea}, {planes}, {requisitos}, {contacto}..." oninput="sincronizarEditorPlantillaPersonalizada('raw')"></textarea>
               </div>
               <div style="display:flex;align-items:center;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
                 <button type="button" class="btn-restore" onclick="restablecerPlantillaPorDefecto()" title="Borrar personalización y volver a la plantilla Oficial AMMER">
-                  ↺ Restablecer plantilla por defecto
+                  Restablecer plantilla por defecto
                 </button>
-                <button type="button" class="btn-save-custom" style="background:#0f766e;color:#fff;border-color:#0f766e;" onclick="guardarMiFormato()" title="Guardar en localStorage (ammer_custom_wa_template) como predeterminada">
-                  💾 Guardar como mi plantilla predeterminada
+                <button type="button" class="btn-save-custom btn-primary" onclick="guardarMiFormato()" title="Guardar en localStorage (ammer_custom_wa_template) como predeterminada">
+                  Guardar como predeterminada
                 </button>
               </div>
             </div>
 
             <!-- SELECTOR INTERACTIVO DE 6 PLANES EN WHATSAPP (DESPLEGABLE COMPACTO) -->
             <details class="ui-accordion" style="border-radius:0;border-left:none;border-right:none;border-top:none;">
-              <summary style="padding:0.42rem 0.75rem;font-size:0.72rem;color:#475569;">⚙️ Seleccionar planes incluidos en el mensaje</summary>
-              <div class="wa-plan-filter-bar" style="background:#f8fafc;padding:0.45rem 0.75rem;border-top:1px solid #e2e8f0;display:flex;align-items:center;flex-wrap:wrap;gap:0.45rem;font-size:0.72rem;">
+              <summary style="padding:0.42rem 0.75rem;font-size:0.72rem;color:#475569;">Seleccionar planes incluidos en el mensaje</summary>
+              <div class="wa-plan-filter-bar" style="background:#FAF8F5;padding:0.45rem 0.75rem;border-top:1px solid #E5DFD3;display:flex;align-items:center;flex-wrap:wrap;gap:0.45rem;font-size:0.72rem;">
                 <span style="font-weight:700;color:#334155;white-space:nowrap;">Planes incluidos:</span>
                 <div id="waPlazosSelectorContainer" style="display:inline-flex;gap:0.35rem;flex-wrap:wrap;align-items:center;"></div>
               </div>
             </details>
 
-            <div class="wa-chat-canvas">
-              <div class="wa-bubble-msg">
-                <textarea id="txt-plantilla-whatsapp" class="whatsapp-editor-textarea" rows="12" placeholder="Escriba o personalice aquí el mensaje..."></textarea>
+            <div class="wa-chat-canvas wa-chat-canvas--v6">
+              <div class="wa-bubble-msg wa-bubble-msg--v6">
+                <textarea id="txt-plantilla-whatsapp" class="whatsapp-editor-textarea" rows="6" placeholder="Escriba o personalice aquí el mensaje..."></textarea>
                 <div class="wa-bubble-time">
-                  <span id="waCustomNotice" style="display:none;font-size:0.65rem;color:#b45309;margin-right:auto;font-weight:600;">✏️ Editado manualmente</span>
+                  <span id="waCustomNotice" style="display:none;font-size:0.65rem;color:#b45309;margin-right:auto;font-weight:600;">Editado manualmente</span>
                   <span id="waTimeDisplay">10:45</span>
                   <span class="wa-checks">✓✓</span>
                 </div>
@@ -748,13 +740,13 @@
                 </div>
               </div>
               <div class="wa-btn-group">
-                <button type="button" class="btn-wa-icon" onclick="previsualizarPlantillaWhatsApp()" title="Previsualizar mensaje con los parámetros actuales" aria-label="Previsualizar">👁️</button>
-                <button type="button" class="btn-wa-icon" onclick="guardarMiFormato()" title="Guardar como mi plantilla predeterminada" aria-label="Guardar plantilla predeterminada">💾</button>
-                <button type="button" class="btn-wa-icon" onclick="restablecerPlantillaPorDefecto()" title="Restablecer plantilla por defecto" aria-label="Restablecer plantilla por defecto">🔄</button>
+                <button type="button" class="btn-wa-icon" onclick="previsualizarPlantillaWhatsApp()" title="Previsualizar mensaje con los parámetros actuales" aria-label="Previsualizar">Ver</button>
+                <button type="button" class="btn-wa-icon" onclick="guardarMiFormato()" title="Guardar como mi plantilla predeterminada" aria-label="Guardar plantilla predeterminada">Guardar</button>
+                <button type="button" class="btn-wa-icon" onclick="restablecerPlantillaPorDefecto()" title="Restablecer plantilla por defecto" aria-label="Restablecer plantilla por defecto">Reset</button>
                 <span class="wa-actions-divider" aria-hidden="true"></span>
-                <button type="button" class="btn-copy" onclick="copyWhatsAppText()" title="Copiar texto al portapapeles">📋 Copiar</button>
-                <button type="button" class="btn-whatsapp-send" onclick="sendWhatsApp()" title="Abrir conversación directa en WhatsApp Web">📲 Enviar</button>
-                <button type="button" id="btnSendWhatsAppViaBot" class="btn-copy" onclick="sendWhatsAppViaBot()" title="Enviar directamente desde la línea asignada del Bot WhatsApp AMMER" style="display:none;border-color:#15803d;color:#15803d;background:#f0fdf4;font-weight:700;">🤖 Bot</button>
+                <button type="button" class="btn-copy v6-btn-normal" onclick="copyWhatsAppText()" title="Copiar texto al portapapeles">Copiar</button>
+                <button type="button" class="btn-whatsapp-send btn-primary" onclick="sendWhatsApp()" title="Abrir conversación directa en WhatsApp Web">Enviar</button>
+                <button type="button" id="btnSendWhatsAppViaBot" class="btn-copy v6-btn-normal" onclick="sendWhatsAppViaBot()" title="Enviar directamente desde la línea asignada del Bot WhatsApp AMMER" style="display:none;font-weight:700;">Bot</button>
               </div>
             </div>
           </div>
@@ -762,6 +754,12 @@
           </details>
         </div>
       </div>
+
+      <!-- AVISO LEGAL HORIZONTAL COMPACTO (REUBICADO DESDE EL PANEL IZQUIERDO) -->
+      <footer class="simulador-disclaimer-box simulador-disclaimer-box--wide" aria-label="Aviso Legal y Condiciones de Simulación">
+        <div class="simulador-disclaimer-head">Aviso Legal y Condiciones de Simulación</div>
+        <p>El presente simulador es una herramienta de carácter meramente informativo y orientativo, basada en los datos ingresados por el asociado. El resultado obtenido no constituye oferta vinculante, aceptación de solicitud ni compromiso de otorgamiento por parte de la Asociación Mutual Modelo de Entre Ríos. El efectivo otorgamiento de la Ayuda Económica Mutual, su monto, tasa de servicio y plazo se encuentran sujetos al previo análisis de capacidad de pago, verificación de identidad, antigüedad societaria y cumplimiento del Reglamento de Ayuda Económica vigente aprobado por el INAES. Los valores calculados son estimativos y pueden variar según la fecha exacta de liquidación, tributos aplicables (como el Impuesto de Sellos de la Provincia de Entre Ríos e IVA, de corresponder), cuota social y seguros contratados, entre otros.</p>
+      </footer>
     </section>
 
     <!-- PESTAÑA 2: GESTIONES DE COMERCIALIZADOR (ORGANIZACIONES & TITULARES) -->

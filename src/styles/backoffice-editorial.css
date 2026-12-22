@@ -367,20 +367,21 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   align-items: center;
   gap: 6px;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid var(--mm-border);
-  background: var(--mm-surface);
-  color: var(--mm-ink);
+  border: 1px solid #9B2C2C;
+  background: #9B2C2C;
+  color: #FFFFFF;
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 .mm-topnav-user-btn:hover {
-  border-color: var(--mm-danger-border);
-  color: var(--mm-danger);
-  background: var(--mm-danger-bg);
+  border-color: #7F1D1D;
+  background: #7F1D1D;
+  color: #FFFFFF;
 }
 
 /* Mobile Bottom Bar simple estilo Fintech */

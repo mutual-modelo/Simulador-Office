@@ -266,11 +266,6 @@
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                   <span>Centro de Ayuda (FAQ)</span>
                 </button>
-                <div class="mm-topnav-divider"></div>
-                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();handleLogout()">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span>Cerrar sesión</span>
-                </button>
               </div>
             </div>
           </nav>
@@ -279,18 +274,6 @@
         <div class="header-right">
           <button type="button" id="btnCommandMenuTopbar" class="topbar-cmd-btn" onclick="abrirCommandMenuAmmer()" title="Buscar vistas, acciones o gestiones (Ctrl+K)">🔍 Buscar <span class="topbar-cmd-kbd">Ctrl+K</span></button>
           <span id="topbarSyncBadge" class="topbar-sync-badge" style="display:none;" aria-live="polite">🔄 Sincronizando...</span>
-
-          <!-- GUÍA RÁPIDA CONTEXTUAL POR PANTALLA -->
-          <button
-            type="button"
-            id="btnContextualGuideTopbar"
-            class="btn-topbar-icon-pill"
-            onclick="if(typeof window.abrirGuiaRapidaContextual==='function') window.abrirGuiaRapidaContextual();"
-            title="Guía rápida de esta pantalla (3 pasos)"
-            aria-label="Guía rápida de esta pantalla"
-          >
-            <span aria-hidden="true">?</span>
-          </button>
 
           <!-- CENTRO DE NOTIFICACIONES FLOTANTE -->
           <div class="notif-wrapper" id="notifWrapper">
@@ -372,6 +355,10 @@
               </button>
             </div>
           </div>
+          <button type="button" id="btnTopbarLogout" class="mm-topnav-user-btn" onclick="handleLogout()" title="Cerrar sesión segura" aria-label="Cerrar sesión">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span class="mm-topnav-user-label">Cerrar sesión</span>
+          </button>
         </div>
       </header>
 

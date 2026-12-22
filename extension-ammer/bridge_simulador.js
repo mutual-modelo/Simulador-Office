@@ -1,7 +1,13 @@
 (function () {
   'use strict';
 
-  const EXT_VERSION = '4.1.0';
+  const EXT_VERSION = (() => {
+    try {
+      return (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function' && chrome.runtime.getManifest().version) || '4.2.0';
+    } catch (_) {
+      return '4.2.0';
+    }
+  })();
   let authSyncTimer = null;
   let lastSyncedTheme = '';
 

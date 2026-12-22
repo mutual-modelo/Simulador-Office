@@ -702,28 +702,7 @@
                 </div>
                 <button type="button" class="btn-outline home-btn-xs" onclick="if(typeof marcarTodasNotificacionesLeidas==='function')marcarTodasNotificacionesLeidas();setTimeout(()=>{const el=document.getElementById('homeNotifList');const src=document.getElementById('notifDropdownList');const cnt=document.getElementById('homeNotifCount');const scnt=document.getElementById('notifCountLabel');if(el&&src)el.innerHTML=src.innerHTML||'<div style=&quot;padding:12px 0;font-size:.8rem;color:var(--mm-muted);&quot;>Sin notificaciones pendientes.</div>';if(cnt&&scnt)cnt.textContent=scnt.textContent;},150);">Marcar leídas</button>
               </div>
-              <div id="homeNotifList" class="home-notif-list" style="max-height:280px;overflow-y:auto;">${(document.getElementById('notifDropdownList')?.innerHTML || '').trim() || '<div style="padding:12px 0;font-size:.8rem;color:var(--mm-muted);">Sin notificaciones pendientes.</div>'}</div>
-            </section>
-
-            <section class="home-panel" aria-label="Accesos por dominio">
-              <div class="home-panel-head">
-                <h3 class="home-panel-title">Áreas de trabajo</h3>
-              </div>
-              <div class="home-domains-list">
-                ${dominios
-                  .map(
-                    (d) => `
-                  <button type="button" class="home-domain-tile" onclick="${d.cta}">
-                    <span class="home-domain-icon" aria-hidden="true">${d.icon}</span>
-                    <span class="home-domain-text">
-                      <strong>${_esc(d.titulo)}</strong>
-                      <span>${_esc(d.desc)}</span>
-                    </span>
-                    <span class="home-domain-arrow" aria-hidden="true">→</span>
-                  </button>`
-                  )
-                  .join('')}
-              </div>
+              <div id="homeNotifList" class="home-notif-list" style="max-height:460px;overflow-y:auto;">${(document.getElementById('notifDropdownList')?.innerHTML || '').trim() || '<div style="padding:12px 0;font-size:.8rem;color:var(--mm-muted);">Sin notificaciones pendientes.</div>'}</div>
             </section>
           </aside>
         </div>

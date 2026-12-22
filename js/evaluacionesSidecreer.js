@@ -462,15 +462,14 @@
            </div>
            <div class="ev-tally-bar-actions">
              ${Number(state.resumenOps.duplicados_sospechosos || 0) > 0
-               ? `<button type="button" class="mp-btn mp-btn-primary" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubSubtab('portal')">Revisar Portal Pagos</button>`
-               : `<button type="button" class="mp-btn mp-btn-primary" style="font-size:12px;padding:6px 10px;" onclick="if(typeof cambiarPestana==='function') cambiarPestana('view-simulador')">Ir al Simulador</button>`}
-             <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="if(typeof window.abrirGuiaRapidaContextual==='function') window.abrirGuiaRapidaContextual('evaluaciones_sidecreer')">? Guía</button>
+               ? `<button type="button" class="mp-btn mp-btn-primary" style="font-size:12px;padding:6px 12px;" onclick="window.sidecreerHubSubtab('portal')">Revisar Portal Pagos</button>`
+               : `<button type="button" class="mp-btn mp-btn-primary" style="font-size:12px;padding:6px 12px;" onclick="if(typeof cambiarPestana==='function') cambiarPestana('view-simulador')">Ir al Simulador</button>`}
            </div>
          </div>`
       : '';
 
     const loteBanner = state.loteActivo
-      ? `<div style="padding:12px 14px;border-radius:12px;border:1px solid #93c5fd;background:#eff6ff;margin-bottom:14px;">
+      ? `<div style="padding:12px 14px;border-radius:10px;border:1px solid #C8DDF2;background:#E8F1FA;margin-bottom:14px;">
            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
              <div>
                <strong>Lote ${ _esc(state.loteActivo.estado) } (${_esc(state.loteActivo.modo_ejecucion)})</strong> ·
@@ -478,7 +477,7 @@
                ${_esc(state.loteActivo.mensaje || '')}
              </div>
              ${['PENDIENTE', 'PROCESANDO'].includes(state.loteActivo.estado)
-               ? `<button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubCancelarLote('${_esc(state.loteActivo.id)}')">⏹️ Cancelar lote</button>`
+               ? `<button type="button" class="mp-btn v6-btn-normal" style="font-size:12px;" onclick="window.sidecreerHubCancelarLote('${_esc(state.loteActivo.id)}')">Cancelar lote</button>`
                : ''}
            </div>
            <div style="height:8px;background:#dbeafe;border-radius:999px;overflow:hidden;margin-top:8px;">
@@ -490,16 +489,16 @@
     const formIndiv = `
       ${tallyBar}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px;">
-        <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
-          <h4 style="margin:0 0 10px;font-size:15px;color:#0f2744;">🔍 Consulta Individual</h4>
+        <div style="padding:16px;border-radius:10px;border:1px solid #DDD8CE;background:#FFFFFF;">
+          <h4 style="margin:0 0 10px;font-family:'Lora',Georgia,serif;font-size:15px;color:#0F2744;">Consulta Individual</h4>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <div>
               <label for="scEvalTarjeta" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">N° Tarjeta Sidecreer</label>
-              <input id="scEvalTarjeta" type="text" inputmode="numeric" placeholder="5049 6200 1234 5678" class="sc-hub-input tabular-nums" style="width:100%;" />
+              <input id="scEvalTarjeta" type="text" inputmode="numeric" placeholder="0000 0000 0000 0000" class="sc-hub-input tabular-nums" style="width:100%;" />
             </div>
             <div>
               <label for="scEvalDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI (autocompleta desde Ficha)</label>
-              <input id="scEvalDni" type="text" inputmode="numeric" placeholder="30111222" class="sc-hub-input tabular-nums" style="width:100%;" />
+              <input id="scEvalDni" type="text" inputmode="numeric" placeholder="Ingresá DNI sin puntos" class="sc-hub-input tabular-nums" style="width:100%;" />
             </div>
             <div>
               <label for="scEvalNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Titular (opcional)</label>
@@ -507,7 +506,7 @@
             </div>
             <div>
               <label for="scEvalVenc" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Vencimiento (MM/AA)</label>
-              <input id="scEvalVenc" type="text" placeholder="12/29" class="sc-hub-input tabular-nums" style="width:100%;" />
+              <input id="scEvalVenc" type="text" placeholder="MM/AA" class="sc-hub-input tabular-nums" style="width:100%;" />
             </div>
           </div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;margin:12px 0;">
@@ -515,7 +514,7 @@
             <label class="sc-hub-check"><input id="scEvalQuiebra" type="checkbox" /> Registra Quiebra</label>
           </div>
           <button type="button" class="mp-btn mp-btn-primary" style="width:100%;min-height:40px;justify-content:center;" onclick="window.sidecreerHubEvaluarIndividual()">
-            ${state.modoPruebas ? '🧪 Evaluar en Sandbox' : '🔍 Consultar Disponible Sidecreer'}
+            ${state.modoPruebas ? 'Evaluar en Sandbox' : 'Consultar Disponible Sidecreer'}
           </button>
         </div>
 

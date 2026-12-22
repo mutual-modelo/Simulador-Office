@@ -25,8 +25,10 @@
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script src="js/uiIcons.js?v=2"></script>
+  <script src="js/uiPagination.js?v=1"></script>
   <link rel="stylesheet" href="src/styles/simulador.css?v=21"/>
   <link rel="stylesheet" href="src/styles/backoffice-editorial.css?v=1"/>
+  <link rel="stylesheet" href="src/styles/backoffice-v6.css?v=1"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -207,6 +209,14 @@
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                   <span>Red Comercial</span>
                 </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('evaluaciones-hub')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                  <span>Procesos Masivos</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarSubVistaFichasValidaciones('firmas')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+                  <span>Bandeja de Firmas</span>
+                </button>
               </div>
             </div>
 
@@ -218,7 +228,11 @@
               <div class="mm-topnav-dropdown" role="menu">
                 <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('ficha-asociado')">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                  <span>Fichas y Validaciones</span>
+                  <span>Ficha 360° de Asociados</span>
+                </button>
+                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarSubVistaFichasValidaciones('auditoria')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span>Auditoría IA</span>
                 </button>
                 <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('evaluaciones-hub')">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -280,7 +294,7 @@
         </div>
 
         <div class="header-right">
-          <span id="topbarSyncBadge" class="topbar-sync-badge" style="display:none;" aria-live="polite">🔄 Sincronizando...</span>
+          <span id="topbarSyncBadge" class="topbar-sync-badge" style="display:none;" aria-live="polite">Sincronizando...</span>
 
           <!-- CENTRO DE NOTIFICACIONES FLOTANTE -->
           <div class="notif-wrapper" id="notifWrapper">
@@ -308,7 +322,7 @@
             </div>
           </div>
 
-          <!-- MENÚ COMPACTO DE HERRAMIENTAS (AGRUPA EXTENSIÓN, PWA Y TEMA) -->
+          <!-- MENÚ COMPACTO DE HERRAMIENTAS (AGRUPA EXTENSIÓN, PWA, TEMA Y LIMPIAR PRUEBAS) -->
           <div class="topbar-tools-wrapper" id="topbarToolsWrapper">
             <button
               type="button"
@@ -350,6 +364,20 @@
               >
                 <span class="theme-toggle-icon" id="themeToggleAdminIcon">◑</span>
                 <span class="theme-toggle-text" id="themeToggleAdminText">Papel Oscuro</span>
+              </button>
+
+              <!-- LIMPIAR PRUEBAS (CENTRALIZADO DESDE LAS BARRAS DE GESTIÓN) -->
+              <button
+                class="topbar-tool-item"
+                id="btnToolsLimpiarPruebas"
+                type="button"
+                role="menuitem"
+                onclick="cerrarTopbarToolsMenu();if(typeof limpiarDatosPruebaSistema==='function')limpiarDatosPruebaSistema('all');"
+                title="Eliminar datos de prueba de Gestiones y Padrón (Admin)"
+                style="color:#9B2C2C;"
+              >
+                <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                <span>Limpiar Pruebas (Admin)</span>
               </button>
             </div>
           </div>
@@ -950,8 +978,8 @@
 
         <!-- LADO DERECHO: BOTONERA DE ACCIONES JERÁRQUICAS -->
         <div class="gestiones-actions-group">
-          <button type="button" id="btnLimpiarGestionesPruebasPropias" class="btn-action-refresh" onclick="limpiarDatosPruebaSistema('all')" title="Eliminar datos de prueba de Gestiones y Padrón" style="display:none;color:#be123c;border-color:#fecdd3;background:#fff1f2;">
-            <span>🧹 Limpiar Pruebas</span>
+          <button type="button" id="btnLimpiarGestionesPruebasPropias" class="btn-action-refresh v6-moved-to-tools" onclick="limpiarDatosPruebaSistema('all')" title="Eliminar datos de prueba de Gestiones y Padrón" style="display:none;">
+            <span>Limpiar Pruebas</span>
           </button>
           <button type="button" class="btn-action-refresh" onclick="sincronizarGestionesDesdeNube()" title="Sincronizar expedientes desde la base de datos central">
             <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1105,7 +1133,7 @@
       <!-- ENCABEZADO DE MÓDULO -->
       <div class="module-hero-bar">
         <div class="module-hero-info">
-          <h2>🏢 Gestiones de Comercializadores & Auditoría</h2>
+          <h2>Red Comercial</h2>
           <p>Auditoría, revisión, control de legajos y dictamen de expedientes externos originados por la red de comercializadores.</p>
         </div>
       </div>
@@ -1144,8 +1172,8 @@
 
         <!-- LADO DERECHO: ACCIONES -->
         <div class="gestiones-actions-group">
-          <button type="button" id="btnLimpiarGestionesPruebasComercial" class="btn-action-refresh" onclick="limpiarDatosPruebaSistema('all')" title="Eliminar datos de prueba de Gestiones y Padrón" style="display:none;color:#be123c;border-color:#fecdd3;background:#fff1f2;">
-            <span>🧹 Limpiar Pruebas</span>
+          <button type="button" id="btnLimpiarGestionesPruebasComercial" class="btn-action-refresh v6-moved-to-tools" onclick="limpiarDatosPruebaSistema('all')" title="Eliminar datos de prueba de Gestiones y Padrón" style="display:none;">
+            <span>Limpiar Pruebas</span>
           </button>
           <button type="button" class="btn-action-refresh" onclick="sincronizarGestionesDesdeNube()" title="Sincronizar expedientes desde la base de datos central">
             <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1707,19 +1735,19 @@
         </div>
       </section>
 
-      <!-- VISTA PRINCIPAL: FICHAS Y VALIDACIONES — ASOCIADOS -->
+      <!-- VISTA PRINCIPAL: FICHAS Y VALIDACIONES — ASOCIADOS (HUB FICHA 360°) -->
       <section id="view-ficha-asociado" class="app-view">
         <div style="max-width:100%;margin:0 auto;padding:0.25rem 0 1.5rem 0;">
-          <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <strong>Fichas y Validaciones</strong></div>
+          <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <strong>Ficha 360° de Asociados</strong></div>
           <div class="audit20-card" style="padding:1.25rem 1.35rem;">
-            <div class="audit20-card-head" style="gap:0.85rem;border-bottom:1px solid #e2e8f0;padding-bottom:1rem;margin-bottom:1rem;flex-wrap:wrap;">
+            <div class="audit20-card-head" style="gap:0.85rem;border-bottom:1px solid #E5DFD3;padding-bottom:1rem;margin-bottom:1rem;flex-wrap:wrap;">
               <div style="flex:1 1 260px;">
-                <h2 style="margin:0;font-size:1.15rem;font-weight:800;color:#0f172a;">👥 Consulta de Asociados — Ficha 360°</h2>
-                <p style="margin:4px 0 0 0;font-size:0.8rem;color:#64748b;">Escribí DNI, apellido o nombre y seleccioná la sugerencia para abrir la ficha unificada, validaciones e historial.</p>
+                <h2 style="margin:0;font-family:'Lora',Georgia,serif;font-size:1.25rem;font-weight:600;color:#0F2744;">Asociados — Ficha 360°</h2>
+                <p style="margin:4px 0 0 0;font-size:0.82rem;color:#64748B;">Buscá por DNI, CUIL o apellido para centralizar datos, gestiones, evaluaciones, auditoría IA, firmas y ecosistema.</p>
               </div>
               <div class="audit20-actions" style="flex:2 1 480px;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:0.55rem;">
                 <div class="fv-search-wrap" id="padronAutocompleteWrap" style="flex:1 1 280px;max-width:440px;">
-                  <input id="inputBuscarFichaPadron" type="text" autocomplete="off" placeholder="🔍 Buscar asociado por DNI o Apellido/Nombre..." oninput="buscarSugerenciasPadron(this.value)" onfocus="abrirSugerenciasPadron()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarPadronFichasAsociados();}else if(event.key==='Escape'){cerrarSugerenciasPadron();}" class="audit20-input" style="width:100%;padding-right:2.1rem;" aria-label="Buscar asociado por DNI o Apellido/Nombre" aria-autocomplete="list" aria-controls="padronSugerenciasDropdown" />
+                  <input id="inputBuscarFichaPadron" type="text" autocomplete="off" placeholder="Buscar asociado por DNI, CUIL o Apellido/Nombre..." oninput="buscarSugerenciasPadron(this.value)" onfocus="abrirSugerenciasPadron()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarPadronFichasAsociados();}else if(event.key==='Escape'){cerrarSugerenciasPadron();}" class="audit20-input" style="width:100%;padding-right:2.1rem;" aria-label="Buscar asociado por DNI o Apellido/Nombre" aria-autocomplete="list" aria-controls="padronSugerenciasDropdown" />
                   <button type="button" id="btnLimpiarBusquedaPadron" class="fv-search-clear" style="display:none;" onclick="limpiarBusquedaPadron()" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">✕</button>
                   <div id="padronSugerenciasDropdown" class="fv-suggestions-dropdown" style="display:none;" role="listbox" aria-label="Sugerencias de asociados"></div>
                 </div>
@@ -1730,27 +1758,18 @@
                   <option value="RECHAZADO">Rechazado</option>
                   <option value="PENDIENTE">Pendiente</option>
                 </select>
-                <button type="button" id="btnSincronizarPadronDesdeExpedientes" onclick="if(typeof sincronizarAsociadosDesdeExpedientes==='function')sincronizarAsociadosDesdeExpedientes(true)" class="audit20-btn audit20-btn--secondary audit20-btn--lg" title="Analizar expedientes cargados y completar datos faltantes del padrón (bancarios, Sidecreer, domicilio, laborales)">🔄 Sincronizar Expedientes</button>
-                <button type="button" id="btnNuevoAsociadoPadron" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
-                <button type="button" id="btnLimpiarPadronPruebasAdmin" onclick="limpiarDatosPruebaSistema('all')" class="audit20-btn audit20-btn--secondary audit20-btn--lg" style="display:none;color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar registros de prueba del padrón y gestiones">🧹 Limpiar Pruebas</button>
+                <button type="button" id="btnSincronizarPadronDesdeExpedientes" onclick="if(typeof sincronizarAsociadosDesdeExpedientes==='function')sincronizarAsociadosDesdeExpedientes(true)" class="audit20-btn audit20-btn--secondary audit20-btn--lg v6-btn-normal" title="Analizar expedientes cargados y completar datos faltantes del padrón">Sincronizar Expedientes</button>
+                <button type="button" id="btnNuevoAsociadoPadron" class="audit20-btn btn-primary audit20-btn--lg" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">+ Nuevo Asociado</button>
+                <button type="button" id="btnLimpiarPadronPruebasAdmin" onclick="limpiarDatosPruebaSistema('all')" class="audit20-btn audit20-btn--secondary audit20-btn--lg v6-moved-to-tools" style="display:none;" title="Eliminar registros de prueba del padrón y gestiones">Limpiar Pruebas</button>
               </div>
             </div>
 
+            <div id="asoc360ContextShell" style="display:none;"></div>
+            <div id="asoc360SubpanelContainer" style="display:none;"></div>
+            <div id="asoc360EmptyDashboard"></div>
+
             <div id="fichaAsociadoDetalleContainer" style="width:100%;">
-              <div class="padron-empty-detail">
-                <div class="ai-dropzone-icon ai-dropzone-icon--soft" aria-hidden="true">🔍</div>
-                <div style="font-weight:800;font-size:0.96rem;color:#0f172a;">Buscá un asociado para comenzar</div>
-                <div style="max-width:520px;font-size:0.82rem;color:#64748b;line-height:1.5;">Ingresá el DNI o nombre en el buscador superior. A medida que escribís aparecerán sugerencias rápidas debajo para acceder en 1 clic a datos personales, grupo familiar, recibos, documentación, ayudas económicas y validaciones de identidad.</div>
-                <div class="audit20-empty-chips">
-                  <span>1 · Buscá y elegí la sugerencia</span>
-                  <span>2 · Editá ficha, familia o Sidecreer</span>
-                  <span>3 · Validá o vinculá expedientes</span>
-                </div>
-                <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
-                  <button type="button" class="audit20-btn audit20-btn--navy" onclick="document.getElementById('inputBuscarFichaPadron').focus()">🔍 Escribir DNI o Nombre</button>
-                  <button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">➕ Nuevo Asociado</button>
-                </div>
-              </div>
+              <div class="padron-empty-detail" style="display:none;"></div>
             </div>
           </div>
         </div>
@@ -2476,58 +2495,57 @@
         <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <span>Evaluaciones y Carteras</span> <span>/</span> <strong>Análisis de Carteras</strong></div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
           <div>
-            <h2 style="margin:0;font-size:1.3rem;font-weight:800;color:#0f172a;">Análisis Documental de Carteras</h2>
-            <p style="margin:3px 0 0;font-size:0.82rem;color:#64748b;">Control de legajos, detección automática de ID Operación, cruce contra Cartera Base y registro de auditorías.</p>
+            <h2 style="margin:0;font-family:'Lora',Georgia,serif;font-size:1.25rem;font-weight:600;color:#0F2744;">Análisis Documental de Carteras</h2>
+            <p style="margin:3px 0 0;font-size:0.82rem;color:#64748B;">Control de legajos, detección automática de ID Operación, cruce contra Cartera Base y registro de auditorías.</p>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <button type="button" id="tabBtnCarterasAuditoria" onclick="window.cambiarTabCarteras && window.cambiarTabCarteras('auditoria')" style="padding:8px 14px;border-radius:8px;border:1px solid #0284c7;background:#0284c7;color:#fff;font-weight:700;font-size:0.84rem;cursor:pointer;">🔍 Auditoría de Legajos</button>
-            <button type="button" id="tabBtnCarterasBase" onclick="window.cambiarTabCarteras && window.cambiarTabCarteras('base')" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;font-size:0.84rem;cursor:pointer;">🗄️ Cartera Base (Fuente)</button>
-            <button type="button" onclick="window.cargarAuditoriasCarteras && window.cargarAuditoriasCarteras()" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;font-size:0.84rem;cursor:pointer;">🔄 Actualizar</button>
+            <button type="button" id="tabBtnCarterasAuditoria" class="btn-primary" onclick="window.cambiarTabCarteras && window.cambiarTabCarteras('auditoria')" style="padding:8px 14px;border-radius:10px;border:1px solid #135596;background:#135596;color:#FFFFFF;font-weight:700;font-size:0.82rem;cursor:pointer;">Auditoría de Legajos</button>
+            <button type="button" id="tabBtnCarterasBase" class="v6-btn-normal" onclick="window.cambiarTabCarteras && window.cambiarTabCarteras('base')" style="padding:8px 14px;border-radius:10px;border:1px solid #DDD8CE;background:#FFFFFF;color:#0F2744;font-weight:700;font-size:0.82rem;cursor:pointer;">Cartera Base (Fuente)</button>
+            <button type="button" class="v6-btn-normal" onclick="window.cargarAuditoriasCarteras && window.cargarAuditoriasCarteras()" style="padding:8px 14px;border-radius:10px;border:1px solid #DDD8CE;background:#FFFFFF;color:#0F2744;font-weight:600;font-size:0.82rem;cursor:pointer;">Actualizar</button>
           </div>
         </div>
 
         <div id="panelCarterasAuditoria">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;">
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
-            <div style="font-size:0.75rem;color:#64748b;font-weight:600;">TOTAL AUDITADOS</div>
-            <div id="carterasKpiTotal" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#0f172a;margin-top:4px;">0</div>
+        <div class="asoc360-ledger" style="margin-bottom:16px;">
+          <div class="asoc360-ledger-item">
+            <div class="asoc360-ledger-label">Total Auditados</div>
+            <div id="carterasKpiTotal" class="asoc360-ledger-val">0</div>
           </div>
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
-            <div style="font-size:0.75rem;color:#166534;font-weight:600;">APROBADOS</div>
-            <div id="carterasKpiAprobados" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#15803d;margin-top:4px;">0</div>
+          <div class="asoc360-ledger-item">
+            <div class="asoc360-ledger-label">Aprobados</div>
+            <div id="carterasKpiAprobados" class="asoc360-ledger-val">0</div>
           </div>
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
-            <div style="font-size:0.75rem;color:#854d0e;font-weight:600;">OBSERVADOS</div>
-            <div id="carterasKpiObservados" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#b45309;margin-top:4px;">0</div>
+          <div class="asoc360-ledger-item">
+            <div class="asoc360-ledger-label">Observados</div>
+            <div id="carterasKpiObservados" class="asoc360-ledger-val">0</div>
           </div>
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">
-            <div style="font-size:0.75rem;color:#991b1b;font-weight:600;">RECHAZADOS</div>
-            <div id="carterasKpiRechazados" class="tabular-nums" style="font-size:1.5rem;font-weight:800;color:#dc2626;margin-top:4px;">0</div>
+          <div class="asoc360-ledger-item">
+            <div class="asoc360-ledger-label">Rechazados</div>
+            <div id="carterasKpiRechazados" class="asoc360-ledger-val">0</div>
           </div>
         </div>
 
         <details id="carterasCargaAccordion" class="ui-accordion" open style="margin-bottom:16px;">
-          <summary>📤 Nueva Carga de Legajo (colapsable para ver la tabla a pantalla completa)</summary>
+          <summary>Nueva Carga de Legajo (colapsable para ver la tabla a pantalla completa)</summary>
           <div class="ui-accordion-body">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:start;">
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                <label for="carterasIdOperacion" style="font-size:0.82rem;font-weight:700;color:#334155;">ID Operación</label>
-                <span id="carterasIdAutoBadge" style="display:none;font-size:0.7rem;font-weight:700;color:#0369a1;background:#e0f2fe;padding:2px 8px;border-radius:9999px;">✨ Sincronizado del archivo</span>
+                <label for="carterasIdOperacion" style="font-size:0.82rem;font-weight:700;color:#0F2744;">ID Operación</label>
+                <span id="carterasIdAutoBadge" style="display:none;font-size:0.7rem;font-weight:700;color:#135596;background:#E8F1FA;padding:2px 8px;border-radius:6px;">Sincronizado del archivo</span>
               </div>
-              <input id="carterasIdOperacion" type="text" placeholder="Se detecta automáticamente o ingresalo (Ej: 12345)" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.9rem;margin-bottom:12px;" />
+              <input id="carterasIdOperacion" type="text" placeholder="Número de operación o legajo" style="width:100%;padding:10px 12px;border:1px solid #DDD8CE;border-radius:8px;font-size:0.9rem;margin-bottom:12px;" />
               <div style="display:flex;gap:8px;">
-                <button type="button" onclick="window.ejecutarAnalisisCartera && window.ejecutarAnalisisCartera()" style="flex:1;padding:11px 16px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:700;font-size:0.88rem;cursor:pointer;box-shadow:0 2px 6px rgba(2,132,199,0.25);">🔍 Analizar Legajo</button>
-                <button type="button" onclick="window.limpiarColaCarteras && window.limpiarColaCarteras()" style="padding:11px 14px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-weight:600;font-size:0.85rem;cursor:pointer;">Limpiar</button>
+                <button type="button" class="btn-primary" onclick="window.ejecutarAnalisisCartera && window.ejecutarAnalisisCartera()" style="flex:1;padding:10px 16px;font-size:0.86rem;cursor:pointer;">Analizar Legajo</button>
+                <button type="button" class="v6-btn-normal" onclick="window.limpiarColaCarteras && window.limpiarColaCarteras()" style="padding:10px 14px;font-size:0.84rem;cursor:pointer;">Limpiar</button>
               </div>
               <div id="carterasEstadoProceso" style="display:none;margin-top:10px;font-size:0.82rem;"></div>
             </div>
             <div>
-              <label style="display:block;font-size:0.82rem;font-weight:700;color:#334155;margin-bottom:6px;">Documentación (DNI, Recibo, Servicio, Transferencia, Solicitud, Autorización)</label>
+              <label style="display:block;font-size:0.82rem;font-weight:700;color:#0F2744;margin-bottom:6px;">Documentación (DNI, Recibo, Servicio, Transferencia, Solicitud, Autorización)</label>
               <div id="carterasDropZone" class="ui-dropzone" onclick="document.getElementById('carterasFileInput').click()" style="cursor:pointer;">
-                <div style="font-size:1.75rem;margin-bottom:6px;">📂</div>
-                <div style="font-size:0.9rem;font-weight:700;color:#0f2744;">Arrastrá o soltá uno o más archivos aquí</div>
-                <div style="font-size:0.78rem;color:#64748b;margin-top:4px;">o hacé clic para seleccionarlos desde tu equipo (PDF, JPG, PNG)</div>
+                <div style="font-size:0.9rem;font-weight:700;color:#0F2744;">Arrastrá o soltá uno o más archivos aquí</div>
+                <div style="font-size:0.78rem;color:#64748B;margin-top:4px;">o hacé clic para seleccionarlos desde tu equipo (PDF, JPG, PNG)</div>
                 <input id="carterasFileInput" type="file" multiple accept=".pdf,image/*" onchange="window.manejarArchivosCarteras && window.manejarArchivosCarteras(this.files)" style="display:none;" />
               </div>
               <div id="carterasColaLista" style="margin-top:10px;"></div>
@@ -2659,7 +2677,7 @@
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;min-width:280px;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <input type="text" id="inpWaBotNuevoAlias" maxlength="60" placeholder="Nombre nueva línea (ej: Propuestas)" style="flex:1;min-width:170px;padding:0.48rem 0.72rem;border-radius:9px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.79rem;font-weight:600;"/>
+                <input type="text" id="inpWaBotNuevoAlias" maxlength="60" placeholder="Nombre de la línea" style="flex:1;min-width:170px;padding:0.48rem 0.72rem;border-radius:9px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.79rem;font-weight:600;"/>
                 <button type="button" id="btnWaBotCrearLinea" class="wa-hub-btn-primary" onclick="window.crearNuevaLineaWhatsappBotAdmin()">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                   <span>Nueva Línea QR</span>
@@ -3305,9 +3323,9 @@
               <div class="tlp-wa-sidebar-meta">
                 <select id="tlpFilterFlag" class="tlp-filter-select" style="flex:1;" onchange="window.aplicarFiltrosTeleprom && window.aplicarFiltrosTeleprom(true)" aria-label="Filtrar por tipo de conversación">
                   <option value="">Todas las conversaciones</option>
-                  <option value="in">📩 Con mensajes del asociado</option>
-                  <option value="out_only">📢 Solo salientes / campañas</option>
-                  <option value="err">⚠️ Con mensajes fallidos</option>
+                  <option value="in">Con mensajes del asociado</option>
+                  <option value="out_only">Solo salientes / campañas</option>
+                  <option value="err">Con mensajes fallidos</option>
                 </select>
                 <span id="tlpFilteredCount">0 chats</span>
               </div>
@@ -3323,18 +3341,18 @@
                 <button type="button" class="tlp-mobile-back-btn" onclick="window.volverListaChatsTelepromMobile && window.volverListaChatsTelepromMobile()">← Chats</button>
                 <div id="tlpActiveAvatar" class="tlp-wa-avatar" aria-hidden="true">WA</div>
                 <div>
-                  <div id="tlpActivePhone" style="font-size:0.9rem;font-weight:800;color:var(--color-primary);">Selecciona una conversación</div>
+                  <div id="tlpActivePhone" style="font-size:0.9rem;font-weight:800;color:var(--color-primary);">Seleccioná una conversación</div>
                   <div id="tlpActiveSub" style="font-size:0.72rem;color:var(--text-muted);">Archivo histórico de WhatsApp · Cuenta MutualModelo2</div>
                 </div>
               </div>
               <div id="tlpActiveActions" class="tlp-wa-actions" style="display:none;">
                 <input type="text" id="tlpChatSearchInput" class="tlp-chat-search" oninput="window.filtrarDentroDelChatTeleprom && window.filtrarDentroDelChatTeleprom()" placeholder="Buscar en este chat..." aria-label="Buscar dentro del chat"/>
-                <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarTelefonoTeleprom && window.copiarTelefonoTeleprom()" title="Copiar número de teléfono">📋 Copiar</button>
-                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.exportarChatActualTelepromTxt && window.exportarChatActualTelepromTxt()" title="Descargar conversación completa en .txt">📥 Exportar .txt</button>
+                <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarTelefonoTeleprom && window.copiarTelefonoTeleprom()" title="Copiar número de teléfono">Copiar</button>
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.exportarChatActualTelepromTxt && window.exportarChatActualTelepromTxt()" title="Descargar conversación completa en .txt">Exportar .txt</button>
               </div>
             </div>
             <div id="tlpMessagesBody" class="tlp-wa-messages">
-              <div class="tlp-empty-chat">💬 Selecciona un número de la izquierda para ver todo su historial de mensajes en formato WhatsApp.</div>
+              <div class="tlp-empty-chat">Seleccioná una conversación de la lista paginada para revisar su historial completo de mensajes.</div>
             </div>
           </div>
         </div>
@@ -3728,7 +3746,7 @@
               </div>
               <div class="ds-field col-12 col-sm-4">
                 <label class="ds-label" for="asocNroCuenta"><span>N° de Cuenta</span></label>
-                <input type="text" id="asocNroCuenta" class="ds-input" placeholder="Ej: 123456/7"/>
+                <input type="text" id="asocNroCuenta" class="ds-input" placeholder="Número de cuenta"/>
               </div>
               <div class="ds-field col-12 col-sm-7">
                 <label class="ds-label" for="asocCbu"><span>CBU (22 dígitos)</span></label>
@@ -4419,7 +4437,7 @@
               </div>
               <div class="ds-field col-12 col-sm-4">
                 <label class="ds-label" for="altaNroCuenta"><span>N° de Cuenta</span></label>
-                <input type="text" id="altaNroCuenta" class="ds-input" placeholder="Ej: 123456/7"/>
+                <input type="text" id="altaNroCuenta" class="ds-input" placeholder="Número de cuenta"/>
               </div>
               <div class="ds-field col-12 col-sm-7">
                 <label class="ds-label" for="altaCbu"><span>CBU (22 dígitos)</span></label>
@@ -13666,6 +13684,7 @@
   </script>
 <script src="js/dashboardInicio.js?v=2" defer></script>
 <script src="js/analisisCarteras.js?v=1" defer></script>
+<script src="js/asociadoHub360.js?v=1" defer></script>
   <style>
     .doc-dropzone-wrap {
       position: relative;

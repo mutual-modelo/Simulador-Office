@@ -1121,7 +1121,7 @@
       if (prevObj) optionsList.unshift(prevObj);
     }
 
-    sel.innerHTML = '<option value="">-- Carga manual (sin expediente vinculado) --</option>' +
+    sel.innerHTML = '<option value="">Carga manual (sin expediente)</option>' +
       optionsList.map((s) => {
         const m = extraerMetaExpediente_(s);
         return `<option value="${escHtml(s.id)}">${escHtml(m.cod)} — ${escHtml(m.nom)} (DNI ${escHtml(m.dni)})</option>`;
@@ -1145,7 +1145,7 @@
       if (prevObj) optionsList.unshift(prevObj);
     }
     if (sel) {
-      sel.innerHTML = '<option value="">-- Carga manual (sin expediente vinculado) --</option>' +
+      sel.innerHTML = '<option value="">Carga manual (sin expediente)</option>' +
         optionsList.map((s) => {
           const m = extraerMetaExpediente_(s);
           return `<option value="${escHtml(s.id)}">${escHtml(m.cod)} — ${escHtml(m.nom)} (DNI ${escHtml(m.dni)})</option>`;
@@ -2850,7 +2850,7 @@
       card('Completadas', `${m.firmadas} (${m.tasa_completitud_pct || 0}%)`, '#16a34a', '#166534'),
       card('En Espera / Parciales', (m.pendientes || 0) + (m.parciales || 0), '#d97706', '#b45309'),
       card('Tiempo Promedio', promTxt, '#135596', '#135596'),
-      card('Paquetes Multi-PDF', m.paquetes_multidoc || 0, '#7c3aed', '#5b21b6'),
+      card('Paquetes Multi-PDF', m.paquetes_multidoc || 0, '#135596', '#0F2744'),
       card('Alertas Identidad', m.alertas_ekyc_o_cruce || 0, (m.alertas_ekyc_o_cruce > 0 ? '#dc2626' : '#64748b'), (m.alertas_ekyc_o_cruce > 0 ? '#b91c1c' : '#334155')),
     ].join('');
   }

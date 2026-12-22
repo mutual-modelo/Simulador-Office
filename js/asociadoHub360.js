@@ -1,0 +1,488 @@
+/* ==========================================================================
+   js/asociadoHub360.js — Hub Unificador de Asociados (Ficha 360°) v6
+   Centraliza:
+   - Dashboard inicial paginado de asociados (reemplaza estado vacío gigante)
+   - Cabecera unificada Ficha 360° con 6 sub-pestañas contextualizadas por DNI:
+     1. Resumen y Datos
+     2. Gestiones e Historial
+     3. Evaluaciones (CUAD · FEDEM · SIDECREER)
+     4. Documentación y Auditoría IA
+     5. Firmas y Legajo Digital (MetaMap)
+     6. Ecosistema (App · Puntos · WhatsApp / Teleprom)
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  const RECENT_KEY = 'mm_asoc360_recents_v1';
+  const state = {
+    current: null, // { dni, nombre, cuil, estado, telefono, email }
+    activeTab: 'resumen',
+    dirPage: 1,
+    dirPageSize: 15,
+    gestPage: 1,
+    gestPageSize: 10,
+  };
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function onlyDigits(v) {
+    return String(v || '').replace(/\D+/g, '');
+  }
+
+  function getInitials(name, dni) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return String(dni || 'AS').slice(-2).toUpperCase();
+  }
+
+  function loadRecents() {
+    try {
+      const raw = localStorage.getItem(RECENT_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveRecent(asoc) {
+    if (!asoc || !asoc.dni) return;
+    const dni = onlyDigits(asoc.dni);
+    if (!dni) return;
+    const list = loadRecents().filter(function (x) { return onlyDigits(x.dni) !== dni; });
+    list.unshift({
+      dni: dni,
+      nombre: asoc.nombre || 'Asociado ' + dni,
+      estado: asoc.estado || 'ACTIVO',
+      telefono: asoc.telefono || '',
+      ts: Date.now(),
+    });
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 40)));
+    } catch (_) { /* ignore quota */ }
+  }
+
+  function collectDirectoryItems() {
+    const map = new Map();
+    // 1. Recientes consultados
+    loadRecents().forEach(function (r) {
+      const d = onlyDigits(r.dni);
+      if (d) map.set(d, Object.assign({ source: 'Reciente' }, r));
+    });
+    // 2. Cache de padrón si existe
+    const padronArr = global._padronAsociadosCache || global.asociadosPadronCache || [];
+    if (Array.isArray(padronArr)) {
+      padronArr.forEach(function (a) {
+        const d = onlyDigits(a.dni || a.documento);
+        if (!d) return;
+        const nombre = a.apellido_nombre || a.nombre_completo || ((a.apellido || '') + ' ' + (a.nombre || '')).trim() || ('DNI ' + d);
+        if (!map.has(d)) {
+          map.set(d, {
+            dni: d,
+            nombre: nombre,
+            estado: a.estado_perfil || a.estado || 'ACTIVO',
+            telefono: a.telefono || a.celular || '',
+            source: 'Padrón',
+          });
+        }
+      });
+    }
+    // 3. Expedientes en memoria (gestiones)
+    const exps = global.gestionesCache || global.expedientesCache || global.listaGestionesGlobal || [];
+    if (Array.isArray(exps)) {
+      exps.forEach(function (g) {
+        const d = onlyDigits(g.dni || g.asociado_dni || g.cliente_dni);
+        if (!d || map.has(d)) return;
+        map.set(d, {
+          dni: d,
+          nombre: g.nombre_completo || g.asociado_nombre || g.cliente || ('DNI ' + d),
+          estado: g.estado || 'EN GESTIÓN',
+          telefono: g.telefono || '',
+          source: 'Gestión',
+        });
+      });
+    }
+    return Array.from(map.values());
+  }
+
+  function getGestionesForDni(dni) {
+    const clean = onlyDigits(dni);
+    if (!clean) return [];
+    const pools = [
+      global.gestionesCache,
+      global.expedientesCache,
+      global.listaGestionesGlobal,
+      global.solicitudesMutual,
+    ];
+    const seen = new Set();
+    const out = [];
+    pools.forEach(function (arr) {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (g) {
+        const gd = onlyDigits(g.dni || g.asociado_dni || g.cliente_dni);
+        if (gd !== clean) return;
+        const key = String(g.id || g.codigo || g.numero_expediente || Math.random());
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(g);
+      });
+    });
+    return out;
+  }
+
+  function abrirAsociadoPorDni(dni) {
+    const clean = onlyDigits(dni);
+    if (!clean) return;
+    const inp = document.getElementById('inputBuscarFichaPadron');
+    if (inp) inp.value = clean;
+    if (typeof global.seleccionarAsociadoPadron === 'function') {
+      global.seleccionarAsociadoPadron(clean);
+    } else if (typeof global.abrirFichaAsociadoPorDni === 'function') {
+      global.abrirFichaAsociadoPorDni(clean);
+    } else if (typeof global.buscarPadronFichasAsociados === 'function') {
+      global.buscarPadronFichasAsociados();
+    }
+  }
+
+  function renderDirectoryDashboard() {
+    const box = document.getElementById('asoc360EmptyDashboard');
+    if (!box) return;
+    const items = collectDirectoryItems();
+    const recentsCount = loadRecents().length;
+    const aptosCount = items.filter(function (x) { return /apto|activo|aprob/i.test(String(x.estado || '')); }).length;
+    const obsCount = items.filter(function (x) { return /obs|pend|revis/i.test(String(x.estado || '')); }).length;
+
+    const sliced = global.uiPagination
+      ? global.uiPagination.slice(items, state.dirPage, state.dirPageSize)
+      : { items: items.slice(0, 15), page: 1, pageSize: 15, total: items.length, totalPages: 1 };
+
+    const rowsHtml = sliced.items.length
+      ? sliced.items.map(function (it) {
+          return (
+            '<tr>' +
+              '<td class="v6-nowrap-cell"><strong>' + esc(it.dni) + '</strong></td>' +
+              '<td>' + esc(it.nombre) + '</td>' +
+              '<td><span class="badge">' + esc(it.estado || 'Activo') + '</span></td>' +
+              '<td class="v6-nowrap-cell">' + esc(it.telefono || '—') + '</td>' +
+              '<td style="text-align:right;">' +
+                '<button type="button" class="v6-btn-normal" style="padding:5px 12px;font-size:0.78rem;" onclick="window.asociadoHub360.abrir(\'' + esc(it.dni) + '\')">Abrir Ficha 360°</button>' +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('')
+      : '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">Ingresá un DNI o nombre en el buscador superior para consultar o dar de alta un asociado.</td></tr>';
+
+    const pagerHtml = (global.uiPagination && items.length > state.dirPageSize)
+      ? global.uiPagination.renderHtml({
+          total: items.length,
+          page: sliced.page,
+          pageSize: sliced.pageSize,
+          onPageFn: 'window.asociadoHub360.goDirPage',
+          onSizeFn: 'window.asociadoHub360.setDirPageSize',
+          sizes: [10, 15, 25, 50],
+          itemLabel: 'asociados',
+        })
+      : '';
+
+    box.innerHTML =
+      '<div class="asoc360-dashboard">' +
+        '<div class="asoc360-ledger">' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Asociados en vista</div><div class="asoc360-ledger-val">' + items.length.toLocaleString('es-AR') + '</div></div>' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Perfiles aptos</div><div class="asoc360-ledger-val">' + aptosCount.toLocaleString('es-AR') + '</div></div>' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Con pendientes</div><div class="asoc360-ledger-val">' + obsCount.toLocaleString('es-AR') + '</div></div>' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Consultados recientes</div><div class="asoc360-ledger-val">' + recentsCount.toLocaleString('es-AR') + '</div></div>' +
+        '</div>' +
+        '<div style="overflow-x:auto;">' +
+          '<table class="asoc360-recent-table" aria-label="Directorio rápido de asociados">' +
+            '<thead><tr><th>DNI</th><th>Asociado</th><th>Estado</th><th>Teléfono</th><th style="text-align:right;">Acción</th></tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        pagerHtml +
+      '</div>';
+  }
+
+  function renderSubpanel() {
+    const panel = document.getElementById('asoc360SubpanelContainer');
+    const detail = document.getElementById('fichaAsociadoDetalleContainer');
+    if (!panel || !detail || !state.current) return;
+
+    const c = state.current;
+    const dni = esc(c.dni);
+
+    if (state.activeTab === 'resumen') {
+      panel.style.display = 'none';
+      detail.style.display = 'block';
+      return;
+    }
+
+    detail.style.display = 'none';
+    panel.style.display = 'block';
+
+    if (state.activeTab === 'gestiones') {
+      const gestiones = getGestionesForDni(c.dni);
+      const sliced = global.uiPagination
+        ? global.uiPagination.slice(gestiones, state.gestPage, state.gestPageSize)
+        : { items: gestiones.slice(0, 10), page: 1, pageSize: 10 };
+      const rows = sliced.items.length
+        ? sliced.items.map(function (g) {
+            const id = esc(g.codigo || g.id || '—');
+            const linea = esc(g.linea || g.producto || g.tipo || 'Ayuda Económica');
+            const monto = g.monto ? ('$' + Number(g.monto).toLocaleString('es-AR')) : '—';
+            const estado = esc(g.estado || 'En gestión');
+            const fecha = esc(String(g.fecha || g.created_at || '').slice(0, 10) || '—');
+            return (
+              '<tr>' +
+                '<td class="v6-nowrap-cell"><strong>' + id + '</strong></td>' +
+                '<td>' + linea + '</td>' +
+                '<td class="v6-nowrap-cell">' + esc(monto) + '</td>' +
+                '<td>' + estado + '</td>' +
+                '<td class="v6-nowrap-cell">' + fecha + '</td>' +
+              '</tr>'
+            );
+          }).join('')
+        : '<tr><td colspan="5" style="text-align:center;padding:20px;color:#64748B;">No se registran gestiones cargadas en caché para este DNI. Podés iniciar una nueva solicitud o sincronizar expedientes.</td></tr>';
+
+      const pager = (global.uiPagination && gestiones.length > state.gestPageSize)
+        ? global.uiPagination.renderHtml({
+            total: gestiones.length,
+            page: sliced.page,
+            pageSize: sliced.pageSize,
+            onPageFn: 'window.asociadoHub360.goGestPage',
+            onSizeFn: 'window.asociadoHub360.setGestPageSize',
+            sizes: [10, 20, 50],
+            itemLabel: 'gestiones',
+          })
+        : '';
+
+      panel.innerHTML =
+        '<div class="asoc360-subpanel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap;">' +
+            '<div><h3 style="margin:0;font-family:Lora,Georgia,serif;font-size:1rem;color:#0F2744;">Historial de Gestiones</h3><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Expedientes y solicitudes vinculados al DNI ' + dni + '.</p></div>' +
+            '<button type="button" class="btn-primary" style="padding:6px 14px;font-size:0.8rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-simulador\')">+ Nueva Solicitud en Simulador</button>' +
+          '</div>' +
+          '<div style="overflow-x:auto;"><table class="asoc360-recent-table"><thead><tr><th>ID</th><th>Línea</th><th>Monto</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          pager +
+        '</div>';
+      return;
+    }
+
+    if (state.activeTab === 'evaluaciones') {
+      panel.innerHTML =
+        '<div class="asoc360-subpanel">' +
+          '<div style="margin-bottom:12px;"><h3 style="margin:0;font-family:Lora,Georgia,serif;font-size:1rem;color:#0F2744;">Evaluaciones del Asociado (DNI ' + dni + ')</h3><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Ejecutá o consultá calificaciones en CUAD, FEDEM y SIDECREER pre-completando automáticamente este DNI.</p></div>' +
+          '<div class="asoc360-subpanel-grid">' +
+            '<div class="asoc360-module-card"><div><h4>Evaluación CUAD</h4><p>Consulta de disponible municipal, pre-cierre y alta en convenio.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360.irEvaluacion(\'cuad\')">Consultar en CUAD</button></div>' +
+            '<div class="asoc360-module-card"><div><h4>Evaluación FEDEM</h4><p>Consulta de padrón provincial, cálculo de ayuda y recibos.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360.irEvaluacion(\'fedem\')">Consultar en FEDEM</button></div>' +
+            '<div class="asoc360-module-card"><div><h4>Evaluación SIDECREER</h4><p>Disponible en cuotas, tarjeta Sidecreer y link de pago.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360.irEvaluacion(\'sidecreer\')">Consultar en SIDECREER</button></div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.activeTab === 'auditoria') {
+      panel.innerHTML =
+        '<div class="asoc360-subpanel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">' +
+            '<div><h3 style="margin:0;font-family:Lora,Georgia,serif;font-size:1rem;color:#0F2744;">Documentación y Auditoría IA</h3><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Analizá recibos de haberes, DNI, domicilio, CajaJper, Boletín ER y dictamen final para el DNI ' + dni + '.</p></div>' +
+            '<button type="button" class="btn-primary" style="padding:8px 16px;font-size:0.82rem;" onclick="window.cambiarSubVistaFichasValidaciones && window.cambiarSubVistaFichasValidaciones(\'auditoria\')">Abrir Auditoría IA</button>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.activeTab === 'firmas') {
+      panel.innerHTML =
+        '<div class="asoc360-subpanel">' +
+          '<div style="margin-bottom:12px;"><h3 style="margin:0;font-family:Lora,Georgia,serif;font-size:1rem;color:#0F2744;">Firmas AMMER y Legajo Digital</h3><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Gestioná enlaces de firma electrónica (Ley 25.506) y verificación biométrica MetaMap KYC/AML.</p></div>' +
+          '<div class="asoc360-subpanel-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">' +
+            '<div class="asoc360-module-card"><div><h4>Firmas AMMER</h4><p>Generar y enviar documentos PDF a firma móvil o revisar legajos firmados.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarSubVistaFichasValidaciones && window.cambiarSubVistaFichasValidaciones(\'firmas\')">Gestionar Firmas</button></div>' +
+            '<div class="asoc360-module-card"><div><h4>Legajo Digital (MetaMap)</h4><p>Estado de identidad biométrica, OCR y controles AML del asociado.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'metamap-hub\')">Abrir Legajo Digital</button></div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.activeTab === 'ecosistema') {
+      panel.innerHTML =
+        '<div class="asoc360-subpanel">' +
+          '<div style="margin-bottom:12px;"><h3 style="margin:0;font-family:Lora,Georgia,serif;font-size:1rem;color:#0F2744;">Ecosistema Mutual Modelo</h3><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Accesos contextualizados a la App, Puntos Mutual y canales de WhatsApp.</p></div>' +
+          '<div class="asoc360-subpanel-grid">' +
+            '<div class="asoc360-module-card"><div><h4>Mutual Modelo APP</h4><p>Cupo disponible, movimientos y estado de adhesión digital.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'mutual-pay\')">Ver en Mutual APP</button></div>' +
+            '<div class="asoc360-module-card"><div><h4>Puntos Mutual</h4><p>Saldo de puntos acumulados, canjes y beneficios activos.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'puntos-mutual\')">Ver Puntos Mutual</button></div>' +
+            '<div class="asoc360-module-card"><div><h4>WhatsApp y Teleprom</h4><p>Historial de conversaciones y seguimiento por WhatsApp.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-whatsapp-bot\')">Abrir Canales WhatsApp</button></div>' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
+  function renderStickyShell() {
+    const shell = document.getElementById('asoc360ContextShell');
+    const emptyDash = document.getElementById('asoc360EmptyDashboard');
+    if (!shell) return;
+
+    if (!state.current) {
+      shell.style.display = 'none';
+      shell.innerHTML = '';
+      if (emptyDash) {
+        emptyDash.style.display = 'block';
+        renderDirectoryDashboard();
+      }
+      return;
+    }
+
+    if (emptyDash) emptyDash.style.display = 'none';
+    const c = state.current;
+    const tabs = [
+      { id: 'resumen', label: '1. Resumen y Datos' },
+      { id: 'gestiones', label: '2. Gestiones' },
+      { id: 'evaluaciones', label: '3. Evaluaciones' },
+      { id: 'auditoria', label: '4. Documentación y Auditoría IA' },
+      { id: 'firmas', label: '5. Firmas y Legajo Digital' },
+      { id: 'ecosistema', label: '6. Ecosistema' },
+    ];
+
+    shell.style.display = 'block';
+    shell.innerHTML =
+      '<div class="asoc360-sticky-bar">' +
+        '<div class="asoc360-sticky-top">' +
+          '<div class="asoc360-identity">' +
+            '<div class="asoc360-avatar" aria-hidden="true">' + esc(getInitials(c.nombre, c.dni)) + '</div>' +
+            '<div>' +
+              '<h3 class="asoc360-name">' + esc(c.nombre || ('Asociado ' + c.dni)) + '</h3>' +
+              '<div class="asoc360-meta">' +
+                '<span>DNI ' + esc(c.dni) + '</span>' +
+                (c.cuil ? '<span>CUIL ' + esc(c.cuil) + '</span>' : '') +
+                (c.estado ? '<span>Estado: ' + esc(c.estado) + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.asociadoHub360.volverListado()">← Volver al directorio</button>' +
+            '<button type="button" class="btn-primary" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-simulador\')">+ Nueva Gestión</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="asoc360-tabs" role="tablist" aria-label="Sub-pestañas de Ficha 360°">' +
+          tabs.map(function (t) {
+            const act = t.id === state.activeTab;
+            return '<button type="button" role="tab" aria-selected="' + (act ? 'true' : 'false') + '" class="asoc360-tab' + (act ? ' active' : '') + '" onclick="window.asociadoHub360.setTab(\'' + t.id + '\')">' + esc(t.label) + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+
+    renderSubpanel();
+  }
+
+  function detectLoadedAssociateFromDom() {
+    const detail = document.getElementById('fichaAsociadoDetalleContainer');
+    if (!detail) return;
+    const isEmpty = !!detail.querySelector('.padron-empty-detail') || !detail.textContent.trim();
+    if (isEmpty) {
+      if (state.current) {
+        state.current = null;
+        state.activeTab = 'resumen';
+      }
+      renderStickyShell();
+      return;
+    }
+
+    const inp = document.getElementById('inputBuscarFichaPadron');
+    const txt = detail.textContent || '';
+    const dniMatch = txt.match(/\bDNI[:\s]*(\d{7,8})\b/i) || (inp && onlyDigits(inp.value).length >= 7 ? [null, onlyDigits(inp.value)] : null);
+    const dni = dniMatch ? dniMatch[1] : '';
+    if (!dni) return;
+
+    const hEl = detail.querySelector('h2, h3, .ficha-asoc-nombre, strong');
+    const nombre = hEl ? String(hEl.textContent || '').trim().slice(0, 80) : ('Asociado ' + dni);
+    if (!state.current || state.current.dni !== dni) {
+      state.current = { dni: dni, nombre: nombre, estado: 'ACTIVO' };
+      state.activeTab = 'resumen';
+      saveRecent(state.current);
+      renderStickyShell();
+    }
+  }
+
+  function initObserver() {
+    const detail = document.getElementById('fichaAsociadoDetalleContainer');
+    if (!detail || detail.dataset.asoc360Bound === '1') return;
+    detail.dataset.asoc360Bound = '1';
+
+    const obs = new MutationObserver(function () {
+      detectLoadedAssociateFromDom();
+    });
+    obs.observe(detail, { childList: true, subtree: false });
+    detectLoadedAssociateFromDom();
+  }
+
+  global.asociadoHub360 = {
+    init: initObserver,
+    abrir: abrirAsociadoPorDni,
+    setTab: function (tabId) {
+      state.activeTab = tabId || 'resumen';
+      renderStickyShell();
+    },
+    volverListado: function () {
+      state.current = null;
+      state.activeTab = 'resumen';
+      if (typeof global.limpiarBusquedaPadron === 'function') {
+        global.limpiarBusquedaPadron();
+      }
+      const panel = document.getElementById('asoc360SubpanelContainer');
+      const detail = document.getElementById('fichaAsociadoDetalleContainer');
+      if (panel) panel.style.display = 'none';
+      if (detail) detail.style.display = 'block';
+      renderStickyShell();
+    },
+    irEvaluacion: function (tipo) {
+      const dni = state.current ? state.current.dni : '';
+      if (typeof global.cambiarSubVistaEvaluacionesHub === 'function') {
+        global.cambiarSubVistaEvaluacionesHub(tipo);
+      }
+      setTimeout(function () {
+        const idMap = {
+          cuad: 'inpCuadDniIndividual',
+          fedem: 'inpFedemBuscarDni',
+          sidecreer: 'inpSidecreerDni',
+        };
+        const inputEl = document.getElementById(idMap[tipo]);
+        if (inputEl && dni) {
+          inputEl.value = dni;
+          inputEl.focus();
+        }
+      }, 220);
+    },
+    goDirPage: function (p) {
+      state.dirPage = Number(p) || 1;
+      renderDirectoryDashboard();
+    },
+    setDirPageSize: function (sz) {
+      state.dirPageSize = Number(sz) || 15;
+      state.dirPage = 1;
+      renderDirectoryDashboard();
+    },
+    goGestPage: function (p) {
+      state.gestPage = Number(p) || 1;
+      renderSubpanel();
+    },
+    setGestPageSize: function (sz) {
+      state.gestPageSize = Number(sz) || 10;
+      state.gestPage = 1;
+      renderSubpanel();
+    },
+    refreshDashboard: renderDirectoryDashboard,
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initObserver);
+  } else {
+    initObserver();
+  }
+})(window);

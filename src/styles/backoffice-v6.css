@@ -1,0 +1,937 @@
+/* ==========================================================================
+   src/styles/backoffice-v6.css — Contrato Visual Único v6
+   Unificación integral de las 17 pantallas del Backoffice Mutual Modelo:
+   - Paleta estricta sin colores huérfanos
+   - 3 variantes únicas de botón (#135596, #FFFFFF, #0F2744 hover, #4A6583 activo/disabled, #9B2C2C peligro)
+   - Corrección global de cortes inferiores (viewport overflow + footer siempre visible)
+   - KPI Ledger único y Tabla Libro Mayor con white-space: nowrap en DNI/CUIL/ID/Fecha
+   - Paginación universal v6
+   - Hub Unificador Asociados (Ficha 360°)
+   - Mutual Modelo APP sin segundo sidebar interno (tabs horizontales)
+   - Legajo Digital sin banner azul brillante ni botón amarillo
+   - Historial Teleprom y WhatsApp Bot sin corte inferior y con avatares sobrios
+   ========================================================================== */
+
+:root {
+  --v6-navy: #0F2744;
+  --v6-blue: #135596;
+  --v6-blue-soft: #E8F1FA;
+  --v6-active: #4A6583;
+  --v6-danger: #9B2C2C;
+  --v6-danger-hover: #7F1D1D;
+  --v6-canvas: #F4F1EA;
+  --v6-paper: #FAF8F5;
+  --v6-surface: #FFFFFF;
+  --v6-border: #DDD8CE;
+  --v6-border-soft: #E5DFD3;
+  --v6-divider: #F1EDE5;
+  --v6-text: #0F2744;
+  --v6-muted: #64748B;
+  --v6-green: #065F46;
+  --v6-amber: #B45309;
+  --v6-radius: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   1. LAYOUT RAÍZ, CONTENEDOR 1440PX Y FIX GLOBAL DE CORTES INFERIORES
+   -------------------------------------------------------------------------- */
+html,
+body {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: clip;
+  overflow-y: auto !important;
+}
+
+#appLayout,
+.app-layout {
+  min-height: 100dvh !important;
+  height: auto !important;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  overflow-y: visible !important;
+}
+
+#mainWorkspaceContent,
+.main-workspace-content {
+  flex: 1 0 auto !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding-bottom: 24px !important;
+}
+
+.workspace-inner-container {
+  max-width: 1440px !important;
+  width: 100%;
+  margin: 0 auto !important;
+  padding: 18px 24px 28px !important;
+  box-sizing: border-box;
+}
+
+.app-view.active {
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
+  padding-bottom: 20px !important;
+}
+
+.institutional-colophon {
+  margin-top: auto !important;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 768px) {
+  .workspace-inner-container {
+    padding: 12px 12px 84px !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. ELIMINACIÓN DE COLORES HUÉRFANOS Y UNIFICACIÓN DE BADGES/PILLS
+   -------------------------------------------------------------------------- */
+/* Badge Admin · Control Total (elimina violeta #7c3aed) */
+#fvRoleBadge,
+.fv-topbar-title #fvRoleBadge {
+  background: var(--v6-blue-soft) !important;
+  color: var(--v6-blue) !important;
+  border: 1px solid #C8DDF2 !important;
+  border-radius: 6px !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em;
+}
+
+/* Pill Sincronizando... sobrio (elimina azul brillante) */
+#topbarSyncBadge,
+.topbar-sync-badge {
+  background: var(--v6-paper) !important;
+  color: var(--v6-muted) !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: 8px !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  padding: 4px 10px !important;
+  box-shadow: none !important;
+}
+
+/* Retiro visual de botones Limpiar Pruebas en barras principales (ahora viven en Herramientas) */
+.v6-moved-to-tools {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. UNIFICACIÓN ESTRICTA DE BOTONES (AZUL / BLANCO / HOVER NAVY / ACTIVO GRIS AZULADO)
+   -------------------------------------------------------------------------- */
+.app-view button.btn-primary,
+.app-view button.firmas-btn-primary,
+.app-view button.firmas-btn-navy,
+.app-view button.firmas-btn-emerald,
+.app-view button.mp-btn-primary,
+.app-view button.ac-btn-primary,
+#view-evaluaciones-cuad button#btnEjecutarPreCierreCuad,
+#view-evaluaciones-cuad button.cuad-btn-primary,
+#view-evaluaciones-fedem button.fedem-btn-primary,
+#view-evaluaciones-sidecreer button.sc-btn-primary,
+#view-metamap-hub button.mm-hub-btn-primary,
+#view-whatsapp-bot button.wa-btn-primary,
+#vistaAnalisisCarteras button.ac-btn-cyan {
+  background: var(--v6-blue) !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--v6-blue) !important;
+  border-radius: var(--v6-radius) !important;
+  min-height: 36px;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.app-view button.btn-primary:hover:not(:disabled),
+.app-view button.firmas-btn-primary:hover:not(:disabled),
+.app-view button.firmas-btn-navy:hover:not(:disabled),
+.app-view button.firmas-btn-emerald:hover:not(:disabled),
+.app-view button.mp-btn-primary:hover:not(:disabled),
+.app-view button.ac-btn-primary:hover:not(:disabled),
+#view-evaluaciones-cuad button#btnEjecutarPreCierreCuad:hover:not(:disabled),
+#view-metamap-hub button.mm-hub-btn-primary:hover:not(:disabled),
+#view-whatsapp-bot button.wa-btn-primary:hover:not(:disabled),
+#vistaAnalisisCarteras button.ac-btn-cyan:hover:not(:disabled) {
+  background: var(--v6-navy) !important;
+  border-color: var(--v6-navy) !important;
+  color: #FFFFFF !important;
+}
+
+.app-view button.btn-secondary,
+.app-view button.firmas-btn-soft-blue,
+.app-view button.firmas-btn-outline,
+.app-view button.mp-btn-secondary,
+.app-view button.v6-btn-normal {
+  background: var(--v6-surface) !important;
+  background-image: none !important;
+  color: var(--v6-navy) !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: var(--v6-radius) !important;
+  min-height: 36px;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.app-view button.btn-secondary:hover:not(:disabled),
+.app-view button.firmas-btn-soft-blue:hover:not(:disabled),
+.app-view button.firmas-btn-outline:hover:not(:disabled),
+.app-view button.mp-btn-secondary:hover:not(:disabled),
+.app-view button.v6-btn-normal:hover:not(:disabled) {
+  background: var(--v6-navy) !important;
+  border-color: var(--v6-navy) !important;
+  color: #FFFFFF !important;
+}
+
+.app-view button:active:not(:disabled),
+.app-view button:disabled,
+.app-view button.is-loading {
+  background: var(--v6-active) !important;
+  border-color: var(--v6-active) !important;
+  color: #FFFFFF !important;
+}
+
+/* Excepciones: tabs, paginadores, botones de peligro y botones de cierre/icono limpio */
+.app-view button.fv-tab-btn,
+.app-view button.asoc360-tab,
+.app-view button.mm-pag-btn,
+.app-view button.tlp-wa-chat-item,
+.app-view button.wa-recent-item,
+.app-view button.mp-tab-pill {
+  background-image: none !important;
+}
+
+.app-view button.fv-tab-btn:active,
+.app-view button.asoc360-tab:active,
+.app-view button.mm-pag-btn:active,
+.app-view button.tlp-wa-chat-item:active,
+.app-view button.wa-recent-item:active {
+  background: var(--v6-blue-soft) !important;
+  color: var(--v6-navy) !important;
+  border-color: var(--v6-blue) !important;
+}
+
+#btnTopbarLogout,
+.app-view button.firmas-btn-danger,
+.app-view button.v6-btn-danger {
+  background: var(--v6-danger) !important;
+  border-color: var(--v6-danger) !important;
+  color: #FFFFFF !important;
+}
+
+#btnTopbarLogout:hover:not(:disabled),
+.app-view button.firmas-btn-danger:hover:not(:disabled),
+.app-view button.v6-btn-danger:hover:not(:disabled) {
+  background: var(--v6-danger-hover) !important;
+  border-color: var(--v6-danger-hover) !important;
+  color: #FFFFFF !important;
+}
+
+/* Puntos Mutual: Activar puntos radio 10px en vez de 999px */
+#view-puntos-mutual button,
+#view-puntos-mutual .pm-btn-activar {
+  border-radius: var(--v6-radius) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. TABLAS LIBRO MAYOR: WHITE-SPACE NOWRAP EN DNI, CUIL, FECHA, ID Y MONTOS
+   -------------------------------------------------------------------------- */
+.app-view table th,
+.app-view table td {
+  vertical-align: middle;
+}
+
+#view-evaluaciones-cuad table td:nth-child(1),
+#view-evaluaciones-cuad table td:nth-child(2),
+#view-evaluaciones-cuad table td.tabular-nums,
+#view-evaluaciones-cuad .cuad-dni-cell,
+#view-evaluaciones-fedem table td.tabular-nums,
+#view-evaluaciones-sidecreer table td.tabular-nums,
+#view-ficha-asociado table td.tabular-nums,
+#view-metamap-hub table td.tabular-nums,
+.v6-nowrap-cell {
+  white-space: nowrap !important;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Menú contextual compacto ⋮ en filas de tabla (ej: CUAD) */
+.v6-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.v6-row-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.v6-row-menu summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--v6-border);
+  background: var(--v6-surface);
+  color: var(--v6-navy);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.v6-row-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.v6-row-menu summary:hover {
+  background: var(--v6-navy);
+  border-color: var(--v6-navy);
+  color: #FFFFFF;
+}
+
+.v6-row-menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  min-width: 175px;
+  background: var(--v6-surface);
+  border: 1px solid var(--v6-border);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 10px 24px rgba(15, 39, 68, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.v6-row-menu-pop button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px !important;
+  min-height: 32px !important;
+  border-radius: 7px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--v6-navy) !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.v6-row-menu-pop button:hover {
+  background: var(--v6-blue-soft) !important;
+  color: var(--v6-blue) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. PAGINACIÓN UNIVERSAL v6
+   -------------------------------------------------------------------------- */
+.mm-pag-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin-top: 12px;
+  background: var(--v6-paper);
+  border: 1px solid var(--v6-border);
+  border-radius: var(--v6-radius);
+  font-size: 0.78rem;
+  color: var(--v6-muted);
+}
+
+.mm-pag-bar--compact {
+  padding: 8px 10px;
+  margin-top: 8px;
+  font-size: 0.74rem;
+}
+
+.mm-pag-info strong {
+  color: var(--v6-navy);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.mm-pag-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mm-pag-size-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--v6-muted);
+}
+
+.mm-pag-select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--v6-border);
+  background: var(--v6-surface);
+  color: var(--v6-navy);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.mm-pag-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mm-pag-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--v6-border);
+  background: var(--v6-surface);
+  color: var(--v6-navy);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.mm-pag-btn:hover:not(:disabled) {
+  background: var(--v6-navy);
+  border-color: var(--v6-navy);
+  color: #FFFFFF;
+}
+
+.mm-pag-btn.is-current {
+  background: var(--v6-blue) !important;
+  border-color: var(--v6-blue) !important;
+  color: #FFFFFF !important;
+}
+
+.mm-pag-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--v6-paper) !important;
+  color: var(--v6-muted) !important;
+  border-color: var(--v6-border) !important;
+}
+
+.mm-pag-ellipsis,
+.mm-pag-counter {
+  padding: 0 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: var(--v6-muted);
+}
+
+/* --------------------------------------------------------------------------
+   6. SPLIT-PANES SIN CORTE INFERIOR: HISTORIAL TELEPROM Y WHATSAPP BOT
+   -------------------------------------------------------------------------- */
+#view-historial-teleprom .tlp-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--v6-paper) !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: var(--v6-radius) !important;
+  overflow: hidden;
+  gap: 0 !important;
+  margin-bottom: 14px !important;
+}
+
+#view-historial-teleprom .tlp-kpi-card {
+  background: transparent !important;
+  border: none !important;
+  border-right: 1px solid var(--v6-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 12px 16px !important;
+}
+
+#view-historial-teleprom .tlp-kpi-card:last-child {
+  border-right: none !important;
+}
+
+#view-historial-teleprom .tlp-kpi-label {
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 0.68rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--v6-muted) !important;
+}
+
+#view-historial-teleprom .tlp-kpi-val {
+  color: var(--v6-navy) !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-variant-numeric: tabular-nums;
+}
+
+#view-historial-teleprom .tlp-wa-shell {
+  height: calc(100dvh - 250px) !important;
+  min-height: 480px !important;
+  max-height: 700px !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: var(--v6-surface) !important;
+}
+
+#view-historial-teleprom .tlp-wa-sidebar,
+#view-historial-teleprom .tlp-wa-main {
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+#view-historial-teleprom .tlp-wa-chat-list,
+#view-historial-teleprom .tlp-wa-messages {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+#view-historial-teleprom .tlp-list-pag {
+  flex-shrink: 0 !important;
+  background: var(--v6-paper) !important;
+  border-top: 1px solid var(--v6-border) !important;
+  padding: 8px 10px !important;
+}
+
+/* Avatares sobrios en Teleprom (reemplaza verde brillante) */
+#view-historial-teleprom .tlp-wa-avatar {
+  background: var(--v6-blue-soft) !important;
+  color: var(--v6-navy) !important;
+  border: 1px solid #C8DDF2 !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+#view-historial-teleprom .tlp-wa-chat-item.active .tlp-wa-avatar {
+  background: var(--v6-blue) !important;
+  color: #FFFFFF !important;
+  border-color: var(--v6-blue) !important;
+}
+
+#view-historial-teleprom .tlp-wa-messages {
+  background: var(--v6-paper) !important;
+}
+
+/* WhatsApp Bot: altura segura + panel derecho FICHA 360 colapsable */
+#view-whatsapp-bot .wa-chat-shell,
+#view-whatsapp-bot .wa-workspace-grid,
+#view-whatsapp-bot .wa-inbox-grid {
+  max-height: calc(100dvh - 230px);
+  min-height: 480px;
+}
+
+#view-whatsapp-bot .wa-inbox-grid.v6-no-active-chat .wa-arm-col,
+#view-whatsapp-bot .wa-arm-col.v6-collapsed {
+  display: none !important;
+}
+
+#view-whatsapp-bot .wa-inbox-grid.v6-no-active-chat {
+  grid-template-columns: 320px minmax(0, 1fr) !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. FIRMAS AMMER: COMPACTAR STEPPER Y EVITAR CORTE INFERIOR
+   -------------------------------------------------------------------------- */
+#vistaFirmasAMMER {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding-bottom: 36px !important;
+}
+
+#vistaFirmasAMMER .firmas-card,
+#vistaFirmasAMMER .firmas-step-card,
+#vistaFirmasAMMER .firmas-panel {
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+/* Preservar siempre recuadro de firma claro en modo oscuro */
+.firmas-signature-light-box {
+  background: #FFFFFF !important;
+  color: #0F2744 !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. MUTUAL MODELO APP: ELIMINAR SEGUNDO SIDEBAR → TABS HORIZONTALES
+   -------------------------------------------------------------------------- */
+#view-mutual-pay .mp-backoffice-layout,
+#view-mutual-pay .mp-shell-grid,
+#view-mutual-pay .mp-layout-grid,
+#view-mutual-pay .mp-main-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-template-columns: 1fr !important;
+  gap: 14px !important;
+}
+
+#view-mutual-pay .mp-sidebar,
+#view-mutual-pay .mp-left-nav,
+#view-mutual-pay aside[aria-label*="Mutual"],
+#view-mutual-pay nav.mp-nav-sidebar {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  position: static !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 8px 10px !important;
+  background: var(--v6-paper) !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: var(--v6-radius) !important;
+}
+
+#view-mutual-pay .mp-sidebar button,
+#view-mutual-pay .mp-left-nav button,
+#view-mutual-pay nav.mp-nav-sidebar button {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  padding: 7px 12px !important;
+  min-height: 34px !important;
+  border-radius: 8px !important;
+  font-size: 0.8rem !important;
+}
+
+/* Quitar bordes verdes #10b981 en KPIs de Mutual Modelo APP */
+#view-mutual-pay .mp-kpi-card,
+#view-mutual-pay [class*="kpi"] {
+  border-left-color: var(--v6-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+   9. LEGAJO DIGITAL (METAMAP): SIN BANNER AZUL BRILLANTE NI BOTÓN AMARILLO
+   -------------------------------------------------------------------------- */
+#view-metamap-hub .mm-hub-hero-v6 {
+  background: var(--v6-surface) !important;
+  background-image: none !important;
+  color: var(--v6-navy) !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: 12px !important;
+  padding: 18px 20px !important;
+  box-shadow: none !important;
+}
+
+#view-metamap-hub .mm-hub-hero-v6 h2,
+#view-metamap-hub .mm-hub-hero-v6 h3 {
+  color: var(--v6-navy) !important;
+  font-family: 'Lora', Georgia, serif !important;
+}
+
+#view-metamap-hub .mm-hub-kpi-ledger {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--v6-paper);
+  border: 1px solid var(--v6-border);
+  border-radius: var(--v6-radius);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+#view-metamap-hub .mm-hub-kpi-cell {
+  padding: 12px 16px;
+  border-right: 1px solid var(--v6-border);
+}
+
+#view-metamap-hub .mm-hub-kpi-cell:last-child {
+  border-right: none;
+}
+
+@media (max-width: 900px) {
+  #view-metamap-hub .mm-hub-kpi-ledger,
+  #view-historial-teleprom .tlp-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. HUB UNIFICADOR ASOCIADOS (FICHA 360°)
+   -------------------------------------------------------------------------- */
+.asoc360-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.asoc360-ledger {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--v6-paper);
+  border: 1px solid var(--v6-border);
+  border-radius: var(--v6-radius);
+  overflow: hidden;
+}
+
+.asoc360-ledger-item {
+  padding: 12px 16px;
+  border-right: 1px solid var(--v6-border);
+}
+
+.asoc360-ledger-item:last-child {
+  border-right: none;
+}
+
+.asoc360-ledger-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--v6-muted);
+  margin-bottom: 4px;
+}
+
+.asoc360-ledger-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--v6-navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.asoc360-sticky-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--v6-surface);
+  border: 1px solid var(--v6-border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+
+.asoc360-sticky-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.asoc360-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.asoc360-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--v6-blue-soft);
+  border: 1px solid #C8DDF2;
+  color: var(--v6-navy);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.asoc360-name {
+  margin: 0;
+  font-family: 'Lora', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--v6-navy);
+  line-height: 1.2;
+}
+
+.asoc360-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 3px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: var(--v6-muted);
+}
+
+.asoc360-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--v6-divider);
+  padding-top: 10px;
+}
+
+.asoc360-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--v6-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.asoc360-tab:hover {
+  background: var(--v6-paper);
+  color: var(--v6-navy);
+}
+
+.asoc360-tab.active {
+  background: var(--v6-blue-soft) !important;
+  border-color: #C8DDF2 !important;
+  color: var(--v6-blue) !important;
+}
+
+.asoc360-subpanel {
+  background: var(--v6-surface);
+  border: 1px solid var(--v6-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+
+.asoc360-subpanel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.asoc360-module-card {
+  background: var(--v6-paper);
+  border: 1px solid var(--v6-border);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.asoc360-module-card h4 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--v6-navy);
+}
+
+.asoc360-module-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--v6-muted);
+  line-height: 1.45;
+}
+
+.asoc360-recent-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--v6-surface);
+  border: 1px solid var(--v6-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.asoc360-recent-table th {
+  background: var(--v6-paper);
+  color: var(--v6-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--v6-border);
+}
+
+.asoc360-recent-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--v6-divider);
+  font-size: 0.83rem;
+  color: var(--v6-navy);
+}
+
+.asoc360-recent-table tr:last-child td {
+  border-bottom: none;
+}
+
+.asoc360-recent-table tbody tr:hover {
+  background: var(--v6-paper);
+}
+
+@media (max-width: 900px) {
+  .asoc360-ledger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .asoc360-subpanel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. ARMONIZACIÓN COSMÉTICA SUAVE: SIMULADOR, INICIO Y MODAL FAQ
+   -------------------------------------------------------------------------- */
+/* Simulador: suavizar bordes de colores en tarjetas KPI sin tocar tabla 3-col ni avisos legales */
+#view-simulador .sim-kpi-card,
+#view-simulador .kpi-card {
+  border-left-width: 1px !important;
+  border-left-color: var(--v6-border) !important;
+  border-top-color: var(--v6-border) !important;
+}
+
+/* Inicio: filas blancas en Esperando tu acción */
+#view-inicio .inicio-queue-row,
+#view-inicio .inicio-action-row,
+#view-inicio .dash-queue-item {
+  background: var(--v6-surface) !important;
+  border-color: var(--v6-divider) !important;
+}
+
+#view-inicio .inicio-queue-row:hover,
+#view-inicio .inicio-action-row:hover,
+#view-inicio .dash-queue-item:hover {
+  background: var(--v6-paper) !important;
+}
+
+/* Modal FAQ: foco #135596 y badges institucionales */
+#modalFaqWiki input:focus,
+#modalFaqWiki select:focus {
+  border-color: var(--v6-blue) !important;
+  box-shadow: 0 0 0 3px rgba(19, 85, 150, 0.14) !important;
+  outline: none !important;
+}
+
+#modalFaqWiki .faq-cat-badge,
+#modalFaqWiki .faq-pill {
+  background: var(--v6-blue-soft) !important;
+  color: var(--v6-blue) !important;
+  border: 1px solid #C8DDF2 !important;
+}

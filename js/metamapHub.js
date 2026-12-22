@@ -660,7 +660,7 @@
                   <div><strong>Checks Standalone (AML/Riesgo):</strong> ${(fusion.checks_standalone || []).length}</div>
                 </div>
                 <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
-                  <button type="button" onclick="window.mmHubCorrerAmlRapido('${_esc(v.dni || a.dni || '')}', '${_esc(a.apellido_nombre || ocr.fullName || '')}')" style="padding:5px 10px;border-radius:8px;border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;font-size:0.74rem;font-weight:800;cursor:pointer;">🔍 Correr AML ComplyAdvantage</button>
+                  <button type="button" onclick="window.mmHubCorrerAmlRapido('${_esc(v.dni || a.dni || '')}', '${_esc(a.apellido_nombre || ocr.fullName || '')}')" style="padding:5px 10px;border-radius:8px;border:1px solid #C8DDF2;background:#E8F1FA;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;">Correr AML ComplyAdvantage</button>
                 </div>
               </div>
             </div>
@@ -791,70 +791,69 @@
 
     root.innerHTML = `
       <div style="display:grid;gap:16px;padding-bottom:32px;">
-        <!-- Cabecera institucional -->
-        <div style="background:linear-gradient(135deg,#0f2744 0%,#135596 100%);color:#fff;border-radius:18px;padding:18px 22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+        <!-- Cabecera institucional v6 -->
+        <div class="mm-hub-hero-v6" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="font-size:1.35rem;">🛡️</span>
-              <h2 style="margin:0;font-size:1.22rem;font-weight:800;">Legajo Digital Mutual Modelo</h2>
-              <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_sdk ? '#22c55e' : '#f59e0b'};color:#0f172a;">${creds.configurado_sdk ? 'SDK Activo' : 'Falta Client ID'}</span>
-              <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_api ? '#38bdf8' : 'rgba(255,255,255,0.2)'};color:${creds.configurado_api ? '#0f172a' : '#fff'};">${creds.configurado_api ? 'API OAuth2 Lista' : 'Sin Client Secret'}</span>
-              <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_webhook ? '#a7f3d0' : 'rgba(255,255,255,0.18)'};color:${creds.configurado_webhook ? '#065f46' : '#fff'};">${creds.configurado_webhook ? 'Webhook HMAC OK' : 'Polling Activo (sin webhook)'}</span>
+              <h2 style="margin:0;font-family:'Lora',Georgia,serif;font-size:1.25rem;font-weight:600;color:#0F2744;">Legajo Digital Mutual Modelo</h2>
+              <span style="padding:2px 9px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:700;background:${creds.configurado_sdk ? '#ECFDF5' : '#FEF3C7'};color:${creds.configurado_sdk ? '#065F46' : '#B45309'};border:1px solid ${creds.configurado_sdk ? '#A7F3D0' : '#FDE68A'};">${creds.configurado_sdk ? 'SDK Activo' : 'Falta Client ID'}</span>
+              <span style="padding:2px 9px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:700;background:#E8F1FA;color:#135596;border:1px solid #C8DDF2;">${creds.configurado_api ? 'API OAuth2 Lista' : 'Sin Client Secret'}</span>
+              <span style="padding:2px 9px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:700;background:#FAF8F5;color:#475569;border:1px solid #DDD8CE;">${creds.configurado_webhook ? 'Webhook HMAC OK' : 'Polling Activo'}</span>
             </div>
-            <p style="margin:4px 0 0;font-size:0.82rem;color:#cfe2f7;">Gestión integral de validaciones MetaMap (Legajo Digital, Municipales y Sidecreer), Checks AML/Riesgo y fusión con Firmas AMMER + Score Híbrido.</p>
+            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748B;">Gestión integral de validaciones MetaMap (Legajo Digital, Municipales y Sidecreer), Checks AML/Riesgo y Score Híbrido.</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" onclick="window.mmHubToggleModalEnviar(true)" style="padding:8px 13px;border-radius:10px;border:none;background:#f59e0b;color:#0f172a;font-weight:800;font-size:0.8rem;cursor:pointer;">📲 Enviar Verificación / WA</button>
-            <button type="button" onclick="window.mmHubToggleModalImportar(true)" style="padding:8px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;">📥 Importar ID</button>
-            <button type="button" onclick="window.mmHubSyncPendientes()" style="padding:8px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;">🔄 Sincronizar Pendientes</button>
+            <button type="button" class="mm-hub-btn-primary" onclick="window.mmHubToggleModalEnviar(true)" style="padding:8px 14px;font-size:0.8rem;cursor:pointer;">Enviar Verificación / WA</button>
+            <button type="button" class="v6-btn-normal" onclick="window.mmHubToggleModalImportar(true)" style="padding:8px 14px;font-size:0.8rem;cursor:pointer;">Importar ID</button>
+            <button type="button" class="v6-btn-normal" onclick="window.mmHubSyncPendientes()" style="padding:8px 14px;font-size:0.8rem;cursor:pointer;">Sincronizar Pendientes</button>
           </div>
         </div>
 
-        <!-- KPIs -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;">
-          <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:13px 15px;">
-            <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;">Total Verificaciones</div>
-            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#0f2744;margin-top:2px;">${k.total ?? 0}</div>
+        <!-- KPIs Ledger Unificado v6 -->
+        <div class="mm-hub-kpi-ledger">
+          <div class="mm-hub-kpi-cell">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:700;color:#64748B;text-transform:uppercase;">Total Verificaciones</div>
+            <div class="tabular-nums" style="font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;color:#0F2744;margin-top:3px;">${k.total ?? 0}</div>
           </div>
-          <div style="background:#fff;border:1px solid #bbf7d0;border-radius:14px;padding:13px 15px;">
-            <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">Verificados</div>
-            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#166534;margin-top:2px;">${k.verificados ?? 0} <span style="font-size:0.78rem;font-weight:700;">(${k.tasa_aprobacion_pct ?? 0}%)</span></div>
+          <div class="mm-hub-kpi-cell">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:700;color:#64748B;text-transform:uppercase;">Verificados</div>
+            <div class="tabular-nums" style="font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;color:#0F2744;margin-top:3px;">${k.verificados ?? 0} <span style="font-size:0.76rem;font-weight:600;color:#065F46;">(${k.tasa_aprobacion_pct ?? 0}%)</span></div>
           </div>
-          <div style="background:#fff;border:1px solid #fde68a;border-radius:14px;padding:13px 15px;">
-            <div style="font-size:0.72rem;font-weight:700;color:#b45309;text-transform:uppercase;">En Revisión</div>
-            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#92400e;margin-top:2px;">${k.en_revision ?? 0}</div>
+          <div class="mm-hub-kpi-cell">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:700;color:#64748B;text-transform:uppercase;">En Revisión</div>
+            <div class="tabular-nums" style="font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;color:#0F2744;margin-top:3px;">${k.en_revision ?? 0}</div>
           </div>
-          <div style="background:#fff;border:1px solid #fecaca;border-radius:14px;padding:13px 15px;">
-            <div style="font-size:0.72rem;font-weight:700;color:#b91c1c;text-transform:uppercase;">Discrepancias / AML Hits</div>
-            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#991b1b;margin-top:2px;">${k.con_discrepancias ?? 0} / ${k.aml_hits ?? 0}</div>
+          <div class="mm-hub-kpi-cell">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:700;color:#64748B;text-transform:uppercase;">Discrepancias / AML</div>
+            <div class="tabular-nums" style="font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;color:#0F2744;margin-top:3px;">${k.con_discrepancias ?? 0} / ${k.aml_hits ?? 0}</div>
           </div>
-          <div style="background:#fff;border:1px solid #bfdbfe;border-radius:14px;padding:13px 15px;">
-            <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">Score Híbrido Prom.</div>
-            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#0f2744;margin-top:2px;">${k.score_hibrido_promedio != null ? k.score_hibrido_promedio + '/100' : '—'}</div>
+          <div class="mm-hub-kpi-cell">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:700;color:#64748B;text-transform:uppercase;">Score Híbrido Prom.</div>
+            <div class="tabular-nums" style="font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;color:#0F2744;margin-top:3px;">${k.score_hibrido_promedio != null ? k.score_hibrido_promedio + '/100' : '—'}</div>
           </div>
         </div>
 
         <!-- Tabs Internas -->
-        <div style="display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e5dfd3;padding-bottom:10px;">
-          <button type="button" onclick="window.mmHubSetTab('bandeja')" style="padding:8px 14px;border-radius:10px;border:1px solid ${state.tab === 'bandeja' ? '#0f2744' : '#cbd5e1'};background:${state.tab === 'bandeja' ? '#0f2744' : '#fff'};color:${state.tab === 'bandeja' ? '#fff' : '#334155'};font-weight:800;font-size:0.82rem;cursor:pointer;">📋 Bandeja de Verificaciones (${state.verificaciones.length})</button>
-          <button type="button" onclick="window.mmHubSetTab('standalone')" style="padding:8px 14px;border-radius:10px;border:1px solid ${state.tab === 'standalone' ? '#0f2744' : '#cbd5e1'};background:${state.tab === 'standalone' ? '#0f2744' : '#fff'};color:${state.tab === 'standalone' ? '#fff' : '#334155'};font-weight:800;font-size:0.82rem;cursor:pointer;">🔍 Checks AML / Riesgo & Watchlist (${state.checks.length})</button>
-          <button type="button" onclick="window.mmHubSetTab('flujos')" style="padding:8px 14px;border-radius:10px;border:1px solid ${state.tab === 'flujos' ? '#0f2744' : '#cbd5e1'};background:${state.tab === 'flujos' ? '#0f2744' : '#fff'};color:${state.tab === 'flujos' ? '#fff' : '#334155'};font-weight:800;font-size:0.82rem;cursor:pointer;">🧩 Flujos Red Unisol, Merits y Diagnóstico (${state.flujos.length})</button>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #E5DFD3;padding-bottom:10px;">
+          <button type="button" onclick="window.mmHubSetTab('bandeja')" class="asoc360-tab ${state.tab === 'bandeja' ? 'active' : ''}">Bandeja de Verificaciones (${state.verificaciones.length})</button>
+          <button type="button" onclick="window.mmHubSetTab('standalone')" class="asoc360-tab ${state.tab === 'standalone' ? 'active' : ''}">Checks AML / Riesgo y Watchlist (${state.checks.length})</button>
+          <button type="button" onclick="window.mmHubSetTab('flujos')" class="asoc360-tab ${state.tab === 'flujos' ? 'active' : ''}">Flujos y Diagnóstico (${state.flujos.length})</button>
         </div>
 
         ${state.tab === 'bandeja' ? `
           <!-- Filtros de Bandeja -->
-          <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
-            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <div style="background:#FFFFFF;border:1px solid #DDD8CE;border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
               ${['TODOS', 'EN_REVISION', 'VERIFICADO', 'EN_PROCESO', 'INICIADO', 'RECHAZADO', 'EXPIRADO'].map((st) => `
-                <button type="button" onclick="window.mmHubSetFiltro('${st}')" style="padding:5px 10px;border-radius:999px;font-size:0.74rem;font-weight:800;cursor:pointer;border:1px solid ${state.filtroEstado === st ? '#135596' : '#cbd5e1'};background:${state.filtroEstado === st ? '#e8f1fa' : '#fff'};color:${state.filtroEstado === st ? '#0f2744' : '#475569'};">${st.replace(/_/g, ' ')}</button>
+                <button type="button" onclick="window.mmHubSetFiltro('${st}')" style="padding:5px 10px;border-radius:8px;font-size:0.74rem;font-weight:700;cursor:pointer;border:1px solid ${state.filtroEstado === st ? '#135596' : '#DDD8CE'};background:${state.filtroEstado === st ? '#E8F1FA' : '#FFFFFF'};color:${state.filtroEstado === st ? '#135596' : '#475569'};">${st.replace(/_/g, ' ')}</button>
               `).join('')}
-              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.76rem;font-weight:700;color:#991b1b;margin-left:6px;cursor:pointer;">
-                <input type="checkbox" ${state.filtroSoloDiscrepancias ? 'checked' : ''} onchange="window.mmHubToggleDiscrepancias(this.checked)" /> ⚠️ Solo con discrepancias
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.76rem;font-weight:700;color:#991B1B;margin-left:6px;cursor:pointer;">
+                <input type="checkbox" ${state.filtroSoloDiscrepancias ? 'checked' : ''} onchange="window.mmHubToggleDiscrepancias(this.checked)" /> Solo con discrepancias
               </label>
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
-              <input id="mmHubSearchInput" type="search" value="${_esc(state.busqueda)}" placeholder="Buscar DNI, nombre o VID..." onkeydown="if(event.key==='Enter') window.mmHubBuscar()" style="padding:6px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:0.8rem;min-width:210px;" />
-              <button type="button" onclick="window.mmHubBuscar()" style="padding:6px 12px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:700;font-size:0.78rem;cursor:pointer;">Buscar</button>
+              <input id="mmHubSearchInput" type="search" value="${_esc(state.busqueda)}" placeholder="Buscar DNI, nombre o VID..." onkeydown="if(event.key==='Enter') window.mmHubBuscar()" style="padding:6px 10px;border-radius:10px;border:1px solid #DDD8CE;font-size:0.8rem;min-width:210px;" />
+              <button type="button" class="mm-hub-btn-primary" onclick="window.mmHubBuscar()" style="padding:6px 14px;font-size:0.78rem;cursor:pointer;">Buscar</button>
             </div>
           </div>
 
@@ -962,7 +961,7 @@
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;"><input id="mmWlMor" type="checkbox" /> Incluir asociados con deuda (<code>ADEUDA_CONSUMOS</code>)</label>
               <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                 <span>DNIs adicionales (separados por coma o espacio)</span>
-                <input id="mmWlExtras" type="text" placeholder="30111222, 28444555" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                <input id="mmWlExtras" type="text" placeholder="Ingresá DNIs separados por coma" style="padding:7px 9px;border:1px solid #DDD8CE;border-radius:9px;" />
               </label>
               <button type="submit" ${_esAdmin() ? '' : 'disabled'} style="padding:9px 14px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;${_esAdmin() ? '' : 'opacity:0.5;'}">📤 Subir Watchlist CSV a MetaMap</button>
             </form>

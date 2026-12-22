@@ -81,3 +81,28 @@ test('Anti-IA v5: sistema unificado Mutual Modelo App <-> Backoffice con aislami
   assert.ok(!/[🧮📋🗂️]/.test(mobileBarChunk), 'La barra móvil inferior no debe usar emojis como íconos');
 });
 
+test('Backoffice v6: contrato visual único, paginación universal, Hub Asociados 360°, fix overflow y sanitización', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const v6Css = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'backoffice-v6.css'), 'utf8');
+  const cuadJs = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesCuad.js'), 'utf8');
+  const fedemJs = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesFedem.js'), 'utf8');
+  const scJs = fs.readFileSync(path.join(ROOT, 'js', 'evaluacionesSidecreer.js'), 'utf8');
+
+  assert.ok(html.includes('src/styles/backoffice-v6.css'), 'index.html debe cargar backoffice-v6.css');
+  assert.ok(html.includes('js/uiPagination.js'), 'index.html debe cargar js/uiPagination.js');
+  assert.ok(html.includes('js/asociadoHub360.js'), 'index.html debe cargar js/asociadoHub360.js');
+  assert.ok(html.includes('id="asoc360ContextShell"'), 'Asociados debe montar la cabecera Ficha 360°');
+  assert.ok(html.includes('id="btnToolsLimpiarPruebas"'), 'Limpiar Pruebas debe estar centralizado en Herramientas');
+
+  assert.ok(v6Css.includes('white-space: nowrap !important;'), 'v6 debe evitar wrapping en columnas DNI/CUIL');
+  assert.ok(v6Css.includes('#view-historial-teleprom .tlp-wa-shell'), 'v6 debe corregir corte inferior en Teleprom');
+  assert.ok(v6Css.includes('#view-mutual-pay .mp-sidebar'), 'v6 debe transformar el sidebar de Mutual APP en tabs horizontales');
+
+  assert.ok(!cuadJs.includes('placeholder="Ej: 24399734"'), 'CUAD no debe exponer DNI real en placeholder');
+  assert.ok(!fedemJs.includes('placeholder="Ej: 25684014"'), 'FEDEM no debe exponer DNI real en placeholder');
+  assert.ok(!scJs.includes('placeholder="5049 6200 1234 5678"'), 'SIDECREER no debe exponer tarjeta realista en placeholder');
+  assert.ok(!scJs.includes('placeholder="30111222"'), 'SIDECREER no debe exponer DNI realista en placeholder');
+  assert.ok(!html.includes('Ej: 12345'), 'index.html no debe exponer Ej: 12345');
+});
+
+

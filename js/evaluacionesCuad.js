@@ -1241,44 +1241,44 @@
               <select id="selCuadPreCierrePeriodo" onchange="window.cargarResumenPreCierreCuad && window.cargarResumenPreCierreCuad(false, this.value)" aria-label="Período pre-cierre" style="min-height:36px;padding:0.35rem 0.65rem;border-radius:8px;border:1px solid #93c5fd;background:#ffffff;color:#0f172a;font-size:0.8rem;font-weight:700;">
                 <option value="">Período actual</option>
               </select>
-              <button type="button" id="btnExportarPreCierreXlsx" onclick="window.exportarSnapshotPreCierreXlsxCuad && window.exportarSnapshotPreCierreXlsxCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid #93c5fd;background:#ffffff;color:#1e3a8a;font-size:0.78rem;font-weight:700;cursor:pointer;">📊 Snapshot Excel</button>
-              <button type="button" id="btnEjecutarPreCierreCuad" onclick="window.ejecutarBarridoPreCierreCuad && window.ejecutarBarridoPreCierreCuad()" style="min-height:36px;padding:0.45rem 0.95rem;border-radius:9px;border:none;background:#1d4ed8;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">⚡ Ejecutar Barrido Pre-Cierre Ahora</button>
+              <button type="button" id="btnExportarPreCierreXlsx" class="v6-btn-normal" onclick="window.exportarSnapshotPreCierreXlsxCuad && window.exportarSnapshotPreCierreXlsxCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:10px;border:1px solid #DDD8CE;background:#FFFFFF;color:#0F2744;font-size:0.78rem;font-weight:700;cursor:pointer;">Snapshot Excel</button>
+              <button type="button" id="btnEjecutarPreCierreCuad" class="cuad-btn-primary" onclick="window.ejecutarBarridoPreCierreCuad && window.ejecutarBarridoPreCierreCuad()" style="min-height:36px;padding:0.45rem 0.95rem;border-radius:10px;border:1px solid #135596;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Ejecutar Barrido Pre-Cierre Ahora</button>
             </div>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px;">
-          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
-            <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Asociados Evaluados</div>
-            <div id="cuadKpiTotal" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:var(--text-main,#0f172a);margin-top:4px;">0</div>
+        <div class="asoc360-ledger" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px;">
+          <div class="asoc360-ledger-item">
+            <div class="asoc360-ledger-label">Asociados Evaluados</div>
+            <div id="cuadKpiTotal" class="asoc360-ledger-val">0</div>
           </div>
-          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
-            <div style="font-size:0.74rem;font-weight:700;color:#059669;text-transform:uppercase;">Con Disponible</div>
-            <div id="cuadKpiConDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#059669;margin-top:4px;">0</div>
+          <div class="asoc360-ledger-item">
+            <div class="asoc360-ledger-label">Con Disponible</div>
+            <div id="cuadKpiConDisponible" class="asoc360-ledger-val">0</div>
           </div>
-          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px 16px;">
-            <div style="font-size:0.74rem;font-weight:700;color:#d97706;text-transform:uppercase;">Sin Disponible / Suspendidos</div>
-            <div id="cuadKpiSinDisponible" class="tabular-nums" style="font-size:1.55rem;font-weight:800;color:#d97706;margin-top:4px;">0</div>
+          <div class="asoc360-ledger-item">
+            <div class="asoc360-ledger-label">Sin Disponible / Suspendidos</div>
+            <div id="cuadKpiSinDisponible" class="asoc360-ledger-val">0</div>
           </div>
         </div>
 
         <div id="cuadTablaPendienteNotice" style="display:none;margin-bottom:14px;padding:0.75rem 1rem;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.8rem;">
-          ℹ️ <strong>Base Supabase pendiente:</strong> ejecutá <code>supabase_evaluaciones_cuad.sql</code> y <code>supabase_cuad_pre_cierre_y_altas.sql</code> en el SQL Editor de Supabase para persistencia compartida entre operadores.
+          <strong>Base Supabase pendiente:</strong> ejecutá <code>supabase_evaluaciones_cuad.sql</code> y <code>supabase_cuad_pre_cierre_y_altas.sql</code> en el SQL Editor de Supabase para persistencia compartida entre operadores.
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-bottom:16px;">
-          <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
-            <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Consulta Individual</h4>
+          <div style="background:var(--bg-surface,#ffffff);border:1px solid #DDD8CE;border-radius:12px;padding:16px;">
+            <h4 style="margin:0 0 10px;font-family:'Lora',Georgia,serif;font-size:0.95rem;font-weight:600;color:#0F2744;">Consulta Individual</h4>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
               <div style="flex:1;min-width:150px;">
                 <label for="inpCuadDniIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
-                <input type="text" id="inpCuadDniIndividual" class="tabular-nums" inputmode="numeric" placeholder="Ej: 24399734" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+                <input type="text" id="inpCuadDniIndividual" class="tabular-nums" inputmode="numeric" placeholder="Ingresá DNI sin puntos" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#DDD8CE);background:var(--bg-surface,#ffffff);color:var(--text-main,#0F2744);font-size:0.86rem;"/>
               </div>
               <div style="width:120px;">
                 <label for="inpCuadLegajoIndividual" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Legajo (opc.)</label>
-                <input type="text" id="inpCuadLegajoIndividual" class="tabular-nums" inputmode="numeric" placeholder="Opcional" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+                <input type="text" id="inpCuadLegajoIndividual" class="tabular-nums" inputmode="numeric" placeholder="Opcional" onkeydown="if(event.key==='Enter'){event.preventDefault();window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#DDD8CE);background:var(--bg-surface,#ffffff);color:var(--text-main,#0F2744);font-size:0.86rem;"/>
               </div>
-              <button type="button" id="btnConsultarIndividualCuad" onclick="window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Consultar Disponible</button>
+              <button type="button" id="btnConsultarIndividualCuad" class="btn-primary" onclick="window.ejecutarEvaluacionIndividualCuad && window.ejecutarEvaluacionIndividualCuad()" style="min-height:38px;padding:0.5rem 1rem;font-size:0.82rem;cursor:pointer;">Consultar Disponible</button>
             </div>
             <div id="cuadResultadoIndividual" style="display:none;margin-top:12px;"></div>
           </div>
@@ -1781,7 +1781,7 @@
           <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
             <div style="flex:1;min-width:180px;">
               <label for="inpCuadAltaBuscarDni" style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
-              <input type="text" id="inpCuadAltaBuscarDni" class="tabular-nums" inputmode="numeric" value="${_esc(_soloDigitos(pre.dni))}" placeholder="Ej: 24399734" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+              <input type="text" id="inpCuadAltaBuscarDni" class="tabular-nums" inputmode="numeric" value="${_esc(_soloDigitos(pre.dni))}" placeholder="Ingresá DNI sin puntos" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
             </div>
             <button type="button" onclick="window.cuadAltaPrepararPorDni && window.cuadAltaPrepararPorDni()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Cargar Formulario CUAD</button>
           </div>
@@ -3177,7 +3177,7 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
           <div>
             <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">DNI *</label>
-            <input type="text" id="inpNewPendDni" inputmode="numeric" placeholder="Ej: 24399734" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
+            <input type="text" id="inpNewPendDni" inputmode="numeric" placeholder="Ingresá DNI sin puntos" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
           </div>
           <div>
             <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">Apellido y Nombre</label>

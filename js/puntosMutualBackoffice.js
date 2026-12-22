@@ -345,7 +345,7 @@
       <div class="home-panel">
         <div class="home-panel-head">
           <div>
-            <h3 class="home-panel-title">📡 Radar de Retención de Asociados</h3>
+            <h3 class="home-panel-title">Radar de Retención de Asociados</h3>
             <p class="home-panel-sub">Identificá quiénes operan seguido y quiénes dejaron de visitar para enviarles un estímulo mutual.</p>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">

@@ -836,34 +836,34 @@
     if (!pan) return;
     if (!pan.querySelector('#inpFedemBuscarDni')) {
       pan.innerHTML = `
-        <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;margin-bottom:16px;">
+        <div style="background:var(--bg-surface,#ffffff);border:1px solid #DDD8CE;border-radius:12px;padding:16px;margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-            <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Consulta Individual y Ficha 360° FEDEM (Solo ASOCIACION MUTUAL MODELO DE ENTRE RIOS)</h4>
-            <button type="button" id="btnFedemToggleAltaAsoc" onclick="window.toggleAltaAsociadoFedem && window.toggleAltaAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:9px;border:1px solid #059669;background:var(--bg-surface,#ffffff);color:#047857;font-size:0.8rem;font-weight:700;cursor:pointer;">➕ Alta Nuevo Asociado en FEDEM</button>
+            <h4 style="margin:0;font-family:'Lora',Georgia,serif;font-size:0.95rem;font-weight:600;color:#0F2744;">Consulta Individual y Ficha 360° FEDEM (Mutual Modelo)</h4>
+            <button type="button" id="btnFedemToggleAltaAsoc" class="v6-btn-normal" onclick="window.toggleAltaAsociadoFedem && window.toggleAltaAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:10px;border:1px solid #DDD8CE;background:#FFFFFF;color:#0F2744;font-size:0.8rem;font-weight:700;cursor:pointer;">+ Alta Nuevo Asociado en FEDEM</button>
           </div>
           <div id="fedemAltaAsocWrap"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
             <div style="flex:1;min-width:190px;">
               <label for="inpFedemBuscarDni" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
-              <input type="text" id="inpFedemBuscarDni" class="tabular-nums" inputmode="numeric" placeholder="Ej: 25684014" onkeydown="if(event.key==='Enter'){event.preventDefault();window.buscarAsociadoFedem && window.buscarAsociadoFedem();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
+              <input type="text" id="inpFedemBuscarDni" class="tabular-nums" inputmode="numeric" placeholder="Ingresá DNI sin puntos" onkeydown="if(event.key==='Enter'){event.preventDefault();window.buscarAsociadoFedem && window.buscarAsociadoFedem();}" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#DDD8CE);background:var(--bg-surface,#ffffff);color:var(--text-main,#0F2744);font-size:0.86rem;"/>
             </div>
-            <label style="display:inline-flex;align-items:center;gap:6px;min-height:38px;font-size:0.8rem;font-weight:600;color:var(--text-main,#0f172a);cursor:pointer;">
+            <label style="display:inline-flex;align-items:center;gap:6px;min-height:38px;font-size:0.8rem;font-weight:600;color:var(--text-main,#0F2744);cursor:pointer;">
               <input type="checkbox" id="chkFedemDetalle" checked/>
               Incluir préstamos y alertas de riesgo
             </label>
-            <button type="button" id="btnFedemBuscarAsoc" onclick="window.buscarAsociadoFedem && window.buscarAsociadoFedem()" style="min-height:38px;padding:0.5rem 1.05rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Consultar FEDEM</button>
+            <button type="button" id="btnFedemBuscarAsoc" class="btn-primary" onclick="window.buscarAsociadoFedem && window.buscarAsociadoFedem()" style="min-height:38px;padding:0.5rem 1.05rem;font-size:0.82rem;cursor:pointer;">Consultar FEDEM</button>
           </div>
           <div id="fedemAsociadoResultado" style="margin-top:14px;"></div>
         </div>
 
-        <details id="fedemLoteAccordion" class="ui-accordion" style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:12px 16px;">
-          <summary style="font-size:0.9rem;font-weight:800;cursor:pointer;color:var(--text-main,#0f172a);">⚡ Consulta Masiva por Lote de DNIs (Solo Mutual Modelo)</summary>
+        <details id="fedemLoteAccordion" class="ui-accordion" style="background:var(--bg-surface,#ffffff);border:1px solid #DDD8CE;border-radius:12px;padding:12px 16px;">
+          <summary style="font-size:0.9rem;font-weight:700;cursor:pointer;color:#0F2744;">Consulta Masiva por Lote de DNIs (Solo Mutual Modelo)</summary>
           <div class="ui-accordion-body" style="margin-top:12px;">
             <label for="txtFedemLoteDnis" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Pegá DNIs (uno por línea, separados por coma o punto y coma)</label>
-            <textarea id="txtFedemLoteDnis" rows="4" placeholder="25684014&#10;28650158" style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-family:var(--font-mono,monospace);font-size:0.82rem;"></textarea>
+            <textarea id="txtFedemLoteDnis" rows="4" placeholder="Ingresá un DNI por línea" style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color,#DDD8CE);background:var(--bg-surface,#ffffff);color:var(--text-main,#0F2744);font-family:var(--font-mono,monospace);font-size:0.82rem;"></textarea>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-              <button type="button" id="btnFedemEjecutarLote" onclick="window.ejecutarLoteFedem && window.ejecutarLoteFedem()" style="min-height:36px;padding:0.45rem 0.95rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">⚡ Evaluar Lote en FEDEM</button>
-              <button type="button" onclick="window.exportarLoteCsvFedem && window.exportarLoteCsvFedem()" style="min-height:36px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📤 Exportar CSV</button>
+              <button type="button" id="btnFedemEjecutarLote" class="btn-primary" onclick="window.ejecutarLoteFedem && window.ejecutarLoteFedem()" style="min-height:36px;padding:0.45rem 0.95rem;font-size:0.8rem;cursor:pointer;">Evaluar Lote en FEDEM</button>
+              <button type="button" class="v6-btn-normal" onclick="window.exportarLoteCsvFedem && window.exportarLoteCsvFedem()" style="min-height:36px;padding:0.45rem 0.95rem;font-size:0.8rem;cursor:pointer;">Exportar CSV</button>
             </div>
             <div id="fedemLoteTablaWrap" style="margin-top:12px;"></div>
           </div>
@@ -2466,7 +2466,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
             <div>
               <label for="inpFedemDocDni" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado *</label>
-              <input type="text" id="inpFedemDocDni" value="${_esc(state.docDniInput)}" oninput="window._syncFedemDocDni && window._syncFedemDocDni(this.value)" class="tabular-nums" inputmode="numeric" placeholder="Ej: 25684014" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
+              <input type="text" id="inpFedemDocDni" value="${_esc(state.docDniInput)}" oninput="window._syncFedemDocDni && window._syncFedemDocDni(this.value)" class="tabular-nums" inputmode="numeric" placeholder="Ingresá DNI sin puntos" style="width:100%;min-height:38px;padding:0.42rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.84rem;"/>
             </div>
             <div>
               <label for="selFedemDocTipo" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Clasificación / Tipo de Recibo *</label>
@@ -3890,7 +3890,7 @@
           </div>
           <div style="flex:1 1 130px;min-width:115px;">
             <label for="inpFedemAyudaDni" style="${lblSt}" title="DNI Asociado (para crear convenio)">DNI Asociado</label>
-            <input type="text" id="inpFedemAyudaDni" class="tabular-nums" inputmode="numeric" value="${_esc((state.asociadoActual && state.asociadoActual.documento) || '')}" placeholder="Ej: 25684014" style="${inpSt}"/>
+            <input type="text" id="inpFedemAyudaDni" class="tabular-nums" inputmode="numeric" value="${_esc((state.asociadoActual && state.asociadoActual.documento) || '')}" placeholder="Ingresá DNI sin puntos" style="${inpSt}"/>
           </div>
           <div style="flex:1 1 120px;min-width:110px;">
             <label for="inpFedemAyudaCupo" style="${lblSt}" title="Cupo Disponible ($ opcional)">Cupo Disp. ($ opc.)</label>
@@ -4407,7 +4407,7 @@
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${tieneFechaDesde ? `<div><label for="inpFedemLanzFDesde" style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:3px;">Fecha Desde</label><input type="date" id="inpFedemLanzFDesde" value="${hoyIso}" style="${inpSt}"/></div>` : ''}
         ${tieneFechaHasta ? `<div><label for="inpFedemLanzFHasta" style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:3px;">Fecha Hasta</label><input type="date" id="inpFedemLanzFHasta" value="${hoyIso}" style="${inpSt}"/></div>` : ''}
-        ${tieneIdOp ? `<div><label for="inpFedemLanzIdOp" style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:3px;">ID Operación</label><input type="text" id="inpFedemLanzIdOp" class="tabular-nums" placeholder="Ej: 12345" style="${inpSt}"/></div>` : ''}
+        ${tieneIdOp ? `<div><label for="inpFedemLanzIdOp" style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:3px;">ID Operación</label><input type="text" id="inpFedemLanzIdOp" class="tabular-nums" placeholder="Número de operación" style="${inpSt}"/></div>` : ''}
         ${otrasVars.map((v, idx) => `
           <div>
             <label for="inpFedemLanzVar_${idx}" style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:3px;">${_esc(v.nombre || v.referencia)}</label>

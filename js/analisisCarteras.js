@@ -160,14 +160,14 @@
     if (pAud) pAud.style.display = esBase ? 'none' : 'block';
     if (pBase) pBase.style.display = esBase ? 'block' : 'none';
     if (bAud) {
-      bAud.style.background = esBase ? '#fff' : '#0284c7';
-      bAud.style.color = esBase ? '#334155' : '#fff';
-      bAud.style.borderColor = esBase ? '#cbd5e1' : '#0284c7';
+      bAud.style.background = esBase ? '#FFFFFF' : '#135596';
+      bAud.style.color = esBase ? '#0F2744' : '#FFFFFF';
+      bAud.style.borderColor = esBase ? '#DDD8CE' : '#135596';
     }
     if (bBase) {
-      bBase.style.background = esBase ? '#0284c7' : '#fff';
-      bBase.style.color = esBase ? '#fff' : '#334155';
-      bBase.style.borderColor = esBase ? '#0284c7' : '#cbd5e1';
+      bBase.style.background = esBase ? '#135596' : '#FFFFFF';
+      bBase.style.color = esBase ? '#FFFFFF' : '#0F2744';
+      bBase.style.borderColor = esBase ? '#135596' : '#DDD8CE';
     }
     if (esBase) window.cargarCarteraBase();
   };
@@ -191,7 +191,7 @@
     if (statusEl) {
       statusEl.style.display = 'block';
       statusEl.innerHTML =
-        '<span style="color:#0284c7;font-weight:600;">⏳ Analizando documentación con IA y cruzando contra Cartera Base...</span>';
+        '<span style="color:#135596;font-weight:600;">Analizando documentación con IA y cruzando contra Cartera Base...</span>';
     }
 
     try {

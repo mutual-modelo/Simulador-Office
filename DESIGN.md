@@ -65,3 +65,19 @@
   - **Barra de Acción Sugerida (inspiración Tally):** resumen accionable encima de lotes/evaluaciones.
   - **Guía Rápida Contextual (`abrirGuiaRapidaContextual`):** botón `?` en topbar con 3 pasos operativos específicos de la pantalla activa.
 
+## 7. Dirección Editorial Anti-IA v4 (Identidad, Asimetría, Defensa y Supervisión Humana)
+- **Estética de Registro Mutualista (Anti-Slop):**
+  - Prohibido usar acentos índigo/violeta (`#4f46e5`, `#6366f1`, `#8b5cf6`), degradados lavados, glassmorphism gratuito o bordes laterales de colores en tarjetas KPI.
+  - Jerarquía tipográfica con carácter propio: **Lora** (`--font-display`) para títulos editoriales, **Plus Jakarta Sans** para controles operativos y **JetBrains Mono** (`tabular-nums`) para importes, DNIs y rótulos de registro.
+  - **Cero emojis como íconos de interfaz:** utilizar [`js/uiIcons.js`](js/uiIcons.js) (`window.uiIcon(nombre)`) con SVGs monocromos de trazo fino (`stroke-width: 1.8`).
+- **Asimetría Controlada (sin perder WCAG 2.1 AA):**
+  - Pantalla de acceso en grilla editorial asimétrica (`1.12fr` dossier institucional / `0.88fr` formulario mate).
+  - Banda de métricas en Inicio tipo *ledger* asimétrico (`1.45fr 1fr 1fr`) con divisores verticales `1px` en lugar de 3 cajas clónicas.
+- **Defensa Anti-Scraping / Anti-Entrenamiento IA:**
+  - `public/robots.txt` bloqueando crawlers de entrenamiento (`GPTBot`, `ClaudeBot`, `CCBot`, `Google-Extended`, `Bytespider`, `Applebot-Extended`, `Meta-ExternalAgent`, etc.).
+  - `public/.well-known/tdmrep.json` (W3C TDM Reservation Protocol), cabeceras HTTP `X-Robots-Tag: noindex, nofollow, noai, noimageai` y `TDM-Reservation: 1` en `_headers`, y `<meta name="robots" content="noindex, nofollow, noai, noimageai"/>` en `index.html`, `firmar.html` y `verificar.html`.
+- **Marco Ético y Normativo (Supervisión Humana):**
+  - Todos los módulos con asistencia automatizada (`Auditoría IA`, `WhatsApp Bot ARM`) muestran una franja explícita (`.ai-supervision-banner`) indicando carácter no vinculante y obligatoriedad de revisión humana trazable (alineado con *Recomendaciones para el uso de IA — Argentina.gob.ar* y *Art. 50 Reglamento Europeo de IA*).
+  - Colofón institucional visible (`.institutional-colophon`) con identificación AMMER, Ley 20.321 / INAES y reserva TDM.
+
+

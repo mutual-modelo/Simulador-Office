@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+test('Anti-IA v4: andamiaje técnico limpio (sin react-example ni artefactos de builder)', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.notEqual(pkg.name, 'react-example', 'package.json no debe conservar el nombre genérico react-example');
+  assert.equal(pkg.name, 'mutual-modelo-backoffice');
+
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'metadata.json'), 'utf8'));
+  assert.equal(meta.majorCapabilities, undefined, 'metadata.json no debe incluir majorCapabilities de exportación');
+});
+
+test('Anti-IA v4: defensas anti-scraping, robots.txt, TDM-Reservation y meta noai', () => {
+  const robots = fs.readFileSync(path.join(ROOT, 'public', 'robots.txt'), 'utf8');
+  for (const bot of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Bytespider', 'Meta-ExternalAgent']) {
+    assert.ok(robots.includes(`User-agent: ${bot}`), `public/robots.txt debe bloquear a ${bot}`);
+  }
+
+  const tdm = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', '.well-known', 'tdmrep.json'), 'utf8'));
+  assert.equal(tdm[0]['tdm-reservation'], 1, 'tdmrep.json debe declarar tdm-reservation: 1');
+
+  for (const hdrPath of [path.join(ROOT, '_headers'), path.join(ROOT, 'public', '_headers')]) {
+    const hdr = fs.readFileSync(hdrPath, 'utf8');
+    assert.match(hdr, /X-Robots-Tag:\s*noindex,\s*nofollow,\s*noai,\s*noimageai/i);
+    assert.match(hdr, /TDM-Reservation:\s*1/i);
+  }
+
+  for (const htmlFile of ['index.html', 'firmar.html', 'verificar.html']) {
+    const html = fs.readFileSync(path.join(ROOT, htmlFile), 'utf8');
+    assert.match(html, /<meta[^>]+name="robots"[^>]+noai,\s*noimageai/i, `${htmlFile} debe declarar meta robots noai/noimageai`);
+    assert.match(html, /<meta[^>]+name="tdm-reservation"[^>]+content="1"/i, `${htmlFile} debe declarar meta tdm-reservation`);
+  }
+});
+
+test('Anti-IA v4: estética editorial sin bordes laterales de color en KPIs, sin violeta/rosa en avatares e iconografía SVG', () => {
+  const uiIcons = fs.readFileSync(path.join(ROOT, 'js', 'uiIcons.js'), 'utf8');
+  assert.match(uiIcons, /global\.uiIcon\s*=\s*uiIcon/);
+
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'simulador.css'), 'utf8');
+  assert.ok(!css.includes('.home-kpi-card--ok {\n  border-left: 4px solid'), 'Los KPIs no deben usar bordes laterales gruesos de color');
+  assert.ok(!css.includes('.bg-indigo-600 { background-color: #4f46e5; }'), 'No deben quedar acentos índigo por defecto');
+  assert.ok(css.includes('.login-editorial-shell'), 'Debe existir el layout editorial asimétrico de login');
+  assert.ok(css.includes('.ai-supervision-banner'), 'Debe existir la banda de supervisión humana');
+  assert.ok(css.includes('.institutional-colophon'), 'Debe existir el colofón institucional');
+
+  const inicioJs = fs.readFileSync(path.join(ROOT, 'js', 'dashboardInicio.js'), 'utf8');
+  assert.ok(!inicioJs.includes('#8b5cf6'), 'AVATAR_PALETTES no debe incluir violeta #8b5cf6');
+  assert.ok(!inicioJs.includes('#ec4899'), 'AVATAR_PALETTES no debe incluir rosa #ec4899');
+  assert.ok(inicioJs.includes('home-kpi-card--lead'), 'Inicio debe marcar el KPI principal para la banda asimétrica');
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const loginChunk = html.slice(html.indexOf('id="loginScreenWrapper"'), html.indexOf('id="appLayout"'));
+  assert.ok(loginChunk.includes('login-editorial-shell'), 'El login debe usar la composición editorial asimétrica');
+  assert.ok(!/[👁️🔒⏱️🔐]/.test(loginChunk), 'El login no debe usar emojis como íconos');
+  assert.ok(html.includes('Asistencia automatizada no vinculante'), 'Auditoría IA debe mostrar aviso de supervisión humana');
+  assert.ok(html.includes('Canal asistido con respuestas automatizadas'), 'WhatsApp Bot debe mostrar aviso de supervisión humana');
+  assert.ok(html.includes('class="institutional-colophon"'), 'El backoffice debe incluir el colofón institucional');
+});

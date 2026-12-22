@@ -8,13 +8,18 @@
   'use strict';
 
   const AVATAR_PALETTES = [
-    { bg: '#dbeafe', fg: '#1e3a8a', accent: '#3b82f6' },
-    { bg: '#dcfce7', fg: '#14532d', accent: '#10b981' },
-    { bg: '#fef3c7', fg: '#78350f', accent: '#f59e0b' },
-    { bg: '#ede9fe', fg: '#4c1d95', accent: '#8b5cf6' },
-    { bg: '#e0f2fe', fg: '#0c4a6e', accent: '#0284c7' },
-    { bg: '#fce7f3', fg: '#831843', accent: '#ec4899' },
+    { bg: '#e6eff8', fg: '#0f2744', accent: '#135596' },
+    { bg: '#e6f4ee', fg: '#064e3b', accent: '#047857' },
+    { bg: '#f6efe0', fg: '#713f12', accent: '#9a6b2f' },
+    { bg: '#eceae4', fg: '#2c2a29', accent: '#524e4a' },
+    { bg: '#e5f2f1', fg: '#134e4a', accent: '#0f766e' },
+    { bg: '#f7e9ea', fg: '#7f1d1d', accent: '#991b1b' },
   ];
+
+  function _ico(name, size) {
+    if (typeof global.uiIcon === 'function') return global.uiIcon(name, { size: size || 15 });
+    return '';
+  }
 
   function _esc(v) {
     if (typeof global.sanitizeHTML === 'function') return global.sanitizeHTML(String(v ?? ''));
@@ -543,16 +548,16 @@
 
     // Acciones rápidas por rol (máx. 4 chips estilo Relay/Dialtone)
     const quickChips = [
-      { icon: '🧮', label: '+ Simular Ayuda', onclick: "cambiarPestana('view-simulador')", primary: true },
-      { icon: '📋', label: 'Mis Gestiones', onclick: "cambiarPestana('view-mutual-propias')" },
+      { icon: _ico('calculator', 15), label: 'Simular Ayuda', onclick: "cambiarPestana('view-simulador')", primary: true },
+      { icon: _ico('file', 15), label: 'Mis Gestiones', onclick: "cambiarPestana('view-mutual-propias')" },
     ];
     if (puedePadron) {
-      quickChips.push({ icon: '🗂️', label: 'Fichas y Firmas', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
+      quickChips.push({ icon: _ico('user', 15), label: 'Fichas y Firmas', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
     }
     if (puedeApp) {
-      quickChips.push({ icon: '💳', label: 'Evaluaciones Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-sidecreer')" });
+      quickChips.push({ icon: _ico('wallet', 15), label: 'Evaluaciones Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-sidecreer')" });
     } else {
-      quickChips.push({ icon: '📁', label: '3en1 Drive', onclick: 'abrir3en1Drive()' });
+      quickChips.push({ icon: _ico('upload', 15), label: '3en1 Drive', onclick: 'abrir3en1Drive()' });
     }
 
     // Bloque de acompañamiento / próximo paso sugerido (estilo Larder / Mandate)
@@ -576,7 +581,7 @@
     // Dominios directos
     const dominios = [
       {
-        icon: '🧮',
+        icon: _ico('calculator', 16),
         titulo: 'Operaciones y Simulador',
         desc: 'Simulador oficial, Mis Gestiones y Red Comercial',
         cta: "cambiarPestana('view-simulador')",
@@ -584,7 +589,7 @@
     ];
     if (puedePadron) {
       dominios.push({
-        icon: '👥',
+        icon: _ico('user', 16),
         titulo: 'Asociados y Legajos',
         desc: 'Padrón 360°, Auditoría IA y Firmas AMMER',
         cta: "cambiarVistaPrincipal('ficha-asociado')",
@@ -592,13 +597,13 @@
     }
     if (puedeApp) {
       dominios.push({
-        icon: '📊',
+        icon: _ico('sliders', 16),
         titulo: 'Evaluaciones y Cartera',
         desc: 'CUAD, FEDEM, SIDECREER y Análisis de Carteras',
         cta: "cambiarVistaPrincipal('evaluaciones-sidecreer')",
       });
       dominios.push({
-        icon: '💳',
+        icon: _ico('wallet', 16),
         titulo: 'Mutual Modelo APP',
         desc: 'Pendientes, Ventas QR, Reservas y Tesorería',
         cta: "cambiarVistaPrincipal('mutual-pay')",
@@ -613,7 +618,7 @@
             <div>
               <div class="home-hub-date">${_esc(_fechaLargaEs())} · ${_esc(rolRaw)}</div>
               <h2 class="home-hub-greeting">${_esc(_saludoHorario())}, ${_esc(primerNombre)}</h2>
-              <p class="home-hub-sub">Centro de mando unificado de Asociación Mutual Modelo de Entre Ríos.</p>
+              <p class="home-hub-sub">Centro de mando operativo · Asociación Mutual Modelo de Entre Ríos.</p>
             </div>
           </div>
           <div class="home-hub-quickbar" role="group" aria-label="Acciones rápidas">
@@ -630,9 +635,9 @@
           </div>
         </section>
 
-        <!-- Regla 3-5-1: exactamente 3 KPIs ejecutivos -->
+        <!-- Regla 3-5-1: banda editorial asimétrica de 3 KPIs -->
         <section class="home-kpi-strip" aria-label="Indicadores operativos clave">
-          <article class="home-kpi-card">
+          <article class="home-kpi-card home-kpi-card--lead">
             <div class="home-kpi-label">Esperando tu acción</div>
             <div class="home-kpi-value tabular-nums">${m.totalAccion}</div>
             <div class="home-kpi-meta">${m.observadas} observado${m.observadas === 1 ? '' : 's'} · ${m.pendientesCrm} en gestión</div>

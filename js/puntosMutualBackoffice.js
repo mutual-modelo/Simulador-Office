@@ -32,6 +32,11 @@
       .replace(/'/g, '&#39;');
   }
 
+  function _ico(name, size) {
+    if (typeof global.uiIcon === 'function') return global.uiIcon(name, { size: size || 15 });
+    return '';
+  }
+
   function _toast(msg) {
     if (typeof global.showToast === 'function') global.showToast(msg);
     else console.log('[PuntosMutual]', msg);
@@ -406,7 +411,7 @@
       <div class="home-panel" style="margin-bottom:16px;">
         <div class="home-panel-head">
           <div>
-            <h3 class="home-panel-title">⚙️ Reglas y Tasas Oficiales (Gobernanza Mutual Modelo)</h3>
+            <h3 class="home-panel-title">${_ico('sliders', 16)} Reglas y Tasas Oficiales (Gobernanza Mutual Modelo)</h3>
             <p class="home-panel-sub">Solo la Mutual define cuánto vale cada punto en cada canal. Los comercios adheridos aplican estas reglas en modo solo lectura.</p>
           </div>
         </div>
@@ -444,7 +449,7 @@
             <label for="pmCfgActivo" style="font-size:0.84rem;font-weight:700;">Programa activo globalmente</label>
           </div>
           <div style="grid-column:1 / -1;display:flex;justify-content:flex-end;padding-top:6px;">
-            ${_esAdmin() ? '<button type="submit" class="btn-action-primary">💾 Guardar reglas y tasas</button>' : '<span style="font-size:0.78rem;color:var(--text-muted);">Solo Admin puede modificar tasas globales.</span>'}
+            ${_esAdmin() ? `<button type="submit" class="btn-action-primary">${_ico('save', 14)} Guardar reglas y tasas</button>` : '<span style="font-size:0.78rem;color:var(--text-muted);">Solo Admin puede modificar tasas globales.</span>'}
           </div>
         </form>
       </div>
@@ -452,7 +457,7 @@
       <div class="home-panel">
         <div class="home-panel-head">
           <div>
-            <h3 class="home-panel-title">🏪 Habilitación y Multiplicadores por Comercio Adherido</h3>
+            <h3 class="home-panel-title">${_ico('store', 16)} Habilitación y Multiplicadores por Comercio Adherido</h3>
             <p class="home-panel-sub">Elegí qué comercios pueden acreditar consumos de mostrador y aplicá multiplicadores de campaña (x1.5, x2).</p>
           </div>
         </div>
@@ -501,7 +506,7 @@
       <div class="home-panel" id="pmCatFormCard" style="margin-bottom:16px;">
         <div class="home-panel-head">
           <div>
-            <h3 class="home-panel-title">${edit ? '✏️ Editar ítem del catálogo' : '➕ Nuevo Producto, Servicio o Beneficio Canjeable'}</h3>
+            <h3 class="home-panel-title">${edit ? _ico('edit', 16) + ' Editar ítem del catálogo' : _ico('plus', 16) + ' Nuevo Producto, Servicio o Beneficio Canjeable'}</h3>
             <p class="home-panel-sub">Los asociados verán estas fotos llenándose de color en «Puntos Mutual Modelo».</p>
           </div>
           ${edit ? '<button type="button" class="btn-outline home-btn-sm" onclick="window.pmCancelarEdicion()">Cancelar edición</button>' : ''}
@@ -530,9 +535,9 @@
           <div>
             <label for="pmCatComercio" class="form-label">Retiro en Comercio Adherido (opcional)</label>
             <select id="pmCatComercio" class="form-control">
-              <option value="">🏛️ Sede Social Mutual Modelo / Digital</option>
+              <option value="">Sede Social Mutual Modelo / Digital</option>
               ${state.comercios
-                .map((cm) => `<option value="${_esc(cm.id)}" ${edit?.comercio_retiro_id === cm.id ? 'selected' : ''}>🏪 ${_esc(cm.nombre_fantasia)}</option>`)
+                .map((cm) => `<option value="${_esc(cm.id)}" ${edit?.comercio_retiro_id === cm.id ? 'selected' : ''}>${_esc(cm.nombre_fantasia)}</option>`)
                 .join('')}
             </select>
           </div>
@@ -544,10 +549,10 @@
             <label for="pmCatTipoCortesia" class="form-label">¿Es cortesía sin gastar puntos?</label>
             <select id="pmCatTipoCortesia" class="form-control">
               <option value="NINGUNA" ${(edit?.tipo_cortesia || 'NINGUNA') === 'NINGUNA' ? 'selected' : ''}>No (se canjea con puntos)</option>
-              <option value="BIENVENIDA" ${edit?.tipo_cortesia === 'BIENVENIDA' ? 'selected' : ''}>🎁 Cortesía Bienvenida</option>
-              <option value="CUMPLEANOS" ${edit?.tipo_cortesia === 'CUMPLEANOS' ? 'selected' : ''}>🎂 Cortesía Cumpleaños (automática)</option>
-              <option value="MISTERIOSO" ${edit?.tipo_cortesia === 'MISTERIOSO' ? 'selected' : ''}>✨ Beneficio Misterioso (Raspa y Gana)</option>
-              <option value="MANUAL" ${edit?.tipo_cortesia === 'MANUAL' ? 'selected' : ''}>🎯 Cortesía activación manual</option>
+              <option value="BIENVENIDA" ${edit?.tipo_cortesia === 'BIENVENIDA' ? 'selected' : ''}>Cortesía Bienvenida</option>
+              <option value="CUMPLEANOS" ${edit?.tipo_cortesia === 'CUMPLEANOS' ? 'selected' : ''}>Cortesía Cumpleaños (automática)</option>
+              <option value="MISTERIOSO" ${edit?.tipo_cortesia === 'MISTERIOSO' ? 'selected' : ''}>Beneficio Misterioso (Raspa y Gana)</option>
+              <option value="MANUAL" ${edit?.tipo_cortesia === 'MANUAL' ? 'selected' : ''}>Cortesía activación manual</option>
             </select>
           </div>
           <div style="grid-column:1 / -1;">
@@ -555,12 +560,13 @@
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
               <input id="pmCatImg" type="url" class="form-control" style="flex:1;min-width:220px;" placeholder="https://..." value="${_esc(edit?.imagen_url || '')}" oninput="window.pmActualizarPreviewImg(this.value)" />
               ${_esAdmin() ? `<label class="btn-outline home-btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;white-space:nowrap;">
-                <span id="pmCatImgUploadLabel">📷 Subir imagen</span>
+                ${_ico('upload', 14)}
+                <span id="pmCatImgUploadLabel">Subir imagen</span>
                 <input id="pmCatImgFile" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="window.pmSubirImagenBeneficio(this)" />
               </label>` : ''}
             </div>
             <div id="pmCatImgPreviewWrap" style="margin-top:8px;${edit?.imagen_url ? '' : 'display:none;'}">
-              <img id="pmCatImgPreview" src="${_esc(edit?.imagen_url || '')}" alt="Vista previa del beneficio" style="width:200px;aspect-ratio:4/3;object-fit:cover;object-position:center;border-radius:10px;border:1px solid var(--border-color);display:block;" />
+              <img id="pmCatImgPreview" src="${_esc(edit?.imagen_url || '')}" alt="Vista previa del beneficio" style="width:200px;aspect-ratio:4/3;object-fit:cover;object-position:center;border-radius:8px;border:1px solid var(--border-color);display:block;" />
             </div>
           </div>
           <div style="grid-column:1 / -1;">
@@ -568,14 +574,14 @@
             <input id="pmCatDesc" type="text" class="form-control" placeholder="Detalle del producto, servicio mutual o condiciones de retiro" value="${_esc(edit?.descripcion || '')}" />
           </div>
           <div style="grid-column:1 / -1;display:flex;justify-content:flex-end;">
-            ${_esAdmin() ? `<button type="submit" class="btn-action-primary">${edit ? '💾 Guardar cambios' : '➕ Agregar al catálogo'}</button>` : ''}
+            ${_esAdmin() ? `<button type="submit" class="btn-action-primary">${edit ? _ico('save', 14) + ' Guardar cambios' : _ico('plus', 14) + ' Agregar al catálogo'}</button>` : ''}
           </div>
         </form>
       </div>
 
       <div class="home-panel">
         <div class="home-panel-head">
-          <h3 class="home-panel-title">🎁 Catálogo Vigente (${state.catalogo.filter((x) => x.activo).length} activos)</h3>
+          <h3 class="home-panel-title">${_ico('gift', 16)} Catálogo Vigente (${state.catalogo.filter((x) => x.activo).length} activos)</h3>
         </div>
         ${
           state.catalogo.length
@@ -583,17 +589,17 @@
                 ${state.catalogo
                   .map(
                     (it) => `
-                  <article class="home-kpi-card" style="display:flex;flex-direction:column;gap:8px;opacity:${it.activo ? '1' : '0.55'};">
-                    ${it.imagen_url ? `<img src="${_esc(it.imagen_url)}" alt="${_esc(it.titulo)}" style="width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;object-position:center;border-radius:10px;border:1px solid var(--border-color);" />` : ''}
+                  <article class="home-kpi-card" style="display:flex;flex-direction:column;gap:8px;border:1px solid var(--border-color);border-radius:8px;opacity:${it.activo ? '1' : '0.55'};">
+                    ${it.imagen_url ? `<img src="${_esc(it.imagen_url)}" alt="${_esc(it.titulo)}" style="width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;object-position:center;border-radius:6px;border:1px solid var(--border-color);" />` : ''}
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                       <span style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">${_esc(_catLabel(it.categoria))}</span>
                       <span class="badge-status ${it.es_cortesia ? 'badge-Aprobado' : 'badge-Pendiente'} tabular-nums">${it.es_cortesia ? 'Cortesía' : _fmtNum(it.puntos_requeridos) + ' pt'}</span>
                     </div>
                     <strong style="font-size:0.92rem;">${_esc(it.titulo)}</strong>
-                    <div style="font-size:0.76rem;color:var(--text-muted);">📍 ${_esc(it.lugar_retiro_texto || 'Sede Social Mutual Modelo')}${it.stock_disponible !== null && it.stock_disponible !== undefined ? ' · Stock: ' + it.stock_disponible : ''}</div>
+                    <div style="font-size:0.76rem;color:var(--text-muted);display:flex;align-items:center;gap:4px;">${_ico('pin', 13)} <span>${_esc(it.lugar_retiro_texto || 'Sede Social Mutual Modelo')}${it.stock_disponible !== null && it.stock_disponible !== undefined ? ' · Stock: ' + it.stock_disponible : ''}</span></div>
                     ${_esAdmin() ? `<div style="display:flex;gap:6px;margin-top:auto;padding-top:6px;">
-                      <button type="button" class="btn-outline home-btn-sm" onclick="window.pmEditarItem('${_esc(it.id)}')">✏️ Editar</button>
-                      ${it.activo ? `<button type="button" class="btn-outline home-btn-sm" onclick="window.pmDesactivarItem('${_esc(it.id)}')">⏸️ Pausar</button>` : ''}
+                      <button type="button" class="btn-outline home-btn-sm" onclick="window.pmEditarItem('${_esc(it.id)}')">${_ico('edit', 13)} Editar</button>
+                      ${it.activo ? `<button type="button" class="btn-outline home-btn-sm" onclick="window.pmDesactivarItem('${_esc(it.id)}')">${_ico('pause', 13)} Pausar</button>` : ''}
                     </div>` : ''}
                   </article>`
                   )
@@ -740,11 +746,11 @@
     if (!root) return;
 
     const tabs = [
-      { id: 'resumen', label: '📊 Resumen y Radar' },
-      { id: 'reglas', label: '⚙️ Reglas y Tasas' },
-      { id: 'catalogo', label: '🎁 Catálogo de Canjes' },
-      { id: 'asignar', label: '🎯 Enviar / Activar Puntos' },
-      { id: 'canjes', label: '📦 Canjes y Auditoría' },
+      { id: 'resumen', label: `${_ico('star', 14)} Resumen y Radar` },
+      { id: 'reglas', label: `${_ico('sliders', 14)} Reglas y Tasas` },
+      { id: 'catalogo', label: `${_ico('gift', 14)} Catálogo de Canjes` },
+      { id: 'asignar', label: `${_ico('target', 14)} Enviar / Activar Puntos` },
+      { id: 'canjes', label: `${_ico('history', 14)} Canjes y Auditoría` },
     ];
 
     let body = '';

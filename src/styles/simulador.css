@@ -86,58 +86,58 @@
 .border-slate-200\/60 { border-color: rgba(226, 232, 240, 0.6); }
 .border-slate-200\/80 { border-color: rgba(226, 232, 240, 0.8); }
 .border-slate-300 { border-color: #cbd5e1; }
-.border-indigo-100 { border-color: #e0e7ff; }
-.border-indigo-100\/60 { border-color: rgba(224, 231, 255, 0.6); }
+.border-indigo-100 { border-color: #d8d1c6; }
+.border-indigo-100\/60 { border-color: rgba(216, 209, 198, 0.7); }
 .border-emerald-200 { border-color: #a7f3d0; }
 .border-amber-200 { border-color: #fde68a; }
 .border-rose-200 { border-color: #fecdd3; }
 .bg-white { background-color: #ffffff; }
-.bg-white\/60:hover { background-color: rgba(255, 255, 255, 0.6); }
-.bg-slate-50 { background-color: #f8fafc; }
-.bg-slate-50\/40 { background-color: rgba(248, 250, 252, 0.4); }
-.bg-slate-50\/50 { background-color: rgba(248, 250, 252, 0.5); }
-.bg-slate-100 { background-color: #f1f5f9; }
-.bg-slate-100\/90 { background-color: rgba(241, 245, 249, 0.9); }
-.bg-indigo-100 { background-color: #e0e7ff; }
-.bg-indigo-600 { background-color: #4f46e5; }
+.bg-white\/60:hover { background-color: rgba(250, 248, 245, 0.85); }
+.bg-slate-50 { background-color: #faf8f5; }
+.bg-slate-50\/40 { background-color: rgba(250, 248, 245, 0.6); }
+.bg-slate-50\/50 { background-color: rgba(250, 248, 245, 0.75); }
+.bg-slate-100 { background-color: #f4f1ea; }
+.bg-slate-100\/90 { background-color: rgba(244, 241, 234, 0.95); }
+.bg-indigo-100 { background-color: #e6eff8; }
+.bg-indigo-600 { background-color: #135596; }
 .bg-emerald-100 { background-color: #d1fae5; }
 .bg-amber-100 { background-color: #fef3c7; }
 .bg-rose-50 { background-color: #fff1f2; }
 .bg-rose-100 { background-color: #ffe4e6; }
 .bg-amber-50 { background-color: #fffbeb; }
 .bg-gradient-to-r.from-slate-50.to-indigo-50\/30 {
-  background-image: linear-gradient(to right, #f8fafc, rgba(238, 242, 255, 0.35));
+  background-color: #f4f1ea;
 }
 .bg-gradient-to-r.from-emerald-600.to-teal-700 {
-  background-image: linear-gradient(to right, #059669, #0f766e);
+  background-color: #047857;
   border: none;
 }
 .hover\:from-emerald-700:hover {
-  background-image: linear-gradient(to right, #047857, #115e59);
+  background-color: #065f46;
 }
-.hover\:bg-indigo-700:hover { background-color: #4338ca; }
-.active\:bg-indigo-800:active { background-color: #3730a3; }
-.hover\:bg-indigo-50\/40:hover { background-color: rgba(238, 242, 255, 0.4); }
-.hover\:bg-slate-100:hover { background-color: #f1f5f9; }
+.hover\:bg-indigo-700:hover { background-color: #0c3966; }
+.active\:bg-indigo-800:active { background-color: #092a4c; }
+.hover\:bg-indigo-50\/40:hover { background-color: rgba(19, 85, 150, 0.06); }
+.hover\:bg-slate-100:hover { background-color: #ede9e0; }
 .hover\:bg-rose-50:hover { background-color: #fff1f2; }
 .hover\:bg-rose-100:hover { background-color: #ffe4e6; }
 .hover\:bg-amber-50:hover { background-color: #fffbeb; }
 .hover\:bg-amber-100:hover { background-color: #fef3c7; }
-.hover\:text-slate-900:hover { color: #0f172a; }
+.hover\:text-slate-900:hover { color: #2c2a29; }
 .hover\:text-rose-800:hover { color: #9f1239; }
 .hover\:text-amber-800:hover { color: #92400e; }
 .text-white { color: #ffffff; }
-.text-slate-400 { color: #94a3b8; }
-.text-slate-500 { color: #64748b; }
-.text-slate-600 { color: #475569; }
-.text-slate-700 { color: #334155; }
-.text-slate-800 { color: #1e293b; }
-.text-slate-900 { color: #0f172a; }
-.text-indigo-800 { color: #3730a3; }
-.text-indigo-900 { color: #312e81; }
-.text-indigo-950 { color: #1e1b4b; }
-.text-emerald-600 { color: #059669; }
-.text-emerald-700 { color: #047857; }
+.text-slate-400 { color: #8c8780; }
+.text-slate-500 { color: #6e6a66; }
+.text-slate-600 { color: #524e4a; }
+.text-slate-700 { color: #3c3936; }
+.text-slate-800 { color: #2c2a29; }
+.text-slate-900 { color: #1c1a19; }
+.text-indigo-800 { color: #0f2744; }
+.text-indigo-900 { color: #0c3966; }
+.text-indigo-950 { color: #092038; }
+.text-emerald-600 { color: #047857; }
+.text-emerald-700 { color: #065f46; }
 .text-emerald-800 { color: #065f46; }
 .text-amber-600 { color: #d97706; }
 .text-amber-700 { color: #b45309; }
@@ -11168,10 +11168,12 @@ details.ui-accordion > .ui-accordion-body {
 }
 .home-hub-greeting {
   margin: 0;
-  font-size: 1.35rem;
-  font-weight: 800;
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  font-size: 1.48rem;
+  font-weight: 600;
   color: var(--color-primary, #0f2744);
   letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 .home-hub-sub {
   margin: 4px 0 0;
@@ -11188,20 +11190,20 @@ details.ui-accordion > .ui-accordion-body {
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color, #cbd5e1);
-  background: var(--bg-subtle, #f8fafc);
-  color: var(--text-main, #0f172a);
+  padding: 0 13px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #d8d1c6);
+  background: var(--bg-elevated, #faf8f5);
+  color: var(--text-main, #2c2a29);
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .home-quick-chip:hover {
-  background: #eff6ff;
-  border-color: #93c5fd;
-  color: #135596;
+  background: var(--bg-subtle, #ede9e0);
+  border-color: var(--color-brand-blue, #135596);
+  color: var(--color-brand-blue, #135596);
 }
 .home-quick-chip--primary {
   background: var(--color-brand-blue, #135596);
@@ -11215,37 +11217,68 @@ details.ui-accordion > .ui-accordion-body {
 }
 .home-kpi-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  border: 1px solid var(--border-color, #d8d1c6);
+  border-radius: 8px;
+  background: var(--bg-elevated, #faf8f5);
+  overflow: hidden;
 }
 .home-kpi-card {
-  padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px solid var(--border-color, #cbd5e1);
-  background: var(--bg-surface, #ffffff);
+  padding: 16px 20px;
+  border: none;
+  border-right: 1px solid var(--border-color, #d8d1c6);
+  border-radius: 0;
+  background: transparent;
 }
-.home-kpi-card--ok {
-  border-left: 4px solid #10b981;
+.home-kpi-card:last-child {
+  border-right: none;
 }
-.home-kpi-card--warn {
-  border-left: 4px solid #f59e0b;
+.home-kpi-card--lead {
+  background: var(--bg-surface, #f4f1ea);
+}
+.home-kpi-card--ok .home-kpi-label::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cuota-color, #047857);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.home-kpi-card--warn .home-kpi-label::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--capital-color, #b45309);
+  margin-right: 6px;
+  vertical-align: middle;
 }
 .home-kpi-label {
-  font-size: 0.72rem;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.69rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted, #64748b);
+  letter-spacing: 0.06em;
+  color: var(--text-muted, #6e6a66);
 }
 .home-kpi-value {
-  font-size: 1.55rem;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 1.65rem;
   font-weight: 800;
   color: var(--color-primary, #0f2744);
-  margin: 4px 0 2px;
+  margin: 6px 0 4px;
+  line-height: 1.1;
+}
+.home-kpi-card--lead .home-kpi-value {
+  font-size: 1.95rem;
 }
 .home-kpi-meta {
-  font-size: 0.78rem;
-  color: var(--text-muted, #475569);
+  font-size: 0.77rem;
+  color: var(--text-muted, #6e6a66);
 }
 .home-hub-grid {
   display: grid;
@@ -12029,6 +12062,248 @@ details.ui-accordion > .ui-accordion-body {
   background: #2b2a27 !important;
   border-color: #46433e !important;
   color: #f3efe8 !important;
+}
+
+/* ============================================================================
+   REDISEÑO EDITORIAL ANTI-IA v4 (Asimetría controlada, SVG monocromos,
+   Supervisión Humana y Geometría de Libro Mayor)
+   ============================================================================ */
+.ui-svg-icon {
+  display: inline-block;
+  vertical-align: -0.18em;
+  flex-shrink: 0;
+}
+.home-panel-title {
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.home-panel {
+  border-radius: 8px;
+}
+
+/* Login Editorial Asimétrico (1.15fr Dossier / 0.85fr Acceso) */
+.login-editorial-shell {
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  background: var(--bg-elevated, #FAF8F5);
+  border: 1px solid var(--border-color, #D8D1C6);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px var(--shadow-color);
+}
+.login-editorial-dossier {
+  padding: 2.25rem 2.25rem 2rem;
+  background: var(--bg-surface, #F4F1EA);
+  border-right: 1px solid var(--border-color, #D8D1C6);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.login-editorial-kicker {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-brand-blue, #135596);
+  margin-bottom: 0.65rem;
+}
+.login-editorial-title {
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.18;
+  color: var(--color-primary, #0f2744);
+  letter-spacing: -0.02em;
+  margin: 0 0 0.75rem;
+}
+.login-editorial-lead {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text-muted, #6E6A66);
+  margin: 0;
+}
+.login-editorial-meta {
+  border-top: 1px solid var(--border-color, #D8D1C6);
+  padding-top: 1rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1rem;
+}
+.login-editorial-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.login-editorial-meta-label {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted, #6E6A66);
+}
+.login-editorial-meta-val {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main, #2C2A29);
+}
+.login-editorial-form-col {
+  padding: 2.25rem 2rem;
+  background: var(--bg-elevated, #FAF8F5);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.login-editorial-form-head {
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border-subtle, #E2DDD5);
+}
+.login-editorial-form-head h2 {
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--color-primary, #0f2744);
+  margin: 0;
+}
+.login-editorial-form-head p {
+  font-size: 0.76rem;
+  color: var(--text-muted, #6E6A66);
+  margin: 3px 0 0;
+}
+.login-security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--text-muted, #6E6A66);
+  line-height: 1.35;
+}
+@media (max-width: 780px) {
+  .login-editorial-shell {
+    grid-template-columns: 1fr;
+    max-width: 460px;
+  }
+  .login-editorial-dossier {
+    border-right: none;
+    border-bottom: 1px solid var(--border-color, #D8D1C6);
+    padding: 1.5rem;
+  }
+  .login-editorial-form-col {
+    padding: 1.5rem;
+  }
+  .home-kpi-strip {
+    grid-template-columns: 1fr;
+  }
+  .home-kpi-card {
+    border-right: none;
+    border-bottom: 1px solid var(--border-color, #d8d1c6);
+  }
+  .home-kpi-card:last-child {
+    border-bottom: none;
+  }
+}
+
+/* Banda de Supervisión Humana y Trazabilidad (Argentina.gob.ar / Art. 50) */
+.ai-supervision-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-color, #D8D1C6);
+  border-left: 3px solid var(--color-brand-blue, #135596);
+  border-radius: 6px;
+  background: var(--bg-surface, #F4F1EA);
+  font-size: 0.76rem;
+  color: var(--text-main, #2C2A29);
+}
+.ai-supervision-banner__lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.ai-supervision-banner__tag {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-brand-blue, #135596);
+}
+
+/* Colofón Institucional del Backoffice */
+.institutional-colophon {
+  margin: 2rem auto 0;
+  padding: 0.9rem 0 1.4rem;
+  border-top: 1px solid var(--border-color, #D8D1C6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 0.72rem;
+  color: var(--text-muted, #6E6A66);
+}
+.institutional-colophon strong {
+  color: var(--text-main, #2C2A29);
+  font-weight: 700;
+}
+.institutional-colophon__code {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+}
+
+/* Cobertura Dark Mode v4 Editorial */
+[data-theme="dark"] .login-editorial-shell {
+  background: #2A2927;
+  border-color: #3A3835;
+}
+[data-theme="dark"] .login-editorial-dossier {
+  background: #222120;
+  border-color: #3A3835;
+}
+[data-theme="dark"] .login-editorial-form-col {
+  background: #2A2927;
+}
+[data-theme="dark"] .login-editorial-title,
+[data-theme="dark"] .login-editorial-form-head h2 {
+  color: #EAE6DF;
+}
+[data-theme="dark"] .home-kpi-strip {
+  background: #262523;
+  border-color: #3A3835;
+}
+[data-theme="dark"] .home-kpi-card {
+  border-color: #3A3835;
+}
+[data-theme="dark"] .home-kpi-card--lead {
+  background: #2E2C29;
+}
+[data-theme="dark"] .ai-supervision-banner {
+  background: #2A2927;
+  border-color: #3A3835;
+  border-left-color: #4D8FD6;
+  color: #EAE6DF;
+}
+[data-theme="dark"] .ai-supervision-banner__tag {
+  color: #7BB3EB;
+}
+[data-theme="dark"] .institutional-colophon {
+  border-color: #3A3835;
+  color: #9E9A93;
+}
+[data-theme="dark"] .institutional-colophon strong {
+  color: #EAE6DF;
 }
 
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */

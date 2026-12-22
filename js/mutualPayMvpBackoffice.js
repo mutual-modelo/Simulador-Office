@@ -2345,7 +2345,10 @@
                   <span class="mpmvp-badge ${mmCreds.configurado_webhook ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${mmCreds.configurado_webhook ? '✅ Webhook HMAC firmado' : '⚠️ Falta METAMAP_WEBHOOK_SECRET'}</span>
                 </div>
               </div>
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.copiarTextoMpMvp('${esc(webhookUrl)}', 'URL de Webhook MetaMap')">📋 Copiar Webhook URL</button>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal('metamap-hub')">🛡️ Abrir Centro MetaMap &amp; KYC</button>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.copiarTextoMpMvp('${esc(webhookUrl)}', 'URL de Webhook MetaMap')">📋 Copiar Webhook URL</button>
+              </div>
             </div>
             <label class="mpmvp-field">
               <span>MetaMap Flow ID ${mmCreds.flow_id_env ? `(env: ${esc(mmCreds.flow_id_env)})` : ''}</span>
@@ -2356,6 +2359,7 @@
               <select id="selMpMvpOnbMmModo">
                 <option value="WEB_SDK" ${mmModo === 'WEB_SDK' ? 'selected' : ''}>Web SDK embebido + Direct Link respaldo iOS</option>
                 <option value="DIRECT_LINK" ${mmModo === 'DIRECT_LINK' ? 'selected' : ''}>Direct Link directo (nueva pestaña)</option>
+                <option value="HIBRIDO_AMMER" ${mmModo === 'HIBRIDO_AMMER' ? 'selected' : ''}>Híbrido (1° Identidad MetaMap → 2° Firma AMMER TSA)</option>
               </select>
             </label>
             <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
@@ -2448,16 +2452,17 @@
           const mmDash = a.onboarding_metamap_dashboard_url || '';
           const mmLink = a.metamap_direct_link || '';
           let onbBadge = '';
+          const mmHubBtn = `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Inspeccionar DNI ${esc(a.dni)} en Centro MetaMap &amp; KYC" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}else if(typeof window.cargarModuloOnDemand==='function'){await window.cargarModuloOnDemand('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${esc(a.dni)}');}else if(typeof window.cambiarVistaPrincipal==='function'){window.cambiarVistaPrincipal('metamap-hub');}})()">🛡️ Hub</button>`;
           if (a.requiere_onboarding) {
             if (a.onboarding_completado) {
               const provLbl = provEf === 'METAMAP' ? ' · MetaMap' : '';
-              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--ok" title="Adherido ${esc(a.onboarding_completado_fecha || '')}">🛡️ Adherido${provLbl}</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">🔎 MetaMap ↗</a>` : ''}</div>`;
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--ok" title="Adherido ${esc(a.onboarding_completado_fecha || '')}">🛡️ Adherido${provLbl}</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">🔎 MetaMap ↗</a>` : ''}${provEf === 'METAMAP' ? mmHubBtn : ''}</div>`;
             } else if (provEf === 'METAMAP' && mmEst === 'EN_REVISION') {
-              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--warn">🔎 MetaMap En Revisión</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--indigo" style="text-decoration:none;">Ver ↗</a>` : ''}<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:22px;padding:1px 7px;font-size:10.5px;" onclick="window.aprobarRevisionMetamapMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}')">✅ Aprobar</button></div>`;
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--warn">🔎 MetaMap En Revisión</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--indigo" style="text-decoration:none;">Ver ↗</a>` : ''}<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:22px;padding:1px 7px;font-size:10.5px;" onclick="window.aprobarRevisionMetamapMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}')">✅ Aprobar</button>${mmHubBtn}</div>`;
             } else if (provEf === 'METAMAP' && mmEst === 'RECHAZADO') {
-              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--danger">❌ MetaMap Rechazado</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">Ver ↗</a>` : ''}</div>`;
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--danger">❌ MetaMap Rechazado</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">Ver ↗</a>` : ''}${mmHubBtn}</div>`;
             } else if (provEf === 'METAMAP') {
-              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--indigo">🌐 MetaMap Pendiente</span>${mmLink ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Copiar Direct Link MetaMap para enviar por WhatsApp" onclick="window.copiarTextoMpMvp('${esc(mmLink)}', 'Direct Link MetaMap')">🔗 Link</button>` : ''}</div>`;
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--indigo">🌐 MetaMap Pendiente</span>${mmLink ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Copiar Direct Link MetaMap para enviar por WhatsApp" onclick="window.copiarTextoMpMvp('${esc(mmLink)}', 'Direct Link MetaMap')">🔗 Link</button>` : ''}${mmHubBtn}</div>`;
             } else {
               onbBadge = '<div style="margin-top:4px;"><span class="mpmvp-badge mpmvp-badge--indigo">🛡️ Firma Pendiente</span></div>';
             }

@@ -1,0 +1,1157 @@
+/* ============================================================================
+ * js/metamapHub.js
+ * Pantalla Exclusiva «Centro MetaMap & KYC» — Fusión MetaMap v2 × Motor AMMER
+ * ============================================================================ */
+(function (global) {
+  'use strict';
+
+  const MERIT_LABELS = [
+    ['dni_liveness', 'DNI + Liveness'],
+    ['renaper_facematch', 'RENAPER Facematch (AR)'],
+    ['afip_tax_check', 'AFIP Tax Check (AR)'],
+    ['aml_watchlists', 'AML / Watchlists'],
+    ['email_risk', 'Email Risk'],
+    ['phone_risk', 'Phone Risk'],
+    ['video_agreement', 'Video Agreement'],
+    ['e_signature', 'E-Signature'],
+    ['odc', 'On-Demand Config (ODC)'],
+    ['custom_watchlist', 'Custom Watchlist'],
+    ['cam_reverificacion', 'Re-verificación CAM'],
+  ];
+
+  const state = {
+    tab: 'bandeja', // bandeja | standalone | flujos
+    loading: false,
+    credenciales: null,
+    kpis: {},
+    flujos: [],
+    webhookLogs: [],
+    verificaciones: [],
+    checks: [],
+    filtroEstado: 'TODOS',
+    filtroSoloDiscrepancias: false,
+    busqueda: '',
+    inspector: null,
+    inspectorLoading: false,
+    mediaBlobUrls: [],
+    oauthDiag: null,
+    modalEnviarAbierto: false,
+    modalImportarAbierto: false,
+    prefillDni: '',
+    ultimoLinkGenerado: '',
+    flujoEdit: null,
+  };
+
+  function _esc(v) {
+    if (typeof global.sanitizeHTML === 'function') return global.sanitizeHTML(String(v ?? ''));
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _toast(msg) {
+    if (typeof global.showToast === 'function') global.showToast(msg);
+    else console.log('[MetaMapHub]', msg);
+  }
+
+  function _apiBase() {
+    if (typeof global.AMMER_AUDITOR_API_BASE === 'string' && global.AMMER_AUDITOR_API_BASE) {
+      return global.AMMER_AUDITOR_API_BASE.replace(/\/+$/, '');
+    }
+    return 'https://ammer-auditor-api.onrender.com';
+  }
+
+  function _headers(jsonContent = true) {
+    const sess = typeof global.getSession === 'function' ? global.getSession() : null;
+    const h = jsonContent ? { 'Content-Type': 'application/json' } : {};
+    try {
+      const tk = (sess && (sess.token || sess.access_token)) || localStorage.getItem('AMMER_SESSION_TOKEN') || '';
+      if (tk) h.Authorization = 'Bearer ' + tk;
+      if (sess && sess.email) h['X-User-Email'] = sess.email;
+      if (sess && sess.rol) h['X-User-Rol'] = sess.rol;
+    } catch (_) {}
+    return h;
+  }
+
+  async function _api(path, opts) {
+    const res = await fetch(_apiBase() + path, {
+      ...(opts || {}),
+      headers: { ..._headers(true), ...((opts && opts.headers) || {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || data.error || `Error HTTP ${res.status}`);
+    }
+    return data;
+  }
+
+  function _esAdmin() {
+    const sess = typeof global.getSession === 'function' ? global.getSession() : null;
+    return Boolean(sess && String(sess.rol || '').toLowerCase().includes('admin'));
+  }
+
+  function _fmtFecha(iso) {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleString('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch (_) {
+      return String(iso).slice(0, 16);
+    }
+  }
+
+  function _badgeEstado(est) {
+    const e = String(est || 'INICIADO').toUpperCase();
+    if (e === 'VERIFICADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dcfce7;color:#166534;">✅ Verificado</span>';
+    if (e === 'EN_REVISION') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fef3c7;color:#92400e;">🔎 En Revisión</span>';
+    if (e === 'RECHAZADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fee2e2;color:#991b1b;">❌ Rechazado</span>';
+    if (e === 'EXPIRADO' || e === 'CANCELADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#e2e8f0;color:#475569;">⌛ ' + _esc(e) + '</span>';
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dbeafe;color:#1e40af;">⏳ ' + _esc(e.replace(/_/g, ' ')) + '</span>';
+  }
+
+  function _badgeScore(score, nivel) {
+    if (score === null || score === undefined || score === '') {
+      return '<span style="font-size:0.75rem;color:#64748b;">—</span>';
+    }
+    const sc = Math.round(Number(score));
+    const niv = String(nivel || (sc >= 85 ? 'BAJO' : sc >= 65 ? 'MEDIO' : sc >= 40 ? 'ALTO' : 'CRITICO')).toUpperCase();
+    const styles = {
+      BAJO: 'background:#dcfce7;color:#166534;border:1px solid #86efac;',
+      MEDIO: 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;',
+      ALTO: 'background:#ffedd5;color:#9a3412;border:1px solid #fdba74;',
+      CRITICO: 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;',
+    };
+    return `<span class="tabular-nums" style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:0.74rem;font-weight:800;${styles[niv] || styles.MEDIO}">${sc}/100 · ${_esc(niv)}</span>`;
+  }
+
+  function _copiar(txt, label) {
+    if (!txt) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => _toast(`📋 ${label || 'Texto'} copiado.`)).catch(() => _toast('No se pudo copiar automáticamente.'));
+    } else {
+      window.prompt(`Copiá ${label || 'el enlace'}:`, txt);
+    }
+  }
+
+  function _limpiarMediaBlobs() {
+    while (state.mediaBlobUrls.length) {
+      try {
+        URL.revokeObjectURL(state.mediaBlobUrls.pop());
+      } catch (_) {}
+    }
+  }
+
+  async function cargarTodo() {
+    state.loading = true;
+    render();
+    try {
+      const qs = new URLSearchParams();
+      if (state.filtroEstado && state.filtroEstado !== 'TODOS') qs.set('estado', state.filtroEstado);
+      if (state.filtroSoloDiscrepancias) qs.set('solo_discrepancias', 'true');
+      if (state.busqueda.trim()) qs.set('q', state.busqueda.trim());
+
+      const [resumen, band, chks] = await Promise.all([
+        _api('/api/metamap-hub/resumen'),
+        _api('/api/metamap-hub/verificaciones' + (qs.toString() ? `?${qs.toString()}` : '')),
+        _api('/api/metamap-hub/checks').catch(() => ({ checks: [] })),
+      ]);
+
+      state.credenciales = resumen.credenciales || {};
+      state.kpis = resumen.kpis || {};
+      state.flujos = resumen.flujos || [];
+      state.webhookLogs = resumen.webhook_logs || [];
+      state.verificaciones = band.verificaciones || [];
+      state.checks = chks.checks || [];
+    } catch (err) {
+      _toast('⚠️ No se pudo cargar Centro MetaMap & KYC: ' + (err.message || 'Error de red'));
+    } finally {
+      state.loading = false;
+      render();
+    }
+  }
+
+  async function probarOAuth() {
+    state.oauthDiag = { loading: true };
+    render();
+    try {
+      state.oauthDiag = await _api('/api/metamap-hub/diagnostico/oauth', { method: 'POST' });
+      _toast(state.oauthDiag.ok ? `✅ OAuth2 MetaMap activo (${state.oauthDiag.latency_ms} ms)` : `⚠️ ${state.oauthDiag.error}`);
+    } catch (err) {
+      state.oauthDiag = { ok: false, error: err.message };
+      _toast('⚠️ Error probando OAuth MetaMap: ' + err.message);
+    }
+    render();
+  }
+
+  async function sincronizarPendientes() {
+    try {
+      _toast('🔄 Consultando verificaciones pendientes en MetaMap API...');
+      const res = await _api('/api/metamap-hub/verificaciones/sincronizar-pendientes', { method: 'POST' });
+      _toast(`✅ Sincronización lista: ${res.actualizados} actualizadas (${res.errores} errores, ${res.omitidos_sin_vid} sin ID aún).`);
+      await cargarTodo();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function abrirInspector(verifId) {
+    _limpiarMediaBlobs();
+    state.inspectorLoading = true;
+    state.inspector = { id: verifId, loading: true };
+    render();
+    try {
+      const det = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}`);
+      state.inspector = det;
+      state.inspectorLoading = false;
+      render();
+      // Cargar imágenes vía proxy autenticado
+      if (Array.isArray(det.media) && det.media.length > 0) {
+        cargarMediaInspector(det.media);
+      }
+    } catch (err) {
+      state.inspectorLoading = false;
+      state.inspector = null;
+      _toast('⚠️ No se pudo abrir el inspector: ' + err.message);
+      render();
+    }
+  }
+
+  async function cargarMediaInspector(mediaList) {
+    for (const m of mediaList) {
+      const imgEl = document.getElementById(`mmHubMediaImg_${m.idx}`);
+      if (!imgEl) continue;
+      try {
+        const resp = await fetch(_apiBase() + m.proxy_path, { headers: _headers(false) });
+        if (!resp.ok) {
+          imgEl.alt = 'No disponible';
+          continue;
+        }
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        state.mediaBlobUrls.push(url);
+        imgEl.src = url;
+      } catch (_) {
+        imgEl.alt = 'Error cargando evidencia';
+      }
+    }
+  }
+
+  function cerrarInspector() {
+    _limpiarMediaBlobs();
+    state.inspector = null;
+    render();
+  }
+
+  async function sincronizarUno(verifId) {
+    try {
+      _toast('🔄 Consultando estado actualizado en MetaMap...');
+      const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/sincronizar`, { method: 'POST' });
+      _toast(`✅ Sincronizado: estado ${res.estado} · Score Híbrido ${res.score_hibrido}/100`);
+      await cargarTodo();
+      if (state.inspector && state.inspector.verificacion && state.inspector.verificacion.id === verifId) {
+        await abrirInspector(verifId);
+      }
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function tomarDecision(verifId, decision) {
+    const obs = (document.getElementById('mmHubObsAnalista')?.value || '').trim();
+    const syncMm = Boolean(document.getElementById('mmHubChkSyncMm')?.checked ?? true);
+    const habApp = Boolean(document.getElementById('mmHubChkHabApp')?.checked ?? true);
+    if (!confirm(`¿Confirmar decisión «${decision}» para esta verificación?${syncMm ? ' También se actualizará el estado en MetaMap Cloud.' : ''}`)) {
+      return;
+    }
+    try {
+      const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/decision`, {
+        method: 'POST',
+        body: JSON.stringify({
+          decision,
+          observacion: obs,
+          sincronizar_metamap: syncMm,
+          habilitar_onboarding_app: habApp,
+        }),
+      });
+      _toast(`✅ Decisión ${decision} guardada${res.sincronizado_metamap ? ' y sincronizada con MetaMap Cloud' : ''}.`);
+      await cargarTodo();
+      await abrirInspector(verifId);
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function aplicarOcrAFicha(verifId) {
+    if (!confirm('¿Volcar los datos leídos por MetaMap (fecha de nacimiento, domicilio, sexo, CUIL) a la Ficha del Asociado en AMMER?')) return;
+    try {
+      const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/aplicar-ocr-ficha`, { method: 'POST' });
+      _toast('✅ ' + (res.mensaje || 'Ficha actualizada.'));
+      await abrirInspector(verifId);
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function solicitarPdf(verifId) {
+    try {
+      const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/solicitar-pdf`, { method: 'POST' });
+      _toast('📄 ' + (res.mensaje || 'PDF solicitado a MetaMap.'));
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function enviarLinkForm(ev) {
+    if (ev) ev.preventDefault();
+    const dni = (document.getElementById('mmSendDni')?.value || '').trim();
+    const flowClave = (document.getElementById('mmSendFlow')?.value || '').trim();
+    const contexto = (document.getElementById('mmSendCtx')?.value || 'ONBOARDING_APP').trim();
+    const usarCam = Boolean(document.getElementById('mmSendCam')?.checked);
+    const enviarWa = Boolean(document.getElementById('mmSendWa')?.checked);
+    const telOv = (document.getElementById('mmSendTel')?.value || '').trim();
+    if (!dni) {
+      _toast('Ingresá el DNI del asociado.');
+      return;
+    }
+    try {
+      const res = await _api('/api/metamap-hub/verificaciones/enviar-link', {
+        method: 'POST',
+        body: JSON.stringify({
+          dni,
+          flow_clave: flowClave,
+          contexto,
+          usar_cam_reverificacion: usarCam,
+          enviar_whatsapp: enviarWa,
+          telefono_override: telOv,
+        }),
+      });
+      state.ultimoLinkGenerado = res.direct_link || '';
+      const waInfo = enviarWa ? (res.whatsapp && res.whatsapp.ok ? ' y enviado por WhatsApp ✅' : ' (link generado; WhatsApp: ' + ((res.whatsapp && res.whatsapp.error) || 'revisar') + ')') : '';
+      _toast(`🔗 Direct Link generado (${res.flujo.nombre})${waInfo}.`);
+      await cargarTodo();
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function importarVerificationForm(ev) {
+    if (ev) ev.preventDefault();
+    const vid = (document.getElementById('mmImpVid')?.value || '').trim();
+    const dni = (document.getElementById('mmImpDni')?.value || '').trim();
+    const ctx = (document.getElementById('mmImpCtx')?.value || 'MANUAL').trim();
+    if (!vid) {
+      _toast('Ingresá el Verification ID de MetaMap.');
+      return;
+    }
+    try {
+      const res = await _api('/api/metamap-hub/verificaciones/importar', {
+        method: 'POST',
+        body: JSON.stringify({ verification_id: vid, dni, contexto: ctx }),
+      });
+      state.modalImportarAbierto = false;
+      _toast(`✅ Verificación importada para ${res.asociado.apellido_nombre} · Score ${res.score_hibrido.score_confianza}/100`);
+      await cargarTodo();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function ejecutarStandaloneForm(ev) {
+    if (ev) ev.preventDefault();
+    const tipo = (document.getElementById('mmStTipo')?.value || 'COMPLY_ADVANTAGE').trim();
+    const entidadTipo = (document.getElementById('mmStEntidad')?.value || 'person').trim();
+    const dni = (document.getElementById('mmStDni')?.value || '').trim();
+    const nombre = (document.getElementById('mmStNombre')?.value || '').trim();
+    const email = (document.getElementById('mmStEmail')?.value || '').trim();
+    const tel = (document.getElementById('mmStTel')?.value || '').trim();
+    const monitor = Boolean(document.getElementById('mmStMonitor')?.checked);
+    try {
+      _toast(`🔍 Ejecutando ${tipo} en MetaMap API...`);
+      const res = await _api('/api/metamap-hub/checks/standalone', {
+        method: 'POST',
+        body: JSON.stringify({
+          tipo_check: tipo,
+          entidad_tipo: entidadTipo,
+          dni,
+          nombre,
+          email,
+          telefono: tel,
+          monitoreo_continuo: monitor,
+        }),
+      });
+      if (res.ok) {
+        _toast(`✅ ${tipo} completado: ${res.check.resumen_texto}`);
+      } else {
+        _toast(`⚠️ ${res.error || 'MetaMap devolvió error (verificá si el merit está activo en tu plan)'}`);
+      }
+      await cargarTodo();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function sincronizarWatchlistForm(ev) {
+    if (ev) ev.preventDefault();
+    const wid = (document.getElementById('mmWlId')?.value || '').trim();
+    const bloq = Boolean(document.getElementById('mmWlBloq')?.checked);
+    const mor = Boolean(document.getElementById('mmWlMor')?.checked);
+    const extras = (document.getElementById('mmWlExtras')?.value || '')
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!wid) {
+      _toast('Indicá el Watchlist ID creado en MetaMap Dashboard.');
+      return;
+    }
+    try {
+      const res = await _api('/api/metamap-hub/watchlist/sincronizar', {
+        method: 'POST',
+        body: JSON.stringify({
+          watchlist_id: wid,
+          incluir_bloqueados: bloq,
+          incluir_morosos: mor,
+          dnis_adicionales: extras,
+        }),
+      });
+      _toast(`✅ Watchlist #${wid} sincronizada con ${res.cantidad_exportados} registros.`);
+      await cargarTodo();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  async function guardarFlujoForm(ev) {
+    if (ev) ev.preventDefault();
+    const clave = (document.getElementById('mmFlClave')?.value || '').trim();
+    const nombre = (document.getElementById('mmFlNombre')?.value || '').trim();
+    const flowId = (document.getElementById('mmFlFlowId')?.value || '').trim();
+    const segmento = (document.getElementById('mmFlSeg')?.value || 'GENERAL').trim();
+    const modo = (document.getElementById('mmFlModo')?.value || 'WEB_SDK').trim();
+    const desc = (document.getElementById('mmFlDesc')?.value || '').trim();
+    const autoAp = Boolean(document.getElementById('mmFlAuto')?.checked);
+    const defFlag = Boolean(document.getElementById('mmFlDef')?.checked);
+    const merits = {};
+    for (const [k] of MERIT_LABELS) {
+      const el = document.getElementById(`mmFlMerit_${k}`);
+      if (el) merits[k] = Boolean(el.checked);
+    }
+    if (!clave || !nombre || !flowId) {
+      _toast('Completá Clave, Nombre y Flow ID.');
+      return;
+    }
+    try {
+      await _api('/api/metamap-hub/flujos', {
+        method: 'POST',
+        body: JSON.stringify({
+          clave,
+          nombre,
+          flow_id: flowId,
+          segmento,
+          descripcion: desc,
+          modo_lanzamiento: modo,
+          auto_aprobar_verified: autoAp,
+          es_defecto: defFlag,
+          activo: true,
+          merits_habilitados_json: merits,
+        }),
+      });
+      state.flujoEdit = null;
+      _toast(`✅ Flujo «${nombre}» guardado.`);
+      await cargarTodo();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  }
+
+  function editarFlujo(clave) {
+    const found = state.flujos.find((f) => f.clave === clave) || null;
+    state.flujoEdit = found;
+    render();
+  }
+
+  function renderInspectorModal() {
+    if (!state.inspector) return '';
+    if (state.inspectorLoading || state.inspector.loading) {
+      return `
+        <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;">
+          <div style="background:#fff;border-radius:18px;padding:28px;max-width:420px;width:100%;text-align:center;">
+            <p style="font-weight:800;color:#0f2744;">🔎 Cargando Inspector 360° MetaMap × AMMER...</p>
+          </div>
+        </div>
+      `;
+    }
+    const d = state.inspector;
+    const v = d.verificacion || {};
+    const a = d.asociado || {};
+    const ocr = d.ocr || {};
+    const sc = d.score_hibrido || {};
+    const sen = d.senales || {};
+    const disc = d.discrepancias || [];
+    const steps = d.steps || [];
+    const media = d.media || [];
+    const fusion = d.ammer_fusion || {};
+
+    return `
+      <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.62);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;" onclick="if(event.target===this) window.mmHubCerrarInspector()">
+        <div style="background:#faf8f5;border-radius:20px;border:1px solid #ddd8ce;max-width:980px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(15,39,68,0.28);">
+          <!-- Header -->
+          <div style="background:#0f2744;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:1.05rem;">🛡️ Inspector 360° · ${_esc(a.apellido_nombre || ocr.fullName || 'Asociado')}</strong>
+                ${_badgeEstado(v.estado)}
+                ${_badgeScore(sc.score_confianza, sc.nivel_riesgo)}
+              </div>
+              <div style="font-size:0.78rem;color:#bfd7f2;margin-top:4px;" class="tabular-nums">
+                DNI ${_esc(v.dni || a.dni || '—')} · Flujo: ${_esc(v.flow_nombre || v.flow_id || '—')} · VID: ${_esc(v.verification_id || 'Pendiente')}
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;text-decoration:none;font-size:0.76rem;font-weight:700;">MetaMap ↗</a>` : ''}
+              <button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Re-consultar API</button>
+              <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;">✕</button>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div style="padding:18px 20px;overflow-y:auto;display:grid;gap:16px;">
+            <!-- Score Híbrido AMMER × MetaMap -->
+            <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong style="color:#0f2744;font-size:0.9rem;">⚡ Score de Confianza Híbrido AMMER × MetaMap</strong>
+                ${_badgeScore(sc.score_confianza, sc.nivel_riesgo)}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                ${(sc.factores || []).length === 0
+                  ? '<span style="font-size:0.78rem;color:#64748b;">Aún sin señales suficientes; sincronizá desde MetaMap API al finalizar la verificación.</span>'
+                  : (sc.factores || []).map((f) => {
+                      const bg = f.estado === 'CRITICO' ? '#fee2e2;color:#991b1b' : (f.estado === 'ALERTA' ? '#fef3c7;color:#92400e' : '#dcfce7;color:#166534');
+                      return `<span style="padding:4px 9px;border-radius:8px;font-size:0.74rem;font-weight:700;background:${bg};">[${_esc(f.fuente)}] ${_esc(f.detalle)} (${f.delta >= 0 ? '+' : ''}${f.delta})</span>`;
+                    }).join('')}
+              </div>
+            </div>
+
+            <!-- Grid 2 columnas: OCR vs Ficha + Señales/Pasos -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
+              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="color:#0f2744;font-size:0.88rem;">🪪 Cotejo OCR MetaMap ↔ Ficha AMMER</strong>
+                  <button type="button" onclick="window.mmHubAplicarOcr('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0284c7;background:#e0f2fe;color:#0369a1;font-size:0.72rem;font-weight:800;cursor:pointer;">✨ Aplicar OCR a Ficha</button>
+                </div>
+                ${disc.length > 0 ? `
+                  <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:0.76rem;color:#991b1b;">
+                    <strong>⚠️ ${disc.length} discrepancia(s) detectada(s):</strong>
+                    ${disc.map((x) => `<div>• ${_esc(x.detalle)}</div>`).join('')}
+                  </div>
+                ` : '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:0.75rem;color:#166534;font-weight:700;">✅ Sin discrepancias entre OCR y Ficha AMMER</div>'}
+                <table style="width:100%;font-size:0.78rem;border-collapse:collapse;">
+                  <thead>
+                    <tr style="border-bottom:1px solid #e5dfd3;color:#64748b;text-align:left;">
+                      <th style="padding:5px 4px;">Campo</th>
+                      <th style="padding:5px 4px;">MetaMap OCR</th>
+                      <th style="padding:5px 4px;">Ficha AMMER</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom:1px solid #f1ede5;">
+                      <td style="padding:5px 4px;font-weight:700;">DNI</td>
+                      <td style="padding:5px 4px;" class="tabular-nums">${_esc(ocr.documentNumber || ocr.dni || '—')}</td>
+                      <td style="padding:5px 4px;" class="tabular-nums">${_esc(a.dni || v.dni || '—')}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #f1ede5;">
+                      <td style="padding:5px 4px;font-weight:700;">Nombre</td>
+                      <td style="padding:5px 4px;">${_esc(ocr.fullName || '—')}</td>
+                      <td style="padding:5px 4px;">${_esc(a.apellido_nombre || '—')}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #f1ede5;">
+                      <td style="padding:5px 4px;font-weight:700;">Nacimiento</td>
+                      <td style="padding:5px 4px;" class="tabular-nums">${_esc(ocr.dateOfBirth || '—')}</td>
+                      <td style="padding:5px 4px;" class="tabular-nums">${_esc(a.fecha_nacimiento || '—')}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid #f1ede5;">
+                      <td style="padding:5px 4px;font-weight:700;">Domicilio</td>
+                      <td style="padding:5px 4px;">${_esc(ocr.address || '—')}</td>
+                      <td style="padding:5px 4px;">${_esc(a.domicilio || '—')}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:5px 4px;font-weight:700;">Vto. DNI / Sexo</td>
+                      <td style="padding:5px 4px;">${_esc(ocr.expirationDate || '—')} · ${_esc(ocr.sex || '—')}</td>
+                      <td style="padding:5px 4px;">${_esc(a.sexo || '—')}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
+                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">🔬 Merits y Pasos Ejecutados</strong>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:0.74rem;font-weight:700;">
+                  <span style="padding:3px 8px;border-radius:8px;background:#f1f5f9;">Facematch: ${v.facematch_score != null ? _esc(v.facematch_score) + '%' : '—'}</span>
+                  <span style="padding:3px 8px;border-radius:8px;background:${sen.liveness_ok === false ? '#fee2e2;color:#991b1b' : '#f1f5f9'};">Liveness: ${sen.liveness_ok === true ? 'OK' : (sen.liveness_ok === false ? 'FALLO' : '—')}</span>
+                  <span style="padding:3px 8px;border-radius:8px;background:${sen.renaper_ok === true ? '#dcfce7;color:#166534' : '#f1f5f9'};">RENAPER: ${sen.renaper_ok === true ? 'OK' : (sen.renaper_ok === false ? 'OBS' : '—')}</span>
+                  <span style="padding:3px 8px;border-radius:8px;background:${sen.alteracion_detectada ? '#fee2e2;color:#991b1b' : '#f1f5f9'};">Alteración DNI: ${sen.alteracion_detectada ? 'ALERTA' : 'OK'}</span>
+                  <span style="padding:3px 8px;border-radius:8px;background:${sen.vpn_o_proxy ? '#fef3c7;color:#92400e' : '#f1f5f9'};">VPN/IP: ${sen.vpn_o_proxy ? 'VPN/Proxy' : (_esc(sen.ip_pais) || 'OK')}</span>
+                </div>
+                <div style="max-height:160px;overflow-y:auto;border-top:1px solid #f1ede5;padding-top:6px;font-size:0.75rem;">
+                  ${steps.length === 0 ? '<span style="color:#64748b;">Sin pasos detallados aún.</span>' : steps.map((st) => `
+                    <div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed #f1ede5;">
+                      <span style="font-weight:700;color:#0f2744;">${_esc(st.id)}</span>
+                      <span style="color:${st.error ? '#b91c1c' : '#15803d'};font-weight:700;">${st.error ? '❌ ' + _esc(st.error) : '✅ OK'}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Galería de Evidencia Multimedia + PDF + Fusión Firmas AMMER -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
+              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="color:#0f2744;font-size:0.88rem;">📸 Evidencia Multimedia y PDF Certificado</strong>
+                  <button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">📄 Archivar PDF MetaMap</button>
+                </div>
+                ${v.pdf_storage_path ? `<div style="font-size:0.74rem;color:#166534;margin-bottom:8px;font-weight:700;">✅ PDF archivado en Legajo: ${_esc(v.pdf_storage_path)}</div>` : ''}
+                ${media.length === 0
+                  ? '<p style="font-size:0.76rem;color:#64748b;">Sin archivos multimedia indexados todavía. Tocá «Re-consultar API» cuando el asociado complete los pasos.</p>'
+                  : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;">
+                      ${media.map((m) => `
+                        <div style="border:1px solid #e5dfd3;border-radius:10px;overflow:hidden;background:#f8fafc;">
+                          <img id="mmHubMediaImg_${m.idx}" alt="${_esc(m.etiqueta)}" style="width:100%;height:92px;object-fit:cover;display:block;background:#e2e8f0;" />
+                          <div style="padding:4px 6px;font-size:0.68rem;font-weight:700;color:#334155;text-align:center;">${_esc(m.etiqueta)}</div>
+                        </div>
+                      `).join('')}
+                    </div>`}
+              </div>
+
+              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
+                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">🔗 Fusión con Herramientas Propias AMMER</strong>
+                <div style="font-size:0.76rem;display:grid;gap:6px;">
+                  <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">⚠️ Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">✅ Sin alertas</span>'}</div>
+                  <div><strong>Firmas AMMER registradas:</strong> ${(fusion.firmas || []).length} ${(fusion.firmas_score_propio != null) ? `(Score propio: ${Math.round(fusion.firmas_score_propio)}/100)` : ''}</div>
+                  <div><strong>Checks Standalone (AML/Riesgo):</strong> ${(fusion.checks_standalone || []).length}</div>
+                </div>
+                <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
+                  <button type="button" onclick="window.mmHubCorrerAmlRapido('${_esc(v.dni || a.dni || '')}', '${_esc(a.apellido_nombre || ocr.fullName || '')}')" style="padding:5px 10px;border-radius:8px;border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;font-size:0.74rem;font-weight:800;cursor:pointer;">🔍 Correr AML ComplyAdvantage</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel de Decisión Bidireccional -->
+            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">
+              <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">⚖️ Decisión del Analista (Sincronizada con MetaMap Cloud)</strong>
+              <textarea id="mmHubObsAnalista" rows="2" placeholder="Observación de auditoría interna..." style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:0.82rem;margin-bottom:8px;">${_esc(v.observacion_analista || '')}</textarea>
+              <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px;font-size:0.78rem;">
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="mmHubChkSyncMm" checked /> Sincronizar estado en MetaMap Cloud (<code>PUT /status</code>)</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="mmHubChkHabApp" checked /> Habilitar Onboarding en Mutual Modelo APP al aprobar</label>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#16a34a;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">✅ Aprobar (Verified)</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="padding:8px 14px;border-radius:10px;border:none;background:#d97706;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">🔎 Dejar en Revisión</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">❌ Rechazar (Rejected)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderModalEnviar() {
+    if (!state.modalEnviarAbierto) return '';
+    return `
+      <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this){window.mmHubToggleModalEnviar(false);}">
+        <div style="background:#fff;border-radius:18px;max-width:520px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
+          <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+            <strong>📲 Enviar Validación MetaMap (Auto-Flujo Red Unisol + WhatsApp)</strong>
+            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">✕</button>
+          </div>
+          <form onsubmit="window.mmHubEnviarLinkSubmit(event)" style="padding:18px;display:grid;gap:12px;">
+            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+              <span>DNI del Asociado</span>
+              <input id="mmSendDni" type="text" required value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+              <span>Flujo MetaMap (Red Unisol)</span>
+              <select id="mmSendFlow" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
+                <option value="">✨ Automático según perfil (General / Municipales / Sidecreer)</option>
+                ${state.flujos.map((f) => `<option value="${_esc(f.clave)}">${_esc(f.nombre)} (${_esc(f.flow_id.slice(0, 8))}…)</option>`).join('')}
+              </select>
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+              <span>Contexto Operativo</span>
+              <select id="mmSendCtx" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
+                <option value="ONBOARDING_APP">Onboarding App Mutual Modelo</option>
+                <option value="EVALUACION_CUAD">Evaluación CUAD / Municipales</option>
+                <option value="SIDECREER">Operación SIDECREER</option>
+                <option value="AYUDA_ECONOMICA">Ayuda Económica</option>
+                <option value="MANUAL">Validación Manual</option>
+              </select>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
+              <input id="mmSendCam" type="checkbox" /> Re-verificación biométrica rápida (CAM usando <code>identityId</code> previo)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
+              <input id="mmSendWa" type="checkbox" checked /> Enviar Direct Link automáticamente por WhatsApp AMMER
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.78rem;">
+              <span>Teléfono alternativo (opcional; si queda vacío usa el de la ficha)</span>
+              <input id="mmSendTel" type="text" placeholder="Ej: 3434123456" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+            </label>
+            ${state.ultimoLinkGenerado ? `
+              <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:8px 10px;font-size:0.74rem;word-break:break-all;">
+                <strong>Último Direct Link generado:</strong>
+                <div style="margin-top:4px;">${_esc(state.ultimoLinkGenerado)}</div>
+                <button type="button" onclick="window.mmHubCopiar('${_esc(state.ultimoLinkGenerado)}', 'Direct Link')" style="margin-top:6px;padding:4px 8px;border-radius:6px;border:1px solid #16a34a;background:#fff;color:#166534;font-weight:700;cursor:pointer;">📋 Copiar Link</button>
+              </div>
+            ` : ''}
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;">
+              <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Cerrar</button>
+              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;cursor:pointer;">🚀 Generar / Enviar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderModalImportar() {
+    if (!state.modalImportarAbierto) return '';
+    return `
+      <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this){window.mmHubToggleModalImportar(false);}">
+        <div style="background:#fff;border-radius:18px;max-width:480px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
+          <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+            <strong>📥 Importar Verificación desde MetaMap Dashboard</strong>
+            <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">✕</button>
+          </div>
+          <form onsubmit="window.mmHubImportarSubmit(event)" style="padding:18px;display:grid;gap:12px;">
+            <p style="font-size:0.78rem;color:#475569;margin:0;">Pegá un <strong>Verification ID</strong> del panel de MetaMap para descargar el OCR, evidencia y calcular el Score Híbrido AMMER × MetaMap sin esperar webhook.</p>
+            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+              <span>Verification ID de MetaMap</span>
+              <input id="mmImpVid" type="text" required placeholder="Ej: 67910abc..." style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+              <span>DNI del Asociado (opcional si ya viene en OCR/metadata)</span>
+              <input id="mmImpDni" type="text" value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+              <span>Contexto</span>
+              <select id="mmImpCtx" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
+                <option value="MANUAL">Importado Manual</option>
+                <option value="ONBOARDING_APP">Onboarding App</option>
+                <option value="EVALUACION_CUAD">Evaluación CUAD</option>
+                <option value="SIDECREER">Operación SIDECREER</option>
+              </select>
+            </label>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Cancelar</button>
+              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;cursor:pointer;">📥 Importar ahora</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    const root = document.getElementById('metamapHubRoot');
+    if (!root) return;
+
+    const creds = state.credenciales || {};
+    const k = state.kpis || {};
+    const flEdit = state.flujoEdit || {};
+
+    root.innerHTML = `
+      <div style="display:grid;gap:16px;padding-bottom:32px;">
+        <!-- Cabecera institucional -->
+        <div style="background:linear-gradient(135deg,#0f2744 0%,#135596 100%);color:#fff;border-radius:18px;padding:18px 22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:1.35rem;">🛡️</span>
+              <h2 style="margin:0;font-size:1.22rem;font-weight:800;">Centro Unificado MetaMap × AMMER</h2>
+              <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_sdk ? '#22c55e' : '#f59e0b'};color:#0f172a;">${creds.configurado_sdk ? 'SDK Activo' : 'Falta Client ID'}</span>
+              <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_api ? '#38bdf8' : 'rgba(255,255,255,0.2)'};color:${creds.configurado_api ? '#0f172a' : '#fff'};">${creds.configurado_api ? 'API OAuth2 Lista' : 'Sin Client Secret'}</span>
+              <span style="padding:2px 9px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${creds.configurado_webhook ? '#a7f3d0' : 'rgba(255,255,255,0.18)'};color:${creds.configurado_webhook ? '#065f46' : '#fff'};">${creds.configurado_webhook ? 'Webhook HMAC OK' : 'Polling Activo (sin webhook)'}</span>
+            </div>
+            <p style="margin:4px 0 0;font-size:0.82rem;color:#cfe2f7;">Gestión integral de validaciones MetaMap (Legajo Digital, Municipales y Sidecreer), Checks AML/Riesgo y fusión con Firmas AMMER + Score Híbrido.</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" onclick="window.mmHubToggleModalEnviar(true)" style="padding:8px 13px;border-radius:10px;border:none;background:#f59e0b;color:#0f172a;font-weight:800;font-size:0.8rem;cursor:pointer;">📲 Enviar Verificación / WA</button>
+            <button type="button" onclick="window.mmHubToggleModalImportar(true)" style="padding:8px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;">📥 Importar ID</button>
+            <button type="button" onclick="window.mmHubSyncPendientes()" style="padding:8px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;">🔄 Sincronizar Pendientes</button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;">
+          <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:13px 15px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;">Total Verificaciones</div>
+            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#0f2744;margin-top:2px;">${k.total ?? 0}</div>
+          </div>
+          <div style="background:#fff;border:1px solid #bbf7d0;border-radius:14px;padding:13px 15px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">Verificados</div>
+            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#166534;margin-top:2px;">${k.verificados ?? 0} <span style="font-size:0.78rem;font-weight:700;">(${k.tasa_aprobacion_pct ?? 0}%)</span></div>
+          </div>
+          <div style="background:#fff;border:1px solid #fde68a;border-radius:14px;padding:13px 15px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#b45309;text-transform:uppercase;">En Revisión</div>
+            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#92400e;margin-top:2px;">${k.en_revision ?? 0}</div>
+          </div>
+          <div style="background:#fff;border:1px solid #fecaca;border-radius:14px;padding:13px 15px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#b91c1c;text-transform:uppercase;">Discrepancias / AML Hits</div>
+            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#991b1b;margin-top:2px;">${k.con_discrepancias ?? 0} / ${k.aml_hits ?? 0}</div>
+          </div>
+          <div style="background:#fff;border:1px solid #bfdbfe;border-radius:14px;padding:13px 15px;">
+            <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">Score Híbrido Prom.</div>
+            <div class="tabular-nums" style="font-size:1.55rem;font-weight:900;color:#0f2744;margin-top:2px;">${k.score_hibrido_promedio != null ? k.score_hibrido_promedio + '/100' : '—'}</div>
+          </div>
+        </div>
+
+        <!-- Tabs Internas -->
+        <div style="display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e5dfd3;padding-bottom:10px;">
+          <button type="button" onclick="window.mmHubSetTab('bandeja')" style="padding:8px 14px;border-radius:10px;border:1px solid ${state.tab === 'bandeja' ? '#0f2744' : '#cbd5e1'};background:${state.tab === 'bandeja' ? '#0f2744' : '#fff'};color:${state.tab === 'bandeja' ? '#fff' : '#334155'};font-weight:800;font-size:0.82rem;cursor:pointer;">📋 Bandeja de Verificaciones (${state.verificaciones.length})</button>
+          <button type="button" onclick="window.mmHubSetTab('standalone')" style="padding:8px 14px;border-radius:10px;border:1px solid ${state.tab === 'standalone' ? '#0f2744' : '#cbd5e1'};background:${state.tab === 'standalone' ? '#0f2744' : '#fff'};color:${state.tab === 'standalone' ? '#fff' : '#334155'};font-weight:800;font-size:0.82rem;cursor:pointer;">🔍 Checks AML / Riesgo & Watchlist (${state.checks.length})</button>
+          <button type="button" onclick="window.mmHubSetTab('flujos')" style="padding:8px 14px;border-radius:10px;border:1px solid ${state.tab === 'flujos' ? '#0f2744' : '#cbd5e1'};background:${state.tab === 'flujos' ? '#0f2744' : '#fff'};color:${state.tab === 'flujos' ? '#fff' : '#334155'};font-weight:800;font-size:0.82rem;cursor:pointer;">🧩 Flujos Red Unisol, Merits y Diagnóstico (${state.flujos.length})</button>
+        </div>
+
+        ${state.tab === 'bandeja' ? `
+          <!-- Filtros de Bandeja -->
+          <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${['TODOS', 'EN_REVISION', 'VERIFICADO', 'EN_PROCESO', 'INICIADO', 'RECHAZADO', 'EXPIRADO'].map((st) => `
+                <button type="button" onclick="window.mmHubSetFiltro('${st}')" style="padding:5px 10px;border-radius:999px;font-size:0.74rem;font-weight:800;cursor:pointer;border:1px solid ${state.filtroEstado === st ? '#135596' : '#cbd5e1'};background:${state.filtroEstado === st ? '#e8f1fa' : '#fff'};color:${state.filtroEstado === st ? '#0f2744' : '#475569'};">${st.replace(/_/g, ' ')}</button>
+              `).join('')}
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.76rem;font-weight:700;color:#991b1b;margin-left:6px;cursor:pointer;">
+                <input type="checkbox" ${state.filtroSoloDiscrepancias ? 'checked' : ''} onchange="window.mmHubToggleDiscrepancias(this.checked)" /> ⚠️ Solo con discrepancias
+              </label>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="mmHubSearchInput" type="search" value="${_esc(state.busqueda)}" placeholder="Buscar DNI, nombre o VID..." onkeydown="if(event.key==='Enter') window.mmHubBuscar()" style="padding:6px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:0.8rem;min-width:210px;" />
+              <button type="button" onclick="window.mmHubBuscar()" style="padding:6px 12px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:700;font-size:0.78rem;cursor:pointer;">Buscar</button>
+            </div>
+          </div>
+
+          <!-- Tabla de Verificaciones -->
+          <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
+              <thead>
+                <tr style="background:#faf8f5;border-bottom:1px solid #e5dfd3;text-align:left;color:#475569;font-size:0.74rem;">
+                  <th style="padding:10px 12px;">Asociado / DNI</th>
+                  <th style="padding:10px 12px;">Flujo / Contexto</th>
+                  <th style="padding:10px 12px;">Estado</th>
+                  <th style="padding:10px 12px;">Facematch</th>
+                  <th style="padding:10px 12px;">Score Híbrido</th>
+                  <th style="padding:10px 12px;">Actualizado</th>
+                  <th style="padding:10px 12px;text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.loading ? '<tr><td colspan="7" style="padding:26px;text-align:center;color:#64748b;">Cargando verificaciones...</td></tr>'
+                  : state.verificaciones.length === 0 ? '<tr><td colspan="7" style="padding:28px;text-align:center;color:#64748b;">No hay verificaciones para los filtros seleccionados. Usá <strong>«Enviar Verificación / WA»</strong> o <strong>«Importar ID»</strong>.</td></tr>'
+                  : state.verificaciones.map((v) => `
+                    <tr style="border-bottom:1px solid #f1ede5;">
+                      <td style="padding:10px 12px;">
+                        <div style="font-weight:800;color:#0f2744;">${_esc(v.apellido_nombre)}</div>
+                        <div class="tabular-nums" style="font-size:0.73rem;color:#64748b;">DNI ${_esc(v.dni || '—')} ${v.verification_id ? `· VID ${_esc(v.verification_id.slice(0, 10))}…` : ''}</div>
+                        ${v.discrepancias_count > 0 ? `<span style="display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;background:#fee2e2;color:#991b1b;">⚠️ ${v.discrepancias_count} discrepancia(s) OCR</span>` : ''}
+                      </td>
+                      <td style="padding:10px 12px;">
+                        <div style="font-weight:700;color:#135596;">${_esc(v.flow_nombre)}</div>
+                        <div style="font-size:0.72rem;color:#64748b;">${_esc(v.contexto)} · ${_esc(v.modo_lanzamiento)}</div>
+                      </td>
+                      <td style="padding:10px 12px;">${_badgeEstado(v.estado)}</td>
+                      <td class="tabular-nums" style="padding:10px 12px;font-weight:800;color:#0f2744;">${v.facematch_score != null ? _esc(v.facematch_score) + '%' : '—'}</td>
+                      <td style="padding:10px 12px;">${_badgeScore(v.score_hibrido, v.nivel_riesgo_hibrido)}</td>
+                      <td class="tabular-nums" style="padding:10px 12px;font-size:0.74rem;color:#475569;">${_fmtFecha(v.updated_at)}</td>
+                      <td style="padding:10px 12px;text-align:right;white-space:nowrap;">
+                        <button type="button" onclick="window.mmHubAbrirInspector('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:none;background:#0f2744;color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">🔎 Inspeccionar 360°</button>
+                        ${v.verification_id ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" title="Sincronizar con MetaMap API" style="padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:0.74rem;cursor:pointer;margin-left:4px;">🔄</button>` : ''}
+                      </td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        ${state.tab === 'standalone' ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;">
+            <!-- Consola Standalone Checks -->
+            <form onsubmit="window.mmHubEjecutarStandalone(event)" style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;">
+              <strong style="color:#0f2744;font-size:0.95rem;">🔍 Ejecutar Check Standalone On-Demand (Sin fricción para el socio)</strong>
+              <p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá listas globales AML/PEP (ComplyAdvantage +1.200 listas), Email Risk o Phone Risk directamente por API MetaMap.</p>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Tipo de Check</span>
+                  <select id="mmStTipo" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;">
+                    <option value="COMPLY_ADVANTAGE">AML / PEP (ComplyAdvantage)</option>
+                    <option value="EMAIL_RISK">Email Risk</option>
+                    <option value="PHONE_RISK">Phone Risk</option>
+                  </select>
+                </label>
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Entidad</span>
+                  <select id="mmStEntidad" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;">
+                    <option value="person">Persona (Asociado)</option>
+                    <option value="company">Empresa (Comercio Adherido)</option>
+                  </select>
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>DNI (opcional, autocompleta ficha)</span>
+                  <input id="mmStDni" type="text" value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Nombre / Razón Social</span>
+                  <input id="mmStNombre" type="text" placeholder="Ej: FUSSONI NICOLAS" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Email (para Email Risk)</span>
+                  <input id="mmStEmail" type="email" placeholder="socio@mail.com" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Teléfono (para Phone Risk)</span>
+                  <input id="mmStTel" type="text" placeholder="5493434123456" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+              </div>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;">
+                <input id="mmStMonitor" type="checkbox" /> Activar monitoreo continuo AML (alerta por webhook si aparece en listas)
+              </label>
+              <button type="submit" style="padding:9px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">⚡ Ejecutar Check en MetaMap</button>
+            </form>
+
+            <!-- Custom Watchlist AMMER -> MetaMap -->
+            <form onsubmit="window.mmHubSyncWatchlist(event)" style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start;">
+              <strong style="color:#0f2744;font-size:0.95rem;">🚫 Sincronizar Custom Watchlist Propia AMMER → MetaMap</strong>
+              <p style="margin:0;font-size:0.76rem;color:#64748b;">Exporta en formato CSV oficial los DNI bloqueados/alertados de AMMER para que MetaMap marque automáticamente cualquier intento de fraude futuro.</p>
+              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                <span>Watchlist ID (MetaMap Dashboard)</span>
+                <input id="mmWlId" type="text" placeholder="Ej: 10" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;"><input id="mmWlBloq" type="checkbox" checked /> Incluir asociados en estado <strong>BLOQUEADO</strong></label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;"><input id="mmWlMor" type="checkbox" /> Incluir asociados con deuda (<code>ADEUDA_CONSUMOS</code>)</label>
+              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                <span>DNIs adicionales (separados por coma o espacio)</span>
+                <input id="mmWlExtras" type="text" placeholder="30111222, 28444555" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+              </label>
+              <button type="submit" ${_esAdmin() ? '' : 'disabled'} style="padding:9px 14px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;${_esAdmin() ? '' : 'opacity:0.5;'}">📤 Subir Watchlist CSV a MetaMap</button>
+            </form>
+          </div>
+
+          <!-- Historial de Checks -->
+          <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
+              <thead>
+                <tr style="background:#faf8f5;border-bottom:1px solid #e5dfd3;text-align:left;color:#475569;">
+                  <th style="padding:9px 12px;">Fecha</th>
+                  <th style="padding:9px 12px;">Tipo</th>
+                  <th style="padding:9px 12px;">Objetivo / DNI</th>
+                  <th style="padding:9px 12px;">Resultado</th>
+                  <th style="padding:9px 12px;">Ejecutado por</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.checks.length === 0 ? '<tr><td colspan="5" style="padding:20px;text-align:center;color:#64748b;">Todavía no hay checks standalone registrados.</td></tr>'
+                  : state.checks.map((c) => `
+                    <tr style="border-bottom:1px solid #f1ede5;">
+                      <td class="tabular-nums" style="padding:8px 12px;">${_fmtFecha(c.created_at)}</td>
+                      <td style="padding:8px 12px;font-weight:800;color:#0f2744;">${_esc(c.tipo_check)}</td>
+                      <td style="padding:8px 12px;">${_esc(c.objetivo || c.entidad_nombre || '—')} ${c.dni ? `<span class="tabular-nums" style="color:#64748b;">(DNI ${_esc(c.dni)})</span>` : ''}</td>
+                      <td style="padding:8px 12px;font-weight:700;color:${c.tiene_hits || c.estado === 'ERROR' ? '#b91c1c' : '#166534'};">${_esc(c.resumen_texto || c.estado)}</td>
+                      <td style="padding:8px 12px;color:#475569;">${_esc(c.ejecutado_por || '—')}</td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        ${state.tab === 'flujos' ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:16px;">
+            <!-- Diagnóstico OAuth y Webhooks -->
+            <div style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="color:#0f2744;font-size:0.95rem;">🩺 Diagnóstico de Conexión MetaMap API</strong>
+                <button type="button" onclick="window.mmHubProbarOAuth()" style="padding:6px 12px;border-radius:9px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;">⚡ Probar OAuth2</button>
+              </div>
+              <div style="font-size:0.78rem;display:grid;gap:5px;color:#334155;">
+                <div><strong>API Base:</strong> <code>${_esc(creds.api_base || 'https://api.prod.metamap.com')}</code></div>
+                <div><strong>Client ID:</strong> <code>${_esc(creds.client_id_preview || 'No configurado')}</code></div>
+                <div><strong>Webhook URL:</strong> <code>${_esc(creds.webhook_url_sugerida || '')}</code> <button type="button" onclick="window.mmHubCopiar('${_esc(creds.webhook_url_sugerida || '')}', 'Webhook URL')" style="margin-left:4px;padding:2px 6px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:0.7rem;">📋</button></div>
+                <div><strong>PDF Callback URL:</strong> <code>${_esc(creds.pdf_callback_url_sugerida || '')}</code></div>
+              </div>
+              ${state.oauthDiag ? `
+                <div style="padding:9px 11px;border-radius:10px;font-size:0.78rem;font-weight:700;background:${state.oauthDiag.loading ? '#f1f5f9;color:#334155' : (state.oauthDiag.ok ? '#dcfce7;color:#166534' : '#fee2e2;color:#991b1b')};">
+                  ${state.oauthDiag.loading ? '⏳ Probando autenticación OAuth2...' : (state.oauthDiag.ok ? `✅ ${state.oauthDiag.mensaje} (${state.oauthDiag.latency_ms} ms)` : `❌ ${_esc(state.oauthDiag.error)}`)}
+                </div>
+              ` : ''}
+
+              <strong style="color:#0f2744;font-size:0.84rem;margin-top:6px;">📡 Últimos Webhooks Recibidos (${state.webhookLogs.length})</strong>
+              <div style="max-height:190px;overflow-y:auto;border:1px solid #f1ede5;border-radius:10px;padding:6px 8px;font-size:0.74rem;">
+                ${state.webhookLogs.length === 0 ? '<span style="color:#64748b;">Aún no se recibieron webhooks (podés usar «Sincronizar Pendientes» e «Importar ID» mientras Red Unisol activa el webhook).</span>'
+                  : state.webhookLogs.map((w) => `
+                    <div style="padding:4px 0;border-bottom:1px dashed #f1ede5;display:flex;justify-content:space-between;gap:8px;">
+                      <span><strong>${_esc(w.event_name || 'evento')}</strong> · DNI ${_esc(w.dni || '—')} · ${_esc(w.resumen || w.status_raw || '')}</span>
+                      <span class="tabular-nums" style="color:#64748b;">${_fmtFecha(w.created_at)}</span>
+                    </div>
+                  `).join('')}
+              </div>
+            </div>
+
+            <!-- Editor de Flujo + Toggles de Merits -->
+            <form onsubmit="window.mmHubGuardarFlujo(event)" style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;">
+              <strong style="color:#0f2744;font-size:0.95rem;">🧩 ${flEdit.clave ? `Editar Flujo: ${_esc(flEdit.nombre)}` : 'Agregar / Actualizar Flujo MetaMap'}</strong>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Clave Interna</span>
+                  <input id="mmFlClave" type="text" required value="${_esc(flEdit.clave || '')}" placeholder="LEGAJO_DIGITAL_AMMER" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Nombre Visible</span>
+                  <input id="mmFlNombre" type="text" required value="${_esc(flEdit.nombre || '')}" placeholder="Legajo Digital Ammer" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>MetaMap Flow ID</span>
+                  <input id="mmFlFlowId" type="text" required value="${_esc(flEdit.flow_id || '')}" placeholder="6453f810e71757001c75789f" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Segmento Auto-Selección</span>
+                  <select id="mmFlSeg" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;">
+                    ${['GENERAL', 'MUNICIPALES', 'SIDECREER', 'REVERIFICACION_CAM', 'COMERCIO_KYB'].map((s) => `<option value="${s}" ${flEdit.segmento === s ? 'selected' : ''}>${s}</option>`).join('')}
+                  </select>
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Modo de Lanzamiento</span>
+                  <select id="mmFlModo" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;">
+                    <option value="WEB_SDK" ${flEdit.modo_lanzamiento === 'WEB_SDK' ? 'selected' : ''}>Web SDK Embebido</option>
+                    <option value="DIRECT_LINK" ${flEdit.modo_lanzamiento === 'DIRECT_LINK' ? 'selected' : ''}>Direct Link (Pestaña / WhatsApp)</option>
+                    <option value="HIBRIDO_AMMER" ${flEdit.modo_lanzamiento === 'HIBRIDO_AMMER' ? 'selected' : ''}>Híbrido (MetaMap + Firma AMMER TSA)</option>
+                  </select>
+                </label>
+                <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                  <span>Descripción</span>
+                  <input id="mmFlDesc" type="text" value="${_esc(flEdit.descripcion || '')}" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                </label>
+              </div>
+              <div style="display:flex;gap:14px;font-size:0.78rem;">
+                <label><input id="mmFlAuto" type="checkbox" ${flEdit.auto_aprobar_verified !== false ? 'checked' : ''} /> Auto-aprobar si Verified</label>
+                <label><input id="mmFlDef" type="checkbox" ${flEdit.es_defecto ? 'checked' : ''} /> Flujo por defecto</label>
+              </div>
+              <div style="border-top:1px solid #f1ede5;padding-top:8px;">
+                <div style="font-size:0.75rem;font-weight:800;color:#475569;margin-bottom:6px;">Merits habilitados en tu plan para este flujo:</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:5px;font-size:0.74rem;">
+                  ${MERIT_LABELS.map(([kM, lbl]) => {
+                    const checked = Boolean((flEdit.merits_habilitados_json || {})[kM]);
+                    return `<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="mmFlMerit_${kM}" ${checked ? 'checked' : ''} /> ${_esc(lbl)}</label>`;
+                  }).join('')}
+                </div>
+              </div>
+              <button type="submit" ${_esAdmin() ? '' : 'disabled'} style="padding:9px 14px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;${_esAdmin() ? '' : 'opacity:0.5;'}">💾 Guardar Flujo</button>
+            </form>
+          </div>
+
+          <!-- Tabla de Flujos Activos -->
+          <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:0.79rem;">
+              <thead>
+                <tr style="background:#faf8f5;border-bottom:1px solid #e5dfd3;text-align:left;color:#475569;">
+                  <th style="padding:9px 12px;">Flujo</th>
+                  <th style="padding:9px 12px;">Flow ID</th>
+                  <th style="padding:9px 12px;">Segmento</th>
+                  <th style="padding:9px 12px;">Modo</th>
+                  <th style="padding:9px 12px;text-align:right;">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.flujos.map((f) => `
+                  <tr style="border-bottom:1px solid #f1ede5;">
+                    <td style="padding:9px 12px;"><strong>${_esc(f.nombre)}</strong> ${f.es_defecto ? '<span style="padding:1px 6px;border-radius:999px;background:#dbeafe;color:#1e40af;font-size:0.68rem;font-weight:800;">Default</span>' : ''}<div style="font-size:0.72rem;color:#64748b;">${_esc(f.descripcion || '')}</div></td>
+                    <td style="padding:9px 12px;"><code>${_esc(f.flow_id)}</code></td>
+                    <td style="padding:9px 12px;font-weight:700;">${_esc(f.segmento)}</td>
+                    <td style="padding:9px 12px;">${_esc(f.modo_lanzamiento)}</td>
+                    <td style="padding:9px 12px;text-align:right;"><button type="button" onclick="window.mmHubEditarFlujo('${_esc(f.clave)}')" style="padding:4px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;font-size:0.74rem;">✏️ Editar / Merits</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+      </div>
+      ${renderInspectorModal()}
+      ${renderModalEnviar()}
+      ${renderModalImportar()}
+    `;
+  }
+
+  function initMetamapHubBackoffice(opts) {
+    if (opts && opts.dni) {
+      state.prefillDni = String(opts.dni);
+      state.busqueda = String(opts.dni);
+    }
+    if (opts && opts.tab) {
+      state.tab = opts.tab;
+    }
+    cargarTodo();
+  }
+
+  function abrirCentroMetamapConDni(dni, tab = 'bandeja') {
+    state.prefillDni = String(dni || '');
+    state.busqueda = String(dni || '');
+    state.tab = tab;
+    if (typeof global.cambiarVistaPrincipal === 'function') {
+      global.cambiarVistaPrincipal('metamap-hub');
+    }
+    setTimeout(() => cargarTodo(), 120);
+  }
+
+  // Exports globales para handlers inline y puentes desde Mutual Modelo APP / Ficha 360°
+  global.initMetamapHubBackoffice = initMetamapHubBackoffice;
+  global.abrirCentroMetamapConDni = abrirCentroMetamapConDni;
+  global.mmHubSetTab = (t) => { state.tab = t; render(); };
+  global.mmHubSetFiltro = (f) => { state.filtroEstado = f; cargarTodo(); };
+  global.mmHubToggleDiscrepancias = (v) => { state.filtroSoloDiscrepancias = Boolean(v); cargarTodo(); };
+  global.mmHubBuscar = () => {
+    state.busqueda = (document.getElementById('mmHubSearchInput')?.value || '').trim();
+    cargarTodo();
+  };
+  global.mmHubProbarOAuth = probarOAuth;
+  global.mmHubSyncPendientes = sincronizarPendientes;
+  global.mmHubSyncUno = sincronizarUno;
+  global.mmHubAbrirInspector = abrirInspector;
+  global.mmHubCerrarInspector = cerrarInspector;
+  global.mmHubTomarDecision = tomarDecision;
+  global.mmHubAplicarOcr = aplicarOcrAFicha;
+  global.mmHubSolicitarPdf = solicitarPdf;
+  global.mmHubToggleModalEnviar = (v) => { state.modalEnviarAbierto = Boolean(v); render(); };
+  global.mmHubToggleModalImportar = (v) => { state.modalImportarAbierto = Boolean(v); render(); };
+  global.mmHubEnviarLinkSubmit = enviarLinkForm;
+  global.mmHubImportarSubmit = importarVerificationForm;
+  global.mmHubEjecutarStandalone = ejecutarStandaloneForm;
+  global.mmHubSyncWatchlist = sincronizarWatchlistForm;
+  global.mmHubGuardarFlujo = guardarFlujoForm;
+  global.mmHubEditarFlujo = editarFlujo;
+  global.mmHubCopiar = _copiar;
+  global.mmHubCorrerAmlRapido = (dni, nombre) => {
+    cerrarInspector();
+    state.tab = 'standalone';
+    state.prefillDni = dni || '';
+    render();
+    setTimeout(() => {
+      const nEl = document.getElementById('mmStNombre');
+      if (nEl && nombre) nEl.value = nombre;
+    }, 50);
+  };
+})(window);

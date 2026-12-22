@@ -1,0 +1,771 @@
+/* ============================================================================
+ * js/dashboardInicio.js
+ * Mutual Modelo — Inicio · Centro de Mando, Avatares Inkfolk y Guía Contextual
+ * Patrones inspirados en Mandate (cola human-in-the-loop), Relay (acciones
+ * rápidas por rol), Vela (avatares y drawer) y regla 3–5–1 de DESIGN.md.
+ * ============================================================================ */
+(function (global) {
+  'use strict';
+
+  const AVATAR_PALETTES = [
+    { bg: '#dbeafe', fg: '#1e3a8a', accent: '#3b82f6' },
+    { bg: '#dcfce7', fg: '#14532d', accent: '#10b981' },
+    { bg: '#fef3c7', fg: '#78350f', accent: '#f59e0b' },
+    { bg: '#ede9fe', fg: '#4c1d95', accent: '#8b5cf6' },
+    { bg: '#e0f2fe', fg: '#0c4a6e', accent: '#0284c7' },
+    { bg: '#fce7f3', fg: '#831843', accent: '#ec4899' },
+  ];
+
+  function _esc(v) {
+    if (typeof global.sanitizeHTML === 'function') return global.sanitizeHTML(String(v ?? ''));
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _hashStr(str) {
+    const s = String(str || 'Mutual Modelo');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+  }
+
+  function _iniciales(nombre) {
+    const parts = String(nombre || 'M')
+      .trim()
+      .replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!parts.length) return 'M';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  /**
+   * Genera un avatar SVG liviano y determinístico por nombre (estilo Inkfolk)
+   * sin dependencias externas ni solicitudes de red.
+   */
+  function renderAvatarInkfolkSvg(nombre, size) {
+    const px = Math.max(24, Number(size) || 36);
+    const h = _hashStr(nombre);
+    const pal = AVATAR_PALETTES[h % AVATAR_PALETTES.length];
+    const variant = h % 3;
+    const ini = _esc(_iniciales(nombre));
+    const decor =
+      variant === 0
+        ? `<circle cx="32" cy="8" r="9" fill="${pal.accent}" opacity="0.22"/><circle cx="7" cy="34" r="7" fill="${pal.accent}" opacity="0.16"/>`
+        : variant === 1
+          ? `<path d="M0 30 Q20 20 40 32 L40 40 L0 40 Z" fill="${pal.accent}" opacity="0.2"/>`
+          : `<rect x="25" y="-4" width="18" height="18" rx="5" transform="rotate(18 34 5)" fill="${pal.accent}" opacity="0.2"/>`;
+
+    return (
+      `<svg class="inkfolk-avatar-svg" width="${px}" height="${px}" viewBox="0 0 40 40" role="img" aria-label="Avatar de ${_esc(nombre || 'Usuario')}" style="border-radius:50%;flex-shrink:0;display:block;">` +
+      `<rect width="40" height="40" rx="20" fill="${pal.bg}"/>` +
+      decor +
+      `<text x="20" y="21.5" text-anchor="middle" dominant-baseline="central" fill="${pal.fg}" font-family="'Plus Jakarta Sans',system-ui,sans-serif" font-size="14" font-weight="800" letter-spacing="-0.02em">${ini}</text>` +
+      `</svg>`
+    );
+  }
+  global.renderAvatarInkfolkSvg = renderAvatarInkfolkSvg;
+
+  /* --------------------------------------------------------------------------
+   * GUÍA RÁPIDA CONTEXTUAL POR VISTA (Acompañamiento al usuario)
+   * -------------------------------------------------------------------------- */
+  const GUIAS_POR_VISTA = {
+    'view-inicio': {
+      titulo: 'Inicio · Centro de Mando',
+      objetivo: 'Tu punto de partida diario: concentra en una sola pantalla lo que requiere atención hoy y el estado de las integraciones.',
+      pasos: [
+        'Revisá la cola «Esperando tu acción» y hacé clic en el botón directo de cada fila para resolver sin buscar entre menús.',
+        'Usá los accesos rápidos superiores para iniciar una simulación, cargar una gestión o ir al padrón de asociados.',
+        'Controlá el estado del Agente Silencioso Sidecreer y del Bot de WhatsApp desde la tarjeta de Integraciones.'
+      ],
+      tip: 'Si sos Admin podés pulsar Ctrl+K en cualquier momento para saltar a cualquier vista o buscar un expediente por DNI.'
+    },
+    'view-simulador': {
+      titulo: 'Simulador Oficial de Ayudas Económicas',
+      objetivo: 'Calculá planes y cuotas oficiales (FEDEM, Sidecreer y Municipales) cumpliendo las reglas vigentes de Mutual Modelo.',
+      pasos: [
+        'Elegí la línea de ayuda económica y definí si calculás por monto deseado o por cuota objetivo.',
+        'Ajustá el monto con el deslizador o escribí el importe exacto y seleccioná el plan de la tabla de 3 columnas.',
+        'Presioná «+ Nueva Solicitud» para precargar el expediente con los datos simulados o copiá el resumen para WhatsApp.'
+      ],
+      tip: 'En línea Tarjeta Sidecreer podés consultar el disponible directamente desde la tarjeta antes de simular.'
+    },
+    'view-mutual-propias': {
+      titulo: 'Mis Gestiones (Sede Central)',
+      objetivo: 'Seguimiento de expedientes originados por sede central y control ágil de legajos.',
+      pasos: [
+        'Alterná entre Tabla, Kanban o Calendario según cómo prefieras organizar tu día.',
+        'Hacé clic en el menú ⋮ → «Vista Rápida (Drawer)» para revisar datos y copiar el DNI sin perder tu lugar en la tabla.',
+        'Usá «Ver Ficha» cuando necesites editar documentación, cargar recibos o enviar a firma electrónica.'
+      ],
+      tip: 'Podés guardar tus filtros frecuentes como chips en la barra de vistas guardadas.'
+    },
+    'view-mutual': {
+      titulo: 'Red Comercial & Auditoría',
+      objetivo: 'Revisión, control documental y dictamen de expedientes originados por comercializadores externos.',
+      pasos: [
+        'Filtrá por estado «Pendiente» u «Observado» para priorizar los casos que requieren devolución.',
+        'Usá «Vista Rápida (Drawer)» desde el menú ⋮ para una inspección veloz antes de abrir la ficha completa.',
+        'Al aprobar u observar un expediente, dejá siempre una observación clara para guiar al comercializador.'
+      ],
+      tip: 'Los archivos subidos a Google Drive se normalizan automáticamente en MAYÚSCULAS según reglamentación interna.'
+    },
+    'view-comercializador': {
+      titulo: 'Mis Gestiones (Comercializador)',
+      objetivo: 'Cargá nuevas solicitudes y hacé el seguimiento en tiempo real del estado de tus trámites.',
+      pasos: [
+        'Simulá primero la ayuda económica y presioná «+ Nueva Solicitud» para evitar errores de carga.',
+        'Subí la documentación completa arrastrando los archivos en la zona de carga.',
+        'Revisá las solicitudes en estado «Observado» para subsanar rápido cualquier faltante.'
+      ],
+      tip: 'Ante dudas sobre políticas por organismo, abrí el Centro de Ayuda desde el menú ⚙️ Herramientas.'
+    },
+    'view-ficha-asociado': {
+      titulo: 'Fichas y Validaciones · Padrón 360°',
+      objetivo: 'Consultá el historial completo de cada asociado, su documentación, validaciones y vínculo Sidecreer.',
+      pasos: [
+        'Escribí DNI, CUIL o apellido en el buscador superior y elegí al asociado desde las sugerencias.',
+        'Navegá por las pestañas superiores para pasar de Ficha 360° a Auditoría IA o Firmas AMMER sin cambiar de dominio.',
+        'Mantené actualizados los datos de contacto para que funcionen correctamente el PIN por WhatsApp y la App.'
+      ],
+      tip: 'Todo cambio crítico solicita confirmación en 2 pasos para evitar modificaciones accidentales.'
+    },
+    'vistaAuditoriaIA': {
+      titulo: 'Auditoría IA Documental y Crediticia',
+      objetivo: 'Validá recibos de sueldo, DNI, domicilios, Caja JPER y Boletín Oficial asistido por IA.',
+      pasos: [
+        'Seleccioná la pestaña del documento a auditar (Recibo, DNI, Domicilio, Caja, Boletín o Integral).',
+        'Cargá el archivo o PDF y esperá el dictamen estructurado con alertas semánticas.',
+        'Guardá el resultado en la ficha del asociado para dejar trazabilidad.'
+      ],
+      tip: 'Los detalles técnicos forenses están visibles exclusivamente para el rol Admin.'
+    },
+    'vistaFirmasAMMER': {
+      titulo: 'Firmas AMMER · Legajos y eKYC',
+      objetivo: 'Generá solicitudes de firma electrónica con validación de identidad, sello SHA-256 y descarga de legajo ZIP.',
+      pasos: [
+        'En «Generar» elegí la plantilla PDF y completá o importá los datos del firmante.',
+        'Seguí el avance en «Bandeja» (Pendiente → En curso → Firmado) y reenviá el enlace por WhatsApp si hace falta.',
+        'Una vez firmado, validá y descargá el certificado y legajo completo.'
+      ],
+      tip: 'Nunca presiones dos veces el botón de envío: el sistema bloquea duplicados mientras procesa.'
+    },
+    'view-mutual-pay': {
+      titulo: 'Mutual Modelo APP · Backoffice',
+      objetivo: 'Administrá la app de asociados y comercios: pendientes, ventas QR, reservas, cupos y tesorería.',
+      pasos: [
+        'Entrá por «Resumen Operativo» o «Pendientes» para atender solicitudes de alta, aumentos o KYC.',
+        'Usá la barra de filtros rápidos y abrí los filtros avanzados solo cuando necesites cruces específicos.',
+        'Para liquidaciones o cambios de configuración QR (Admin), revisá siempre la confirmación antes de aplicar.'
+      ],
+      tip: 'Podés saltar directo a Evaluaciones CUAD, FEDEM o SIDECREER desde el menú lateral izquierdo.'
+    },
+    'evaluaciones_cuad': {
+      titulo: 'Evaluaciones CUAD (Municipalidad de Paraná)',
+      objetivo: 'Consultá disponibles puntuales o por lote CSV y gestioná altas municipales.',
+      pasos: [
+        'Elegí consulta puntual o carga masiva por archivo CSV.',
+        'Usá la barra de resumen superior para filtrar rápido los casos con disponible aprobado.',
+        'Exportá o avanzá a solicitud desde las acciones de cada fila.'
+      ],
+      tip: 'Los filtros secundarios se encuentran en el acordeón colapsable para mantener la tabla despejada.'
+    },
+    'evaluaciones_fedem': {
+      titulo: 'Evaluaciones FEDEM',
+      objetivo: 'Controlá disponibles provinciales, lotes masivos y seguimiento de operaciones FEDEM.',
+      pasos: [
+        'Cargá o actualizá el lote y revisá los indicadores principales arriba de la tabla.',
+        'Priorizá los registros con estado favorable desde los filtros rápidos.',
+        'Registrá comentarios operativos en cada caso para coordinar con tesorería.'
+      ],
+      tip: 'Recordá verificar la fecha de corte vigente antes de cerrar un lote mensual.'
+    },
+    'evaluaciones_sidecreer': {
+      titulo: 'Evaluaciones SIDECREER & Agente Silencioso',
+      objetivo: 'Consultá disponibles de Tarjeta Sidecreer, conciliá operaciones y coordiná el Agente Silencioso en las PCs de oficina.',
+      pasos: [
+        'Verificá arriba si hay al menos un «Agente Silencioso» conectado en verde para sincronizaciones automáticas en segundo plano.',
+        'Usá modo Sandbox para pruebas y cambiá a Modo Real solo cuando vayas a operar sobre registros productivos.',
+        'Descargá el instalador del Agente Silencioso en 1 o más PCs Windows de oficina para tener redundancia.'
+      ],
+      tip: 'Si una PC de la oficina se apaga, otro Agente Silencioso instalado en otra PC toma el relevo automáticamente.'
+    },
+    'vistaAnalisisCarteras': {
+      titulo: 'Análisis de Carteras',
+      objetivo: 'Auditá padrones y cruces masivos de cartera para detectar oportunidades o desvíos.',
+      pasos: [
+        'Abrí el acordeón de carga para importar un nuevo padrón o archivo.',
+        'Revisá el resumen de métricas y descargá los resultados procesados.',
+        'Consultá el historial de auditorías previas en la tabla inferior.'
+      ],
+      tip: 'Mantené el acordeón de carga cerrado mientras analizás los resultados para aprovechar mejor la pantalla.'
+    },
+    'view-whatsapp-bot': {
+      titulo: 'Whatsapp Bot (Admin)',
+      objetivo: 'Monitoreá líneas conectadas, conversaciones asistidas, pipeline y métricas del bot institucional.',
+      pasos: [
+        'Controlá en la pestaña «Líneas» que las sesiones QR estén activas y sincronizadas.',
+        'Supervisá el flujo de consultas desde «Mensajería» y «Pipeline».',
+        'Ajustá reglas del agente con precaución y verificá las métricas de respuesta.'
+      ],
+      tip: 'El punto de color en el menú lateral te avisa el estado de conexión sin tener que entrar a esta vista.'
+    },
+    'view-historial-teleprom': {
+      titulo: 'Historial Teleprom (WhatsApp)',
+      objetivo: 'Consultá el archivo histórico de conversaciones WhatsApp de MutualModelo2 para auditoría o seguimiento.',
+      pasos: [
+        'Buscá por teléfono, nombre o palabra clave en la columna izquierda.',
+        'Seleccioná una conversación para leer el hilo cronológico completo.',
+        'Usá las palabras resaltadas para ubicar rápido acuerdos o comprobantes.'
+      ],
+      tip: 'Esta vista es de solo consulta histórica; para mensajería activa usá Whatsapp Bot.'
+    }
+  };
+
+  function detectarClaveVistaActual_() {
+    const active = document.querySelector('.app-view.active');
+    const id = active ? active.id : 'view-inicio';
+    if (id === 'view-mutual-pay') {
+      const sub = (global._mpMvpActiveSubtab || '');
+      if (sub === 'evaluaciones_cuad' || sub === 'evaluaciones_fedem' || sub === 'evaluaciones_sidecreer') {
+        return sub;
+      }
+    }
+    return id;
+  }
+
+  function abrirGuiaRapidaContextual(claveForzada) {
+    const key = claveForzada || detectarClaveVistaActual_();
+    const info = GUIAS_POR_VISTA[key] || GUIAS_POR_VISTA['view-inicio'];
+
+    let modal = document.getElementById('ammerQuickGuideModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ammerQuickGuideModal';
+      modal.className = 'cmd-k-backdrop';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'ammerQuickGuideTitle');
+      modal.addEventListener('click', (ev) => {
+        if (ev.target === modal) modal.classList.remove('is-open');
+      });
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div class="cmd-k-modal quick-guide-modal" style="max-width:520px;padding:1.25rem 1.35rem;">
+        <div class="quick-guide-head">
+          <div>
+            <span class="quick-guide-kicker">Guía rápida de esta pantalla</span>
+            <h2 id="ammerQuickGuideTitle" class="quick-guide-title">${_esc(info.titulo)}</h2>
+          </div>
+          <button type="button" class="btn-outline quick-guide-close" aria-label="Cerrar guía rápida" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open')">✕</button>
+        </div>
+        <p class="quick-guide-desc">${_esc(info.objetivo)}</p>
+        <ol class="quick-guide-steps">
+          ${info.pasos.map((p, idx) => `
+            <li>
+              <span class="quick-guide-step-num">${idx + 1}</span>
+              <span>${_esc(p)}</span>
+            </li>
+          `).join('')}
+        </ol>
+        <div class="quick-guide-tip">
+          <span aria-hidden="true">💡</span>
+          <span>${_esc(info.tip)}</span>
+        </div>
+        <div class="quick-guide-footer">
+          <button type="button" class="btn-outline" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open'); if(typeof abrirModalFaqWiki==='function') abrirModalFaqWiki();">📚 Abrir Centro de Ayuda completo</button>
+          <button type="button" class="btn-action-primary" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open')">Entendido</button>
+        </div>
+      </div>
+    `;
+    modal.classList.add('is-open');
+  }
+  global.abrirGuiaRapidaContextual = abrirGuiaRapidaContextual;
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      const m = document.getElementById('ammerQuickGuideModal');
+      if (m && m.classList.contains('is-open')) m.classList.remove('is-open');
+    }
+  });
+
+  /* --------------------------------------------------------------------------
+   * INICIO · CENTRO DE MANDO (#view-inicio)
+   * -------------------------------------------------------------------------- */
+  const _homeState = {
+    loadingIntegrations: false,
+    agentesSidecreer: null,
+    appPendientes: null,
+    waConectado: null,
+    lastFetchTs: 0,
+    checklistOculto: false,
+  };
+
+  try {
+    _homeState.checklistOculto = localStorage.getItem('AMMER_HOME_GUIDE_DISMISSED') === '1';
+  } catch (_) {}
+
+  function _saludoHorario() {
+    const h = new Date().getHours();
+    if (h >= 6 && h < 12) return 'Buen día';
+    if (h >= 12 && h < 20) return 'Buenas tardes';
+    return 'Buenas noches';
+  }
+
+  function _fechaLargaEs() {
+    try {
+      const fmt = new Intl.DateTimeFormat('es-AR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      }).format(new Date());
+      return fmt.charAt(0).toUpperCase() + fmt.slice(1);
+    } catch (_) {
+      return 'Jornada operativa';
+    }
+  }
+
+  function _getApiBase() {
+    if (typeof global.AMMER_AUDITOR_API_BASE === 'string' && global.AMMER_AUDITOR_API_BASE) {
+      return global.AMMER_AUDITOR_API_BASE.replace(/\/+$/, '');
+    }
+    return 'https://ammer-auditor-api.onrender.com';
+  }
+
+  function _getHeadersApi(sess) {
+    const h = { 'Content-Type': 'application/json' };
+    try {
+      const tk = (sess && (sess.token || sess.access_token)) || localStorage.getItem('AMMER_SESSION_TOKEN') || '';
+      if (tk) h.Authorization = 'Bearer ' + tk;
+      if (sess && sess.email) h['X-User-Email'] = sess.email;
+      if (sess && sess.rol) h['X-User-Rol'] = sess.rol;
+    } catch (_) {}
+    return h;
+  }
+
+  function _recopilarMetricasLocales(sess) {
+    const todas = typeof global.getStoredSolicitudes === 'function' ? global.getStoredSolicitudes() : [];
+    const normEstado = (s) =>
+      typeof global.normalizarEstadoCanonico_ === 'function'
+        ? global.normalizarEstadoCanonico_(s && s.estado)
+        : String((s && s.estado) || 'Pendiente');
+
+    const propiasYRed = Array.isArray(todas) ? todas : [];
+    const pendientesCrm = propiasYRed.filter((s) => {
+      const e = normEstado(s).toLowerCase();
+      return e === 'pendiente' || e === 'observado' || e.includes('análisis') || e.includes('analisis');
+    });
+    const observadas = propiasYRed.filter((s) => normEstado(s).toLowerCase() === 'observado');
+    const aprobadas = propiasYRed.filter((s) => {
+      const e = normEstado(s).toLowerCase();
+      return e === 'aprobado' || e === 'liquidado';
+    });
+
+    const appBadgeEl = document.getElementById('navMutualPayPendingBadge');
+    const appBadgeVal = appBadgeEl && appBadgeEl.style.display !== 'none' ? Number(appBadgeEl.textContent) || 0 : 0;
+    const appPendientesCount = _homeState.appPendientes !== null ? _homeState.appPendientes : appBadgeVal;
+
+    const extVer = String(
+      (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.ammerSplitExt) || ''
+    ).trim();
+
+    const cola = [];
+    if (appPendientesCount > 0) {
+      cola.push({
+        id: 'app-pendientes',
+        tag: 'Mutual APP',
+        badgeCls: 'badge-Observado',
+        titulo: `${appPendientesCount} solicitud${appPendientesCount > 1 ? 'es' : ''} pendiente${appPendientesCount > 1 ? 's' : ''} en Mutual Modelo APP`,
+        meta: 'Requiere revisión de alta, cupo o validación KYC',
+        ctaLabel: 'Atender',
+        ctaOnclick: "cambiarVistaPrincipal('mutual-pay'); setTimeout(function(){ if(window.cambiarSubtabMpMvp) window.cambiarSubtabMpMvp('solicitudes'); }, 350);",
+      });
+    }
+
+    // Priorizar observados y pendientes del CRM (máx. 5)
+    const ordenadas = [...pendientesCrm].sort((a, b) => {
+      const ea = normEstado(a).toLowerCase() === 'observado' ? 0 : 1;
+      const eb = normEstado(b).toLowerCase() === 'observado' ? 0 : 1;
+      if (ea !== eb) return ea - eb;
+      return String(b.fecha || b.created_at || '').localeCompare(String(a.fecha || a.created_at || ''));
+    });
+
+    ordenadas.slice(0, 5).forEach((s) => {
+      const sol = s.solicitante || {};
+      const pr = s.prestamo || {};
+      const est = normEstado(s);
+      const montoTxt = typeof global.formatMoney === 'function' ? global.formatMoney(pr.monto || 0) : '';
+      const idEsc = _esc(String(s.id || '')).replace(/'/g, "\\'");
+      cola.push({
+        id: 'crm-' + s.id,
+        tag: est,
+        badgeCls: 'badge-' + est.replace(/\s/g, ''),
+        titulo: `${sol.nombre || 'Asociado'} · DNI ${sol.dni || '—'}`,
+        meta: `${pr.lineaNombre || 'Ayuda Económica'}${montoTxt ? ' · ' + montoTxt : ''} · ${s.nombre_organizacion || 'Sede Central'}`,
+        ctaLabel: 'Revisar',
+        ctaOnclick: `abrirDrawerResumenCrm('${idEsc}')`,
+      });
+    });
+
+    const totalAccion = pendientesCrm.length + appPendientesCount;
+    return {
+      totalExpedientes: propiasYRed.length,
+      pendientesCrm: pendientesCrm.length,
+      observadas: observadas.length,
+      aprobadas: aprobadas.length,
+      appPendientesCount,
+      totalAccion,
+      extVer,
+      cola: cola.slice(0, 6),
+    };
+  }
+
+  async function _cargarEstadoIntegraciones(sess, force) {
+    const now = Date.now();
+    if (!force && now - _homeState.lastFetchTs < 45000) return;
+    const rol = String((sess && sess.rol) || '').trim().toLowerCase();
+    const puedeVerAdminAnalista = rol === 'admin' || rol === 'administrador' || rol === 'analista';
+    if (!puedeVerAdminAnalista) return;
+
+    _homeState.loadingIntegrations = true;
+    _homeState.lastFetchTs = now;
+    const base = _getApiBase();
+    const headers = _getHeadersApi(sess);
+
+    try {
+      const reqs = [
+        fetch(base + '/api/sidecreer/agentes', { headers })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ];
+      if (rol === 'admin' || rol === 'administrador') {
+        reqs.push(
+          fetch(base + '/api/whatsapp/sessions', { headers })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        );
+      }
+      const [agRes, waRes] = await Promise.all(reqs);
+      if (agRes && Array.isArray(agRes.agentes)) {
+        const online = agRes.agentes.filter((a) => a && a.online).length;
+        _homeState.agentesSidecreer = { total: agRes.agentes.length, online };
+      }
+      if (waRes) {
+        const list = Array.isArray(waRes.sessions) ? waRes.sessions : (Array.isArray(waRes) ? waRes : []);
+        const activas = list.filter((x) => {
+          const st = String((x && (x.status || x.estado)) || '').toLowerCase();
+          return st === 'ready' || st === 'connected' || st === 'open' || st === 'conectado';
+        }).length;
+        _homeState.waConectado = { total: list.length, activas };
+      }
+    } catch (_) {
+      // Silencioso: no bloquear el dashboard si una API tarda
+    } finally {
+      _homeState.loadingIntegrations = false;
+      renderDashboardInicio();
+    }
+  }
+
+  function renderDashboardInicio() {
+    const root = document.getElementById('inicioDashboardRoot');
+    if (!root) return;
+    const sess = typeof global.getSession === 'function' ? global.getSession() : null;
+    if (!sess) return;
+
+    const rolRaw = String(sess.rol || '').trim();
+    const rolLow = rolRaw.toLowerCase();
+    const esAdmin = rolLow.includes('admin');
+    const esAnalista = rolLow === 'analista';
+    const puedePadron = typeof global.tieneAccesoPadronFichas === 'function' ? global.tieneAccesoPadronFichas(sess) : (esAdmin || esAnalista);
+    const puedeApp = esAdmin || esAnalista;
+    const primerNombre = String(sess.nombre || 'Usuario').trim().split(/\s+/)[0];
+    const m = _recopilarMetricasLocales(sess);
+
+    // Estado de integraciones (KPI #3)
+    let intValue = 'Operativo';
+    let intSub = 'Extensión y servicios listos';
+    let intTone = 'ok';
+    if (puedeApp && _homeState.agentesSidecreer) {
+      const ag = _homeState.agentesSidecreer;
+      if (ag.online > 0) {
+        intValue = `${ag.online}/${ag.total} Online`;
+        intSub = 'Agente Silencioso Sidecreer activo';
+        intTone = 'ok';
+      } else if (ag.total > 0) {
+        intValue = `0/${ag.total} Offline`;
+        intSub = 'Agente Sidecreer desconectado';
+        intTone = 'warn';
+      } else {
+        intValue = 'Sin agente';
+        intSub = 'Instalá el Agente Silencioso en 1 PC';
+        intTone = 'neutral';
+      }
+    } else if (_homeState.loadingIntegrations) {
+      intValue = 'Verificando…';
+      intSub = 'Consultando estado de servicios';
+      intTone = 'neutral';
+    } else if (m.extVer) {
+      intValue = 'Ext. v' + m.extVer;
+      intSub = 'Extensión Chrome conectada';
+      intTone = 'ok';
+    }
+
+    // Acciones rápidas por rol (máx. 4 chips estilo Relay/Dialtone)
+    const quickChips = [
+      { icon: '🧮', label: '+ Simular Ayuda', onclick: "cambiarPestana('view-simulador')", primary: true },
+      { icon: '📋', label: 'Mis Gestiones', onclick: "cambiarPestana('view-mutual-propias')" },
+    ];
+    if (puedePadron) {
+      quickChips.push({ icon: '🗂️', label: 'Fichas y Firmas', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
+    }
+    if (puedeApp) {
+      quickChips.push({ icon: '💳', label: 'Evaluaciones Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-sidecreer')" });
+    } else {
+      quickChips.push({ icon: '📁', label: '3en1 Drive', onclick: 'abrir3en1Drive()' });
+    }
+
+    // Bloque de acompañamiento / próximo paso sugerido (estilo Larder / Mandate)
+    let nextStepTitle = 'Todo en orden para operar';
+    let nextStepDesc = 'Podés iniciar una nueva simulación o revisar expedientes desde tu bandeja.';
+    let nextStepCta = { label: 'Ir al Simulador', onclick: "cambiarPestana('view-simulador')" };
+    if (m.observadas > 0) {
+      nextStepTitle = `Tenés ${m.observadas} expediente${m.observadas > 1 ? 's' : ''} observado${m.observadas > 1 ? 's' : ''}`;
+      nextStepDesc = 'Priorizá la revisión documental para destrabar las aprobaciones en curso.';
+      nextStepCta = { label: 'Ver Red Comercial', onclick: "cambiarPestana('view-mutual')" };
+    } else if (puedeApp && _homeState.agentesSidecreer && _homeState.agentesSidecreer.online === 0) {
+      nextStepTitle = 'Agente Silencioso Sidecreer sin conexión';
+      nextStepDesc = 'Verificá que una PC de oficina esté encendida o instalá un segundo agente para redundancia.';
+      nextStepCta = { label: 'Abrir Evaluaciones Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-sidecreer')" };
+    } else if (!m.extVer && rolLow !== 'comercializador') {
+      nextStepTitle = 'Extensión Chrome AMMER disponible';
+      nextStepDesc = 'Te permite guardar legajos en carpeta dedicada y agilizar consultas RENAPER/Datuar.';
+      nextStepCta = { label: 'Ver instalador', onclick: 'window.abrirModalInstalarExtensionAmmer()' };
+    }
+
+    // Dominios directos
+    const dominios = [
+      {
+        icon: '🧮',
+        titulo: 'Operaciones y Simulador',
+        desc: 'Simulador oficial, Mis Gestiones y Red Comercial',
+        cta: "cambiarPestana('view-simulador')",
+      },
+    ];
+    if (puedePadron) {
+      dominios.push({
+        icon: '👥',
+        titulo: 'Asociados y Legajos',
+        desc: 'Padrón 360°, Auditoría IA y Firmas AMMER',
+        cta: "cambiarVistaPrincipal('ficha-asociado')",
+      });
+    }
+    if (puedeApp) {
+      dominios.push({
+        icon: '📊',
+        titulo: 'Evaluaciones y Cartera',
+        desc: 'CUAD, FEDEM, SIDECREER y Análisis de Carteras',
+        cta: "cambiarVistaPrincipal('evaluaciones-sidecreer')",
+      });
+      dominios.push({
+        icon: '💳',
+        titulo: 'Mutual Modelo APP',
+        desc: 'Pendientes, Ventas QR, Reservas y Tesorería',
+        cta: "cambiarVistaPrincipal('mutual-pay')",
+      });
+    }
+
+    root.innerHTML = `
+      <div class="home-hub-shell">
+        <section class="home-hub-hero" aria-label="Bienvenida y accesos rápidos">
+          <div class="home-hub-hero-main">
+            <div class="home-hub-avatar-wrap">${renderAvatarInkfolkSvg(sess.nombre || 'Usuario', 48)}</div>
+            <div>
+              <div class="home-hub-date">${_esc(_fechaLargaEs())} · ${_esc(rolRaw)}</div>
+              <h2 class="home-hub-greeting">${_esc(_saludoHorario())}, ${_esc(primerNombre)}</h2>
+              <p class="home-hub-sub">Centro de mando unificado de Asociación Mutual Modelo de Entre Ríos.</p>
+            </div>
+          </div>
+          <div class="home-hub-quickbar" role="group" aria-label="Acciones rápidas">
+            ${quickChips
+              .slice(0, 4)
+              .map(
+                (c) => `
+              <button type="button" class="home-quick-chip ${c.primary ? 'home-quick-chip--primary' : ''}" onclick="${c.onclick}">
+                <span aria-hidden="true">${c.icon}</span>
+                <span>${_esc(c.label)}</span>
+              </button>`
+              )
+              .join('')}
+          </div>
+        </section>
+
+        <!-- Regla 3-5-1: exactamente 3 KPIs ejecutivos -->
+        <section class="home-kpi-strip" aria-label="Indicadores operativos clave">
+          <article class="home-kpi-card">
+            <div class="home-kpi-label">Esperando tu acción</div>
+            <div class="home-kpi-value tabular-nums">${m.totalAccion}</div>
+            <div class="home-kpi-meta">${m.observadas} observado${m.observadas === 1 ? '' : 's'} · ${m.pendientesCrm} en gestión</div>
+          </article>
+          <article class="home-kpi-card">
+            <div class="home-kpi-label">Expedientes sincronizados</div>
+            <div class="home-kpi-value tabular-nums">${m.totalExpedientes}</div>
+            <div class="home-kpi-meta">${m.aprobadas} aprobado${m.aprobadas === 1 ? '' : 's'} / liquidado${m.aprobadas === 1 ? '' : 's'}</div>
+          </article>
+          <article class="home-kpi-card home-kpi-card--${intTone}">
+            <div class="home-kpi-label">Integraciones y Agentes</div>
+            <div class="home-kpi-value tabular-nums">${_esc(intValue)}</div>
+            <div class="home-kpi-meta">${_esc(intSub)}</div>
+          </article>
+        </section>
+
+        <div class="home-hub-grid">
+          <!-- Cola Human-in-the-loop (estilo Mandate) -->
+          <section class="home-panel" aria-label="Cola de pendientes prioritarios">
+            <div class="home-panel-head">
+              <div>
+                <h3 class="home-panel-title">Esperando tu acción</h3>
+                <p class="home-panel-sub">Trámites prioritarios que requieren revisión o seguimiento directo.</p>
+              </div>
+              <button type="button" class="btn-outline home-btn-sm" onclick="window.refrescarDashboardInicio()">🔄 Actualizar</button>
+            </div>
+            ${
+              m.cola.length
+                ? `<div class="home-queue-list">
+                    ${m.cola
+                      .map(
+                        (item) => `
+                      <div class="home-queue-row">
+                        <div class="home-queue-info">
+                          <div class="home-queue-top">
+                            <span class="badge-status ${_esc(item.badgeCls)}">${_esc(item.tag)}</span>
+                            <strong class="home-queue-title">${_esc(item.titulo)}</strong>
+                          </div>
+                          <div class="home-queue-meta">${_esc(item.meta)}</div>
+                        </div>
+                        <button type="button" class="btn-action-primary home-queue-cta" onclick="${item.ctaOnclick}">${_esc(item.ctaLabel)}</button>
+                      </div>`
+                      )
+                      .join('')}
+                  </div>`
+                : `<div class="home-empty-state">
+                    <div class="home-empty-icon" aria-hidden="true">✅</div>
+                    <strong>¡Bandeja despejada!</strong>
+                    <p>No tenés trámites urgentes pendientes en este momento. Podés iniciar una simulación o sincronizar desde la nube.</p>
+                    <button type="button" class="btn-action-primary" onclick="cambiarPestana('view-simulador')">+ Nueva Simulación</button>
+                  </div>`
+            }
+          </section>
+
+          <!-- Columna de Acompañamiento y Dominios -->
+          <aside class="home-side-col">
+            <section class="home-panel home-panel--suggest" aria-label="Próximo paso sugerido">
+              <div class="home-suggest-kicker">Siguiente paso sugerido</div>
+              <h3 class="home-panel-title">${_esc(nextStepTitle)}</h3>
+              <p class="home-panel-sub">${_esc(nextStepDesc)}</p>
+              <div class="home-suggest-actions">
+                <button type="button" class="btn-action-primary home-btn-sm" onclick="${nextStepCta.onclick}">${_esc(nextStepCta.label)}</button>
+                <button type="button" class="btn-outline home-btn-sm" onclick="window.abrirGuiaRapidaContextual('view-inicio')">? Guía rápida</button>
+              </div>
+            </section>
+
+            <section class="home-panel" aria-label="Accesos por dominio">
+              <div class="home-panel-head">
+                <h3 class="home-panel-title">Áreas de trabajo</h3>
+              </div>
+              <div class="home-domains-list">
+                ${dominios
+                  .map(
+                    (d) => `
+                  <button type="button" class="home-domain-tile" onclick="${d.cta}">
+                    <span class="home-domain-icon" aria-hidden="true">${d.icon}</span>
+                    <span class="home-domain-text">
+                      <strong>${_esc(d.titulo)}</strong>
+                      <span>${_esc(d.desc)}</span>
+                    </span>
+                    <span class="home-domain-arrow" aria-hidden="true">→</span>
+                  </button>`
+                  )
+                  .join('')}
+              </div>
+            </section>
+
+            ${
+              !_homeState.checklistOculto
+                ? `<section class="home-panel home-panel--guide" aria-label="Tips de navegación">
+                    <div class="home-panel-head">
+                      <h3 class="home-panel-title">Novedades del rediseño</h3>
+                      <button type="button" class="btn-outline home-btn-xs" aria-label="Ocultar aviso de novedades" onclick="window.descartarChecklistInicio()">Ocultar</button>
+                    </div>
+                    <ul class="home-tips-list">
+                      <li><strong>Menú por 5 dominios:</strong> Evaluaciones CUAD, FEDEM y SIDECREER ahora tienen acceso directo.</li>
+                      <li><strong>Topbar despejada:</strong> Extensión, Tema Oscuro y Ayuda viven en el botón <strong>⚙️ Herramientas</strong>.</li>
+                      <li><strong>Acompañamiento:</strong> Pulsá <strong>?</strong> arriba en cualquier vista para ver su guía en 3 pasos.</li>
+                    </ul>
+                  </section>`
+                : ''
+            }
+          </aside>
+        </div>
+      </div>
+    `;
+  }
+
+  function descartarChecklistInicio() {
+    _homeState.checklistOculto = true;
+    try {
+      localStorage.setItem('AMMER_HOME_GUIDE_DISMISSED', '1');
+    } catch (_) {}
+    renderDashboardInicio();
+  }
+  global.descartarChecklistInicio = descartarChecklistInicio;
+
+  function refrescarDashboardInicio() {
+    const sess = typeof global.getSession === 'function' ? global.getSession() : null;
+    if (typeof global.cargarSolicitudesDesdeNube === 'function') {
+      try {
+        global.cargarSolicitudesDesdeNube(true);
+      } catch (_) {}
+    }
+    renderDashboardInicio();
+    if (sess) _cargarEstadoIntegraciones(sess, true);
+  }
+  global.refrescarDashboardInicio = refrescarDashboardInicio;
+
+  function initDashboardInicio() {
+    const sess = typeof global.getSession === 'function' ? global.getSession() : null;
+    renderDashboardInicio();
+    if (sess) _cargarEstadoIntegraciones(sess, false);
+  }
+  global.initDashboardInicio = initDashboardInicio;
+  global.renderDashboardInicio = renderDashboardInicio;
+
+  function _hidratarSiYaActivo() {
+    const sess = typeof global.getSession === 'function' ? global.getSession() : null;
+    if (!sess) return;
+    const avatarEl = document.getElementById('sidebarUserAvatar');
+    if (avatarEl && !avatarEl.querySelector('.inkfolk-avatar-svg')) {
+      avatarEl.innerHTML = renderAvatarInkfolkSvg(sess.nombre || 'Usuario', 34);
+      avatarEl.style.background = 'transparent';
+      avatarEl.style.padding = '0';
+    }
+    const inicioEl = document.getElementById('view-inicio');
+    if (inicioEl && inicioEl.classList.contains('active')) {
+      initDashboardInicio();
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _hidratarSiYaActivo);
+  } else {
+    _hidratarSiYaActivo();
+  }
+})(window);

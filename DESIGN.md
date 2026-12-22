@@ -49,3 +49,19 @@
   - Preservar textuales e íntegros los avisos legales (INAES, Sidecreer decimales, Municipales 12/24c).
   - La tabla *Planes y Alternativas de Cuotas Disponibles* mantiene **3 columnas** (`Monto a Entregar`, `Cantidad de Cuotas`, `Monto de Cuota`), sin exponer `TNA Ref.` ni `TEM` a roles no-Admin.
 - **Confirmación en 2 pasos:** nunca ejecutar bajas o cambios críticos irreversibles en un solo clic.
+
+## 6. Reglas Anti-Slop y Patrones UX/UI v3 (Curaduría)
+- **Anti-Slop (`ui-skills` / `impeccable`):**
+  - Prohibido *glow* decorativo innecesario en botones o tarjetas, degradados oscuros pesados en cabeceras de módulos o copias de relleno (*lorem ipsum*).
+  - **Estabilidad de layout (Ley de Fitts):** los botones y barras de herramientas nunca deben cambiar de ancho ni desplazar controles vecinos al pasar el cursor.
+  - Respetar `prefers-reduced-motion: reduce` en toda transición.
+- **Arquitectura de Navegación (5 Dominios + Topbar Compacta):**
+  - Sidebar agrupado por dominio (*Inicio*, *Operaciones*, *Asociados y Legajos*, *Evaluaciones y Cartera*, *Ecosistema y Canales*, *Soporte*).
+  - Topbar con máximo 4 controles visibles (`Buscar Ctrl+K` solo Admin, `? Guía rápida`, `Notificaciones` y popover `⚙️ Herramientas` que agrupa Extensión, PWA, Tema y Centro de Ayuda).
+  - Evaluaciones (`CUAD`, `FEDEM`, `SIDECREER`) abren en **modo enfocado** sin doble sidebar redundante.
+- **Patrones Aprobados de Acompañamiento:**
+  - **Inicio · Centro de Mando (`#view-inicio`, inspiración Mandate + Relay):** 3 KPIs ejecutivos, hasta 4 chips de acción rápida por rol, cola *«Esperando tu acción»* con 1 CTA directo por fila y tarjeta de *«Siguiente paso sugerido»*.
+  - **Drawer Lateral 360° (inspiración Vela):** vista rápida con avatar determinístico estilo **Inkfolk** (`renderAvatarInkfolkSvg`), copia de DNI en 1 clic y mini-timeline sin perder el scroll de la tabla.
+  - **Barra de Acción Sugerida (inspiración Tally):** resumen accionable encima de lotes/evaluaciones.
+  - **Guía Rápida Contextual (`abrirGuiaRapidaContextual`):** botón `?` en topbar con 3 pasos operativos específicos de la pantalla activa.
+

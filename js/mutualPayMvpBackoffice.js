@@ -910,9 +910,23 @@
 
     const allPanelIds = tabsPermitidosMvp();
 
+    const isEvalFocus = (global._mpMvpFocusMode === 'evaluaciones');
+
     root.innerHTML = `
-      <div class="mpmvp-shell">
-        <div class="mpmvp-hero">
+      <div class="mpmvp-shell ${isEvalFocus ? 'mpmvp-shell--eval-focus' : ''}" id="mpMvpShellRoot">
+        <div class="mpmvp-eval-focus-bar" id="mpMvpEvalFocusBar" style="${isEvalFocus ? '' : 'display:none;'}">
+          <div class="mpmvp-eval-focus-pills" role="tablist" aria-label="Cambiar módulo de evaluaciones">
+            <button type="button" role="tab" class="mpmvp-eval-pill ${state.subtab === 'evaluaciones_cuad' ? 'is-active' : ''}" data-eval-tab="evaluaciones_cuad" onclick="window.cambiarSubtabMpMvp('evaluaciones_cuad')">📊 Evaluaciones CUAD</button>
+            <button type="button" role="tab" class="mpmvp-eval-pill ${state.subtab === 'evaluaciones_fedem' ? 'is-active' : ''}" data-eval-tab="evaluaciones_fedem" onclick="window.cambiarSubtabMpMvp('evaluaciones_fedem')">🏛️ Evaluaciones FEDEM</button>
+            <button type="button" role="tab" class="mpmvp-eval-pill ${state.subtab === 'evaluaciones_sidecreer' ? 'is-active' : ''}" data-eval-tab="evaluaciones_sidecreer" onclick="window.cambiarSubtabMpMvp('evaluaciones_sidecreer')">💳 Evaluaciones SIDECREER</button>
+          </div>
+          <div class="mpmvp-eval-focus-actions">
+            <button type="button" class="mpmvp-btn-ghost" onclick="if(typeof window.abrirGuiaRapidaContextual==='function') window.abrirGuiaRapidaContextual();" title="Guía rápida del módulo">? Guía</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarModoEnfocadoMpMvp('full')" title="Mostrar consola completa de Mutual Modelo APP">← Consola APP</button>
+          </div>
+        </div>
+
+        <div class="mpmvp-hero" id="mpMvpHeroBar" style="${isEvalFocus ? 'display:none;' : ''}">
           <div class="mpmvp-hero-left">
             <div class="mpmvp-hero-title">
               <span>💳 Mutual Modelo APP · Backoffice</span>
@@ -928,6 +942,9 @@
             </p>
           </div>
           <div class="mpmvp-hero-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+            <button type="button" id="btnMpMvpToggleInnerNav" class="mpmvp-btn-ghost" onclick="window.toggleSidebarInternaMpMvp()" title="Ocultar o mostrar el menú interno para ganar espacio en pantalla">
+              ⇄ Menú interno
+            </button>
             ${isAdmin ? `
               <button type="button" id="btnMpMvpOperacionQr" class="mpmvp-btn-ghost" onclick="window.cambiarSubtabMpMvp('configuracion')" title="Abrir Configuración del Ecosistema (QR, Onboarding y R2)">
                 ⚙️ Ajustes · QR: ${esc(etiquetaModoOperacionQr(state.modoOperacionQr))}
@@ -941,8 +958,8 @@
 
         <div id="mpMvpTopProgress" class="mpmvp-topbar-progress" aria-hidden="true"><span></span></div>
 
-        <div class="mpmvp-workspace">
-          <nav class="mpmvp-sidebar" role="tablist" aria-label="Menú Backoffice Mutual Modelo APP">
+        <div class="mpmvp-workspace ${isEvalFocus ? 'mpmvp-workspace--focused' : ''}" id="mpMvpWorkspaceEl">
+          <nav class="mpmvp-sidebar" id="mpMvpInnerSidebar" role="tablist" aria-label="Menú Backoffice Mutual Modelo APP">
             ${navGroups.map((g) => `
               <div class="mpmvp-nav-group">
                 <div class="mpmvp-nav-group-title">${esc(g.title)}</div>
@@ -1491,10 +1508,43 @@
     cargarVentas().catch((err) => toast(`⚠️ ${err.message}`));
   }
 
+  function aplicarModoEnfocadoMpMvp(mode, targetSubtab) {
+    const isFocus = mode === 'evaluaciones';
+    global._mpMvpFocusMode = isFocus ? 'evaluaciones' : 'full';
+    const shell = document.getElementById('mpMvpShellRoot');
+    const bar = document.getElementById('mpMvpEvalFocusBar');
+    const hero = document.getElementById('mpMvpHeroBar');
+    const ws = document.getElementById('mpMvpWorkspaceEl');
+    if (shell) shell.classList.toggle('mpmvp-shell--eval-focus', isFocus);
+    if (bar) bar.style.display = isFocus ? '' : 'none';
+    if (hero) hero.style.display = isFocus ? 'none' : '';
+    if (ws) ws.classList.toggle('mpmvp-workspace--focused', isFocus);
+    if (!isFocus) {
+      const titleEl = document.getElementById('headerPageTitle');
+      const subEl = document.getElementById('headerPageSubtitle');
+      if (titleEl) titleEl.textContent = 'Mutual Modelo APP · Backoffice';
+      if (subEl) subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
+      document.querySelectorAll('.sidebar-nav-item[data-view]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.view === 'view-mutual-pay');
+      });
+    } else if (targetSubtab) {
+      global._mpMvpActiveSubtab = targetSubtab;
+    }
+  }
+  global.aplicarModoEnfocadoMpMvp = aplicarModoEnfocadoMpMvp;
+
+  function toggleSidebarInternaMpMvp() {
+    const ws = document.getElementById('mpMvpWorkspaceEl');
+    if (!ws) return;
+    ws.classList.toggle('mpmvp-workspace--collapsed');
+  }
+  global.toggleSidebarInternaMpMvp = toggleSidebarInternaMpMvp;
+
   function cambiarSubtabMpMvp(tab) {
     const permitidos = tabsPermitidosMvp();
     const safeTab = permitidos.includes(tab) ? tab : (permitidos[0] || 'inicio');
     state.subtab = safeTab;
+    global._mpMvpActiveSubtab = safeTab;
     cerrarRowMenusMpMvp();
 
     permitidos.forEach((id) => {
@@ -1507,6 +1557,28 @@
       const pan = document.getElementById(`mpMvpPanel_${id}`);
       if (pan) pan.classList.toggle('active', isAct);
     });
+
+    // Sincronizar pills del modo enfocado de Evaluaciones y estado activo del sidebar principal
+    const evalMap = {
+      evaluaciones_cuad: ['view-evaluaciones-cuad', 'Evaluaciones CUAD', 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná'],
+      evaluaciones_fedem: ['view-evaluaciones-fedem', 'Evaluaciones FEDEM', 'Disponibles provinciales, lotes masivos y control de operaciones FEDEM'],
+      evaluaciones_sidecreer: ['view-evaluaciones-sidecreer', 'Evaluaciones SIDECREER', 'Disponibles, conciliación Sidecreer Pagos y Agente Silencioso multi-PC'],
+    };
+    document.querySelectorAll('#mpMvpEvalFocusBar .mpmvp-eval-pill').forEach((btn) => {
+      const isSel = btn.dataset.evalTab === safeTab;
+      btn.classList.toggle('is-active', isSel);
+      btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+    });
+    if (global._mpMvpFocusMode === 'evaluaciones' && evalMap[safeTab]) {
+      const [viewAlias, ttl, sub] = evalMap[safeTab];
+      const titleEl = document.getElementById('headerPageTitle');
+      const subEl = document.getElementById('headerPageSubtitle');
+      if (titleEl) titleEl.textContent = ttl;
+      if (subEl) subEl.textContent = sub;
+      document.querySelectorAll('.sidebar-nav-item[data-view]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.view === viewAlias);
+      });
+    }
 
     const kpiBox = document.getElementById('mpMvpKpiStrip');
     if (kpiBox) {

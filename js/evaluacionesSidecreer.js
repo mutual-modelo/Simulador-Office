@@ -447,6 +447,25 @@
       </div>
     `;
 
+    const tallyBar = (r.con_disponible > 0 || Number(state.resumenOps.duplicados_sospechosos || 0) > 0)
+      ? `<div class="ev-tally-bar" role="status">
+           <div class="ev-tally-bar-text">
+             <span aria-hidden="true">✨</span>
+             <span>
+               ${Number(state.resumenOps.duplicados_sospechosos || 0) > 0
+                 ? `<strong>${state.resumenOps.duplicados_sospechosos} alerta(s) de duplicado</strong> detectadas en Portal Sidecreer Pagos.`
+                 : `<strong>${r.con_disponible} tarjeta(s) con disponible</strong> lista(s) para avanzar a simulación o solicitud.`}
+             </span>
+           </div>
+           <div class="ev-tally-bar-actions">
+             ${Number(state.resumenOps.duplicados_sospechosos || 0) > 0
+               ? `<button type="button" class="mp-btn mp-btn-primary" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubSubtab('portal')">Revisar Portal Pagos</button>`
+               : `<button type="button" class="mp-btn mp-btn-primary" style="font-size:12px;padding:6px 10px;" onclick="if(typeof cambiarPestana==='function') cambiarPestana('view-simulador')">Ir al Simulador</button>`}
+             <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="if(typeof window.abrirGuiaRapidaContextual==='function') window.abrirGuiaRapidaContextual('evaluaciones_sidecreer')">? Guía</button>
+           </div>
+         </div>`
+      : '';
+
     const loteBanner = state.loteActivo
       ? `<div style="padding:12px 14px;border-radius:12px;border:1px solid #93c5fd;background:#eff6ff;margin-bottom:14px;">
            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -466,6 +485,7 @@
       : '';
 
     const formIndiv = `
+      ${tallyBar}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px;">
         <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">
           <h4 style="margin:0 0 10px;font-size:15px;color:#0f2744;">🔍 Consulta Individual</h4>

@@ -84,7 +84,7 @@
     <!-- SIDEBAR LATERAL IZQUIERDA -->
     <aside id="main-sidebar" class="main-sidebar w-64 -translate-x-full" aria-label="Menú lateral principal">
       <div class="sidebar-header">
-        <div class="sidebar-brand-box" onclick="cambiarPestana('view-simulador')" title="Mutual Modelo de Entre Ríos — Simulador Oficial">
+        <div class="sidebar-brand-box" onclick="irAVistaInicialSegunRol()" title="Mutual Modelo de Entre Ríos — Ir al Inicio">
           <img src="logo-icono.png" alt="Mutual Modelo de Entre Ríos" class="sidebar-logo-img" onerror="handleLogoFallback(this)"/>
           <div class="sidebar-brand-text sidebar-text">
             <span class="sidebar-brand-title">Mutual Modelo</span>
@@ -172,6 +172,19 @@
         <div class="header-right">
           <button type="button" id="btnCommandMenuTopbar" class="topbar-cmd-btn" onclick="abrirCommandMenuAmmer()" title="Buscar vistas, acciones o gestiones (Ctrl+K)">🔍 Buscar <span class="topbar-cmd-kbd">Ctrl+K</span></button>
           <span id="topbarSyncBadge" class="topbar-sync-badge" style="display:none;" aria-live="polite">🔄 Sincronizando...</span>
+
+          <!-- GUÍA RÁPIDA CONTEXTUAL POR PANTALLA -->
+          <button
+            type="button"
+            id="btnContextualGuideTopbar"
+            class="btn-topbar-icon-pill"
+            onclick="if(typeof window.abrirGuiaRapidaContextual==='function') window.abrirGuiaRapidaContextual();"
+            title="Guía rápida de esta pantalla (3 pasos)"
+            aria-label="Guía rápida de esta pantalla"
+          >
+            <span aria-hidden="true">?</span>
+          </button>
+
           <!-- CENTRO DE NOTIFICACIONES FLOTANTE -->
           <div class="notif-wrapper" id="notifWrapper">
             <button class="btn-notif-bell" id="btnNotifBell" type="button" onclick="toggleDropdownNotificaciones(event)" title="Centro de Notificaciones y Novedades" aria-label="Notificaciones">
@@ -198,44 +211,60 @@
             </div>
           </div>
 
-          <!-- BOTÓN INSTALAR APP / ACCESO DIRECTO PWA -->
-          <button class="btn-top-help" id="btnTopInstallPwa" type="button" onclick="window.instalarAppAmmer()" style="display:none;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;" title="Instalar Mutual Modelo o crear acceso directo en Chrome" aria-label="Instalar aplicación">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span class="btn-top-help-label">Instalar App</span>
-          </button>
+          <!-- MENÚ COMPACTO DE HERRAMIENTAS (AGRUPA EXTENSIÓN, PWA, TEMA Y AYUDA) -->
+          <div class="topbar-tools-wrapper" id="topbarToolsWrapper">
+            <button
+              type="button"
+              id="btnTopbarTools"
+              class="btn-topbar-tools"
+              onclick="toggleTopbarToolsMenu(event)"
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-controls="topbarToolsPopover"
+              title="Herramientas, apariencia, extensión y ayuda"
+            >
+              <span aria-hidden="true">⚙️</span>
+              <span class="btn-top-help-label">Herramientas</span>
+              <span id="topbarToolsAlertDot" class="topbar-tools-dot" style="display:none;" aria-hidden="true"></span>
+            </button>
+            <div id="topbarToolsPopover" class="topbar-tools-popover hidden" role="menu" aria-label="Herramientas del sistema">
+              <div class="topbar-tools-section-label">Aplicación y utilidades</div>
+              <!-- BOTÓN INSTALAR APP / ACCESO DIRECTO PWA -->
+              <button class="topbar-tool-item btn-top-help" id="btnTopInstallPwa" type="button" role="menuitem" onclick="cerrarTopbarToolsMenu();window.instalarAppAmmer()" style="display:none;" title="Instalar Mutual Modelo o crear acceso directo en Chrome" aria-label="Instalar aplicación">
+                <span aria-hidden="true">⬇️</span>
+                <span class="btn-top-help-label">Instalar App</span>
+              </button>
 
-          <!-- BOTÓN INSTALAR EXTENSIÓN CHROME -->
-          <button class="btn-top-help" id="btnTopInstallExt" type="button" onclick="window.abrirModalInstalarExtensionAmmer()" style="background:#f0fdf4;border-color:#86efac;color:#166534;" title="Descargar e instalar Extensión Chrome AMMER v2.5.4 (Carpeta exclusiva PC, RENAPER auto-consulta, Datuar y Macros)" aria-label="Instalar Extensión v2.5.4">
-            <span aria-hidden="true">🧩</span>
-            <span class="btn-top-help-label">Instalar Extensión</span>
-          </button>
+              <!-- BOTÓN INSTALAR EXTENSIÓN CHROME -->
+              <button class="topbar-tool-item btn-top-help" id="btnTopInstallExt" type="button" role="menuitem" onclick="cerrarTopbarToolsMenu();window.abrirModalInstalarExtensionAmmer()" title="Descargar e instalar Extensión Chrome AMMER" aria-label="Instalar Extensión">
+                <span aria-hidden="true">🧩</span>
+                <span class="btn-top-help-label">Instalar Extensión</span>
+              </button>
 
-          <!-- INTERRUPTOR TEMA MATE CLARO/OSCURO (VISIBLE PARA TODOS LOS USUARIOS) -->
-          <button
-            class="theme-toggle-admin"
-            id="btnThemeToggleAdmin"
-            type="button"
-            onclick="window.toggleTemaEditorialAdmin()"
-            title="Cambiar entre Papel Blanco Mate y Papel Carbón Oscuro"
-            aria-label="Cambiar modo de color"
-          >
-            <span class="theme-toggle-icon" id="themeToggleAdminIcon">◑</span>
-            <span class="theme-toggle-text" id="themeToggleAdminText">Papel Oscuro</span>
-          </button>
+              <!-- INTERRUPTOR TEMA MATE CLARO/OSCURO (VISIBLE PARA TODOS LOS USUARIOS) -->
+              <button
+                class="topbar-tool-item theme-toggle-admin"
+                id="btnThemeToggleAdmin"
+                type="button"
+                role="menuitem"
+                onclick="window.toggleTemaEditorialAdmin()"
+                title="Cambiar entre Papel Blanco Mate y Papel Carbón Oscuro"
+                aria-label="Cambiar modo de color"
+              >
+                <span class="theme-toggle-icon" id="themeToggleAdminIcon">◑</span>
+                <span class="theme-toggle-text" id="themeToggleAdminText">Papel Oscuro</span>
+              </button>
 
-          <!-- BOTÓN CENTRO DE AYUDA / WIKI -->
-          <button class="btn-top-help" id="btnOpenFaqWiki" type="button" onclick="abrirModalFaqWiki()" title="Base de Conocimiento y Preguntas Frecuentes (FAQ)" aria-label="Centro de Ayuda y Preguntas Frecuentes">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-              <line x1="12" y1="17" x2="12.01" y2="17"></line>
-            </svg>
-            <span class="btn-top-help-label">Centro de Ayuda</span>
-          </button>
+              <div class="topbar-tools-divider"></div>
+              <div class="topbar-tools-section-label">Soporte</div>
+
+              <!-- BOTÓN CENTRO DE AYUDA / WIKI -->
+              <button class="topbar-tool-item btn-top-help" id="btnOpenFaqWiki" type="button" role="menuitem" onclick="cerrarTopbarToolsMenu();abrirModalFaqWiki()" title="Base de Conocimiento y Preguntas Frecuentes (FAQ)" aria-label="Centro de Ayuda y Preguntas Frecuentes">
+                <span aria-hidden="true">📚</span>
+                <span class="btn-top-help-label">Centro de Ayuda (FAQ)</span>
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -255,6 +284,12 @@
               <button type="button" id="btnFvSubTab_firmas" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaFichasValidaciones('firmas')">✍️ Bandeja y Plantillas de Firmas</button>
             </div>
           </div>
+
+          <!-- PESTAÑA 0: INICIO · CENTRO DE MANDO (ADMIN / ANALISTA / ASESOR MUTUAL) -->
+          <section id="view-inicio" class="app-view">
+            <div id="inicioDashboardRoot"></div>
+          </section>
+
           <!-- PESTAÑA 1: SIMULADOR ORIGINAL EXACTO RESTABLECIDO -->
           <section id="view-simulador" class="app-view">
       <div class="dashboard-grid">
@@ -7633,9 +7668,25 @@
       }
     }
 
+    function irAVistaInicialSegunRol() {
+      const sess = (typeof getSession === 'function') ? getSession() : null;
+      const esInterno = sess && ['Admin', 'Analista', 'Asesor Mutual'].includes(sess.rol);
+      cambiarPestana(esInterno ? 'view-inicio' : 'view-simulador');
+    }
+    window.irAVistaInicialSegunRol = irAVistaInicialSegunRol;
+
+    function abrirEvaluacionDirectaDesdeSidebar_(subtabEval, viewAlias) {
+      window._mpMvpFocusMode = 'evaluaciones';
+      window._mpMvpActiveSubtab = subtabEval;
+      cambiarPestana('view-mutual-pay', { focusMode: 'evaluaciones', initialMpSubtab: subtabEval, sidebarActiveView: viewAlias });
+    }
+
     function cambiarVistaPrincipal(vistaKey) {
       const k = String(vistaKey || '').trim().toLowerCase();
       const mapaVistas = {
+        'inicio': 'view-inicio',
+        'home': 'view-inicio',
+        'view-inicio': 'view-inicio',
         'auditoria-ia': 'vistaAuditoriaIA',
         'vistaauditoriaia': 'vistaAuditoriaIA',
         'auditoria': 'vistaAuditoriaIA',
@@ -7667,11 +7718,17 @@
         'evaluaciones-cuad': 'view-evaluaciones-cuad',
         'cuad': 'view-evaluaciones-cuad',
         'view-evaluaciones-cuad': 'view-evaluaciones-cuad',
+        'evaluaciones-fedem': 'view-evaluaciones-fedem',
+        'fedem': 'view-evaluaciones-fedem',
+        'view-evaluaciones-fedem': 'view-evaluaciones-fedem',
         'evaluaciones-sidecreer': 'view-evaluaciones-sidecreer',
         'sidecreer': 'view-evaluaciones-sidecreer',
         'view-evaluaciones-sidecreer': 'view-evaluaciones-sidecreer'
       };
       const targetViewId = mapaVistas[k] || vistaKey;
+      if (targetViewId === 'view-mutual-pay') {
+        window._mpMvpFocusMode = 'full';
+      }
       cambiarPestana(targetViewId);
     }
 
@@ -7693,9 +7750,26 @@
         viewId = 'view-login';
       }
 
+      if (sess && viewId === 'view-inicio' && !['Admin', 'Analista', 'Asesor Mutual'].includes(sess.rol)) {
+        viewId = 'view-simulador';
+      }
+
       if (sess && (viewId === 'view-ficha-asociado' || viewId === 'vistaAuditoriaIA' || viewId === 'vistaFirmasAMMER') && !tieneAccesoPadronFichas(sess)) {
         showToast('⛔ Acceso restringido: Fichas y Validaciones solo está habilitado para rol Analista o Admin.');
         viewId = 'view-simulador';
+      }
+
+      if (viewId === 'view-evaluaciones-cuad') {
+        abrirEvaluacionDirectaDesdeSidebar_('evaluaciones_cuad', 'view-evaluaciones-cuad');
+        return;
+      }
+      if (viewId === 'view-evaluaciones-fedem') {
+        abrirEvaluacionDirectaDesdeSidebar_('evaluaciones_fedem', 'view-evaluaciones-fedem');
+        return;
+      }
+      if (viewId === 'view-evaluaciones-sidecreer') {
+        abrirEvaluacionDirectaDesdeSidebar_('evaluaciones_sidecreer', 'view-evaluaciones-sidecreer');
+        return;
       }
 
       const esVistaUnificada = (viewId === 'view-ficha-asociado' || viewId === 'vistaAuditoriaIA' || viewId === 'vistaFirmasAMMER');
@@ -7726,8 +7800,9 @@
       const target = document.getElementById(viewId);
       if (target) target.classList.add('active');
 
+      const sidebarActiveKey = (options && options.sidebarActiveView) || viewId;
       document.querySelectorAll('.sidebar-nav-item[data-view]').forEach(b => {
-        const matchDirecto = b.dataset.view === viewId;
+        const matchDirecto = b.dataset.view === sidebarActiveKey;
         const matchUnificado = esVistaUnificada && b.dataset.view === 'view-ficha-asociado';
         b.classList.toggle('active', matchDirecto || matchUnificado);
       });
@@ -7755,10 +7830,11 @@
         }
       }
 
-      // Cerrar drawer móvil y dropdown de notificaciones al navegar
+      // Cerrar drawer móvil, dropdown de notificaciones y popover de herramientas al navegar
       toggleMobileSidebar(false);
       const ddNotif = document.getElementById('dropdown-notificaciones');
       if (ddNotif) ddNotif.classList.add('hidden');
+      if (typeof window.cerrarTopbarToolsMenu === 'function') window.cerrarTopbarToolsMenu();
 
       const workspace = document.getElementById('mainWorkspaceContent');
       if (workspace) workspace.scrollTop = 0;
@@ -7769,7 +7845,10 @@
       const titleEl = document.getElementById('headerPageTitle');
       const subEl = document.getElementById('headerPageSubtitle');
       if (titleEl && subEl) {
-        if (viewId === 'view-simulador') {
+        if (viewId === 'view-inicio') {
+          titleEl.textContent = 'Inicio · Centro de Mando';
+          subEl.textContent = 'Resumen operativo diario, pendientes prioritarios y salud de integraciones';
+        } else if (viewId === 'view-simulador') {
           titleEl.textContent = 'Simulador Oficial';
           subEl.textContent = 'Calculador de Ayudas Económicas · Asociación Mutual Modelo de Entre Ríos';
         } else if (viewId === 'vistaAuditoriaIA') {
@@ -7785,17 +7864,25 @@
           titleEl.textContent = 'Whatsapp Bot';
           subEl.textContent = 'Gestión multi-línea QR, sesiones conectadas y enrutamiento de acciones (Admin)';
         } else if (viewId === 'view-mutual-pay') {
-          titleEl.textContent = 'Mutual Modelo APP - Back Office Admin';
-          subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
+          if (options && options.focusMode === 'evaluaciones') {
+            const evalTitles = {
+              evaluaciones_cuad: ['Evaluaciones CUAD', 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná'],
+              evaluaciones_fedem: ['Evaluaciones FEDEM', 'Disponibles provinciales, lotes masivos y control de operaciones FEDEM'],
+              evaluaciones_sidecreer: ['Evaluaciones SIDECREER', 'Disponibles, conciliación Sidecreer Pagos y Agente Silencioso multi-PC']
+            };
+            const pair = evalTitles[options.initialMpSubtab] || ['Evaluaciones', 'Hub de Evaluaciones Mutual Modelo'];
+            titleEl.textContent = pair[0];
+            subEl.textContent = pair[1];
+          } else {
+            titleEl.textContent = 'Mutual Modelo APP · Backoffice';
+            subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
+          }
+        } else if (viewId === 'vistaAnalisisCarteras') {
+          titleEl.textContent = 'Análisis de Carteras';
+          subEl.textContent = 'Evaluación masiva de padrones, cruces y auditorías históricas';
         } else if (viewId === 'view-historial-teleprom') {
           titleEl.textContent = 'Historial Teleprom (WhatsApp)';
           subEl.textContent = 'Archivo histórico completo de conversaciones WhatsApp · MutualModelo2';
-        } else if (viewId === 'view-evaluaciones-cuad') {
-          titleEl.textContent = 'Evaluaciones CUAD';
-          subEl.textContent = 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná';
-        } else if (viewId === 'view-evaluaciones-sidecreer') {
-          titleEl.textContent = 'Evaluaciones SIDECREER';
-          subEl.textContent = 'Evaluaciones de disponible, lotes masivos, conciliación Sidecreer Pagos y asistente Link de Pago';
         } else if (viewId === 'view-comercializador') {
           titleEl.textContent = sess.es_titular_organizacion ? 'Gestiones Organización' : 'Mis Gestiones';
           subEl.textContent = 'Seguimiento operativo y alta de solicitudes de ayuda económica';
@@ -7810,6 +7897,11 @@
 
       const skipSync = Boolean(options && options.skipCloudSync);
 
+      if (viewId === 'view-inicio') {
+        if (typeof window.initDashboardInicio === 'function') {
+          window.initDashboardInicio();
+        }
+      }
       if (viewId === 'view-whatsapp-bot') {
         if (!esAdminAuditoria()) {
           showToast('⛔ Acceso restringido: Whatsapp Bot solo está habilitado para rol Admin.');
@@ -7828,9 +7920,18 @@
           cambiarPestana('view-simulador');
           return;
         }
+        const desiredFocus = (options && options.focusMode) || 'full';
+        const desiredSubtab = (options && options.initialMpSubtab) || null;
+        window._mpMvpFocusMode = desiredFocus;
         cargarModuloOnDemand('mutualPay').then(() => {
+          if (typeof window.aplicarModoEnfocadoMpMvp === 'function') {
+            window.aplicarModoEnfocadoMpMvp(desiredFocus, desiredSubtab);
+          }
           if (typeof window.initMutualPayMvpBackoffice === 'function') {
             window.initMutualPayMvpBackoffice();
+          }
+          if (desiredSubtab && typeof window.cambiarSubtabMpMvp === 'function') {
+            window.cambiarSubtabMpMvp(desiredSubtab);
           }
         }).catch((err) => showToast('⚠️ No se pudo cargar Mutual Pay: ' + (err && err.message || 'Error de red')));
       }
@@ -7898,24 +7999,6 @@
             window.initHistorialTelepromView();
           }
         }).catch((err) => showToast('⚠️ No se pudo cargar Historial Teleprom: ' + (err && err.message || 'Error de red')));
-      }
-      if (viewId === 'view-evaluaciones-cuad') {
-        cambiarPestana('view-mutual-pay');
-        setTimeout(() => {
-          if (typeof window.cambiarSubtabMpMvp === 'function') {
-            window.cambiarSubtabMpMvp('evaluaciones_cuad');
-          }
-        }, 250);
-        return;
-      }
-      if (viewId === 'view-evaluaciones-sidecreer') {
-        cambiarPestana('view-mutual-pay');
-        setTimeout(() => {
-          if (typeof window.cambiarSubtabMpMvp === 'function') {
-            window.cambiarSubtabMpMvp('evaluaciones_sidecreer');
-          }
-        }, 250);
-        return;
       }
     }
 
@@ -8088,11 +8171,12 @@
         drawer.className = 'ui-drawer-backdrop';
         drawer.setAttribute('role', 'dialog');
         drawer.setAttribute('aria-modal', 'true');
+        drawer.setAttribute('aria-labelledby', 'crmDrawerTitle');
         drawer.onclick = (ev) => { if (ev.target === drawer) drawer.classList.remove('open'); };
         drawer.innerHTML =
           '<div class="ui-drawer-panel">' +
             '<div class="ui-drawer-header">' +
-              '<strong id="crmDrawerTitle" style="font-size:0.95rem;color:#0f2744;">Vista Rápida</strong>' +
+              '<strong id="crmDrawerTitle" style="font-size:0.95rem;color:var(--text-main);">Vista Rápida 360°</strong>' +
               '<button type="button" class="btn-outline" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\')" aria-label="Cerrar panel lateral">✕</button>' +
             '</div>' +
             '<div id="crmDrawerBody" class="ui-drawer-body"></div>' +
@@ -8104,22 +8188,54 @@
       const est = (typeof normalizarEstadoCanonico_ === 'function') ? normalizarEstadoCanonico_(s.estado) : (s.estado || 'Pendiente');
       const mFmt = (typeof formatMoney === 'function') ? formatMoney(pr.monto || 0) : ('$ ' + Number(pr.monto || 0).toFixed(2));
       const cFmt = (typeof formatMoney === 'function') ? formatMoney(pr.cuota || 0) : ('$ ' + Number(pr.cuota || 0).toFixed(2));
-      document.getElementById('crmDrawerTitle').textContent = 'Expediente #' + sanitizeHTML(String(s.id || '')) + ' · ' + sanitizeHTML(String(sol.nombre || 'Asociado'));
+      const nombreAsoc = String(sol.nombre || 'Asociado').trim();
+      const dniAsoc = String(sol.dni || '').trim();
+      const telAsoc = String(sol.celular || sol.telefono || '').replace(/\D/g, '');
+      const idEsc = sanitizeHTML(String(s.id || ''));
+      const avatarHtml = (typeof window.renderAvatarInkfolkSvg === 'function')
+        ? window.renderAvatarInkfolkSvg(nombreAsoc, 44)
+        : '';
+
+      const histArr = Array.isArray(s.historial) ? s.historial.slice(-4).reverse() : [];
+      const timelineHtml = histArr.length
+        ? '<div class="drawer-360-section"><div class="drawer-360-section-title">Últimos movimientos</div><div class="drawer-360-timeline">' +
+            histArr.map((h) => {
+              const fechaTxt = sanitizeHTML(String((h && (h.fecha || h.timestamp)) || ''));
+              const descTxt = sanitizeHTML(String((h && (h.detalle || h.estado || h.accion || h.nota)) || 'Actualización'));
+              const autorTxt = sanitizeHTML(String((h && (h.usuario || h.autor)) || ''));
+              return '<div class="drawer-360-tl-item"><div class="drawer-360-tl-dot"></div><div><div class="drawer-360-tl-text">' + descTxt + '</div><div class="drawer-360-tl-meta">' + [autorTxt, fechaTxt].filter(Boolean).join(' · ') + '</div></div></div>';
+            }).join('') +
+          '</div></div>'
+        : '';
+
+      document.getElementById('crmDrawerTitle').textContent = 'Expediente #' + idEsc;
       document.getElementById('crmDrawerBody').innerHTML =
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">' +
-          '<div style="padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;"><div style="font-size:0.68rem;color:#64748b;font-weight:700;">MONTO SOLICITADO</div><div class="tabular-nums" style="font-size:1rem;font-weight:800;color:#0f2744;">' + mFmt + '</div></div>' +
-          '<div style="padding:10px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;"><div style="font-size:0.68rem;color:#065f46;font-weight:700;">PLAN / CUOTA</div><div class="tabular-nums" style="font-size:1rem;font-weight:800;color:#059669;">' + sanitizeHTML(String(pr.cuotas || '—')) + 'c · ' + cFmt + '</div></div>' +
+        '<div class="drawer-360-profile">' +
+          avatarHtml +
+          '<div class="drawer-360-profile-info">' +
+            '<div class="drawer-360-name">' + sanitizeHTML(nombreAsoc) + '</div>' +
+            '<div class="drawer-360-sub">' +
+              '<span class="tabular-nums">DNI ' + sanitizeHTML(dniAsoc || '—') + '</span>' +
+              (dniAsoc ? '<button type="button" class="drawer-360-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + sanitizeHTML(dniAsoc) + '\');if(typeof showToast===\'function\')showToast(\'📋 DNI copiado\')" title="Copiar DNI">📋 Copiar</button>' : '') +
+            '</div>' +
+          '</div>' +
+          '<span class="badge-status badge-' + sanitizeHTML(String(est).replace(/\s/g, '')) + '">' + sanitizeHTML(String(est)) + '</span>' +
         '</div>' +
-        '<div style="font-size:0.82rem;line-height:1.6;color:#334155;margin-bottom:16px;">' +
-          '<div><strong>DNI:</strong> <span class="tabular-nums">' + sanitizeHTML(String(sol.dni || '—')) + '</span></div>' +
-          '<div><strong>Línea:</strong> ' + sanitizeHTML(String(pr.lineaNombre || '—')) + '</div>' +
-          '<div><strong>Organismo:</strong> ' + sanitizeHTML(String(sol.organismo || '—')) + '</div>' +
-          '<div><strong>Asesor / Org.:</strong> ' + sanitizeHTML(String(s.comercializador || '—')) + ' · ' + sanitizeHTML(String(s.nombre_organizacion || 'Sede Central')) + '</div>' +
-          '<div><strong>Estado actual:</strong> <span class="badge-status badge-' + sanitizeHTML(String(est).replace(/\s/g, '')) + '">' + sanitizeHTML(String(est)) + '</span></div>' +
+        '<div class="drawer-360-kpis">' +
+          '<div class="drawer-360-kpi"><div class="drawer-360-kpi-label">MONTO SOLICITADO</div><div class="drawer-360-kpi-val tabular-nums">' + mFmt + '</div></div>' +
+          '<div class="drawer-360-kpi drawer-360-kpi--ok"><div class="drawer-360-kpi-label">PLAN / CUOTA</div><div class="drawer-360-kpi-val tabular-nums">' + sanitizeHTML(String(pr.cuotas || '—')) + 'c · ' + cFmt + '</div></div>' +
         '</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e2e8f0;padding-top:12px;">' +
-          '<button type="button" class="btn-action-primary" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\');verFichaCompleta(\'' + sanitizeHTML(String(s.id || '')) + '\')">👁️ Abrir Ficha Completa</button>' +
-          '<button type="button" class="btn-table-action" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\');abrirModalSubirLoteExpediente(\'' + sanitizeHTML(String(s.id || '')) + '\')">📤 Subir Docs</button>' +
+        '<div class="drawer-360-details">' +
+          '<div><span>Línea</span><strong>' + sanitizeHTML(String(pr.lineaNombre || '—')) + '</strong></div>' +
+          '<div><span>Organismo</span><strong>' + sanitizeHTML(String(sol.organismo || '—')) + '</strong></div>' +
+          '<div><span>Asesor / Org.</span><strong>' + sanitizeHTML(String(s.comercializador || '—')) + ' · ' + sanitizeHTML(String(s.nombre_organizacion || 'Sede Central')) + '</strong></div>' +
+          (s.observaciones ? '<div><span>Última nota</span><strong>' + sanitizeHTML(String(s.observaciones)) + '</strong></div>' : '') +
+        '</div>' +
+        timelineHtml +
+        '<div class="drawer-360-actions">' +
+          '<button type="button" class="btn-action-primary" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\');verFichaCompleta(\'' + idEsc + '\')">👁️ Abrir Ficha Completa</button>' +
+          '<button type="button" class="btn-outline" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\');abrirModalSubirLoteExpediente(\'' + idEsc + '\')">📤 Subir Docs</button>' +
+          (telAsoc ? '<a class="btn-outline" style="text-decoration:none;" target="_blank" rel="noopener noreferrer" href="https://wa.me/549' + sanitizeHTML(telAsoc.replace(/^549?/, '')) + '">💬 WhatsApp</a>' : '') +
         '</div>';
       drawer.classList.add('open');
     }
@@ -8131,7 +8247,11 @@
       }
     });
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') cerrarMenusAccionesFila();
+      if (ev.key === 'Escape') {
+        cerrarMenusAccionesFila();
+        const dr = document.getElementById('crmQuickPreviewDrawer');
+        if (dr && dr.classList.contains('open')) dr.classList.remove('open');
+      }
     });
     window.addEventListener('scroll', cerrarMenusAccionesFila, true);
 
@@ -8405,13 +8525,19 @@
       const nameEl = document.getElementById('sidebarUserName');
       const roleEl = document.getElementById('sidebarUserRole');
       if (avatarEl) {
-        avatarEl.textContent = (session.nombre || 'U').charAt(0).toUpperCase();
+        if (typeof window.renderAvatarInkfolkSvg === 'function') {
+          avatarEl.innerHTML = window.renderAvatarInkfolkSvg(session.nombre || 'Usuario', 34);
+          avatarEl.style.background = 'transparent';
+          avatarEl.style.padding = '0';
+        } else {
+          avatarEl.textContent = (session.nombre || 'U').charAt(0).toUpperCase();
+        }
         avatarEl.title = session.nombre + ' · ' + rolLabel + ' (' + orgLabel + ')';
       }
       if (nameEl) nameEl.textContent = session.nombre;
       if (roleEl) roleEl.textContent = rolLabel + ' · ' + orgLabel;
 
-      // Construir navegación vertical en #sidebarNavBody según rol
+      // Construir navegación vertical en #sidebarNavBody organizada en 5 dominios claros según rol
       const sidebar = document.getElementById('main-sidebar');
       const isCollapsed = sidebar ? sidebar.classList.contains('w-20') : false;
       const textCls = 'sidebar-text' + (isCollapsed ? ' hidden' : '');
@@ -8419,6 +8545,7 @@
 
       const navBody = document.getElementById('sidebarNavBody');
       if (navBody) {
+        const iconInicio = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path></svg>';
         const iconSimulador = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>';
         const iconPadronFichas = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
         const iconGestiones = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>';
@@ -8427,47 +8554,76 @@
         const iconAyuda = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>';
         const iconWhatsappBot = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
         const iconMutualPay = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>';
+        const iconEval = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M18 9l-5 5-4-4-3 3"></path></svg>';
         const esAdminMenu = Boolean(session && String(session.rol || '').toLowerCase().includes('admin'));
+        const esAnalistaMenu = String(session.rol || '').trim().toLowerCase() === 'analista';
+        const esAdminOAnalista = esAdminMenu || esAnalistaMenu;
 
         const itemFichasValidaciones = '<button type="button" id="btnNavFichaAsociado" class="sidebar-nav-item" data-view="view-ficha-asociado" data-tooltip="Fichas y Validaciones" onclick="cambiarVistaPrincipal(\'ficha-asociado\')">' +
           '<span class="sidebar-nav-icon" style="color:#38bdf8;">' + iconPadronFichas + '</span>' +
           '<span class="sidebar-nav-label ' + textCls + '">Fichas y Validaciones</span></button>';
 
-        let html = '<div class="sidebar-nav-section-title ' + textCls + '">Módulos Operativos</div>';
+        let html = '';
 
         if (session.rol === 'Admin' || session.rol === 'Analista' || session.rol === 'Asesor Mutual') {
-          html += '<button type="button" class="sidebar-nav-item active" data-view="view-simulador" data-tooltip="Simulador" onclick="cambiarPestana(\'view-simulador\')">' +
+          // 0. INICIO · CENTRO DE MANDO
+          html += '<button type="button" id="btnNavInicio" class="sidebar-nav-item active" data-view="view-inicio" data-tooltip="Inicio · Centro de Mando" onclick="cambiarPestana(\'view-inicio\')">' +
+            '<span class="sidebar-nav-icon" style="color:#93c5fd;">' + iconInicio + '</span>' +
+            '<span class="sidebar-nav-label ' + textCls + '">Inicio</span></button>';
+
+          // 1. OPERACIONES
+          html += '<div class="sidebar-nav-section-title ' + textCls + '">Operaciones</div>';
+          html += '<button type="button" class="sidebar-nav-item" data-view="view-simulador" data-tooltip="Simulador" onclick="cambiarPestana(\'view-simulador\')">' +
             '<span class="sidebar-nav-icon">' + iconSimulador + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">Simulador</span></button>';
-          if (puedeVerPadronFichas) {
-            html += itemFichasValidaciones;
-          }
           html += '<button type="button" class="sidebar-nav-item" data-view="view-mutual-propias" data-tooltip="Mis Gestiones" onclick="cambiarPestana(\'view-mutual-propias\')">' +
             '<span class="sidebar-nav-icon">' + iconGestiones + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">Mis Gestiones</span></button>';
           html += '<button type="button" class="sidebar-nav-item" data-view="view-mutual" data-tooltip="Red Comercial" onclick="cambiarPestana(\'view-mutual\')">' +
             '<span class="sidebar-nav-icon">' + iconRedComercial + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">Red Comercial</span></button>';
+
+          // 2. ASOCIADOS Y LEGAJOS
+          html += '<div class="sidebar-nav-section-title ' + textCls + '">Asociados y Legajos</div>';
+          if (puedeVerPadronFichas) {
+            html += itemFichasValidaciones;
+          }
           html += '<a href="https://drive.google.com/drive/folders/1jGnj7xiI76Ck9YQN5cWLSLJt9Tes1LL9" target="_blank" rel="noopener noreferrer" id="btn-sidebar-boveda" class="sidebar-nav-item" style="text-decoration:none;" data-tooltip="3en1 Drive" onclick="return abrir3en1Drive(event)">' +
             '<span class="sidebar-nav-icon">' + iconBoveda + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">3en1 Drive</span></a>';
-          if (esAdminMenu) {
-            html += '<button type="button" id="btnNavWhatsappBot" class="sidebar-nav-item" data-view="view-whatsapp-bot" data-tooltip="Whatsapp Bot" onclick="cambiarPestana(\'view-whatsapp-bot\')">' +
-              '<span class="sidebar-nav-icon" style="color:#4ade80;">' + iconWhatsappBot + '</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Whatsapp Bot</span><span id="navWaBotStatusDot" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;align-items:center;justify-content:center;"></span></span></button>';
-          }
-          if (esAdminMenu || String(session.rol || '').trim().toLowerCase() === 'analista') {
-            html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Modelo APP" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
-              '<span class="sidebar-nav-icon" style="color:#60a5fa;">' + iconMutualPay + '</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Modelo APP</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
+
+          // 3. EVALUACIONES Y CARTERA
+          if (esAdminOAnalista) {
+            html += '<div class="sidebar-nav-section-title ' + textCls + '">Evaluaciones y Cartera</div>';
+            html += '<button type="button" id="btnNavEvalCuad" class="sidebar-nav-item" data-view="view-evaluaciones-cuad" data-tooltip="Evaluaciones CUAD" onclick="cambiarVistaPrincipal(\'evaluaciones-cuad\')">' +
+              '<span class="sidebar-nav-icon" style="color:#38bdf8;">' + iconEval + '</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '">Eval. CUAD</span></button>';
+            html += '<button type="button" id="btnNavEvalFedem" class="sidebar-nav-item" data-view="view-evaluaciones-fedem" data-tooltip="Evaluaciones FEDEM" onclick="cambiarVistaPrincipal(\'evaluaciones-fedem\')">' +
+              '<span class="sidebar-nav-icon" style="color:#60a5fa;">🏛️</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '">Eval. FEDEM</span></button>';
+            html += '<button type="button" id="btnNavEvalSidecreer" class="sidebar-nav-item" data-view="view-evaluaciones-sidecreer" data-tooltip="Evaluaciones SIDECREER" onclick="cambiarVistaPrincipal(\'evaluaciones-sidecreer\')">' +
+              '<span class="sidebar-nav-icon" style="color:#34d399;">💳</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '">Eval. SIDECREER</span></button>';
             html += '<button type="button" id="btnNavAnalisisCarteras" class="sidebar-nav-item" data-view="vistaAnalisisCarteras" data-tooltip="Análisis Carteras" onclick="cambiarPestana(\'vistaAnalisisCarteras\'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras();">' +
               '<span class="sidebar-nav-icon" style="color:#38bdf8;">📂</span>' +
               '<span class="sidebar-nav-label ' + textCls + '">Análisis Carteras</span></button>';
+
+            // 4. ECOSISTEMA Y COMUNICACIÓN
+            html += '<div class="sidebar-nav-section-title ' + textCls + '">Ecosistema y Canales</div>';
+            html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Modelo APP" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
+              '<span class="sidebar-nav-icon" style="color:#60a5fa;">' + iconMutualPay + '</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Modelo APP</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
+            if (esAdminMenu) {
+              html += '<button type="button" id="btnNavWhatsappBot" class="sidebar-nav-item" data-view="view-whatsapp-bot" data-tooltip="Whatsapp Bot" onclick="cambiarPestana(\'view-whatsapp-bot\')">' +
+                '<span class="sidebar-nav-icon" style="color:#4ade80;">' + iconWhatsappBot + '</span>' +
+                '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Whatsapp Bot</span><span id="navWaBotStatusDot" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;align-items:center;justify-content:center;"></span></span></button>';
+            }
             html += '<button type="button" id="btnNavHistorialTeleprom" class="sidebar-nav-item" data-view="view-historial-teleprom" data-tooltip="Historial Teleprom" onclick="cambiarPestana(\'view-historial-teleprom\')">' +
               '<span class="sidebar-nav-icon" style="color:#25d366;">💬</span>' +
               '<span class="sidebar-nav-label ' + textCls + '">Historial Teleprom</span></button>';
           }
         } else {
+          html += '<div class="sidebar-nav-section-title ' + textCls + '">Módulos Operativos</div>';
           const tabName = session.es_titular_organizacion ? 'Gestiones Org.' : 'Mis Gestiones';
           html += '<button type="button" class="sidebar-nav-item active" data-view="view-simulador" data-tooltip="Simulador" onclick="cambiarPestana(\'view-simulador\')">' +
             '<span class="sidebar-nav-icon">' + iconSimulador + '</span>' +
@@ -8529,7 +8685,8 @@
         btnInstallExtTop.style.display = esComercializadorRol ? 'none' : 'inline-flex';
       }
       actualizarCentroNotificaciones();
-      cambiarPestana('view-simulador');
+      const esRolInternoInicio = ['Admin', 'Analista', 'Asesor Mutual'].includes(session.rol);
+      cambiarPestana(esRolInternoInicio ? 'view-inicio' : 'view-simulador');
       if (!window._cloudSyncInicialEjecutado) {
         window._cloudSyncInicialEjecutado = true;
         cargarSolicitudesDesdeNube(true);
@@ -12289,10 +12446,16 @@
           '<div class="notif-item-desc">' + sanitizeHTML(n.descripcion) + '</div>' +
         '</div>';
       }).join('');
+
+      const inicioEl = document.getElementById('view-inicio');
+      if (inicioEl && inicioEl.classList.contains('active') && typeof window.renderDashboardInicio === 'function') {
+        window.renderDashboardInicio();
+      }
     }
 
     function toggleDropdownNotificaciones(e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof window.cerrarTopbarToolsMenu === 'function') window.cerrarTopbarToolsMenu();
       const dd = document.getElementById('dropdown-notificaciones');
       if (!dd) return;
       dd.classList.toggle('hidden');
@@ -12726,20 +12889,65 @@
       function obtenerComandosBase() {
         const sess = (typeof getSession === 'function') ? getSession() : null;
         const puedeVerFichas = (typeof tieneAccesoPadronFichas === 'function') && tieneAccesoPadronFichas(sess);
-        const base = [
-          { label: '🧮 Ir a Simulador', meta: 'Vista', run: () => cambiarPestana('view-simulador') },
-          { label: '📋 Ir a Mis Gestiones', meta: 'CRM', run: () => cambiarPestana('view-mis-solicitudes') },
-          { label: '🌐 Ir a Toda la Red', meta: 'CRM', run: () => cambiarPestana('view-red') },
-          { label: '🏛️ Ir a Mutual', meta: 'CRM', run: () => cambiarPestana('view-mutual') },
-          { label: '🔄 Sincronizar gestiones ahora', meta: 'Acción', run: () => { if (typeof cargarSolicitudesDesdeNube === 'function') cargarSolicitudesDesdeNube(false); } }
-        ];
+        const esInterno = sess && ['Admin', 'Analista', 'Asesor Mutual'].includes(sess.rol);
+        const esAdminOAnalista = sess && (String(sess.rol || '').toLowerCase().includes('admin') || String(sess.rol || '').trim().toLowerCase() === 'analista');
+        const base = [];
+        if (esInterno) {
+          base.push({ label: '🏠 Ir a Inicio · Centro de Mando', meta: 'Inicio', run: () => cambiarPestana('view-inicio') });
+        }
+        base.push(
+          { label: '🧮 Ir a Simulador', meta: 'Operaciones', run: () => cambiarPestana('view-simulador') },
+          { label: '📋 Ir a Mis Gestiones', meta: 'Operaciones', run: () => cambiarPestana(esInterno ? 'view-mutual-propias' : 'view-comercializador') },
+          { label: '🏛️ Ir a Red Comercial', meta: 'Operaciones', run: () => cambiarPestana('view-mutual') },
+          { label: '🔄 Sincronizar gestiones ahora', meta: 'Acción', run: () => { if (typeof cargarSolicitudesDesdeNube === 'function') cargarSolicitudesDesdeNube(false); } },
+          { label: '❓ Abrir guía rápida de esta pantalla', meta: 'Ayuda', run: () => { if (typeof window.abrirGuiaRapidaContextual === 'function') window.abrirGuiaRapidaContextual(); } }
+        );
         if (puedeVerFichas) {
-          base.push({ label: '🗂️ Ir a Fichas y Validaciones', meta: 'Analista/Admin', run: () => cambiarVistaPrincipal('ficha-asociado') });
-          base.push({ label: '🤖 Fichas y Validaciones → Auditoría IA', meta: 'Analista/Admin', run: () => cambiarVistaPrincipal('auditoria-ia') });
-          base.push({ label: '✍️ Fichas y Validaciones → Firmas AMMER', meta: 'Analista/Admin', run: () => cambiarVistaPrincipal('firmas-ammer') });
+          base.push({ label: '🗂️ Ir a Fichas y Validaciones', meta: 'Asociados', run: () => cambiarVistaPrincipal('ficha-asociado') });
+          base.push({ label: '🤖 Fichas y Validaciones → Auditoría IA', meta: 'Asociados', run: () => cambiarVistaPrincipal('auditoria-ia') });
+          base.push({ label: '✍️ Fichas y Validaciones → Firmas AMMER', meta: 'Asociados', run: () => cambiarVistaPrincipal('firmas-ammer') });
+        }
+        if (esAdminOAnalista) {
+          base.push({ label: '📊 Evaluaciones CUAD', meta: 'Evaluaciones', run: () => cambiarVistaPrincipal('evaluaciones-cuad') });
+          base.push({ label: '🏛️ Evaluaciones FEDEM', meta: 'Evaluaciones', run: () => cambiarVistaPrincipal('evaluaciones-fedem') });
+          base.push({ label: '💳 Evaluaciones SIDECREER', meta: 'Evaluaciones', run: () => cambiarVistaPrincipal('evaluaciones-sidecreer') });
+          base.push({ label: '📂 Análisis de Carteras', meta: 'Evaluaciones', run: () => { cambiarPestana('vistaAnalisisCarteras'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras(); } });
+          base.push({ label: '💳 Mutual Modelo APP · Backoffice', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('mutual-pay') });
+          base.push({ label: '💬 Historial Teleprom', meta: 'Canales', run: () => cambiarPestana('view-historial-teleprom') });
+        }
+        if (sess && String(sess.rol || '').toLowerCase().includes('admin')) {
+          base.push({ label: '🤖 Whatsapp Bot', meta: 'Admin', run: () => cambiarPestana('view-whatsapp-bot') });
         }
         return base;
       }
+
+      window.cerrarTopbarToolsMenu = function () {
+        const pop = document.getElementById('topbarToolsPopover');
+        const btn = document.getElementById('btnTopbarTools');
+        if (pop) pop.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      };
+
+      window.toggleTopbarToolsMenu = function (e) {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        const ddNotif = document.getElementById('dropdown-notificaciones');
+        if (ddNotif) ddNotif.classList.add('hidden');
+        const pop = document.getElementById('topbarToolsPopover');
+        const btn = document.getElementById('btnTopbarTools');
+        if (!pop) return;
+        const willOpen = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !willOpen);
+        if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      };
+
+      document.addEventListener('click', (ev) => {
+        if (!ev.target || !ev.target.closest || !ev.target.closest('#topbarToolsWrapper')) {
+          window.cerrarTopbarToolsMenu();
+        }
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') window.cerrarTopbarToolsMenu();
+      });
 
       function renderListaComandos(qRaw) {
         const listEl = document.getElementById('ammerCommandList');
@@ -12826,41 +13034,37 @@
 
       function actualizarBotonEstadoExtensionAmmer() {
         const btn = document.getElementById('btnTopInstallExt');
+        const dot = document.getElementById('topbarToolsAlertDot');
         if (!btn) return;
         const sess = (typeof getSession === 'function') ? getSession() : null;
         if (sess && String(sess.rol || '').trim().toLowerCase() === 'comercializador') {
           btn.style.display = 'none';
+          if (dot) dot.style.display = 'none';
           return;
         }
         const verInst = obtenerVersionExtInstaladaAmmer();
         if (!verInst) {
-          btn.style.background = '#f0fdf4';
-          btn.style.borderColor = '#86efac';
-          btn.style.color = '#166534';
           btn.title = 'Descargar e instalar Extensión Chrome AMMER v' + AMMER_EXT_LATEST_VER;
           btn.innerHTML = '<span aria-hidden="true">🧩</span><span class="btn-top-help-label">Instalar Extensión</span>';
+          if (dot) dot.style.display = 'none';
           return;
         }
         const cmp = compararVersionesAmmer(verInst, AMMER_EXT_LATEST_VER);
         if (cmp < 0) {
-          btn.style.background = '#fffbeb';
-          btn.style.borderColor = '#f59e0b';
-          btn.style.color = '#92400e';
           btn.title = 'Nueva versión v' + AMMER_EXT_LATEST_VER + ' disponible (tenés v' + verInst + '). Clic para actualizar.';
           btn.innerHTML =
             '<span aria-hidden="true">🔄</span>' +
             '<span class="btn-top-help-label">Actualizar Extensión</span>' +
-            '<span style="background:#dc2626;color:#ffffff;font-size:0.62rem;font-weight:800;padding:1px 5px;border-radius:999px;margin-left:3px;line-height:1.2;">v' + AMMER_EXT_LATEST_VER + '</span>';
+            '<span style="background:#dc2626;color:#ffffff;font-size:0.62rem;font-weight:800;padding:1px 5px;border-radius:999px;margin-left:auto;line-height:1.2;">v' + AMMER_EXT_LATEST_VER + '</span>';
+          if (dot) dot.style.display = 'inline-block';
           if (!window._ammerExtUpdNotified && typeof showToast === 'function') {
             window._ammerExtUpdNotified = true;
-            setTimeout(() => showToast('🔄 Hay una actualización de la Extensión AMMER (v' + AMMER_EXT_LATEST_VER + '). Tocá "Actualizar Extensión" arriba.'), 1400);
+            setTimeout(() => showToast('🔄 Hay una actualización de la Extensión AMMER (v' + AMMER_EXT_LATEST_VER + '). Abrí ⚙️ Herramientas arriba.'), 1400);
           }
         } else {
-          btn.style.background = '#f8fafc';
-          btn.style.borderColor = '#cbd5e1';
-          btn.style.color = '#334155';
           btn.title = 'Extensión Chrome AMMER instalada y al día (v' + verInst + ')';
           btn.innerHTML = '<span aria-hidden="true">✅</span><span class="btn-top-help-label">Extensión v' + verInst + '</span>';
+          if (dot) dot.style.display = 'none';
         }
       }
 
@@ -12989,6 +13193,7 @@
       }
     })();
   </script>
+<script src="js/dashboardInicio.js?v=1" defer></script>
 <script src="js/analisisCarteras.js?v=1" defer></script>
   <style>
     .doc-dropzone-wrap {

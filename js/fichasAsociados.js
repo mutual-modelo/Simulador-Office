@@ -799,20 +799,27 @@
       }).length;
       const firmasFirmadas = firmasDni.filter((f) => String(f.estado || '').toUpperCase() === 'FIRMADO').length;
 
+      const avatarFichaHtml = (typeof global.renderAvatarInkfolkSvg === 'function')
+        ? global.renderAvatarInkfolkSvg(asoc.apellido_nombres || ('DNI ' + dniClean), 46)
+        : '';
+
       const summaryHtml =
         '<div class="fv-summary-card">' +
           '<div class="fv-summary-top">' +
-            '<div style="flex:1 1 320px;">' +
-              '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
-                '<h3 style="margin:0;font-size:1.15rem;font-weight:800;color:#0f172a;">' + sanitizeHTML(asoc.apellido_nombres || ('Asociado DNI ' + dniClean)) + '</h3>' +
-                _badgeEstadoFichaHtml(asoc.perfil_validacion_estado || 'PENDIENTE') +
-                '<span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:#e0e7ff;color:#1e3a8a;">Legajo Único 360°</span>' +
-              '</div>' +
-              '<div style="font-size:0.8rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;">' +
-                '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong></span>' +
-                (cuilLimpio ? ('<span>CUIL: <strong class="tabular-nums">' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
-                '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
-                '<span>Domicilio: <strong>' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</strong></span>' +
+            '<div style="display:flex;align-items:flex-start;gap:0.75rem;flex:1 1 320px;">' +
+              avatarFichaHtml +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
+                  '<h3 style="margin:0;font-size:1.15rem;font-weight:800;color:#0f172a;">' + sanitizeHTML(asoc.apellido_nombres || ('Asociado DNI ' + dniClean)) + '</h3>' +
+                  _badgeEstadoFichaHtml(asoc.perfil_validacion_estado || 'PENDIENTE') +
+                  '<span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:#e0e7ff;color:#1e3a8a;">Legajo Único 360°</span>' +
+                '</div>' +
+                '<div style="font-size:0.8rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">' +
+                  '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong> <button type="button" class="drawer-360-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + sanitizeHTML(dniClean) + '\');if(typeof showToast===\'function\')showToast(\'📋 DNI copiado\')" title="Copiar DNI">📋</button></span>' +
+                  (cuilLimpio ? ('<span>CUIL: <strong class="tabular-nums">' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
+                  '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
+                  '<span>Domicilio: <strong>' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</strong></span>' +
+                '</div>' +
               '</div>' +
             '</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">' +

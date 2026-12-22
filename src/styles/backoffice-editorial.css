@@ -201,7 +201,8 @@
 #btnToggleMobileSidebar,
 .btn-hamburger,
 #mobileFabNuevaSolicitud,
-.ui-mobile-fab {
+.ui-mobile-fab,
+#notifWrapper {
   display: none !important;
 }
 .app-layout:not([style*="display:none"]):not([style*="display: none"]) {

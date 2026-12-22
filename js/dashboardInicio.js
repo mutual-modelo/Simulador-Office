@@ -618,7 +618,6 @@
             <div>
               <div class="home-hub-date">${_esc(_fechaLargaEs())} · ${_esc(rolRaw)}</div>
               <h2 class="home-hub-greeting">${_esc(_saludoHorario())}, ${_esc(primerNombre)}</h2>
-              <p class="home-hub-sub">Centro de mando operativo · Asociación Mutual Modelo de Entre Ríos.</p>
             </div>
           </div>
           <div class="home-hub-quickbar" role="group" aria-label="Acciones rápidas">
@@ -692,8 +691,19 @@
             }
           </section>
 
-          <!-- Columna de Acompañamiento y Dominios -->
+          <!-- Columna de Notificaciones, Acompañamiento y Dominios -->
           <aside class="home-side-col">
+            <section class="home-panel home-notif-panel" aria-label="Notificaciones recientes">
+              <div class="home-panel-head">
+                <div>
+                  <h3 class="home-panel-title">${_ico('bell', 15)} Notificaciones</h3>
+                  <div class="home-panel-sub" id="homeNotifCount">${_esc((document.getElementById('notifCountLabel')?.textContent) || '0 pendientes')}</div>
+                </div>
+                <button type="button" class="btn-outline home-btn-xs" onclick="if(typeof marcarTodasNotificacionesLeidas==='function')marcarTodasNotificacionesLeidas();setTimeout(()=>{const el=document.getElementById('homeNotifList');const src=document.getElementById('notifDropdownList');const cnt=document.getElementById('homeNotifCount');const scnt=document.getElementById('notifCountLabel');if(el&&src)el.innerHTML=src.innerHTML||'<div style=&quot;padding:12px 0;font-size:.8rem;color:var(--mm-muted);&quot;>Sin notificaciones pendientes.</div>';if(cnt&&scnt)cnt.textContent=scnt.textContent;},150);">Marcar leídas</button>
+              </div>
+              <div id="homeNotifList" class="home-notif-list" style="max-height:280px;overflow-y:auto;">${(document.getElementById('notifDropdownList')?.innerHTML || '').trim() || '<div style="padding:12px 0;font-size:.8rem;color:var(--mm-muted);">Sin notificaciones pendientes.</div>'}</div>
+            </section>
+
             <section class="home-panel home-panel--suggest" aria-label="Próximo paso sugerido">
               <div class="home-suggest-kicker">Siguiente paso sugerido</div>
               <h3 class="home-panel-title">${_esc(nextStepTitle)}</h3>

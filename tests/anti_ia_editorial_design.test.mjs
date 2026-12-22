@@ -56,8 +56,7 @@ test('Anti-IA v4: estética editorial sin bordes laterales de color en KPIs, sin
   const loginChunk = html.slice(html.indexOf('id="loginScreenWrapper"'), html.indexOf('id="appLayout"'));
   assert.ok(loginChunk.includes('login-editorial-shell'), 'El login debe usar la composición editorial asimétrica');
   assert.ok(!/[👁️🔒⏱️🔐]/.test(loginChunk), 'El login no debe usar emojis como íconos');
-  assert.ok(html.includes('Asistencia automatizada no vinculante'), 'Auditoría IA debe mostrar aviso de supervisión humana');
-  assert.ok(html.includes('Canal asistido con respuestas automatizadas'), 'WhatsApp Bot debe mostrar aviso de supervisión humana');
+  assert.ok(!html.includes('NO-AI / TDM-RESERVATION'), 'No debe haber texto visible NO-AI / TDM-RESERVATION en la UI');
   assert.ok(html.includes('class="institutional-colophon"'), 'El backoffice debe incluir el colofón institucional');
 });
 

@@ -254,6 +254,7 @@
   background: #0F2744;
   color: #FAF8F5;
   border-right: 1px solid rgba(255, 255, 255, 0.10);
+  justify-content: center;
 }
 #view-login .login-editorial-kicker {
   color: #BFD7F2;

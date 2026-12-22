@@ -724,22 +724,6 @@
                   .join('')}
               </div>
             </section>
-
-            ${
-              !_homeState.checklistOculto
-                ? `<section class="home-panel home-panel--guide" aria-label="Tips de navegación">
-                    <div class="home-panel-head">
-                      <h3 class="home-panel-title">Novedades del rediseño</h3>
-                      <button type="button" class="btn-outline home-btn-xs" aria-label="Ocultar aviso de novedades" onclick="window.descartarChecklistInicio()">Ocultar</button>
-                    </div>
-                    <ul class="home-tips-list">
-                      <li><strong>Menú por 5 dominios:</strong> Evaluaciones CUAD, FEDEM y SIDECREER ahora tienen acceso directo.</li>
-                      <li><strong>Topbar despejada:</strong> Extensión, Tema Oscuro y Ayuda viven en el botón <strong>⚙️ Herramientas</strong>.</li>
-                      <li><strong>Acompañamiento:</strong> Pulsá <strong>?</strong> arriba en cualquier vista para ver su guía en 3 pasos.</li>
-                    </ul>
-                  </section>`
-                : ''
-            }
           </aside>
         </div>
       </div>

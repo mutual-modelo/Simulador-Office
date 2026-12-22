@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -253,12 +253,12 @@ async function esperarTablaEnFrames(page, tipoObjetivo, timeoutMs = 12000) {
   return [];
 }
 
-async function clickearMenuPorTexto(page, regexTextos) {
+async function clickearMenuPorTexto(page, regexTextos, timeoutMs = 8000) {
   const intentarEnFrames = async () => {
     for (const fr of page.frames()) {
       for (const rx of regexTextos) {
         const candidates = [
-          fr.locator('a, button, .t-Card, .a-TreeView-label, [role="treeitem"], [role="menuitem"], [role="button"], li').filter({ hasText: rx }),
+          fr.locator('a, button, .t-Card, .t-Card-wrap, .a-TreeView-label, [role="treeitem"], [role="menuitem"], [role="button"], li').filter({ hasText: rx }),
           fr.getByText(rx),
         ];
         for (const loc of candidates) {
@@ -276,14 +276,39 @@ async function clickearMenuPorTexto(page, regexTextos) {
     return false;
   };
 
-  if (await intentarEnFrames()) return true;
+  const fin = Date.now() + timeoutMs;
+  let intentoNav = false;
+  while (Date.now() < fin) {
+    if (await intentarEnFrames()) return true;
+    if (!intentoNav) {
+      intentoNav = true;
+      const navBtn = page.locator('#t_Button_navControl, button.t-Button--headerTree, button[aria-label*="Menu"], button[title*="Menu"]').first();
+      if ((await navBtn.count().catch(() => 0)) && (await navBtn.isVisible().catch(() => false))) {
+        await navBtn.click().catch(() => {});
+        await page.waitForTimeout(700);
+        if (await intentarEnFrames()) return true;
+      }
+    }
+    await page.waitForTimeout(500);
+  }
+  return false;
+}
 
-  // Si el menú lateral APEX está colapsado, intentar abrirlo
-  const navBtn = page.locator('#t_Button_navControl, button.t-Button--headerTree, button[aria-label*="Menu"], button[title*="Menu"]').first();
-  if ((await navBtn.count().catch(() => 0)) && (await navBtn.isVisible().catch(() => false))) {
-    await navBtn.click().catch(() => {});
-    await page.waitForTimeout(600);
-    return await intentarEnFrames();
+async function esperarHomeRenderizado(page, timeoutMs = 15000) {
+  await page.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+  await page.waitForLoadState('load', { timeout: 10000 }).catch(() => {});
+  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+  const fin = Date.now() + timeoutMs;
+  while (Date.now() < fin) {
+    const listo = await page
+      .evaluate(() => {
+        const txt = (document.body && document.body.innerText ? document.body.innerText : '').trim();
+        const clicks = document.querySelectorAll('a, button, .t-Card, .a-TreeView-label').length;
+        return txt.length > 30 && clicks > 0;
+      })
+      .catch(() => false);
+    if (listo) return true;
+    await page.waitForTimeout(500);
   }
   return false;
 }
@@ -507,7 +532,9 @@ async function sincronizarPortalReal(cfg, tipoJob) {
     }
 
     await hacerLoginApex(page, cfg);
-    log(`Login OK en Sidecreer Pagos -> ${page.url()}`);
+    await esperarHomeRenderizado(page, 15000);
+    const homeUrl = page.url();
+    log(`Login OK y Home renderizado -> ${homeUrl}`);
 
     let operaciones = [];
     let links = [];
@@ -517,13 +544,20 @@ async function sincronizarPortalReal(cfg, tipoJob) {
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_OPERACIONES') {
       let yaVisible = await extraerTablasEnFrames(page, 'operaciones');
       if (!yaVisible.length) {
-        const abrio = await clickearMenuPorTexto(page, [/mis\s+operaciones/i, /^operaciones$/i]);
+        const abrio = await clickearMenuPorTexto(page, [/mis\s+operaciones/i, /^operaciones$/i], 8000);
+        log(`Click Mis Operaciones: ${abrio ? 'OK' : 'NO ENCONTRADO'} -> ${page.url()}`);
         if (abrio) {
-          await esperarTablaEnFrames(page, 'operaciones', 12000);
+          await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+          await esperarTablaEnFrames(page, 'operaciones', 14000);
         }
       }
       operaciones = await extraerTodasLasPaginas(page, 'operaciones', 150, deadlineMs);
       log(`Mis Operaciones extraídas: ${operaciones.length}`);
+      if (operaciones.length === 0) {
+        const diagOps = await diagnosticarPagina(page);
+        log(`DIAGNÓSTICO 0 OPS: ${JSON.stringify(diagOps)}`);
+        await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
+      }
 
       // Cerrar modal APEX si está abierto
       const btnCerrar = page.locator('button.ui-dialog-titlebar-close:visible, button:visible:has-text("Cerrar")').first();
@@ -537,9 +571,16 @@ async function sincronizarPortalReal(cfg, tipoJob) {
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_LINKS') {
       let yaVisible = await extraerTablasEnFrames(page, 'links');
       if (!yaVisible.length) {
-        const abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i]);
+        let abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i], 5000);
+        if (!abrio && page.url() !== homeUrl) {
+          await page.goto(homeUrl, { waitUntil: 'networkidle' }).catch(() => {});
+          await esperarHomeRenderizado(page, 10000);
+          abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i], 6000);
+        }
+        log(`Click Links Enviados: ${abrio ? 'OK' : 'NO ENCONTRADO'} -> ${page.url()}`);
         if (abrio) {
-          await esperarTablaEnFrames(page, 'links', 12000);
+          await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+          await esperarTablaEnFrames(page, 'links', 14000);
         }
       }
       links = await extraerTodasLasPaginas(page, 'links', 50, deadlineMs);

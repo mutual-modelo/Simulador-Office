@@ -550,9 +550,18 @@
               <option value="MANUAL" ${edit?.tipo_cortesia === 'MANUAL' ? 'selected' : ''}>🎯 Cortesía activación manual</option>
             </select>
           </div>
-          <div>
-            <label for="pmCatImg" class="form-label">URL de foto del beneficio</label>
-            <input id="pmCatImg" type="url" class="form-control" placeholder="https://..." value="${_esc(edit?.imagen_url || '')}" />
+          <div style="grid-column:1 / -1;">
+            <label for="pmCatImg" class="form-label">Foto del beneficio (subí una imagen o pegá una URL · proporción 4:3 recomendada)</label>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <input id="pmCatImg" type="url" class="form-control" style="flex:1;min-width:220px;" placeholder="https://..." value="${_esc(edit?.imagen_url || '')}" oninput="window.pmActualizarPreviewImg(this.value)" />
+              ${_esAdmin() ? `<label class="btn-outline home-btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;white-space:nowrap;">
+                <span id="pmCatImgUploadLabel">📷 Subir imagen</span>
+                <input id="pmCatImgFile" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="window.pmSubirImagenBeneficio(this)" />
+              </label>` : ''}
+            </div>
+            <div id="pmCatImgPreviewWrap" style="margin-top:8px;${edit?.imagen_url ? '' : 'display:none;'}">
+              <img id="pmCatImgPreview" src="${_esc(edit?.imagen_url || '')}" alt="Vista previa del beneficio" style="width:200px;aspect-ratio:4/3;object-fit:cover;object-position:center;border-radius:10px;border:1px solid var(--border-color);display:block;" />
+            </div>
           </div>
           <div style="grid-column:1 / -1;">
             <label for="pmCatDesc" class="form-label">Descripción breve</label>
@@ -575,7 +584,7 @@
                   .map(
                     (it) => `
                   <article class="home-kpi-card" style="display:flex;flex-direction:column;gap:8px;opacity:${it.activo ? '1' : '0.55'};">
-                    ${it.imagen_url ? `<img src="${_esc(it.imagen_url)}" alt="${_esc(it.titulo)}" style="width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border-color);" />` : ''}
+                    ${it.imagen_url ? `<img src="${_esc(it.imagen_url)}" alt="${_esc(it.titulo)}" style="width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;object-position:center;border-radius:10px;border:1px solid var(--border-color);" />` : ''}
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                       <span style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">${_esc(_catLabel(it.categoria))}</span>
                       <span class="badge-status ${it.es_cortesia ? 'badge-Aprobado' : 'badge-Pendiente'} tabular-nums">${it.es_cortesia ? 'Cortesía' : _fmtNum(it.puntos_requeridos) + ' pt'}</span>
@@ -792,6 +801,52 @@
     state.editItemId = null;
     render();
   };
+  function actualizarPreviewImgBeneficio(url) {
+    const wrap = document.getElementById('pmCatImgPreviewWrap');
+    const img = document.getElementById('pmCatImgPreview');
+    const clean = String(url || '').trim();
+    if (!wrap || !img) return;
+    if (clean) {
+      img.src = clean;
+      wrap.style.display = '';
+    } else {
+      img.removeAttribute('src');
+      wrap.style.display = 'none';
+    }
+  }
+
+  async function subirImagenBeneficio(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const lbl = document.getElementById('pmCatImgUploadLabel');
+    if (lbl) lbl.textContent = '⏳ Subiendo...';
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(_apiBase() + '/api/mp-mvp/admin/fidelizacion/catalogo/imagen', {
+        method: 'POST',
+        headers: _headers(false),
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || data.error || `Error HTTP ${res.status}`);
+      }
+      const url = String(data.url || '').trim();
+      const inp = document.getElementById('pmCatImg');
+      if (inp) inp.value = url;
+      actualizarPreviewImgBeneficio(url);
+      _toast('✅ Imagen subida correctamente.');
+    } catch (e) {
+      _toast('❌ ' + (e.message || 'No se pudo subir la imagen.'));
+    } finally {
+      if (lbl) lbl.textContent = '📷 Subir imagen';
+      if (inputEl) inputEl.value = '';
+    }
+  }
+
+  global.pmSubirImagenBeneficio = subirImagenBeneficio;
+  global.pmActualizarPreviewImg = actualizarPreviewImgBeneficio;
   global.pmDesactivarItem = desactivarItemCatalogoPuntos;
   global.pmEnviarPuntos = enviarPuntosManuales;
   global.pmEntregarCanje = confirmarEntregaCanjeAdmin;

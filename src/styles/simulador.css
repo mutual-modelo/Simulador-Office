@@ -11906,23 +11906,39 @@ details.ui-accordion > .ui-accordion-body {
 #view-evaluaciones-cuad .form-control,
 #view-evaluaciones-fedem .form-control,
 #view-evaluaciones-sidecreer .form-control {
-  min-height: 38px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
   border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
   color: #0f172a;
   font-family: var(--font-ui, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
   font-size: 0.86rem;
-  padding: 0.45rem 0.75rem;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font-weight: 500;
+  padding: 0.5rem 0.78rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+#view-puntos-mutual .form-control:hover:not(:disabled),
+#view-evaluaciones-cuad .form-control:hover:not(:disabled),
+#view-evaluaciones-fedem .form-control:hover:not(:disabled),
+#view-evaluaciones-sidecreer .form-control:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #ffffff;
+}
+#view-puntos-mutual .form-control:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
 }
 #view-puntos-mutual .form-control:focus,
 #view-evaluaciones-cuad .form-control:focus,
 #view-evaluaciones-fedem .form-control:focus,
 #view-evaluaciones-sidecreer .form-control:focus {
   outline: none;
-  border-color: #1d64ab;
-  box-shadow: 0 0 0 3px rgba(29, 100, 171, 0.14);
+  border-color: #135596;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(19, 85, 150, 0.14);
 }
 #view-puntos-mutual button.btn-action-primary,
 #view-evaluaciones-cuad button.btn-action-primary,

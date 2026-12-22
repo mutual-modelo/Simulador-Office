@@ -519,100 +519,103 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
 }
 
 /* ============================================================================
-   2. LOGIN EDITORIAL ASIMÉTRICO (Dossier Navy #0F2744 + Formulario #FFFFFF)
+   2. LOGIN VERTICAL INSTITUCIONAL (Logo protagonista sobre blanco nítido)
    ============================================================================ */
+#view-login .login-container-wrap {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+}
 #view-login .login-editorial-shell {
-  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  border-radius: 18px;
   border: 1px solid var(--mm-hairline);
   box-shadow: var(--mm-shadow-float);
   background: var(--mm-surface);
+  overflow: hidden;
 }
 #view-login .login-editorial-dossier {
-  background: #0F2744;
-  color: #FAF8F5;
-  border-right: 1px solid rgba(255, 255, 255, 0.10);
+  background: #FFFFFF;
+  color: #0F2744;
+  border-right: none;
+  border-bottom: 1px solid #F1EDE5;
+  padding: 2.25rem 2rem 1.5rem;
+  text-align: center;
   justify-content: center;
+  align-items: center;
+}
+#view-login .login-logo-img {
+  background: transparent;
+  width: 100%;
+  height: auto;
+  max-height: 118px;
+  padding: 0;
+  border-radius: 0;
+  margin: 0 auto 1.25rem;
+  object-fit: contain;
+  display: block;
+  box-shadow: none;
 }
 #view-login .login-editorial-kicker {
-  color: #BFD7F2;
+  display: none;
 }
 #view-login .login-editorial-title {
-  color: #FFFFFF;
+  color: #0F2744;
+  font-size: 1.45rem;
+  margin: 0 0 0.35rem;
 }
 #view-login .login-editorial-lead {
-  color: rgba(232, 241, 250, 0.84);
-}
-#view-login .login-editorial-meta {
-  border-top-color: rgba(255, 255, 255, 0.14);
-}
-#view-login .login-editorial-meta-label {
-  color: #BFD7F2;
-}
-#view-login .login-editorial-meta-val {
-  color: #FFFFFF;
+  color: #64748B;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  margin: 0;
 }
 #view-login .login-editorial-form-col {
   background: var(--mm-surface);
+  padding: 1.65rem 2rem 2rem;
 }
-#view-login .login-logo-img {
+#view-login .login-editorial-form-head {
+  display: none;
+}
+#view-login .input-text,
+#view-login #btnLoginSubmit {
+  min-height: 44px;
+}
+[data-theme="dark"] #view-login .login-editorial-dossier {
   background: #FFFFFF;
-  width: 100%;
-  height: auto;
-  max-height: 124px;
-  padding: 18px 24px;
-  border-radius: 14px;
-  margin: 0 0 1.65rem;
-  object-fit: contain;
-  display: block;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+  color: #0F2744;
+  border-bottom-color: #3A3835;
 }
-@media (max-width: 780px) {
+@media (max-width: 520px) {
   #view-login .login-container-wrap {
-    padding: 0.9rem;
-    min-height: 100dvh;
-    align-items: center;
+    padding: 0.85rem;
   }
   #view-login .login-editorial-shell {
-    grid-template-columns: 1fr;
-    max-width: 440px;
     border-radius: 16px;
   }
   #view-login .login-editorial-dossier {
-    padding: 1.5rem 1.35rem 1.4rem;
-    text-align: center;
-    border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 1.85rem 1.4rem 1.25rem;
   }
   #view-login .login-logo-img {
-    width: 100%;
-    height: auto;
-    max-height: 96px;
-    padding: 14px 18px;
-    margin: 0 0 1.15rem;
+    max-height: 100px;
+    margin-bottom: 1rem;
   }
   #view-login .login-editorial-title {
-    font-size: 1.45rem;
-    margin-bottom: 0.5rem;
-  }
-  #view-login .login-editorial-lead {
-    font-size: 0.8rem;
+    font-size: 1.32rem;
   }
   #view-login .login-editorial-form-col {
-    padding: 1.5rem 1.35rem 1.65rem;
-  }
-  #view-login .login-editorial-form-head {
-    margin-bottom: 1rem;
-    padding-bottom: 0.65rem;
+    padding: 1.4rem 1.35rem 1.65rem;
   }
   #view-login .input-text,
   #view-login #btnLoginSubmit {
     min-height: 46px;
     font-size: 16px;
   }
-}
-[data-theme="dark"] #view-login .login-editorial-dossier {
-  background: #171B22;
-  border-right-color: #2C313A;
 }
 
 /* ============================================================================

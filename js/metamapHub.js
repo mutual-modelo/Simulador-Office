@@ -522,13 +522,27 @@
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;text-decoration:none;font-size:0.76rem;font-weight:700;">MetaMap ↗</a>` : ''}
-              <button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Re-consultar API</button>
+              ${v.verification_id
+                ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Re-consultar API</button>`
+                : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:#94a3b8;border:none;font-size:0.76rem;font-weight:700;cursor:not-allowed;">🔄 Sin VID aún</button>`}
               <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;">✕</button>
             </div>
           </div>
 
           <!-- Body -->
           <div style="padding:18px 20px;overflow-y:auto;display:grid;gap:16px;">
+            ${!v.verification_id ? `
+              <div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:14px;padding:13px 15px;display:grid;gap:8px;">
+                <div style="font-size:0.83rem;font-weight:800;color:#92400e;">⏳ Verificación enviada por Direct Link · Pendiente de Verification ID (VID)</div>
+                <div style="font-size:0.76rem;color:#78350f;line-height:1.45;">
+                  Mientras Red Unisol no active el Webhook, los enlaces enviados por WhatsApp / Direct Link no informan automáticamente su <strong>Verification ID</strong> al servidor. Si el asociado ya completó la validación en MetaMap, copiá el <strong>Verification ID</strong> desde <em>MetaMap Dashboard → Verifications</em> y pegalo acá para sincronizar OCR, fotos, Merits y PDF:
+                </div>
+                <form onsubmit="window.mmHubVincularYSincronizar(event, '${_esc(v.id)}')" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                  <input id="mmHubVincularVidInput" type="text" required placeholder="Ej: 6791b4f2a8c3d1001e9f0123" style="flex:1;min-width:220px;padding:7px 10px;border-radius:9px;border:1px solid #d97706;background:#fff;font-size:0.8rem;" />
+                  <button type="submit" style="padding:7px 13px;border-radius:9px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;">🔗 Vincular VID y Sincronizar 360°</button>
+                </form>
+              </div>
+            ` : ''}
             <!-- Score Híbrido AMMER × MetaMap -->
             <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -621,7 +635,9 @@
               <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                   <strong style="color:#0f2744;font-size:0.88rem;">📸 Evidencia Multimedia y PDF Certificado</strong>
-                  <button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">📄 Archivar PDF MetaMap</button>
+                  ${v.verification_id
+                    ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">📄 Archivar PDF MetaMap</button>`
+                    : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:4px 9px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">📄 PDF (requiere VID)</button>`}
                 </div>
                 ${v.pdf_storage_path ? `<div style="font-size:0.74rem;color:#166534;margin-bottom:8px;font-weight:700;">✅ PDF archivado en Legajo: ${_esc(v.pdf_storage_path)}</div>` : ''}
                 ${media.length === 0
@@ -1141,6 +1157,27 @@
   global.mmHubProbarOAuth = probarOAuth;
   global.mmHubSyncPendientes = sincronizarPendientes;
   global.mmHubSyncUno = sincronizarUno;
+  global.mmHubVincularYSincronizar = async (ev, id) => {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    const inp = document.getElementById('mmHubVincularVidInput');
+    const vid = String((inp && inp.value) || '').trim();
+    if (!vid) {
+      _toast('⚠️ Pegá el Verification ID de MetaMap antes de vincular.');
+      return;
+    }
+    try {
+      const out = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(id)}/sincronizar`, {
+        method: 'POST',
+        body: JSON.stringify({ verification_id: vid }),
+      });
+      _toast(`✅ VID vinculado y sincronizado · Estado: ${out.estado} · Score ${out.score_hibrido ?? '—'}`);
+      await cargarTodo();
+      const targetId = (out.verificacion && out.verificacion.id) || id;
+      await abrirInspector(targetId);
+    } catch (err) {
+      _toast('⚠️ ' + (err.message || 'No se pudo vincular el Verification ID'));
+    }
+  };
   global.mmHubAbrirInspector = abrirInspector;
   global.mmHubCerrarInspector = cerrarInspector;
   global.mmHubTomarDecision = tomarDecision;

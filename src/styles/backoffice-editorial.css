@@ -219,6 +219,29 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   width: 100% !important;
   max-width: 100% !important;
 }
+.main-content-area {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.main-workspace-content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.workspace-inner-container {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.institutional-colophon {
+  margin-top: auto !important;
+  width: 100%;
+  justify-content: center !important;
+  text-align: center;
+  padding: 1rem 0 1.25rem !important;
+}
 
 /* Logo horizontal en topbar */
 .topbar-brand-logo {

@@ -874,7 +874,10 @@
         const isToday = isCurrentMonth && (today.getDate() === day);
         const events = eventosPorDia[dayDateStr] || [];
 
-        const evsHtml = events.map(s => {
+        const MAX_VISIBLE = 3;
+        const visibles = events.slice(0, MAX_VISIBLE);
+        const ocultosCount = Math.max(0, events.length - visibles.length);
+        const renderChip = (s) => {
           const st = String(s.estado || s.Estado_Tramite || 'Pendiente').trim();
           const bg = (st === 'Aprobado' || st === 'Liquidado') ? '#dcfce7' :
                      (st === 'Observado') ? '#ffedd5' :
@@ -892,16 +895,61 @@
           return '<div class="calendar-event-chip" style="background:' + bg + ';color:' + fg + ';" onclick="verFichaCompleta(\'' + sanitizeHTML(String(rawId)) + '\')" title="' + titleTip + '">' +
             '<strong>' + sanitizeHTML(idLabel) + '</strong> ' + sanitizeHTML(nombreCorto) +
           '</div>';
-        }).join('');
+        };
+        const evsHtml = visibles.map(renderChip).join('');
+        const moreLabel = ocultosCount === 1 ? 'otra 1 gestión' : 'otras ' + ocultosCount + ' gestiones';
+        const moreBtn = ocultosCount > 0
+          ? '<button type="button" class="calendar-more-btn" onclick="window.abrirModalDiaCalendario(\'' + dayDateStr + '\', \'' + mod + '\')">+' + moreLabel + '</button>'
+          : '';
 
         html += '<div class="calendar-day-cell ' + (isToday ? 'is-today' : '') + '">' +
           '<div class="calendar-day-num"><span>' + day + '</span>' + (events.length ? '<span style="font-size:0.6rem;color:var(--text-muted);">' + events.length + ' sol.</span>' : '') + '</div>' +
-          evsHtml +
+          evsHtml + moreBtn +
         '</div>';
       }
 
+      window._calEventosCache = window._calEventosCache || {};
+      window._calEventosCache[mod] = eventosPorDia;
       renderHtmlPorLotes(gridEl, html);
     }
+
+    window.abrirModalDiaCalendario = function (dayDateStr, mod) {
+      const cache = (window._calEventosCache && window._calEventosCache[mod]) || {};
+      const events = cache[dayDateStr] || [];
+      if (!events.length) return;
+      let modal = document.getElementById('mmCalDayModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'mmCalDayModal';
+        modal.className = 'mm-cal-modal-backdrop';
+        modal.innerHTML = '<div class="mm-cal-modal" role="dialog" aria-modal="true" aria-labelledby="mmCalModalTitle">' +
+          '<div class="mm-cal-modal-head"><h3 id="mmCalModalTitle">Gestiones del día</h3>' +
+          '<button type="button" class="btn-outline" style="padding:4px 10px;min-height:32px;" onclick="document.getElementById(\'mmCalDayModal\').classList.remove(\'is-open\')">Cerrar</button></div>' +
+          '<div id="mmCalModalBody" class="mm-cal-modal-body"></div></div>';
+        modal.addEventListener('click', function (ev) {
+          if (ev.target === modal) modal.classList.remove('is-open');
+        });
+        document.body.appendChild(modal);
+      }
+      const titleEl = document.getElementById('mmCalModalTitle');
+      const bodyEl = document.getElementById('mmCalModalBody');
+      if (titleEl) {
+        const parts = String(dayDateStr).split('-');
+        titleEl.textContent = (parts.length === 3 ? parts[2] + '/' + parts[1] + '/' + parts[0] : dayDateStr) + ' · ' + events.length + ' gestiones';
+      }
+      if (bodyEl) {
+        bodyEl.innerHTML = events.map(function (s) {
+          const st = String(s.estado || s.Estado_Tramite || 'Pendiente').trim();
+          const rawId = s.id || s.idSolicitud || s.ID_Solicitud || s.id_definitivo || s.id_provisorio || '';
+          const idLabel = s.id_definitivo || s.ID_Definitivo || s.id_provisorio || s.ID_Solicitud || ('#' + rawId);
+          const nombreFull = String((s.solicitante?.nombre && s.solicitante.nombre !== 'Socio' ? s.solicitante.nombre : '') || s.Apellido_Nombre || s.Nombre_Apellido || s.nombre || s.titular || s.solicitante?.nombre || 'Socio').trim();
+          return '<button type="button" class="mm-cal-modal-item" onclick="document.getElementById(\'mmCalDayModal\').classList.remove(\'is-open\');verFichaCompleta(\'' + sanitizeHTML(String(rawId)) + '\')">' +
+            '<span><strong>' + sanitizeHTML(idLabel) + '</strong> · ' + sanitizeHTML(nombreFull) + '</span>' +
+            '<span class="badge-status">' + sanitizeHTML(st) + '</span></button>';
+        }).join('');
+      }
+      modal.classList.add('is-open');
+    };
 
     const renderizarCalendarioGestiones = renderCalendarioModulo;
 

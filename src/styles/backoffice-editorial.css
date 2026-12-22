@@ -1034,6 +1034,109 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   color: #FFFFFF;
 }
 
+/* Vista Calendario estandarizada (sin desfase de pantalla) */
+.calendar-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.calendar-grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  min-height: 0 !important;
+}
+.calendar-day-cell {
+  height: 118px !important;
+  min-height: 118px !important;
+  max-height: 118px !important;
+  overflow: hidden !important;
+  min-width: 0 !important;
+}
+.calendar-more-btn {
+  margin-top: auto;
+  width: 100%;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--mm-blue-border);
+  background: var(--mm-blue-soft);
+  color: var(--mm-blue);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calendar-more-btn:hover {
+  background: #0F2744;
+  border-color: #0F2744;
+  color: #FFFFFF;
+}
+.mm-cal-modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 1400;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.mm-cal-modal-backdrop.is-open {
+  display: flex;
+}
+.mm-cal-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--mm-surface);
+  border: 1px solid var(--mm-border);
+  border-radius: 16px;
+  box-shadow: var(--mm-shadow-float);
+  overflow: hidden;
+}
+.mm-cal-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--mm-divider);
+}
+.mm-cal-modal-head h3 {
+  margin: 0;
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  font-size: 1rem;
+  color: var(--mm-ink);
+}
+.mm-cal-modal-body {
+  padding: 12px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mm-cal-modal-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--mm-hairline);
+  background: var(--mm-paper);
+  color: var(--mm-ink);
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+}
+.mm-cal-modal-item:hover {
+  border-color: var(--mm-blue);
+  background: var(--mm-blue-soft);
+}
+
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
 .firmas-signature-light-box,
 [data-theme="dark"] .firmas-signature-light-box,

@@ -60,3 +60,25 @@ test('Anti-IA v4: estética editorial sin bordes laterales de color en KPIs, sin
   assert.ok(html.includes('Canal asistido con respuestas automatizadas'), 'WhatsApp Bot debe mostrar aviso de supervisión humana');
   assert.ok(html.includes('class="institutional-colophon"'), 'El backoffice debe incluir el colofón institucional');
 });
+
+test('Anti-IA v5: sistema unificado Mutual Modelo App <-> Backoffice con aislamiento estricto de #view-simulador', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const idxSimCss = html.indexOf('src/styles/simulador.css');
+  const idxEdCss = html.indexOf('src/styles/backoffice-editorial.css');
+  assert.ok(idxSimCss > 0 && idxEdCss > idxSimCss, 'backoffice-editorial.css debe cargarse después de simulador.css');
+
+  const edCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'backoffice-editorial.css'), 'utf8');
+  for (const token of ['#0F2744', '#135596', '#F4F1EA', '#FAF8F5', '#E5DFD3', '#EAE4D9']) {
+    assert.ok(edCss.includes(token), `backoffice-editorial.css debe incluir el token ${token} de la app Mutual Modelo`);
+  }
+  assert.ok(edCss.includes('.app-view:not(#view-simulador)'), 'Las reglas de vista deben aislar estrictamente a #view-simulador');
+  assert.ok(edCss.includes('[data-theme="dark"]'), 'backoffice-editorial.css debe incluir cobertura de modo oscuro');
+  assert.ok(edCss.lastIndexOf('.firmas-signature-light-box') > edCss.lastIndexOf('[data-theme="dark"] .app-view'), 'firmas-signature-light-box debe permanecer al final de la cascada');
+
+  const navBarsChunk = html.slice(html.indexOf('id="fichasValidacionesTopBar"'), html.indexOf('id="view-inicio"'));
+  assert.ok(!/[🗂️👥🤖✍️📊🏛️💳📂💬📜]/.test(navBarsChunk), 'Las barras de sub-tabs no deben usar emojis como íconos');
+
+  const mobileBarChunk = html.slice(html.indexOf('id="mobileBottomTabBar"'), html.indexOf('<!-- MODAL 1:'));
+  assert.ok(!/[🧮📋🗂️]/.test(mobileBarChunk), 'La barra móvil inferior no debe usar emojis como íconos');
+});
+

@@ -852,28 +852,30 @@
       state.subtab = permitidos[0] || 'inicio';
     }
 
+    const _ico = (name, size) => (typeof global.uiIcon === 'function' ? global.uiIcon(name, { size: size || 15 }) : '');
+
     const navGroups = [
       {
         title: 'Operación Diaria',
         items: [
-          { id: 'inicio', icon: '🏠', label: 'Resumen Operativo' },
+          { id: 'inicio', icon: _ico('layers', 15), label: 'Resumen Operativo' },
           {
             id: 'solicitudes',
-            icon: '📥',
+            icon: _ico('inbox', 15),
             label: 'Pendientes',
             badgeHtml: '<span id="badgeMpMvpSolPendTop" class="mpmvp-badge mpmvp-badge--warn tabular-nums" style="display:none;">0</span>',
           },
-          { id: 'ventas', icon: '💳', label: 'Ventas y Órdenes' },
-          { id: 'reservas', icon: '📅', label: 'Reservas y Turnos' },
+          { id: 'ventas', icon: _ico('credit-card', 15), label: 'Ventas y Órdenes' },
+          { id: 'reservas', icon: _ico('clock', 15), label: 'Reservas y Turnos' },
         ],
       },
       {
         title: 'Padrón y Oferta',
         items: [
-          { id: 'asociados', icon: '👥', label: 'Asociados y Cupos' },
-          { id: 'lineas', icon: '🏦', label: 'Líneas de Ayuda' },
-          { id: 'comercios', icon: '🏪', label: 'Comercios' },
-          ...(isAdmin ? [{ id: 'promociones', icon: '🏷️', label: 'Promociones' }] : []),
+          { id: 'asociados', icon: _ico('users', 15), label: 'Asociados y Cupos' },
+          { id: 'lineas', icon: _ico('building', 15), label: 'Líneas de Ayuda' },
+          { id: 'comercios', icon: _ico('store', 15), label: 'Comercios' },
+          ...(isAdmin ? [{ id: 'promociones', icon: _ico('gift', 15), label: 'Promociones' }] : []),
         ],
       },
       ...(isAdmin
@@ -881,10 +883,10 @@
             {
               title: 'Tesorería',
               items: [
-                { id: 'ctacte', icon: '📒', label: 'Cuentas Corrientes' },
+                { id: 'ctacte', icon: _ico('book', 15), label: 'Cuentas Corrientes' },
                 {
                   id: 'liquidaciones',
-                  icon: '💸',
+                  icon: _ico('wallet', 15),
                   label: 'Liquidaciones',
                   badgeHtml: '<span id="badgeMpMvpLiqPend" class="mpmvp-badge mpmvp-badge--warn tabular-nums" style="display:none;">0</span>',
                 },
@@ -893,8 +895,8 @@
             {
               title: 'Sistema',
               items: [
-                { id: 'notificaciones', icon: '🔔', label: 'Comunicación y Push' },
-                { id: 'configuracion', icon: '⚙️', label: 'Configuración' },
+                { id: 'notificaciones', icon: _ico('bell', 15), label: 'Comunicación y Push' },
+                { id: 'configuracion', icon: _ico('sliders', 15), label: 'Configuración' },
               ],
             },
           ]
@@ -908,10 +910,10 @@
         <div class="mpmvp-hero" id="mpMvpHeroBar">
           <div class="mpmvp-hero-left">
             <div class="mpmvp-hero-title">
-              <span>💳 Mutual Modelo APP · Backoffice</span>
+              <span>${_ico('wallet', 17)} Mutual Modelo APP · Backoffice</span>
               ${isAdmin
-                ? '<span class="mpmvp-pill mpmvp-pill--brand">🛡️ Administrador</span>'
-                : '<span class="mpmvp-pill mpmvp-pill--analyst">👤 Analista · Operativo</span>'}
+                ? `<span class="mpmvp-pill mpmvp-pill--brand">${_ico('shield', 13)} Administrador</span>`
+                : `<span class="mpmvp-pill mpmvp-pill--analyst">${_ico('user', 13)} Analista · Operativo</span>`}
               <span id="mpMvpSyncPill" class="mpmvp-sync-pill">${state.lastSyncLabel ? `✓ ${esc(state.lastSyncLabel)}` : '✓ Conectado'}</span>
             </div>
             <p class="mpmvp-hero-sub">
@@ -926,7 +928,7 @@
             </button>
             ${isAdmin ? `
               <button type="button" id="btnMpMvpOperacionQr" class="mpmvp-btn-ghost" onclick="window.cambiarSubtabMpMvp('configuracion')" title="Abrir Configuración del Ecosistema (QR, Onboarding y R2)">
-                ⚙️ Ajustes · QR: ${esc(etiquetaModoOperacionQr(state.modoOperacionQr))}
+                ${_ico('sliders', 14)} Ajustes · QR: ${esc(etiquetaModoOperacionQr(state.modoOperacionQr))}
               </button>
             ` : ''}
             <button type="button" id="btnMpMvpRefreshAll" class="mp-btn mp-btn-primary" onclick="window.cargarTodoMutualPayMvp(true, this)">

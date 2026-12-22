@@ -80,4 +80,12 @@
   - Todos los módulos con asistencia automatizada (`Auditoría IA`, `WhatsApp Bot ARM`) muestran una franja explícita (`.ai-supervision-banner`) indicando carácter no vinculante y obligatoriedad de revisión humana trazable (alineado con *Recomendaciones para el uso de IA — Argentina.gob.ar* y *Art. 50 Reglamento Europeo de IA*).
   - Colofón institucional visible (`.institutional-colophon`) con identificación AMMER, Ley 20.321 / INAES y reserva TDM.
 
+## 8. Sistema Unificado Mutual Modelo App ↔ Backoffice v5 (`src/styles/backoffice-editorial.css`)
+- **Paridad visual con `mutual-pay-pwa`:**
+  - **Shell:** Sidebar en Azul Marino Institucional `#0F2744` (espejo del header de la app) + Topbar en Papel `#FAF8F5` con filete `1px solid #DDD8CE`.
+  - **Escalera de 3 superficies cálidas:** Canvas `#F4F1EA` / `#FAF8F5` → Tarjetas nítidas `#FFFFFF` con borde `#E5DFD3` y sombra teñida `rgba(15, 39, 68, 0.05)` → Pistas de tabs segmentados `#EAE4D9` con botón activo `#FFFFFF`.
+  - **Acción e identidad:** Primario `#135596` (hover `#0F2744`), tinte suave `#E8F1FA` / `#BFD7F2`, verde bosque `#065F46`, ámbar `#B45309`, rojo mate `#991B1B`.
+- **Aislamiento estricto de `#view-simulador`:** Todas las reglas de vistas operativas en `src/styles/backoffice-editorial.css` utilizan `.app-view:not(#view-simulador)`, manteniendo la pantalla **Simulador** 100% intacta.
+
+
 

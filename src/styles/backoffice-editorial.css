@@ -1,0 +1,555 @@
+/* ============================================================================
+ * src/styles/backoffice-editorial.css
+ * Sistema Visual Unificado Mutual Modelo App (mutual-pay-pwa) <-> Backoffice
+ * Dirección Senior UX/UI + Anti-IA (v5)
+ *
+ * REGLA DE AISLAMIENTO ESTRICTO:
+ * Todas las reglas de vistas operativas usan `.app-view:not(#view-simulador)`
+ * para garantizar que #view-simulador ("Simulador") permanezca 100% intacta.
+ * ============================================================================ */
+
+:root {
+  /* ADN Cromático exacto de Mutual Modelo App (mutual-pay-pwa) */
+  --mm-navy: #0F2744;
+  --mm-navy-deep: #0B1E36;
+  --mm-blue: #135596;
+  --mm-blue-hover: #0E4378;
+  --mm-blue-soft: #E8F1FA;
+  --mm-blue-tint: #EBF3FB;
+  --mm-blue-border: #BFD7F2;
+
+  /* Escalera de 3 superficies cálidas mate */
+  --mm-canvas: #F4F1EA;
+  --mm-paper: #FAF8F5;
+  --mm-surface: #FFFFFF;
+  --mm-track: #EAE4D9;
+  --mm-divider: #F1EDE5;
+  --mm-hairline: #E5DFD3;
+  --mm-border: #DDD8CE;
+  --mm-border-strong: #CFC9BE;
+
+  /* Tintas y semántica institucional mate (cero neón, cero violeta) */
+  --mm-ink: #0F2744;
+  --mm-body: #334155;
+  --mm-muted: #64748B;
+  --mm-subtle: #94A3B8;
+  --mm-ok: #065F46;
+  --mm-ok-bg: #ECFDF5;
+  --mm-ok-border: #A7F3D0;
+  --mm-warn: #B45309;
+  --mm-warn-bg: #FFFBEB;
+  --mm-warn-border: #FDE68A;
+  --mm-danger: #991B1B;
+  --mm-danger-bg: #FEF2F2;
+  --mm-danger-border: #FECACA;
+
+  /* Sombras limpias teñidas en Navy AMMER (nunca gris lavado) */
+  --mm-shadow-xs: 0 1px 2px rgba(15, 39, 68, 0.04);
+  --mm-shadow-card: 0 4px 16px rgba(15, 39, 68, 0.05);
+  --mm-shadow-float: 0 12px 32px rgba(15, 39, 68, 0.12);
+}
+
+[data-theme="dark"] {
+  --mm-navy: #EAE6DF;
+  --mm-navy-deep: #181716;
+  --mm-blue: #4D8FD6;
+  --mm-blue-hover: #3B7EC6;
+  --mm-blue-soft: rgba(77, 143, 214, 0.16);
+  --mm-blue-tint: rgba(77, 143, 214, 0.12);
+  --mm-blue-border: rgba(123, 179, 235, 0.35);
+
+  --mm-canvas: #1E1D1C;
+  --mm-paper: #222120;
+  --mm-surface: #2A2927;
+  --mm-track: #1B1A19;
+  --mm-divider: #353330;
+  --mm-hairline: #3A3835;
+  --mm-border: #43403C;
+  --mm-border-strong: #54504B;
+
+  --mm-ink: #F3EFE8;
+  --mm-body: #D6D1C8;
+  --mm-muted: #9E9A93;
+  --mm-subtle: #78746E;
+  --mm-ok: #34D399;
+  --mm-ok-bg: rgba(16, 185, 129, 0.14);
+  --mm-ok-border: rgba(52, 211, 153, 0.35);
+  --mm-warn: #FBBF24;
+  --mm-warn-bg: rgba(245, 158, 11, 0.14);
+  --mm-warn-border: rgba(251, 191, 36, 0.35);
+  --mm-danger: #F87171;
+  --mm-danger-bg: rgba(239, 68, 68, 0.15);
+  --mm-danger-border: rgba(248, 113, 113, 0.35);
+
+  --mm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --mm-shadow-card: 0 4px 18px rgba(0, 0, 0, 0.28);
+  --mm-shadow-float: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+/* ============================================================================
+   1. SHELL DE NAVEGACIÓN (Opción A: Sidebar Navy #0F2744 + Topbar Papel)
+   ============================================================================ */
+.main-sidebar {
+  background: #0F2744 !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #FAF8F5 !important;
+}
+.main-sidebar .sidebar-header {
+  background: #0B1E36 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+.main-sidebar .sidebar-brand-title {
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  color: #FFFFFF !important;
+  letter-spacing: -0.01em;
+}
+.main-sidebar .sidebar-brand-sub {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  color: #BFD7F2 !important;
+  font-size: 0.66rem !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.main-sidebar .btn-toggle-sidebar {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #E8F1FA !important;
+}
+.main-sidebar .btn-toggle-sidebar:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+}
+.main-sidebar .sidebar-nav-section-title {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.64rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.09em !important;
+  text-transform: uppercase;
+  color: rgba(191, 215, 242, 0.68) !important;
+  padding-top: 12px;
+}
+.main-sidebar .sidebar-nav-item {
+  color: rgba(250, 248, 245, 0.84) !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  font-weight: 600 !important;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+}
+.main-sidebar .sidebar-nav-item:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #FFFFFF !important;
+}
+.main-sidebar .sidebar-nav-item.active {
+  background: #135596 !important;
+  border-color: rgba(191, 215, 242, 0.32) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22) !important;
+}
+.main-sidebar .sidebar-nav-icon {
+  color: #BFD7F2 !important;
+}
+.main-sidebar .sidebar-nav-item.active .sidebar-nav-icon {
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .main-sidebar {
+  background: #171B22 !important;
+  border-right-color: #2C313A !important;
+}
+[data-theme="dark"] .main-sidebar .sidebar-header {
+  background: #12161C !important;
+  border-bottom-color: #2C313A !important;
+}
+
+/* Topbar Papel Algodón Mate */
+.top-header-bar {
+  background: var(--mm-paper) !important;
+  border-bottom: 1px solid var(--mm-border) !important;
+  box-shadow: var(--mm-shadow-xs) !important;
+}
+.top-header-bar .btn-topbar-tools,
+.top-header-bar .btn-topbar-icon-pill,
+.top-header-bar .btn-notif-bell {
+  background: var(--mm-surface) !important;
+  border: 1px solid var(--mm-border) !important;
+  color: var(--mm-ink) !important;
+  border-radius: 10px !important;
+}
+.top-header-bar .btn-topbar-tools:hover,
+.top-header-bar .btn-topbar-icon-pill:hover,
+.top-header-bar .btn-notif-bell:hover {
+  background: var(--mm-blue-soft) !important;
+  border-color: var(--mm-blue-border) !important;
+  color: var(--mm-blue) !important;
+}
+.topbar-tools-popover,
+.notif-dropdown-card {
+  background: var(--mm-surface) !important;
+  border: 1px solid var(--mm-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--mm-shadow-float) !important;
+}
+
+/* Barras de sub-tabs superiores (Fichas, Evaluaciones, WhatsApp) estilo App */
+.fv-topbar-shell {
+  background: var(--mm-surface) !important;
+  border: 1px solid var(--mm-hairline) !important;
+  border-radius: 14px !important;
+  padding: 12px 16px !important;
+  box-shadow: var(--mm-shadow-xs) !important;
+  margin-bottom: 16px !important;
+}
+.fv-topbar-title {
+  font-family: var(--font-display, 'Lora', Georgia, serif) !important;
+  font-weight: 600 !important;
+  color: var(--mm-ink) !important;
+  font-size: 1.04rem !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fv-tabs-bar {
+  background: var(--mm-track) !important;
+  border: 1px solid var(--mm-border) !important;
+  border-radius: 12px !important;
+  padding: 4px !important;
+  gap: 4px !important;
+}
+.fv-tab-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border-radius: 9px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--mm-muted) !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  padding: 7px 13px !important;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease !important;
+}
+.fv-tab-btn:hover:not(.active) {
+  color: var(--mm-ink) !important;
+  background: rgba(255, 255, 255, 0.55) !important;
+}
+.fv-tab-btn.active {
+  background: var(--mm-surface) !important;
+  color: var(--mm-ink) !important;
+  border-color: var(--mm-hairline) !important;
+  box-shadow: var(--mm-shadow-xs) !important;
+}
+[data-theme="dark"] .fv-tab-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* ============================================================================
+   2. LOGIN EDITORIAL ASIMÉTRICO (Dossier Navy #0F2744 + Formulario #FFFFFF)
+   ============================================================================ */
+#view-login .login-editorial-shell {
+  border-radius: 16px;
+  border: 1px solid var(--mm-hairline);
+  box-shadow: var(--mm-shadow-float);
+  background: var(--mm-surface);
+}
+#view-login .login-editorial-dossier {
+  background: #0F2744;
+  color: #FAF8F5;
+  border-right: 1px solid rgba(255, 255, 255, 0.10);
+}
+#view-login .login-editorial-kicker {
+  color: #BFD7F2;
+}
+#view-login .login-editorial-title {
+  color: #FFFFFF;
+}
+#view-login .login-editorial-lead {
+  color: rgba(232, 241, 250, 0.84);
+}
+#view-login .login-editorial-meta {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+#view-login .login-editorial-meta-label {
+  color: #BFD7F2;
+}
+#view-login .login-editorial-meta-val {
+  color: #FFFFFF;
+}
+#view-login .login-editorial-form-col {
+  background: var(--mm-surface);
+}
+#view-login .login-logo-img {
+  background: #FFFFFF;
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+[data-theme="dark"] #view-login .login-editorial-dossier {
+  background: #171B22;
+  border-right-color: #2C313A;
+}
+
+/* ============================================================================
+   3. SISTEMA UNIFICADO DE LAS 17 PANTALLAS (.app-view:not(#view-simulador))
+   ============================================================================ */
+.app-view:not(#view-simulador) .ui-breadcrumb {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mm-muted);
+  margin-bottom: 12px;
+}
+.app-view:not(#view-simulador) .ui-breadcrumb strong {
+  color: var(--mm-ink);
+  font-weight: 700;
+}
+
+/* Superficies de Tarjetas y Paneles (Blanco nítido sobre Papel #F4F1EA) */
+.app-view:not(#view-simulador) :is(
+  .home-panel,
+  .home-hub-hero,
+  .main-panel,
+  .panel,
+  .audit20-card,
+  .audit20-hero,
+  .firmas-card,
+  .firmas-hero,
+  .wa-hub-hero,
+  .mp-hub-hero,
+  .tlp-kpi-card,
+  .mpmvp-card,
+  .mpmvp-panel,
+  .ev-tally-bar
+) {
+  background: var(--mm-surface);
+  border: 1px solid var(--mm-hairline);
+  border-radius: 14px;
+  box-shadow: var(--mm-shadow-card);
+}
+
+/* Cabeceras internas de tarjetas estilo App Mutual Modelo */
+.app-view:not(#view-simulador) :is(
+  .home-panel-head,
+  .panel-header,
+  .audit20-card-head,
+  .mpmvp-card-head
+) {
+  border-bottom: 1px solid var(--mm-divider);
+}
+.app-view:not(#view-simulador) :is(
+  .home-panel-title,
+  .audit20-card-title,
+  .audit20-hero-title,
+  .wa-hub-hero-title,
+  .firmas-hero-title,
+  .mp-hub-hero-title
+) {
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  font-weight: 600;
+  color: var(--mm-ink);
+  letter-spacing: -0.015em;
+}
+
+/* Pistas de Controles Segmentados y Sub-navs internas (Mutual APP, Evaluaciones, Puntos) */
+.app-view:not(#view-simulador) :is(
+  .mpmvp-eval-focus-pills,
+  .crm-view-switch,
+  .audit20-tabs-bar,
+  .firmas-tabs-bar
+) {
+  background: var(--mm-track);
+  border: 1px solid var(--mm-border);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+.app-view:not(#view-simulador) :is(.mpmvp-eval-pill, .crm-view-btn) {
+  border-radius: 9px;
+  border: 1px solid transparent;
+  color: var(--mm-muted);
+  font-weight: 700;
+}
+.app-view:not(#view-simulador) :is(.mpmvp-eval-pill.is-active, .crm-view-btn.active) {
+  background: var(--mm-surface);
+  color: var(--mm-ink);
+  border-color: var(--mm-hairline);
+  box-shadow: var(--mm-shadow-xs);
+}
+
+/* Sistema de Botones Institucionales */
+.app-view:not(#view-simulador) :is(
+  .btn-action-primary,
+  .btn-primary-action,
+  .mpmvp-btn-primary,
+  .wa-hub-btn-primary,
+  .firmas-btn-primary,
+  .audit20-btn--primary
+) {
+  background: var(--mm-blue);
+  border: 1px solid var(--mm-blue);
+  color: #FFFFFF;
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(19, 85, 150, 0.20);
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.app-view:not(#view-simulador) :is(
+  .btn-action-primary:hover,
+  .btn-primary-action:hover,
+  .mpmvp-btn-primary:hover,
+  .wa-hub-btn-primary:hover,
+  .firmas-btn-primary:hover,
+  .audit20-btn--primary:hover
+) {
+  background: var(--mm-navy);
+  border-color: var(--mm-navy);
+  color: #FFFFFF;
+}
+.app-view:not(#view-simulador) :is(
+  .btn-outline,
+  .mpmvp-btn-secondary,
+  .firmas-btn-secondary,
+  .audit20-btn--hero-ghost
+) {
+  background: var(--mm-surface);
+  border: 1px solid var(--mm-border);
+  color: var(--mm-ink);
+  border-radius: 10px;
+  font-weight: 700;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.app-view:not(#view-simulador) :is(
+  .btn-outline:hover,
+  .mpmvp-btn-secondary:hover,
+  .firmas-btn-secondary:hover,
+  .audit20-btn--hero-ghost:hover
+) {
+  background: var(--mm-paper);
+  border-color: var(--mm-blue);
+  color: var(--mm-blue);
+}
+
+/* Inputs, Selects y Textareas estilo App Mutual Modelo */
+.app-view:not(#view-simulador) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea
+) {
+  background-color: var(--mm-paper);
+  border-color: var(--mm-border);
+  color: var(--mm-ink);
+  border-radius: 10px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.app-view:not(#view-simulador) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):focus,
+  select:focus,
+  textarea:focus
+) {
+  background-color: var(--mm-surface);
+  border-color: var(--mm-blue);
+  box-shadow: 0 0 0 3px rgba(19, 85, 150, 0.14);
+  outline: none;
+}
+
+/* Tablas Operativas de Alta Densidad (Libro Mayor) */
+.app-view:not(#view-simulador) table {
+  border-collapse: collapse;
+}
+.app-view:not(#view-simulador) table thead th {
+  background: var(--mm-paper);
+  color: var(--mm-muted);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--mm-border);
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.app-view:not(#view-simulador) table tbody tr {
+  border-bottom: 1px solid var(--mm-divider);
+  transition: background-color 0.12s ease;
+}
+.app-view:not(#view-simulador) table tbody tr:hover {
+  background-color: var(--mm-paper);
+}
+
+/* Badges semánticos de 4 estados (mate y legibles) */
+.app-view:not(#view-simulador) .badge-status {
+  border-radius: 6px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* Modales y Drawers 360° */
+.modal-window,
+.ui-drawer-panel,
+.mpmvp-modal-dialog {
+  background: var(--mm-surface) !important;
+  border: 1px solid var(--mm-hairline) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--mm-shadow-float) !important;
+}
+.modal-header,
+.ui-drawer-header,
+.mpmvp-modal-head {
+  border-bottom: 1px solid var(--mm-divider) !important;
+}
+.modal-header h2,
+.modal-header h3,
+.ui-drawer-header h3,
+.mpmvp-modal-head h3 {
+  font-family: var(--font-display, 'Lora', Georgia, serif);
+  color: var(--mm-ink);
+}
+
+/* Barra de navegación móvil inferior armonizada */
+.ui-mobile-tabbar {
+  background: var(--mm-surface) !important;
+  border-top: 1px solid var(--mm-border) !important;
+  box-shadow: 0 -4px 16px rgba(15, 39, 68, 0.06) !important;
+}
+.ui-mobile-tab-btn {
+  color: var(--mm-muted) !important;
+  font-weight: 700 !important;
+}
+.ui-mobile-tab-btn:hover,
+.ui-mobile-tab-btn.active {
+  color: var(--mm-blue) !important;
+}
+.ui-mobile-fab {
+  background: var(--mm-blue) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 18px rgba(15, 39, 68, 0.28) !important;
+}
+
+/* Garantía Dark Mode para botones primarios */
+[data-theme="dark"] .app-view:not(#view-simulador) :is(
+  .btn-action-primary:hover,
+  .btn-primary-action:hover,
+  .mpmvp-btn-primary:hover,
+  .wa-hub-btn-primary:hover,
+  .firmas-btn-primary:hover,
+  .audit20-btn--primary:hover
+) {
+  background: #2F6FB6;
+  border-color: #2F6FB6;
+  color: #FFFFFF;
+}
+
+/* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
+.firmas-signature-light-box,
+[data-theme="dark"] .firmas-signature-light-box,
+.firmas-signature-light-img,
+[data-theme="dark"] .firmas-signature-light-img,
+[data-theme="dark"] .firmas-qr-svg,
+[data-theme="dark"] .firmas-qr-svg *,
+[data-theme="dark"] canvas.firmas-canvas-prueba {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}

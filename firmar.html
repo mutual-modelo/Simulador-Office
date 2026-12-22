@@ -2139,6 +2139,24 @@
         </div>
       </section>
 
+      <!-- PASO OPCIONAL METAMAP EMBEDDED SDK (SOLO MODO SDK_EMBEBIDO DENTRO DE FIRMAS AMMER) -->
+      <section class="card wizard-step-pane" id="paneStepMetamap" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+          <h1 class="step-heading" style="margin:0;">🛡️ Verificación Biométrica Reforzada</h1>
+          <span id="badgeEstadoMetamapPaso" class="geo-pill">Pendiente</span>
+        </div>
+        <p style="font-size:0.86rem;color:#475569;margin:0 0 0.85rem 0;line-height:1.45;">
+          Para completar tu trámite en <strong>Firmas AMMER</strong> con validación oficial (RENAPER y control documental), tocá el botón de abajo. Al terminar volverás automáticamente aquí para firmar tu documento.
+        </p>
+        <div id="metamapPasoStatusBox" class="alert" style="display:none;margin-bottom:0.75rem;"></div>
+        <div id="metamapSdkHiddenHost" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;" aria-hidden="true"></div>
+        <div style="display:grid;gap:0.65rem;">
+          <button type="button" id="btnLanzarMetamapEnFirma" class="btn-primary" style="width:100%;min-height:48px;font-weight:800;" onclick="lanzarMetamapSdkEnFirmar_()">
+            🛡️ Iniciar Verificación Biométrica
+          </button>
+        </div>
+      </section>
+
       <!-- PASO FINAL: FIRMAR EL DOCUMENTO -->
       <section class="card wizard-step-pane" id="paneStepSign" style="display:none;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.2rem;">
@@ -2465,6 +2483,8 @@
         requierePinOtp: false,
         vozConfig: null,
         ekycValidado: false,
+        metamapStep: null,
+        metamapVinculado: false,
         ekycStream: null,
         dniCamStream: null,
         dniCamTarget: '',
@@ -2509,6 +2529,7 @@
         uif: { paneId: 'paneStepUif', label: 'Declaración Jurada' },
         dni: { paneId: 'paneStepDni', label: 'Fotos de tu DNI' },
         selfie: { paneId: 'paneStepSelfie', label: 'Validación facial' },
+        metamap: { paneId: 'paneStepMetamap', label: 'Verificación Biométrica' },
         sign: { paneId: 'paneStepSign', label: 'Firmar documento' },
       };
 
@@ -2804,6 +2825,7 @@
         uif: 'DDJJ UIF',
         dni: 'Fotos DNI',
         selfie: 'Rostro',
+        metamap: 'Biometría',
         sign: 'Firma',
       };
 
@@ -3324,6 +3346,13 @@
           }
         }
 
+        if (stepKey === 'metamap') {
+          if (!appState.metamapVinculado) {
+            mostrarErrorEnPaso('Tocá "Iniciar Verificación Biométrica" y completá la validación para continuar a tu firma.');
+            return;
+          }
+        }
+
         if (appState.currentStepIdx < appState.steps.length - 1) {
           appState.currentStepIdx += 1;
           renderStepActual();
@@ -3339,6 +3368,142 @@
           renderStepActual();
         }
       }
+
+      let _mmSdkFirmarPromise = null;
+      function cargarMetamapWebSdkFirmar_() {
+        if (typeof window.MetamapVerification === 'function' || (window.customElements && window.customElements.get('metamap-button'))) {
+          return Promise.resolve(true);
+        }
+        if (_mmSdkFirmarPromise) return _mmSdkFirmarPromise;
+        const inject = (src) => new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve(true);
+          s.onerror = () => { s.remove(); resolve(false); };
+          document.head.appendChild(s);
+        });
+        _mmSdkFirmarPromise = (async () => {
+          if (await inject('https://web-button.metamap.com/button.js')) return true;
+          const okFb = await inject('https://web-button.getmati.com/button.js');
+          if (!okFb) _mmSdkFirmarPromise = null;
+          return okFb;
+        })();
+        return _mmSdkFirmarPromise;
+      }
+
+      async function vincularMetamapEnServidor_(detail) {
+        const vid = String((detail && (detail.verificationId || detail.verification_id)) || '').trim();
+        const iid = String((detail && (detail.identityId || detail.identity_id)) || '').trim();
+        const box = document.getElementById('metamapPasoStatusBox');
+        const badge = document.getElementById('badgeEstadoMetamapPaso');
+        if (!vid) {
+          mostrarErrorEnPaso('No se recibió el identificador de verificación. Reintentá la verificación biométrica.');
+          return;
+        }
+        if (box) {
+          box.className = 'alert alert-info';
+          box.style.display = 'block';
+          box.textContent = '⏳ Vinculando tu verificación biométrica al legajo de Firmas AMMER...';
+        }
+        try {
+          const resp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/vincular-metamap`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              verificationId: vid,
+              identityId: iid,
+              flowId: (appState.metamapStep && appState.metamapStep.flow_id) || '',
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || data.ok === false) {
+            throw new Error(data.detail || `Error HTTP ${resp.status}`);
+          }
+          appState.metamapVinculado = true;
+          if (badge) {
+            badge.textContent = '✅ Verificada';
+            badge.style.background = '#dcfce7';
+            badge.style.color = '#166534';
+          }
+          if (box) {
+            box.className = 'alert alert-ok';
+            box.style.display = 'block';
+            box.textContent = '✅ Verificación biométrica registrada correctamente en tu legajo AMMER. Ya podés continuar.';
+          }
+          if (appState.currentStepIdx < appState.steps.length - 1) {
+            setTimeout(() => {
+              if (appState.steps[appState.currentStepIdx] === 'metamap') {
+                appState.currentStepIdx += 1;
+                renderStepActual();
+              }
+            }, 650);
+          }
+        } catch (errV) {
+          if (box) {
+            box.className = 'alert alert-err';
+            box.style.display = 'block';
+            box.textContent = '⚠️ ' + (errV.message || 'No se pudo vincular la verificación.');
+          }
+        }
+      }
+
+      async function lanzarMetamapSdkEnFirmar_() {
+        const mm = appState.metamapStep;
+        if (!mm || !mm.client_id || !mm.flow_id) {
+          mostrarErrorEnPaso('La configuración de MetaMap no está disponible en este momento.');
+          return;
+        }
+        mostrarErrorEnPaso('');
+        const btn = document.getElementById('btnLanzarMetamapEnFirma');
+        const origTxt = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Cargando verificación...'; }
+        try {
+          const okSdk = await cargarMetamapWebSdkFirmar_();
+          if (!okSdk) throw new Error('No se pudo cargar el módulo de verificación biométrica.');
+          const metaObj = Object.assign({ fixedLanguage: 'es' }, mm.metadata || {});
+          if (typeof window.MetamapVerification === 'function') {
+            const inst = new window.MetamapVerification({
+              clientId: mm.client_id,
+              flowId: mm.flow_id,
+              metadata: metaObj,
+              language: 'es',
+              color: '#135596',
+            });
+            if (typeof inst.on === 'function') {
+              inst.on('metamap:userFinishedSdk', (ev) => vincularMetamapEnServidor_(ev && ev.detail));
+              inst.on('metamap:exitedSdk', () => {
+                mostrarErrorEnPaso('Saliste antes de terminar la verificación. Podés retomarla cuando quieras.');
+              });
+            }
+            if (typeof inst.start === 'function') {
+              inst.start();
+              return;
+            }
+          }
+          const host = document.getElementById('metamapSdkHiddenHost');
+          if (!host) throw new Error('Contenedor SDK no disponible.');
+          host.innerHTML = '';
+          const el = document.createElement('metamap-button');
+          el.setAttribute('clientid', mm.client_id);
+          el.setAttribute('flowid', mm.flow_id);
+          el.setAttribute('language', 'es');
+          el.setAttribute('color', '#135596');
+          el.setAttribute('metadata', JSON.stringify(metaObj));
+          el.addEventListener('metamap:userFinishedSdk', (ev) => vincularMetamapEnServidor_(ev && ev.detail));
+          el.addEventListener('metamap:exitedSdk', () => {
+            mostrarErrorEnPaso('Saliste antes de terminar la verificación. Podés retomarla cuando quieras.');
+          });
+          host.appendChild(el);
+          const innerBtn = (el.shadowRoot && el.shadowRoot.querySelector('button')) || el;
+          innerBtn.click();
+        } catch (e) {
+          mostrarErrorEnPaso(e.message || 'No se pudo iniciar la verificación biométrica.');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = origTxt || '🛡️ Iniciar Verificación Biométrica'; }
+        }
+      }
+      window.lanzarMetamapSdkEnFirmar_ = lanzarMetamapSdkEnFirmar_;
 
       // ============================================================
       // UTILIDADES DE PDF Y DESCARGA
@@ -5154,6 +5319,8 @@
           appState.requiereFirma = valsReq.firma_olografa !== false;
           appState.requierePinOtp = Boolean(valsReq.requiere_pin_otp);
           appState.vozConfig = data.voz_consentimiento || null;
+          appState.metamapStep = data.metamap_step || null;
+          appState.metamapVinculado = Boolean(appState.metamapStep && appState.metamapStep.ya_vinculado);
           appState.camposAsociado = Array.isArray(data.campos_asociado) ? data.campos_asociado : [];
           appState.valoresAsociado = (data.valores_asociado && typeof data.valores_asociado === 'object')
             ? { ...data.valores_asociado }
@@ -5166,6 +5333,11 @@
             && Number(data.orden_firma || 1) > 1
           );
           const incluirPasoDatos = appState.camposAsociado.length > 0 && !yaCompletadoPorOtroCoFirmante;
+          const incluirPasoMetamapSdk = Boolean(
+            appState.metamapStep
+            && appState.metamapStep.habilitado
+            && String(appState.metamapStep.modo || '').toUpperCase() === 'SDK_EMBEBIDO'
+          );
 
           // Construir lista dinámica de pasos según módulos exigidos
           appState.steps = [];
@@ -5174,9 +5346,28 @@
           if (appState.requiereUif) appState.steps.push('uif');
           if (appState.requiereDni) appState.steps.push('dni');
           if (appState.requiereSelfie) appState.steps.push('selfie');
+          if (incluirPasoMetamapSdk) appState.steps.push('metamap');
           if (appState.requiereFirma) appState.steps.push('sign');
           if (appState.steps.length === 0) appState.steps.push('sign');
           appState.currentStepIdx = 0;
+
+          if (incluirPasoMetamapSdk && appState.metamapVinculado) {
+            const badgeMm = document.getElementById('badgeEstadoMetamapPaso');
+            if (badgeMm) {
+              badgeMm.textContent = '✅ Verificada';
+              badgeMm.classList.add('ok');
+            }
+          }
+          if (
+            appState.metamapStep
+            && appState.metamapStep.habilitado
+            && String(appState.metamapStep.modo || 'HEADLESS_API').toUpperCase() === 'HEADLESS_API'
+          ) {
+            const stage2Lbl = document.querySelector('#ekycStage2 span:last-child');
+            if (stage2Lbl) {
+              stage2Lbl.textContent = '2. Cotejando rostro, DNI y motor reforzado MetaMap';
+            }
+          }
 
           const subTopEl = document.querySelector('.topbar-sub');
           if (subTopEl && !appState.requierePdf) {

@@ -2326,7 +2326,8 @@
             <span>Herramienta por Defecto *</span>
             <select id="selMpMvpOnbProvDef">
               <option value="INTERNO" ${provDef === 'INTERNO' ? 'selected' : ''}>Firmas AMMER (Interna propia · costo $0)</option>
-              <option value="METAMAP" ${provDef === 'METAMAP' ? 'selected' : ''}>MetaMap (Web SDK embebido + Direct Link)</option>
+              <option value="INTERNO_METAMAP" ${provDef === 'INTERNO_METAMAP' ? 'selected' : ''}>🛡️ Firmas AMMER + MetaMap Integrado (UI/PDF AMMER + RENAPER/AML · Recomendado)</option>
+              <option value="METAMAP" ${provDef === 'METAMAP' ? 'selected' : ''}>MetaMap Directo (Web SDK embebido + Direct Link)</option>
             </select>
           </label>
           <label class="mpmvp-check-pill" style="align-self:end;width:fit-content;">
@@ -2690,6 +2691,9 @@
         requiere_pin_email: reqPinEm,
         requiere_pin_otp: reqPinWa || reqPinEm,
         proveedor_defecto: document.getElementById('selMpMvpOnbProvDef')?.value || 'INTERNO',
+        metamap_habilitado: (document.getElementById('selMpMvpOnbProvDef')?.value || 'INTERNO') === 'INTERNO_METAMAP',
+        metamap_modo_firmas: 'HEADLESS_API',
+        metamap_check_aml: true,
         metamap_flow_id: (document.getElementById('inpMpMvpOnbMmFlow')?.value || '').trim(),
         metamap_modo_lanzamiento: document.getElementById('selMpMvpOnbMmModo')?.value || 'WEB_SDK',
         metamap_auto_aprobar_verified: Boolean(document.getElementById('chkMpMvpOnbMmAuto')?.checked),
@@ -2738,18 +2742,22 @@
 
   async function accionOnboardingAsociadoMpMvp(asociadoId, accion, nombre) {
     const eleccion = window.prompt(
-      `${accion === 'REVALIDAR' ? 'Re-validar' : 'Pedir validación a'} ${nombre}.\n\nElegí la herramienta:\n1 = Firmas AMMER (Interna)\n2 = MetaMap (Web SDK + Direct Link)\nDejá vacío o 0 = Configuración global por defecto`,
+      `${accion === 'REVALIDAR' ? 'Re-validar' : 'Pedir validación a'} ${nombre}.\n\nElegí la herramienta:\n1 = Firmas AMMER (Interna)\n2 = MetaMap (Web SDK + Direct Link)\n3 = Firmas AMMER + MetaMap Integrado (Recomendado)\nDejá vacío o 0 = Configuración global por defecto`,
       '0'
     );
     if (eleccion === null) return;
     const raw = String(eleccion || '').trim();
-    const proveedor = raw === '1' ? 'INTERNO' : (raw === '2' ? 'METAMAP' : 'DEFAULT');
+    const proveedor = raw === '1'
+      ? 'INTERNO'
+      : (raw === '2' ? 'METAMAP' : (raw === '3' ? 'INTERNO_METAMAP' : 'DEFAULT'));
     try {
       await apiMvp(`/admin/asociados/${encodeURIComponent(asociadoId)}/onboarding`, {
         method: 'POST',
         body: JSON.stringify({ accion, proveedor }),
       });
-      const lbl = proveedor === 'METAMAP' ? 'MetaMap' : (proveedor === 'INTERNO' ? 'Firmas AMMER' : 'configuración global');
+      const lbl = proveedor === 'INTERNO_METAMAP'
+        ? 'Firmas AMMER + MetaMap Integrado'
+        : (proveedor === 'METAMAP' ? 'MetaMap' : (proveedor === 'INTERNO' ? 'Firmas AMMER' : 'configuración global'));
       toast(`✅ Validación (${lbl}) actualizada para ${nombre}.`);
       await cargarAsociados();
     } catch (err) {

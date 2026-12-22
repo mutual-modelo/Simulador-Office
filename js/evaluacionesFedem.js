@@ -1458,7 +1458,7 @@
           </div>
           <div style="display:grid;grid-template-columns:110px 1fr;gap:8px;margin-top:10px;">
             <select id="selF360ContactoTipo" aria-label="Tipo de contacto" style="${inpSt}"><option value="tel">📞 Teléfono</option><option value="mail">✉️ Email</option></select>
-            <input id="inpF360ContactoValor" aria-label="Teléfono o email" placeholder="3434551122 o correo@dominio.com" style="${inpSt}"/>
+            <input id="inpF360ContactoValor" aria-label="Teléfono o email" placeholder="Teléfono o correo@dominio.com" style="${inpSt}"/>
           </div>
           <div style="display:flex;gap:8px;margin-top:8px;">
             <input id="inpF360ContactoObs" aria-label="Observación contacto" placeholder="Observación (opcional)" style="${inpSt}"/>

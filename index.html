@@ -716,7 +716,7 @@
                 </div>
                 <div class="wa-phone-inline-box" title="Teléfono del socio para envío de WhatsApp">
                   <span>Tel:</span>
-                  <input type="tel" id="inp-whatsapp-telefono" class="wa-phone-inline-input" placeholder="549343..."/>
+                  <input type="tel" id="inp-whatsapp-telefono" class="wa-phone-inline-input" placeholder="549 + área + número"/>
                 </div>
               </div>
               <div class="wa-btn-group">
@@ -1999,8 +1999,8 @@
                     </label>
                     <span id="badgeEstadoBotWaFirmas" style="font-size:0.68rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#e2e8f0;color:#475569;">Bot WA: verificando...</span>
                   </div>
-                  <input type="text" id="inpFirmaTelefonoWa" class="firmas-input" aria-label="WhatsApp de contacto" placeholder="Ej: 3434123456 (sin 0 ni 15)"/>
-                  <input type="email" id="inpFirmaEmailPin" class="firmas-input" aria-label="Email del firmante" placeholder="Email del firmante (ej: socio@gmail.com)"/>
+                  <input type="text" id="inpFirmaTelefonoWa" class="firmas-input" aria-label="WhatsApp de contacto" placeholder="Cod. área + número (sin 0 ni 15)"/>
+                  <input type="email" id="inpFirmaEmailPin" class="firmas-input" aria-label="Email del firmante" placeholder="correo@dominio.com"/>
                   <div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:0.42rem;">
                     <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
                       <label for="selFirmaCanalPin" class="firmas-label" style="margin:0;font-size:0.74rem;color:#4c1d95;">🔐 Canal PIN 2FA:</label>
@@ -2737,7 +2737,7 @@
                     <div id="waComposerSearchResults" class="wa-search-results" style="display:none;"></div>
                   </div>
                   <div style="display:flex;gap:5px;margin-top:0.35rem;">
-                    <input type="tel" id="inpWaBotTestPhone" placeholder="N° directo (549343...)" style="flex:1;min-width:0;padding:0.34rem 0.55rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.74rem;font-weight:700;color:#0f172a;box-sizing:border-box;" oninput="window.onWaDirectPhoneInput(this.value)"/>
+                    <input type="tel" id="inpWaBotTestPhone" placeholder="549 + área + número" style="flex:1;min-width:0;padding:0.34rem 0.55rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.74rem;font-weight:700;color:#0f172a;box-sizing:border-box;" oninput="window.onWaDirectPhoneInput(this.value)"/>
                     <button type="button" onclick="window.abrirChatPorTelefonoAdmin()" style="padding:0.34rem 0.68rem;border-radius:8px;border:none;background:#0f2744;color:#ffffff;font-size:0.72rem;font-weight:800;cursor:pointer;white-space:nowrap;">Abrir</button>
                   </div>
                 </div>
@@ -2860,7 +2860,7 @@
                     <div id="lblWaSelectedTemplateName" style="font-size:0.76rem;font-weight:800;color:#1e3a8a;"></div>
                     <div id="lblWaSelectedTemplateBody" style="font-size:0.73rem;color:#334155;"></div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                      <input type="text" id="inpWaTemplateParams" placeholder="Variables separadas por | (ej: Juan Pérez|1234)" style="flex:1;min-width:200px;padding:0.38rem 0.55rem;border-radius:7px;border:1px solid #cbd5e1;font-size:0.74rem;"/>
+                      <input type="text" id="inpWaTemplateParams" placeholder="Variables separadas por | (ej: Nombre|Código)" style="flex:1;min-width:200px;padding:0.38rem 0.55rem;border-radius:7px;border:1px solid #cbd5e1;font-size:0.74rem;"/>
                       <button type="button" onclick="window.enviarPlantillaMetaSeleccionadaWa()" style="padding:0.4rem 0.85rem;border-radius:7px;border:none;background:#1d4ed8;color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;">Enviar Plantilla</button>
                     </div>
                   </div>
@@ -3026,7 +3026,7 @@
                 <input type="text" id="inpWaMetaAlias" placeholder="Alias (ej: Notificaciones Oficiales)" style="padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.78rem;"/>
                 <input type="text" id="inpWaMetaPhoneId" placeholder="Phone Number ID (Meta)" style="padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.78rem;"/>
                 <input type="text" id="inpWaMetaWabaId" placeholder="WABA ID (opcional)" style="padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.78rem;"/>
-                <input type="text" id="inpWaMetaDisplayPhone" placeholder="Número visible (ej: +54 9 343...)" style="padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.78rem;"/>
+                <input type="text" id="inpWaMetaDisplayPhone" placeholder="+54 9 área + número" style="padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.78rem;"/>
                 <input type="text" id="inpWaMetaTokenEnvKey" value="META_WA_ACCESS_TOKEN" placeholder="Variable Token en Render" style="padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;font-size:0.78rem;"/>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:0.65rem;">
@@ -3155,7 +3155,7 @@
                   </div>
                   <div>
                     <label class="wa-360-label" for="inpWaAdvName">Nombre Visible</label>
-                    <input type="text" id="inpWaAdvName" class="wa-360-input" placeholder="ej: Ana Gómez"/>
+                    <input type="text" id="inpWaAdvName" class="wa-360-input" placeholder="Ingresá apellido y nombre"/>
                   </div>
                   <div>
                     <label class="wa-360-label" for="selWaAdvTeam">Equipo</label>
@@ -3235,7 +3235,7 @@
                     <label class="wa-360-label" for="txtWaCampanaCsv" style="margin:0;">Pegá el CSV (coma o punto y coma) o subí archivo</label>
                     <input type="file" accept=".csv,.txt" style="font-size:0.72rem;" aria-label="Subir archivo CSV o TXT para campaña WhatsApp" onchange="window.cargarArchivoCsvCampanaWa(this)"/>
                   </div>
-                  <textarea id="txtWaCampanaCsv" class="wa-360-input" rows="4" placeholder="nombre;telefono;dni;oferta&#10;Juan Perez;3435112233;32111222;$500.000"></textarea>
+                  <textarea id="txtWaCampanaCsv" class="wa-360-input" rows="4" placeholder="nombre;telefono;dni;oferta&#10;Apellido Nombre;cod_area+num;00000000;$0"></textarea>
                 </div>
                 <div id="waCampanaPreviewBox"></div>
                 <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
@@ -3565,7 +3565,7 @@
               </div>
               <div class="ds-field col-12 col-sm-8">
                 <label class="ds-label" for="asocNombre"><span>Apellido y Nombres *</span></label>
-                <input type="text" id="asocNombre" class="ds-input" required placeholder="Ej: Juan Carlos Pérez"/>
+                <input type="text" id="asocNombre" class="ds-input" required placeholder="Ingresá apellido y nombre"/>
               </div>
 
               <!-- Fila 2: Nacimiento y Edad Reactiva -->
@@ -3608,7 +3608,7 @@
               <!-- Fila 4: Medios de Contacto -->
               <div class="ds-field col-12 col-sm-6">
                 <label class="ds-label" for="asocCelular"><span>Celular / WhatsApp *</span></label>
-                <input type="tel" id="asocCelular" class="ds-input" required placeholder="Ej: 3434123456"/>
+                <input type="tel" id="asocCelular" class="ds-input" required placeholder="Cod. área + número (sin 0 ni 15)"/>
               </div>
               <div class="ds-field col-12 col-sm-6">
                 <label class="ds-label" for="asocEmail"><span>Email</span></label>
@@ -3736,7 +3736,7 @@
               </div>
               <div class="ds-field col-12 col-sm-5">
                 <label class="ds-label" for="asocAlias"><span>Alias CBU</span></label>
-                <input type="text" id="asocAlias" class="ds-input" placeholder="Ej: JUAN.PEREZ.BER"/>
+                <input type="text" id="asocAlias" class="ds-input" placeholder="ALIAS.BANCARIO"/>
               </div>
             </div>
             <div style="margin-top:0.9rem;padding-top:0.85rem;border-top:1px dashed #cbd5e1;">
@@ -4196,7 +4196,7 @@
               </div>
               <div class="ds-field col-12 col-sm-8">
                 <label class="ds-label" for="solNombre"><span>Apellido y Nombres *</span></label>
-                <input type="text" id="solNombre" class="ds-input" required placeholder="Ej: Juan Carlos Pérez"/>
+                <input type="text" id="solNombre" class="ds-input" required placeholder="Ingresá apellido y nombre"/>
               </div>
 
               <!-- Fila 2: Nacimiento y Edad Reactiva -->
@@ -4250,7 +4250,7 @@
               <!-- Fila 4: Contacto -->
               <div class="ds-field col-12 col-sm-6">
                 <label class="ds-label" for="solCelular"><span>Teléfono / Celular *</span></label>
-                <input type="tel" id="solCelular" class="ds-input" required placeholder="Ej: 3434123456"/>
+                <input type="tel" id="solCelular" class="ds-input" required placeholder="Cod. área + número (sin 0 ni 15)"/>
               </div>
               <div class="ds-field col-12 col-sm-6">
                 <label class="ds-label" for="solEmail"><span>Email</span></label>
@@ -4427,7 +4427,7 @@
               </div>
               <div class="ds-field col-12 col-sm-5">
                 <label class="ds-label" for="altaAlias"><span>Alias CBU</span></label>
-                <input type="text" id="altaAlias" class="ds-input" placeholder="Ej: JUAN.PEREZ.BER"/>
+                <input type="text" id="altaAlias" class="ds-input" placeholder="ALIAS.BANCARIO"/>
               </div>
             </div>
             <div style="margin-top:0.9rem;padding-top:0.85rem;border-top:1px dashed #cbd5e1;">
@@ -5565,7 +5565,7 @@
               </div>
               <div class="ds-field col-12 col-sm-4">
                 <label class="ds-label" for="editAsocCelular"><span>Celular</span></label>
-                <input type="tel" id="editAsocCelular" class="ds-input tabular-nums" placeholder="3434123456" />
+                <input type="tel" id="editAsocCelular" class="ds-input tabular-nums" placeholder="Cod. área + número (sin 0 ni 15)" />
               </div>
               <div class="ds-field col-12 col-sm-4">
                 <label class="ds-label" for="editAsocTelefono"><span>Teléfono Alternativo</span></label>

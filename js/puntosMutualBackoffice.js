@@ -624,7 +624,7 @@
         <form onsubmit="window.pmEnviarPuntos(event)" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div style="grid-column:1 / -1;">
             <label for="pmAsigDnis" class="form-label">DNI(s) de Asociado(s) (uno o varios separados por coma o salto de línea)</label>
-            <textarea id="pmAsigDnis" rows="3" class="form-control tabular-nums" placeholder="Ej: 35123456, 28987654">${_esc(state.prefillDnis)}</textarea>
+            <textarea id="pmAsigDnis" rows="3" class="form-control tabular-nums" placeholder="Ingresá DNI(s) separados por coma">${_esc(state.prefillDnis)}</textarea>
           </div>
           <div>
             <label for="pmAsigPuntos" class="form-label">Puntos a acreditar (o negativo para ajuste)</label>

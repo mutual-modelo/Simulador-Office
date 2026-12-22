@@ -1458,7 +1458,7 @@
         '</div>' +
         '<div class="ds-field col-12 col-sm-2">' +
           '<label class="ds-label"><span>Teléfono</span></label>' +
-          `<div style="display:flex;gap:4px;"><input type="tel" class="ds-input fam-telefono tabular-nums" value="${sanitizeHTML(famObj.telefono || famObj.celular || '')}" placeholder="343..." /><button type="button" onclick="quitarFamiliarEditAsoc(this)" title="Quitar familiar" aria-label="Quitar familiar" style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:8px;padding:0 8px;cursor:pointer;">🗑️</button></div>` +
+          `<div style="display:flex;gap:4px;"><input type="tel" class="ds-input fam-telefono tabular-nums" value="${sanitizeHTML(famObj.telefono || famObj.celular || '')}" placeholder="Sin 0 ni 15" /><button type="button" onclick="quitarFamiliarEditAsoc(this)" title="Quitar familiar" aria-label="Quitar familiar" style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:8px;padding:0 8px;cursor:pointer;">🗑️</button></div>` +
         '</div>' +
       '</div>';
     list.appendChild(wrap);

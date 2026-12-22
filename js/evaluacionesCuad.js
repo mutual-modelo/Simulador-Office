@@ -1306,7 +1306,7 @@
                 <summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">O pegar lista manual de DNIs (sin archivo)</summary>
                 <div class="ui-accordion-body" style="padding-top:8px;">
                   <label for="txtCuadDnisManual" style="display:block;font-size:0.74rem;color:var(--text-muted,#475569);margin-bottom:4px;">Un DNI por línea (opcional: <code>dni;apellido_nombre</code>)</label>
-                  <textarea id="txtCuadDnisManual" rows="4" placeholder="24399734&#10;30111222;PEREZ JUAN" style="width:100%;padding:0.5rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-family:var(--font-mono,monospace);font-size:0.8rem;"></textarea>
+                  <textarea id="txtCuadDnisManual" rows="4" placeholder="DNI&#10;DNI;APELLIDO NOMBRE" style="width:100%;padding:0.5rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-family:var(--font-mono,monospace);font-size:0.8rem;"></textarea>
                 </div>
               </details>
             </div>
@@ -3181,7 +3181,7 @@
           </div>
           <div>
             <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">Apellido y Nombre</label>
-            <input type="text" id="inpNewPendNom" placeholder="Ej: PEREZ JUAN" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
+            <input type="text" id="inpNewPendNom" placeholder="APELLIDO NOMBRE" style="width:100%;min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid #cbd5e1;"/>
           </div>
           <div>
             <label style="display:block;font-size:0.75rem;font-weight:700;margin-bottom:4px;">Cuotas *</label>

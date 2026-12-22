@@ -1988,11 +1988,11 @@
           </label>
           <label class="mpmvp-field">
             <span>Apellido y Nombre *</span>
-            <input type="text" id="inpMpMvpAsocNombre" required value="${esc(a.apellido_nombre || '')}" placeholder="Ej: Pérez Juan Carlos" />
+            <input type="text" id="inpMpMvpAsocNombre" required value="${esc(a.apellido_nombre || '')}" placeholder="Ingresá apellido y nombre" />
           </label>
           <label class="mpmvp-field">
             <span>Teléfono WhatsApp (recibe Comprobante y PIN)</span>
-            <input type="text" id="inpMpMvpAsocTel" value="${esc(a.telefono || '')}" placeholder="Ej: 5493434123456" />
+            <input type="text" id="inpMpMvpAsocTel" value="${esc(a.telefono || '')}" placeholder="549 + área + número" />
           </label>
           <label class="mpmvp-field">
             <span>Email</span>
@@ -2263,7 +2263,7 @@
         </div>
         <label class="mpmvp-field" style="margin-top:0.65rem;">
           <span>Opción C — Copiar y pegar tabla directa</span>
-          <textarea id="txtMpMvpLoteTexto" rows="4" placeholder="dni;apellido_nombre;condicion;organismo;telefono;email;domicilio;localidad;provincia&#10;30111222;PEREZ JUAN CARLOS;Activo Provincial;CGE;3434123456;juan@mail.com;San Martin 450;Paraná;Entre Ríos&#10;33777888;RODRIGUEZ LUCAS;Activo Municipal;Municipalidad de Paraná;3434667788;lucas@mail.com;Almafuerte 1120;Paraná;Entre Ríos"></textarea>
+          <textarea id="txtMpMvpLoteTexto" rows="4" placeholder="dni;apellido_nombre;condicion;organismo;telefono;email;domicilio;localidad;provincia&#10;00000000;APELLIDO NOMBRE;Condición;Organismo;cod_area+num;correo@dominio.com;Calle N°;Localidad;Provincia"></textarea>
         </label>
         <div class="mpmvp-form-actions" style="margin-top:0.75rem;">
           <button type="button" class="mp-btn mp-btn-primary" onclick="window.ejecutarImportacionLoteMpMvp(true)">🔍 1. Validar y Ver Vista Previa</button>
@@ -3077,7 +3077,7 @@
           </label>
           <label class="mpmvp-field">
             <span>Teléfono</span>
-            <input type="text" id="inpMpMvpComTel" value="${esc(c.telefono || '')}" placeholder="3434..." />
+            <input type="text" id="inpMpMvpComTel" value="${esc(c.telefono || '')}" placeholder="Sin 0 ni 15" />
           </label>
           <label class="mpmvp-field">
             <span>Email</span>
@@ -3147,7 +3147,7 @@
             </label>
             <label class="mpmvp-field">
               <span>WhatsApp Público del Comercio</span>
-              <input type="text" id="inpMpMvpComWaPub" value="${esc(c.whatsapp_publico || '')}" placeholder="5493434..." />
+              <input type="text" id="inpMpMvpComWaPub" value="${esc(c.whatsapp_publico || '')}" placeholder="549 + área + número" />
             </label>
             <label class="mpmvp-check-pill" style="grid-column:1/-1;background:#eff6ff;border-color:#bfdbfe;padding:0.55rem 0.75rem;">
               <input type="checkbox" id="chkMpMvpComEcom" ${c.ecommerce_habilitado ? 'checked' : ''} />

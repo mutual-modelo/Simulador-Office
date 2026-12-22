@@ -1611,7 +1611,7 @@
           </div>
           <div>
             <label class="firmas-label" style="margin-bottom:4px;">WhatsApp</label>
-            <input type="text" class="firmas-input firmas-input--sm font-mono tabular-nums" value="${escHtml(f.telefono)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'telefono', this.value)" placeholder="3434..."/>
+            <input type="text" class="firmas-input firmas-input--sm font-mono tabular-nums" value="${escHtml(f.telefono)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'telefono', this.value)" placeholder="Sin 0 ni 15"/>
           </div>
         </div>
       `).join('');
@@ -1634,7 +1634,7 @@
         </div>
         <div>
           <label class="firmas-label" style="margin-bottom:4px;">WhatsApp</label>
-          <input type="text" class="firmas-input firmas-input--sm font-mono" value="${escHtml(f.telefono)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'telefono', this.value)" placeholder="3434..."/>
+          <input type="text" class="firmas-input firmas-input--sm font-mono" value="${escHtml(f.telefono)}" oninput="window.actualizarDatoFirmanteGenerador(${idx}, 'telefono', this.value)" placeholder="Sin 0 ni 15"/>
         </div>
         <div style="display:flex;gap:4px;align-items:center;padding-bottom:1px;">
           ${state.firmantesGenerar.length > 1 ? `
@@ -8938,7 +8938,7 @@
             </div>
             <div style="margin-bottom:0.75rem;">
               <label for="inpBajaWaTelefono" class="firmas-label">Número de WhatsApp para enviar código de validación *</label>
-              <input type="tel" id="inpBajaWaTelefono" class="firmas-input" value="${escHtml(lastWa)}" placeholder="Ej: 3434123456 (sin 0 ni 15)"/>
+              <input type="tel" id="inpBajaWaTelefono" class="firmas-input" value="${escHtml(lastWa)}" placeholder="Cod. área + número (sin 0 ni 15)"/>
               <div style="font-size:0.71rem;color:#64748b;margin-top:4px;">Se generará un código automático de 6 dígitos y se enviará a este WhatsApp para autorizar la baja.</div>
             </div>
             <div style="margin-bottom:0.95rem;">

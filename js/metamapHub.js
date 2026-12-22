@@ -724,7 +724,7 @@
             </label>
             <label style="display:grid;gap:4px;font-size:0.78rem;">
               <span>Teléfono alternativo (opcional; si queda vacío usa el de la ficha)</span>
-              <input id="mmSendTel" type="text" placeholder="Ej: 3434123456" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+              <input id="mmSendTel" type="text" placeholder="Cod. área + número (sin 0 ni 15)" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
             </label>
             ${state.ultimoLinkGenerado ? `
               <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:8px 10px;font-size:0.74rem;word-break:break-all;">
@@ -931,7 +931,7 @@
                 </label>
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                   <span>Nombre / Razón Social</span>
-                  <input id="mmStNombre" type="text" placeholder="Ej: FUSSONI NICOLAS" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                  <input id="mmStNombre" type="text" placeholder="Ingresá apellido y nombre" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
                 </label>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -941,7 +941,7 @@
                 </label>
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                   <span>Teléfono (para Phone Risk)</span>
-                  <input id="mmStTel" type="text" placeholder="5493434123456" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+                  <input id="mmStTel" type="text" placeholder="549 + área + número" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
                 </label>
               </div>
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;">

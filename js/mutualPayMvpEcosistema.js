@@ -1640,7 +1640,7 @@
               </label>
               <label class="mpmvp-field">
                 <span>Nombre y Apellido *</span>
-                <input type="text" id="inpMpMvpProfNom" required placeholder="Ej: Dra. María Gómez" />
+                <input type="text" id="inpMpMvpProfNom" required placeholder="Ingresá nombre del profesional" />
               </label>
               <label class="mpmvp-field">
                 <span>Especialidad</span>

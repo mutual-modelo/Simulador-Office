@@ -182,8 +182,9 @@
             </svg>
           </button>
           <div class="header-titles-box">
-            <h1 class="header-page-title" id="headerPageTitle">Simulador Oficial</h1>
-            <span class="header-page-subtitle" id="headerPageSubtitle">Calculador de Ayudas Económicas · Asociación Mutual Modelo de Entre Ríos</span>
+            <img src="logo.png" alt="Mutual Modelo" class="topbar-brand-logo" onclick="cambiarPestana('view-inicio')" onerror="handleLogoFallback(this)" />
+            <h1 class="header-page-title" id="headerPageTitle" style="display:none;">Mutual Modelo</h1>
+            <span class="header-page-subtitle" id="headerPageSubtitle" style="display:none;"></span>
           </div>
           <nav class="mm-topbar-nav" id="mmTopbarNav" aria-label="Navegación principal">
             <button type="button" class="mm-topnav-btn" data-mm-nav="inicio" onclick="window.mmCloseTopMenus();cambiarPestana('view-inicio')">Inicio</button>

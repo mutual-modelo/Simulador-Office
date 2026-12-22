@@ -220,6 +220,22 @@ body:has(#loginScreenWrapper[style*="block"]) #appLayout {
   max-width: 100% !important;
 }
 
+/* Logo horizontal en topbar */
+.topbar-brand-logo {
+  height: 36px;
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+  display: block;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .topbar-brand-logo {
+  background: #FFFFFF;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
 /* Ocultar chips redundantes del hero en Inicio */
 #view-inicio .home-hub-quickbar {
   display: none !important;

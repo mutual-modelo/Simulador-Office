@@ -11845,6 +11845,176 @@ details.ui-accordion > .ui-accordion-body {
   color: #fde68a !important;
 }
 
+/* ============================================================================
+   AUDITORIA UX/UI v3.1: NORMALIZACION DE FILE INPUTS, BOTONES Y HUBS UNIFICADOS
+   (Cero botones grises nativos del navegador en Evaluaciones, Puntos e Inicio)
+   ============================================================================ */
+.app-view input[type="file"]:not(.hidden):not([hidden]) {
+  font-family: var(--font-ui, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
+  font-size: 0.82rem;
+  color: #334155;
+  background: #ffffff;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 5px 10px;
+  min-height: 38px;
+  max-width: 100%;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.app-view input[type="file"]:not(.hidden):not([hidden]):hover {
+  border-color: #1d64ab;
+  background: #f8fafc;
+}
+.app-view input[type="file"]::file-selector-button {
+  font-family: inherit;
+  height: 28px;
+  padding: 0 12px;
+  margin-right: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f2744;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.app-view input[type="file"]::file-selector-button:hover {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+#view-evaluaciones-cuad,
+#view-evaluaciones-fedem,
+#view-evaluaciones-sidecreer,
+#view-puntos-mutual {
+  padding-bottom: 1.5rem;
+}
+
+#view-puntos-mutual .form-label,
+#view-evaluaciones-cuad .form-label,
+#view-evaluaciones-fedem .form-label,
+#view-evaluaciones-sidecreer .form-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 0.3rem;
+}
+#view-puntos-mutual .form-control,
+#view-evaluaciones-cuad .form-control,
+#view-evaluaciones-fedem .form-control,
+#view-evaluaciones-sidecreer .form-control {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-ui, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
+  font-size: 0.86rem;
+  padding: 0.45rem 0.75rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#view-puntos-mutual .form-control:focus,
+#view-evaluaciones-cuad .form-control:focus,
+#view-evaluaciones-fedem .form-control:focus,
+#view-evaluaciones-sidecreer .form-control:focus {
+  outline: none;
+  border-color: #1d64ab;
+  box-shadow: 0 0 0 3px rgba(29, 100, 171, 0.14);
+}
+#view-puntos-mutual button.btn-action-primary,
+#view-evaluaciones-cuad button.btn-action-primary,
+#view-evaluaciones-fedem button.btn-action-primary,
+#view-evaluaciones-sidecreer button.btn-action-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.48rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid #1d64ab;
+  background: #1d64ab;
+  color: #ffffff;
+  font-family: var(--font-ui, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+#view-puntos-mutual button.btn-action-primary:hover,
+#view-evaluaciones-cuad button.btn-action-primary:hover,
+#view-evaluaciones-fedem button.btn-action-primary:hover,
+#view-evaluaciones-sidecreer button.btn-action-primary:hover {
+  background: #154d86;
+  border-color: #154d86;
+}
+#view-puntos-mutual button.btn-outline,
+#view-evaluaciones-cuad button.btn-outline,
+#view-evaluaciones-fedem button.btn-outline,
+#view-evaluaciones-sidecreer button.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: var(--font-ui, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+#view-puntos-mutual button.btn-outline:hover,
+#view-evaluaciones-cuad button.btn-outline:hover,
+#view-evaluaciones-fedem button.btn-outline:hover,
+#view-evaluaciones-sidecreer button.btn-outline:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+[data-theme="dark"] .app-view input[type="file"]:not(.hidden):not([hidden]) {
+  background: #222120 !important;
+  border-color: #46433e !important;
+  color: #e7e2d9 !important;
+}
+[data-theme="dark"] .app-view input[type="file"]::file-selector-button {
+  background: #2f2e2b !important;
+  border-color: #524f49 !important;
+  color: #f3efe8 !important;
+}
+[data-theme="dark"] .app-view input[type="file"]::file-selector-button:hover {
+  background: #3a3935 !important;
+}
+[data-theme="dark"] #view-puntos-mutual .form-label,
+[data-theme="dark"] #view-evaluaciones-cuad .form-label,
+[data-theme="dark"] #view-evaluaciones-fedem .form-label,
+[data-theme="dark"] #view-evaluaciones-sidecreer .form-label {
+  color: #d6d1c8 !important;
+}
+[data-theme="dark"] #view-puntos-mutual .form-control,
+[data-theme="dark"] #view-evaluaciones-cuad .form-control,
+[data-theme="dark"] #view-evaluaciones-fedem .form-control,
+[data-theme="dark"] #view-evaluaciones-sidecreer .form-control {
+  background: #222120 !important;
+  border-color: #46433e !important;
+  color: #f3efe8 !important;
+}
+[data-theme="dark"] #view-puntos-mutual button.btn-outline,
+[data-theme="dark"] #view-evaluaciones-cuad button.btn-outline,
+[data-theme="dark"] #view-evaluaciones-fedem button.btn-outline,
+[data-theme="dark"] #view-evaluaciones-sidecreer button.btn-outline {
+  background: #2b2a27 !important;
+  border-color: #46433e !important;
+  color: #f3efe8 !important;
+}
+
 /* SIEMPRE AL FINAL DE LA CASCADA: Recuadros de Firma, Lienzo y QR SIEMPRE BLANCOS */
 .firmas-signature-light-box,
 [data-theme="dark"] .firmas-signature-light-box,

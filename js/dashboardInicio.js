@@ -243,6 +243,9 @@
   function detectarClaveVistaActual_() {
     const active = document.querySelector('.app-view.active');
     const id = active ? active.id : 'view-inicio';
+    if (id === 'view-evaluaciones-cuad') return 'evaluaciones_cuad';
+    if (id === 'view-evaluaciones-fedem') return 'evaluaciones_fedem';
+    if (id === 'view-evaluaciones-sidecreer') return 'evaluaciones_sidecreer';
     if (id === 'view-mutual-pay') {
       const sub = (global._mpMvpActiveSubtab || '');
       if (sub === 'evaluaciones_cuad' || sub === 'evaluaciones_fedem' || sub === 'evaluaciones_sidecreer') {
@@ -352,13 +355,17 @@
     return 'https://ammer-auditor-api.onrender.com';
   }
 
-  function _getHeadersApi(sess) {
-    const h = { 'Content-Type': 'application/json' };
+  function _getHeadersApi() {
+    if (typeof global.getAuthHeaders === 'function') {
+      return Object.assign({}, global.getAuthHeaders());
+    }
+    const h = {};
     try {
-      const tk = (sess && (sess.token || sess.access_token)) || localStorage.getItem('AMMER_SESSION_TOKEN') || '';
+      const tk =
+        (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ammer_session_token')) ||
+        (typeof localStorage !== 'undefined' && localStorage.getItem('ammer_session_token')) ||
+        '';
       if (tk) h.Authorization = 'Bearer ' + tk;
-      if (sess && sess.email) h['X-User-Email'] = sess.email;
-      if (sess && sess.rol) h['X-User-Rol'] = sess.rol;
     } catch (_) {}
     return h;
   }
@@ -421,7 +428,7 @@
         tag: est,
         badgeCls: 'badge-' + est.replace(/\s/g, ''),
         titulo: `${sol.nombre || 'Asociado'} · DNI ${sol.dni || '—'}`,
-        meta: `${pr.lineaNombre || 'Ayuda Económica'}${montoTxt ? ' · ' + montoTxt : ''} · ${s.nombre_organizacion || 'Sede Central'}`,
+        meta: `${pr.lineaNombre || 'Ayuda Económica'}${montoTxt ? ' · ' + montoTxt : ''} · ${s.nombre_organizacion || 'Sede Social'}`,
         ctaLabel: 'Revisar',
         ctaOnclick: `abrirDrawerResumenCrm('${idEsc}')`,
       });
@@ -447,10 +454,12 @@
     const puedeVerAdminAnalista = rol === 'admin' || rol === 'administrador' || rol === 'analista';
     if (!puedeVerAdminAnalista) return;
 
+    const headers = _getHeadersApi();
+    if (!headers.Authorization) return;
+
     _homeState.loadingIntegrations = true;
     _homeState.lastFetchTs = now;
     const base = _getApiBase();
-    const headers = _getHeadersApi(sess);
 
     try {
       const reqs = [
@@ -460,7 +469,7 @@
       ];
       if (rol === 'admin' || rol === 'administrador') {
         reqs.push(
-          fetch(base + '/api/whatsapp/sessions', { headers })
+          fetch(base + '/api/admin/whatsapp/panel', { headers })
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null)
         );
@@ -471,10 +480,12 @@
         _homeState.agentesSidecreer = { total: agRes.agentes.length, online };
       }
       if (waRes) {
-        const list = Array.isArray(waRes.sessions) ? waRes.sessions : (Array.isArray(waRes) ? waRes : []);
+        const list = Array.isArray(waRes.sesiones)
+          ? waRes.sesiones
+          : (Array.isArray(waRes.sessions) ? waRes.sessions : (Array.isArray(waRes.lineas) ? waRes.lineas : []));
         const activas = list.filter((x) => {
           const st = String((x && (x.status || x.estado)) || '').toLowerCase();
-          return st === 'ready' || st === 'connected' || st === 'open' || st === 'conectado';
+          return st === 'ready' || st === 'connected' || st === 'open' || st === 'conectado' || st === 'activa';
         }).length;
         _homeState.waConectado = { total: list.length, activas };
       }

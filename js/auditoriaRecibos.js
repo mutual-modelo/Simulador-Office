@@ -5534,27 +5534,25 @@
         if (typeof showToast === 'function') showToast('Escaneá primero un recibo de sueldo en Auditoría IA.');
         return;
       }
+      if (typeof window.abrirEvaluacionesFedemDirecto === 'function') {
+        window.abrirEvaluacionesFedemDirecto('documentos', { importarAuditoria: true });
+        return;
+      }
       if (typeof cambiarVistaPrincipal === 'function') {
-        cambiarVistaPrincipal('mutual-pay');
+        cambiarVistaPrincipal('evaluaciones-fedem');
       }
       const intentarAbrir = (intentos) => {
-        if (typeof window.abrirEvaluacionesFedemMpMvp === 'function') {
-          window.abrirEvaluacionesFedemMpMvp('documentos', { importarAuditoria: true });
+        if (typeof window.abrirEvaluacionesFedemDirecto === 'function') {
+          window.abrirEvaluacionesFedemDirecto('documentos', { importarAuditoria: true });
           return;
         }
         if (intentos <= 0) {
-          if (typeof showToast === 'function') showToast('Abrí la pestaña 🏛️ Evaluaciones FEDEM → Análisis de Recibos IA y presioná "Traer último recibo de Auditoría IA".');
+          if (typeof showToast === 'function') showToast('Abrí Evaluaciones y Carteras → 🏛️ FEDEM → Análisis de Recibos IA y presioná "Traer último recibo de Auditoría IA".');
           return;
         }
         setTimeout(() => intentarAbrir(intentos - 1), 220);
       };
-      if (typeof window.cargarModuloOnDemand === 'function' && typeof window.abrirEvaluacionesFedemMpMvp !== 'function') {
-        window.cargarModuloOnDemand('mutualPay')
-          .then(() => intentarAbrir(10))
-          .catch(() => intentarAbrir(10));
-      } else {
-        intentarAbrir(10);
-      }
+      intentarAbrir(8);
     }
     window.enviarReciboAuditoriaAFedem = enviarReciboAuditoriaAFedem;
 

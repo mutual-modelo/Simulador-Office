@@ -44,22 +44,18 @@
     return 'https://ammer-auditor-api.onrender.com';
   }
 
-  function _headers() {
-    const sess = typeof global.getSession === 'function' ? global.getSession() : null;
-    const h = { 'Content-Type': 'application/json' };
-    try {
-      const tk = (sess && (sess.token || sess.access_token)) || localStorage.getItem('AMMER_SESSION_TOKEN') || '';
-      if (tk) h.Authorization = 'Bearer ' + tk;
-      if (sess && sess.email) h['X-User-Email'] = sess.email;
-      if (sess && sess.rol) h['X-User-Rol'] = sess.rol;
-    } catch (_) {}
+  function _headers(hasBody) {
+    const base = typeof global.getAuthHeaders === 'function' ? (global.getAuthHeaders() || {}) : {};
+    const h = Object.assign({}, base);
+    if (hasBody) h['Content-Type'] = 'application/json';
     return h;
   }
 
   async function _api(path, opts) {
+    const hasBody = Boolean(opts && opts.body);
     const res = await fetch(_apiBase() + path, {
       ...(opts || {}),
-      headers: { ..._headers(), ...((opts && opts.headers) || {}) },
+      headers: { ..._headers(hasBody), ...((opts && opts.headers) || {}) },
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {

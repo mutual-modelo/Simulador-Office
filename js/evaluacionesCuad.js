@@ -3882,7 +3882,7 @@
   }
 
   function initEvaluacionesCuadView() {
-    const mpPanel = document.getElementById('mpMvpPanel_evaluaciones_cuad');
+    const mpPanel = document.getElementById('evalHubPanel_cuad') || document.getElementById('mpMvpPanel_evaluaciones_cuad');
     if (mpPanel) {
       mountEvaluacionesCuadPanel(mpPanel);
       return;

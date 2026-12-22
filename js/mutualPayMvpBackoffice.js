@@ -13,6 +13,7 @@
     initialized: false,
     subtab: 'inicio',
     hasLoadedOnce: false,
+    loadedTabs: {},
     lastSyncLabel: '',
     syncProgressText: '',
     advFiltersAsocOpen: false,
@@ -255,9 +256,6 @@
         'lineas',
         'comercios',
         'promociones',
-        'evaluaciones_cuad',
-        'evaluaciones_fedem',
-        'evaluaciones_sidecreer',
         'ctacte',
         'liquidaciones',
         'notificaciones',
@@ -272,9 +270,6 @@
       'asociados',
       'lineas',
       'comercios',
-      'evaluaciones_cuad',
-      'evaluaciones_fedem',
-      'evaluaciones_sidecreer',
     ];
   }
 
@@ -631,7 +626,10 @@
                 await new Promise((r) => setTimeout(r, 350));
                 continue;
               }
-              throw new Error(msg);
+              const httpErr = new Error(msg);
+              httpErr.status = resp.status;
+              if (resp.status >= 400 && resp.status < 500) httpErr.noRetry = true;
+              throw httpErr;
             }
             return resp;
           }
@@ -643,12 +641,15 @@
               await new Promise((r) => setTimeout(r, 350));
               continue;
             }
-            throw new Error(msg);
+            const httpErr = new Error(msg);
+            httpErr.status = resp.status;
+            if (resp.status >= 400 && resp.status < 500) httpErr.noRetry = true;
+            throw httpErr;
           }
           return data;
         } catch (err) {
           lastErr = err;
-          if (attempt + 1 < maxAttempts && esIdempotente) {
+          if (!err?.noRetry && attempt + 1 < maxAttempts && esIdempotente) {
             await new Promise((r) => setTimeout(r, 500 + Math.floor(Math.random() * 250)));
             continue;
           }
@@ -875,14 +876,6 @@
           ...(isAdmin ? [{ id: 'promociones', icon: '🏷️', label: 'Promociones' }] : []),
         ],
       },
-      {
-        title: 'Evaluaciones',
-        items: [
-          { id: 'evaluaciones_cuad', icon: '📊', label: 'Evaluaciones CUAD' },
-          { id: 'evaluaciones_fedem', icon: '🏛️', label: 'Evaluaciones FEDEM' },
-          { id: 'evaluaciones_sidecreer', icon: '💳', label: 'Evaluaciones SIDECREER' },
-        ],
-      },
       ...(isAdmin
         ? [
             {
@@ -910,23 +903,9 @@
 
     const allPanelIds = tabsPermitidosMvp();
 
-    const isEvalFocus = (global._mpMvpFocusMode === 'evaluaciones');
-
     root.innerHTML = `
-      <div class="mpmvp-shell ${isEvalFocus ? 'mpmvp-shell--eval-focus' : ''}" id="mpMvpShellRoot">
-        <div class="mpmvp-eval-focus-bar" id="mpMvpEvalFocusBar" style="${isEvalFocus ? '' : 'display:none;'}">
-          <div class="mpmvp-eval-focus-pills" role="tablist" aria-label="Cambiar módulo de evaluaciones">
-            <button type="button" role="tab" class="mpmvp-eval-pill ${state.subtab === 'evaluaciones_cuad' ? 'is-active' : ''}" data-eval-tab="evaluaciones_cuad" onclick="window.cambiarSubtabMpMvp('evaluaciones_cuad')">📊 Evaluaciones CUAD</button>
-            <button type="button" role="tab" class="mpmvp-eval-pill ${state.subtab === 'evaluaciones_fedem' ? 'is-active' : ''}" data-eval-tab="evaluaciones_fedem" onclick="window.cambiarSubtabMpMvp('evaluaciones_fedem')">🏛️ Evaluaciones FEDEM</button>
-            <button type="button" role="tab" class="mpmvp-eval-pill ${state.subtab === 'evaluaciones_sidecreer' ? 'is-active' : ''}" data-eval-tab="evaluaciones_sidecreer" onclick="window.cambiarSubtabMpMvp('evaluaciones_sidecreer')">💳 Evaluaciones SIDECREER</button>
-          </div>
-          <div class="mpmvp-eval-focus-actions">
-            <button type="button" class="mpmvp-btn-ghost" onclick="if(typeof window.abrirGuiaRapidaContextual==='function') window.abrirGuiaRapidaContextual();" title="Guía rápida del módulo">? Guía</button>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarModoEnfocadoMpMvp('full')" title="Mostrar consola completa de Mutual Modelo APP">← Consola APP</button>
-          </div>
-        </div>
-
-        <div class="mpmvp-hero" id="mpMvpHeroBar" style="${isEvalFocus ? 'display:none;' : ''}">
+      <div class="mpmvp-shell" id="mpMvpShellRoot">
+        <div class="mpmvp-hero" id="mpMvpHeroBar">
           <div class="mpmvp-hero-left">
             <div class="mpmvp-hero-title">
               <span>💳 Mutual Modelo APP · Backoffice</span>
@@ -937,8 +916,8 @@
             </div>
             <p class="mpmvp-hero-sub">
               ${isAdmin
-                ? 'Consola unificada para gestión operativa, padrón, evaluaciones, tesorería, comunicación y ajustes del ecosistema.'
-                : 'Espacio de trabajo guiado para atención de pendientes, ventas QR, asociados, reservas y evaluaciones.'}
+                ? 'Consola unificada para operación diaria, padrón de asociados, comercios, tesorería, comunicación y ajustes de la App.'
+                : 'Espacio de trabajo guiado para atención de pendientes, ventas QR, asociados, líneas y reservas.'}
             </p>
           </div>
           <div class="mpmvp-hero-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
@@ -958,7 +937,7 @@
 
         <div id="mpMvpTopProgress" class="mpmvp-topbar-progress" aria-hidden="true"><span></span></div>
 
-        <div class="mpmvp-workspace ${isEvalFocus ? 'mpmvp-workspace--focused' : ''}" id="mpMvpWorkspaceEl">
+        <div class="mpmvp-workspace" id="mpMvpWorkspaceEl">
           <nav class="mpmvp-sidebar" id="mpMvpInnerSidebar" role="tablist" aria-label="Menú Backoffice Mutual Modelo APP">
             ${navGroups.map((g) => `
               <div class="mpmvp-nav-group">
@@ -1541,6 +1520,17 @@
   global.toggleSidebarInternaMpMvp = toggleSidebarInternaMpMvp;
 
   function cambiarSubtabMpMvp(tab) {
+    if (tab === 'evaluaciones_cuad' || tab === 'evaluaciones_fedem' || tab === 'evaluaciones_sidecreer') {
+      const aliasMap = {
+        evaluaciones_cuad: 'evaluaciones-cuad',
+        evaluaciones_fedem: 'evaluaciones-fedem',
+        evaluaciones_sidecreer: 'evaluaciones-sidecreer',
+      };
+      if (typeof global.cambiarVistaPrincipal === 'function') {
+        global.cambiarVistaPrincipal(aliasMap[tab]);
+        return;
+      }
+    }
     const permitidos = tabsPermitidosMvp();
     const safeTab = permitidos.includes(tab) ? tab : (permitidos[0] || 'inicio');
     state.subtab = safeTab;
@@ -1557,28 +1547,6 @@
       const pan = document.getElementById(`mpMvpPanel_${id}`);
       if (pan) pan.classList.toggle('active', isAct);
     });
-
-    // Sincronizar pills del modo enfocado de Evaluaciones y estado activo del sidebar principal
-    const evalMap = {
-      evaluaciones_cuad: ['view-evaluaciones-cuad', 'Evaluaciones CUAD', 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná'],
-      evaluaciones_fedem: ['view-evaluaciones-fedem', 'Evaluaciones FEDEM', 'Disponibles provinciales, lotes masivos y control de operaciones FEDEM'],
-      evaluaciones_sidecreer: ['view-evaluaciones-sidecreer', 'Evaluaciones SIDECREER', 'Disponibles, conciliación Sidecreer Pagos y Agente Silencioso multi-PC'],
-    };
-    document.querySelectorAll('#mpMvpEvalFocusBar .mpmvp-eval-pill').forEach((btn) => {
-      const isSel = btn.dataset.evalTab === safeTab;
-      btn.classList.toggle('is-active', isSel);
-      btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
-    });
-    if (global._mpMvpFocusMode === 'evaluaciones' && evalMap[safeTab]) {
-      const [viewAlias, ttl, sub] = evalMap[safeTab];
-      const titleEl = document.getElementById('headerPageTitle');
-      const subEl = document.getElementById('headerPageSubtitle');
-      if (titleEl) titleEl.textContent = ttl;
-      if (subEl) subEl.textContent = sub;
-      document.querySelectorAll('.sidebar-nav-item[data-view]').forEach((b) => {
-        b.classList.toggle('active', b.dataset.view === viewAlias);
-      });
-    }
 
     const kpiBox = document.getElementById('mpMvpKpiStrip');
     if (kpiBox) {
@@ -1603,83 +1571,9 @@
     if (safeTab === 'reservas' && typeof global.renderPanelReservasMpMvp === 'function') {
       global.renderPanelReservasMpMvp();
     }
-    if (safeTab === 'evaluaciones_cuad') {
-      const panCuad = document.getElementById('mpMvpPanel_evaluaciones_cuad');
-      if (typeof global.mountEvaluacionesCuadPanel === 'function') {
-        global.mountEvaluacionesCuadPanel(panCuad || 'mpMvpPanel_evaluaciones_cuad');
-      } else if (typeof global.cargarModuloOnDemand === 'function') {
-        if (panCuad && !panCuad.innerHTML.trim()) {
-          panCuad.innerHTML = renderSkeletonPanelHtml('table', 'Cargando Evaluaciones CUAD...');
-        }
-        setTopbarLoadingMpMvp(true, 'Cargando Evaluaciones CUAD...');
-        global.cargarModuloOnDemand('evaluacionesCuad').then(() => {
-          if (typeof global.mountEvaluacionesCuadPanel === 'function') {
-            global.mountEvaluacionesCuadPanel('mpMvpPanel_evaluaciones_cuad');
-          }
-        }).catch((err) => {
-          if (panCuad) {
-            panCuad.innerHTML = renderEmptyStateHtml({
-              icon: '⚠️',
-              title: 'No se pudo cargar Evaluaciones CUAD',
-              desc: esc(err && err.message || 'Error de red'),
-              ctaLabel: '🔄 Reintentar',
-              ctaOnclick: `window.cambiarSubtabMpMvp('evaluaciones_cuad')`,
-            });
-          }
-        }).finally(() => setTopbarLoadingMpMvp(false));
-      }
-    }
-    if (safeTab === 'evaluaciones_fedem') {
-      const panFedem = document.getElementById('mpMvpPanel_evaluaciones_fedem');
-      if (typeof global.mountEvaluacionesFedemPanel === 'function') {
-        global.mountEvaluacionesFedemPanel(panFedem || 'mpMvpPanel_evaluaciones_fedem');
-      } else if (typeof global.cargarModuloOnDemand === 'function') {
-        if (panFedem && !panFedem.innerHTML.trim()) {
-          panFedem.innerHTML = renderSkeletonPanelHtml('table', 'Cargando Evaluaciones FEDEM...');
-        }
-        setTopbarLoadingMpMvp(true, 'Cargando Evaluaciones FEDEM...');
-        global.cargarModuloOnDemand('evaluacionesFedem').then(() => {
-          if (typeof global.mountEvaluacionesFedemPanel === 'function') {
-            global.mountEvaluacionesFedemPanel('mpMvpPanel_evaluaciones_fedem');
-          }
-        }).catch((err) => {
-          if (panFedem) {
-            panFedem.innerHTML = renderEmptyStateHtml({
-              icon: '⚠️',
-              title: 'No se pudo cargar Evaluaciones FEDEM',
-              desc: esc(err && err.message || 'Error de red'),
-              ctaLabel: '🔄 Reintentar',
-              ctaOnclick: `window.cambiarSubtabMpMvp('evaluaciones_fedem')`,
-            });
-          }
-        }).finally(() => setTopbarLoadingMpMvp(false));
-      }
-    }
-    if (safeTab === 'evaluaciones_sidecreer') {
-      const panSidecreer = document.getElementById('mpMvpPanel_evaluaciones_sidecreer');
-      if (typeof global.mountEvaluacionesSidecreerPanel === 'function') {
-        global.mountEvaluacionesSidecreerPanel(panSidecreer || 'mpMvpPanel_evaluaciones_sidecreer');
-      } else if (typeof global.cargarModuloOnDemand === 'function') {
-        if (panSidecreer && !panSidecreer.innerHTML.trim()) {
-          panSidecreer.innerHTML = renderSkeletonPanelHtml('table', 'Cargando Evaluaciones SIDECREER...');
-        }
-        setTopbarLoadingMpMvp(true, 'Cargando Evaluaciones SIDECREER...');
-        global.cargarModuloOnDemand('evaluacionesSidecreer').then(() => {
-          if (typeof global.mountEvaluacionesSidecreerPanel === 'function') {
-            global.mountEvaluacionesSidecreerPanel('mpMvpPanel_evaluaciones_sidecreer');
-          }
-        }).catch((err) => {
-          if (panSidecreer) {
-            panSidecreer.innerHTML = renderEmptyStateHtml({
-              icon: '⚠️',
-              title: 'No se pudo cargar Evaluaciones SIDECREER',
-              desc: esc(err && err.message || 'Error de red'),
-              ctaLabel: '🔄 Reintentar',
-              ctaOnclick: `window.cambiarSubtabMpMvp('evaluaciones_sidecreer')`,
-            });
-          }
-        }).finally(() => setTopbarLoadingMpMvp(false));
-      }
+    // Carga inteligente bajo demanda por pestaña (evita tormenta de 18 endpoints simultáneos)
+    if (typeof cargarDatosSubtabActiva === 'function') {
+      cargarDatosSubtabActiva(safeTab, false).catch(() => {});
     }
   }
 
@@ -1900,6 +1794,65 @@
     if (state.subtab === 'inicio') renderPanelInicio();
   }
 
+  async function cargarDatosSubtabActiva(tab, force = false) {
+    if (!tienePermisoMvp()) return [];
+    const t = String(tab || state.subtab || 'inicio');
+    if (t === 'inicio' || t === 'solicitudes' || t === 'configuracion') return [];
+    if (!force && state.loadedTabs && state.loadedTabs[t]) return [];
+    const isAdmin = esAdminMvp();
+    const tareas = [];
+    if (t === 'ventas') {
+      tareas.push(['Ventas', cargarVentas]);
+      if (force || !state.loadedTabs.comercios) tareas.push(['Comercios', cargarComercios]);
+    } else if (t === 'reservas') {
+      tareas.push(['Reservas', () => (typeof global.cargarReservasMpMvp === 'function' ? global.cargarReservasMpMvp() : Promise.resolve())]);
+    } else if (t === 'asociados') {
+      tareas.push(['Asociados', cargarAsociados]);
+      if (force || !state.loadedTabs.lineas) tareas.push(['Líneas de Ayuda', cargarLineasAyuda]);
+    } else if (t === 'lineas') {
+      tareas.push(['Líneas de Ayuda', cargarLineasAyuda]);
+      if (force || !state.loadedTabs.asociados) tareas.push(['Asociados', cargarAsociados]);
+    } else if (t === 'comercios') {
+      tareas.push(['Comercios', cargarComercios]);
+    } else if (t === 'promociones' && isAdmin) {
+      tareas.push(['Promociones', cargarPromociones]);
+      if (force || !state.loadedTabs.comercios) tareas.push(['Comercios', cargarComercios]);
+    } else if (t === 'ctacte' && isAdmin) {
+      tareas.push(['Cuentas Corrientes', cargarCuentasCorrientes]);
+      tareas.push(['Cta. Cte. Orden Madre', () => (typeof global.cargarCtaCteOrdenMadreMpMvp === 'function' ? global.cargarCtaCteOrdenMadreMpMvp() : Promise.resolve())]);
+    } else if (t === 'liquidaciones' && isAdmin) {
+      tareas.push(['Liquidaciones', cargarLiquidaciones]);
+      if (force || !state.loadedTabs.comercios) tareas.push(['Comercios', cargarComercios]);
+    } else if (t === 'notificaciones' && isAdmin) {
+      tareas.push(['Notificaciones', cargarNotificaciones]);
+    }
+    if (!tareas.length) return [];
+
+    const errores = [];
+    setTopbarLoadingMpMvp(true, `Cargando ${t}...`);
+    try {
+      await Promise.all(
+        tareas.map(async ([nombre, fn]) => {
+          try {
+            await fn();
+          } catch (err) {
+            errores.push(`${nombre}: ${err && err.message ? err.message : 'Error de red'}`);
+          }
+        })
+      );
+      if (!errores.length) {
+        if (!state.loadedTabs) state.loadedTabs = {};
+        state.loadedTabs[t] = true;
+        if (tareas.some(([n]) => n === 'Comercios')) state.loadedTabs.comercios = true;
+        if (tareas.some(([n]) => n === 'Líneas de Ayuda')) state.loadedTabs.lineas = true;
+        if (tareas.some(([n]) => n === 'Asociados')) state.loadedTabs.asociados = true;
+      }
+    } finally {
+      setTopbarLoadingMpMvp(false);
+    }
+    return errores;
+  }
+
   async function cargarTodoMutualPayMvp(notify = false, triggerBtn = null) {
     if (!tienePermisoMvp()) return;
     const refreshBtn = triggerBtn || document.getElementById('btnMpMvpRefreshAll');
@@ -1916,7 +1869,9 @@
         state.syncProgressText = 'Sincronizando resumen y pendientes...';
         setBanner('');
         const errores = [];
-        const isAdmin = esAdminMvp();
+        if (notify) {
+          state.loadedTabs = {};
+        }
 
         const ejecutarLote = async (items) => {
           await Promise.all(
@@ -1931,7 +1886,7 @@
         };
 
         try {
-          // Lote 1 prioritario (en paralelo): desbloquea el tablero y badges en ~1 segundo
+          // Lote 1 prioritario (en paralelo): solo Resumen y Pendientes (5 requests livianas)
           const lote1 = [
             ['Resumen', cargarResumen],
             ['Solicitudes Aumento', cargarSolicitudesAumento],
@@ -1941,38 +1896,13 @@
           ];
           await ejecutarLote(lote1);
           state.hasLoadedOnce = true;
-          renderKpis();
-          renderPanelInicio();
 
-          // Lote 2 operativo (en paralelo)
-          state.syncProgressText = 'Sincronizando padrón, ventas y comercios...';
-          const pill = document.getElementById('mpMvpSyncPill');
-          if (pill) {
-            pill.innerHTML = `<span class="mpmvp-spinner" aria-hidden="true"></span><span>${esc(state.syncProgressText)}</span>`;
-          }
-          const lote2 = [
-            ['Asociados', cargarAsociados],
-            ['Líneas de Ayuda', cargarLineasAyuda],
-            ['Ventas', cargarVentas],
-            ['Comercios', cargarComercios],
-            ['Reservas', () => (typeof global.cargarReservasMpMvp === 'function' ? global.cargarReservasMpMvp() : Promise.resolve())],
-          ];
-          await ejecutarLote(lote2);
-
-          // Lote 3 administrativo (en paralelo, solo Admin)
-          if (isAdmin) {
-            state.syncProgressText = 'Sincronizando tesorería y comunicación...';
-            if (pill) {
-              pill.innerHTML = `<span class="mpmvp-spinner" aria-hidden="true"></span><span>${esc(state.syncProgressText)}</span>`;
+          // Si el usuario está posicionado en una subtab específica, sincronizar solo esa subtab
+          if (state.subtab && state.subtab !== 'inicio' && state.subtab !== 'solicitudes') {
+            const subErrors = await cargarDatosSubtabActiva(state.subtab, Boolean(notify));
+            if (Array.isArray(subErrors) && subErrors.length) {
+              errores.push(...subErrors);
             }
-            const lote3 = [
-              ['Promociones', cargarPromociones],
-              ['Cuentas Corrientes', cargarCuentasCorrientes],
-              ['Cta. Cte. Orden Madre', () => (typeof global.cargarCtaCteOrdenMadreMpMvp === 'function' ? global.cargarCtaCteOrdenMadreMpMvp() : Promise.resolve())],
-              ['Notificaciones', cargarNotificaciones],
-              ['Liquidaciones', cargarLiquidaciones],
-            ];
-            await ejecutarLote(lote3);
           }
 
           const hora = new Intl.DateTimeFormat('es-AR', {
@@ -10363,11 +10293,17 @@
   }
 
   function abrirEvaluacionesFedemMpMvp(subtab, opts) {
+    if (typeof global.abrirEvaluacionesFedemDirecto === 'function') {
+      global.abrirEvaluacionesFedemDirecto(subtab, opts);
+      return;
+    }
     const targetSub = subtab || 'documentos';
-    cambiarSubtabMpMvp('evaluaciones_fedem');
+    if (typeof global.cambiarVistaPrincipal === 'function') {
+      global.cambiarVistaPrincipal('evaluaciones-fedem');
+    }
     const ejecutar = () => {
       if (typeof global.mountEvaluacionesFedemPanel === 'function') {
-        global.mountEvaluacionesFedemPanel('mpMvpPanel_evaluaciones_fedem');
+        global.mountEvaluacionesFedemPanel('evalHubPanel_fedem');
       }
       if (typeof global.cambiarSubtabFedem === 'function') {
         global.cambiarSubtabFedem(targetSub);

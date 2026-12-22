@@ -116,13 +116,16 @@
   }
 
   function _authHeaders(extra) {
-    const tok =
-      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ammer_session_token')) ||
-      (typeof localStorage !== 'undefined' &&
-        (localStorage.getItem('ammer_session_token') || localStorage.getItem('AMMER_SESSION_TOKEN'))) ||
-      '';
-    const h = Object.assign({}, extra || {});
-    if (tok) h.Authorization = 'Bearer ' + tok;
+    const base = typeof global.getAuthHeaders === 'function' ? (global.getAuthHeaders() || {}) : {};
+    const h = Object.assign({}, base, extra || {});
+    if (!h.Authorization) {
+      const tok =
+        (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ammer_session_token')) ||
+        (typeof localStorage !== 'undefined' &&
+          (localStorage.getItem('ammer_session_token') || localStorage.getItem('AMMER_SESSION_TOKEN'))) ||
+        '';
+      if (tok) h.Authorization = 'Bearer ' + tok;
+    }
     return h;
   }
 

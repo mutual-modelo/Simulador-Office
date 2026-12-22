@@ -22,7 +22,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <link rel="stylesheet" href="src/styles/simulador.css?v=18"/>
+  <link rel="stylesheet" href="src/styles/simulador.css?v=20"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -282,6 +282,32 @@
               <button type="button" id="btnFvSubTab_asociados" role="tab" aria-selected="true" class="fv-tab-btn active" onclick="cambiarSubVistaFichasValidaciones('asociados')">👥 Asociados (Principal)</button>
               <button type="button" id="btnFvSubTab_auditoria" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaFichasValidaciones('auditoria')">🤖 Auditoría IA</button>
               <button type="button" id="btnFvSubTab_firmas" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaFichasValidaciones('firmas')">✍️ Bandeja y Plantillas de Firmas</button>
+            </div>
+          </div>
+
+          <!-- BARRA SUPERIOR UNIFICADA: EVALUACIONES Y CARTERAS (INDEPENDIENTE DE MUTUAL APP) -->
+          <div id="evaluacionesHubTopBar" class="fv-topbar-shell" style="display:none;">
+            <div class="fv-topbar-title">
+              <span aria-hidden="true">📊</span>
+              <span>Evaluaciones y Carteras</span>
+            </div>
+            <div class="fv-tabs-bar" role="tablist" aria-label="Subvistas de Evaluaciones y Carteras">
+              <button type="button" id="btnEvalSubTab_cuad" role="tab" aria-selected="true" class="fv-tab-btn active" onclick="cambiarSubVistaEvaluacionesHub('cuad')">📊 CUAD</button>
+              <button type="button" id="btnEvalSubTab_fedem" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaEvaluacionesHub('fedem')">🏛️ FEDEM</button>
+              <button type="button" id="btnEvalSubTab_sidecreer" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaEvaluacionesHub('sidecreer')">💳 SIDECREER</button>
+              <button type="button" id="btnEvalSubTab_carteras" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaEvaluacionesHub('carteras')">📂 Análisis Carteras</button>
+            </div>
+          </div>
+
+          <!-- BARRA SUPERIOR UNIFICADA: CANALES WHATSAPP -->
+          <div id="whatsappCanalesTopBar" class="fv-topbar-shell" style="display:none;">
+            <div class="fv-topbar-title">
+              <span aria-hidden="true">💬</span>
+              <span>Canales WhatsApp</span>
+            </div>
+            <div class="fv-tabs-bar" role="tablist" aria-label="Subvistas de Canales WhatsApp">
+              <button type="button" id="btnWaSubTab_bot" role="tab" aria-selected="true" class="fv-tab-btn active" onclick="cambiarPestana('view-whatsapp-bot')">🤖 Bot Multi-Línea</button>
+              <button type="button" id="btnWaSubTab_teleprom" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarPestana('view-historial-teleprom')">📜 Historial Teleprom</button>
             </div>
           </div>
 
@@ -3210,6 +3236,17 @@
       <section id="view-puntos-mutual" class="app-view">
         <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Puntos Mutual Modelo</strong></div>
         <div id="puntosMutualBackofficeRoot"></div>
+      </section>
+
+      <!-- VISTAS INDEPENDIENTES: HUB EVALUACIONES Y CARTERAS (CUAD / FEDEM / SIDECREER) -->
+      <section id="view-evaluaciones-cuad" class="app-view">
+        <div id="evalHubPanel_cuad"></div>
+      </section>
+      <section id="view-evaluaciones-fedem" class="app-view">
+        <div id="evalHubPanel_fedem"></div>
+      </section>
+      <section id="view-evaluaciones-sidecreer" class="app-view">
+        <div id="evalHubPanel_sidecreer"></div>
       </section>
         </div>
       </main>
@@ -7681,10 +7718,43 @@
     }
     window.irAVistaInicialSegunRol = irAVistaInicialSegunRol;
 
-    function abrirEvaluacionDirectaDesdeSidebar_(subtabEval, viewAlias) {
-      window._mpMvpFocusMode = 'evaluaciones';
-      window._mpMvpActiveSubtab = subtabEval;
-      cambiarPestana('view-mutual-pay', { focusMode: 'evaluaciones', initialMpSubtab: subtabEval, sidebarActiveView: viewAlias });
+    function cambiarSubVistaEvaluacionesHub(subTab) {
+      const t = String(subTab || 'cuad').trim().toLowerCase();
+      if (t === 'fedem') {
+        cambiarPestana('view-evaluaciones-fedem');
+      } else if (t === 'sidecreer') {
+        cambiarPestana('view-evaluaciones-sidecreer');
+      } else if (t === 'carteras') {
+        cambiarPestana('vistaAnalisisCarteras');
+      } else {
+        cambiarPestana('view-evaluaciones-cuad');
+      }
+    }
+    window.cambiarSubVistaEvaluacionesHub = cambiarSubVistaEvaluacionesHub;
+
+    function abrirEvaluacionesFedemDirecto(subtab, opts) {
+      const targetSub = subtab || 'documentos';
+      cambiarPestana('view-evaluaciones-fedem');
+      const ejecutar = () => {
+        if (typeof window.mountEvaluacionesFedemPanel === 'function') {
+          window.mountEvaluacionesFedemPanel('evalHubPanel_fedem');
+        }
+        if (typeof window.cambiarSubtabFedem === 'function') {
+          window.cambiarSubtabFedem(targetSub);
+        }
+        if (opts && opts.importarAuditoria && typeof window.importarDesdeAuditoriaIaFedem === 'function') {
+          window.importarDesdeAuditoriaIaFedem();
+        }
+      };
+      if (typeof window.mountEvaluacionesFedemPanel === 'function') {
+        ejecutar();
+      } else {
+        cargarModuloOnDemand('evaluacionesFedem').then(ejecutar).catch(() => showToast('⚠️ Error cargando Evaluaciones FEDEM.'));
+      }
+    }
+    window.abrirEvaluacionesFedemDirecto = abrirEvaluacionesFedemDirecto;
+    if (typeof window.abrirEvaluacionesFedemMpMvp !== 'function') {
+      window.abrirEvaluacionesFedemMpMvp = abrirEvaluacionesFedemDirecto;
     }
 
     function cambiarVistaPrincipal(vistaKey) {
@@ -7714,6 +7784,7 @@
         'view-comercializador': 'view-comercializador',
         'whatsapp-bot': 'view-whatsapp-bot',
         'whatsapp': 'view-whatsapp-bot',
+        'canales-whatsapp': 'view-whatsapp-bot',
         'view-whatsapp-bot': 'view-whatsapp-bot',
         'mutual-pay': 'view-mutual-pay',
         'mutualpay': 'view-mutual-pay',
@@ -7724,6 +7795,8 @@
         'historial-teleprom': 'view-historial-teleprom',
         'teleprom': 'view-historial-teleprom',
         'view-historial-teleprom': 'view-historial-teleprom',
+        'evaluaciones': 'view-evaluaciones-cuad',
+        'evaluaciones-hub': 'view-evaluaciones-cuad',
         'evaluaciones-cuad': 'view-evaluaciones-cuad',
         'cuad': 'view-evaluaciones-cuad',
         'view-evaluaciones-cuad': 'view-evaluaciones-cuad',
@@ -7732,7 +7805,10 @@
         'view-evaluaciones-fedem': 'view-evaluaciones-fedem',
         'evaluaciones-sidecreer': 'view-evaluaciones-sidecreer',
         'sidecreer': 'view-evaluaciones-sidecreer',
-        'view-evaluaciones-sidecreer': 'view-evaluaciones-sidecreer'
+        'view-evaluaciones-sidecreer': 'view-evaluaciones-sidecreer',
+        'carteras': 'vistaAnalisisCarteras',
+        'analisis-carteras': 'vistaAnalisisCarteras',
+        'vistaanalisiscarteras': 'vistaAnalisisCarteras'
       };
       const targetViewId = mapaVistas[k] || vistaKey;
       if (targetViewId === 'view-mutual-pay') {
@@ -7768,20 +7844,34 @@
         viewId = 'view-simulador';
       }
 
-      if (viewId === 'view-evaluaciones-cuad') {
-        abrirEvaluacionDirectaDesdeSidebar_('evaluaciones_cuad', 'view-evaluaciones-cuad');
-        return;
+      const esVistaEvalHub = (
+        viewId === 'view-evaluaciones-cuad' ||
+        viewId === 'view-evaluaciones-fedem' ||
+        viewId === 'view-evaluaciones-sidecreer' ||
+        viewId === 'vistaAnalisisCarteras'
+      );
+      if (sess && esVistaEvalHub && !tieneAccesoMutualPay(sess)) {
+        showToast('⛔ Acceso restringido: Evaluaciones y Carteras solo está habilitado para rol Admin o Analista.');
+        viewId = 'view-simulador';
       }
-      if (viewId === 'view-evaluaciones-fedem') {
-        abrirEvaluacionDirectaDesdeSidebar_('evaluaciones_fedem', 'view-evaluaciones-fedem');
-        return;
-      }
-      if (viewId === 'view-evaluaciones-sidecreer') {
-        abrirEvaluacionDirectaDesdeSidebar_('evaluaciones_sidecreer', 'view-evaluaciones-sidecreer');
-        return;
+
+      if (sess && viewId === 'view-whatsapp-bot' && !esAdminAuditoria()) {
+        if (tieneAccesoMutualPay(sess)) {
+          viewId = 'view-historial-teleprom';
+        } else {
+          showToast('⛔ Acceso restringido: Whatsapp Bot solo está habilitado para rol Admin.');
+          viewId = 'view-simulador';
+        }
       }
 
       const esVistaUnificada = (viewId === 'view-ficha-asociado' || viewId === 'vistaAuditoriaIA' || viewId === 'vistaFirmasAMMER');
+      const esVistaEvaluaciones = (
+        viewId === 'view-evaluaciones-cuad' ||
+        viewId === 'view-evaluaciones-fedem' ||
+        viewId === 'view-evaluaciones-sidecreer' ||
+        viewId === 'vistaAnalisisCarteras'
+      );
+      const esVistaCanalesWa = (viewId === 'view-whatsapp-bot' || viewId === 'view-historial-teleprom');
 
       if (viewId !== 'view-whatsapp-bot') {
         if (typeof window.detenerPollingWhatsappBotAdmin === 'function') {
@@ -7813,7 +7903,9 @@
       document.querySelectorAll('.sidebar-nav-item[data-view]').forEach(b => {
         const matchDirecto = b.dataset.view === sidebarActiveKey;
         const matchUnificado = esVistaUnificada && b.dataset.view === 'view-ficha-asociado';
-        b.classList.toggle('active', matchDirecto || matchUnificado);
+        const matchEvalHub = esVistaEvaluaciones && (b.id === 'btnNavEvaluacionesHub' || b.dataset.view === 'view-evaluaciones-cuad');
+        const matchWaCanales = esVistaCanalesWa && (b.id === 'btnNavCanalesWhatsapp' || b.dataset.view === 'view-whatsapp-bot' || b.dataset.view === 'view-historial-teleprom');
+        b.classList.toggle('active', matchDirecto || matchUnificado || matchEvalHub || matchWaCanales);
       });
 
       const fvTopBar = document.getElementById('fichasValidacionesTopBar');
@@ -7836,6 +7928,47 @@
               btnTab.setAttribute('aria-selected', isSel ? 'true' : 'false');
             }
           });
+        }
+      }
+
+      const evalTopBar = document.getElementById('evaluacionesHubTopBar');
+      if (evalTopBar) {
+        evalTopBar.style.display = (sess && esVistaEvaluaciones) ? 'flex' : 'none';
+        if (sess && esVistaEvaluaciones) {
+          const activeEval = (viewId === 'view-evaluaciones-fedem')
+            ? 'fedem'
+            : (viewId === 'view-evaluaciones-sidecreer'
+              ? 'sidecreer'
+              : (viewId === 'vistaAnalisisCarteras' ? 'carteras' : 'cuad'));
+          ['cuad', 'fedem', 'sidecreer', 'carteras'].forEach((kTab) => {
+            const btnTab = document.getElementById('btnEvalSubTab_' + kTab);
+            if (btnTab) {
+              const isSel = kTab === activeEval;
+              btnTab.classList.toggle('active', isSel);
+              btnTab.setAttribute('aria-selected', isSel ? 'true' : 'false');
+            }
+          });
+        }
+      }
+
+      const waTopBar = document.getElementById('whatsappCanalesTopBar');
+      if (waTopBar) {
+        waTopBar.style.display = (sess && esVistaCanalesWa) ? 'flex' : 'none';
+        if (sess && esVistaCanalesWa) {
+          const btnBot = document.getElementById('btnWaSubTab_bot');
+          const btnTlp = document.getElementById('btnWaSubTab_teleprom');
+          const puedeVerBot = esAdminAuditoria();
+          if (btnBot) {
+            btnBot.style.display = puedeVerBot ? '' : 'none';
+            const isBot = viewId === 'view-whatsapp-bot';
+            btnBot.classList.toggle('active', isBot);
+            btnBot.setAttribute('aria-selected', isBot ? 'true' : 'false');
+          }
+          if (btnTlp) {
+            const isTlp = viewId === 'view-historial-teleprom';
+            btnTlp.classList.toggle('active', isTlp);
+            btnTlp.setAttribute('aria-selected', isTlp ? 'true' : 'false');
+          }
         }
       }
 
@@ -7869,32 +8002,30 @@
         } else if (viewId === 'view-ficha-asociado') {
           titleEl.textContent = 'Fichas y Validaciones';
           subEl.textContent = 'Ficha 360° de Asociados · Datos, familia, Sidecreer, documentación y validaciones';
-        } else if (viewId === 'view-whatsapp-bot') {
-          titleEl.textContent = 'Whatsapp Bot';
-          subEl.textContent = 'Gestión multi-línea QR, sesiones conectadas y enrutamiento de acciones (Admin)';
-        } else if (viewId === 'view-mutual-pay') {
-          if (options && options.focusMode === 'evaluaciones') {
-            const evalTitles = {
-              evaluaciones_cuad: ['Evaluaciones CUAD', 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná'],
-              evaluaciones_fedem: ['Evaluaciones FEDEM', 'Disponibles provinciales, lotes masivos y control de operaciones FEDEM'],
-              evaluaciones_sidecreer: ['Evaluaciones SIDECREER', 'Disponibles, conciliación Sidecreer Pagos y Agente Silencioso multi-PC']
-            };
-            const pair = evalTitles[options.initialMpSubtab] || ['Evaluaciones', 'Hub de Evaluaciones Mutual Modelo'];
-            titleEl.textContent = pair[0];
-            subEl.textContent = pair[1];
-          } else {
-            titleEl.textContent = 'Mutual Modelo APP · Backoffice';
-            subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
-          }
-        } else if (viewId === 'view-puntos-mutual') {
-          titleEl.textContent = 'Puntos Mutual Modelo';
-          subEl.textContent = 'Gobernanza centralizada de tasas, catálogo de productos/servicios/beneficios y activación de puntos';
+        } else if (viewId === 'view-evaluaciones-cuad') {
+          titleEl.textContent = 'Evaluaciones CUAD';
+          subEl.textContent = 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná';
+        } else if (viewId === 'view-evaluaciones-fedem') {
+          titleEl.textContent = 'Evaluaciones FEDEM';
+          subEl.textContent = 'Disponibles provinciales, recibos IA, calculador y lanzador FEDEM';
+        } else if (viewId === 'view-evaluaciones-sidecreer') {
+          titleEl.textContent = 'Evaluaciones SIDECREER';
+          subEl.textContent = 'Disponibles, conciliación Sidecreer Pagos y Agente Silencioso multi-PC';
         } else if (viewId === 'vistaAnalisisCarteras') {
           titleEl.textContent = 'Análisis de Carteras';
           subEl.textContent = 'Evaluación masiva de padrones, cruces y auditorías históricas';
+        } else if (viewId === 'view-whatsapp-bot') {
+          titleEl.textContent = 'Canales WhatsApp';
+          subEl.textContent = 'Bot Multi-Línea · Gestión QR, sesiones conectadas y enrutamiento de acciones (Admin)';
         } else if (viewId === 'view-historial-teleprom') {
-          titleEl.textContent = 'Historial Teleprom (WhatsApp)';
-          subEl.textContent = 'Archivo histórico completo de conversaciones WhatsApp · MutualModelo2';
+          titleEl.textContent = 'Canales WhatsApp';
+          subEl.textContent = 'Historial Teleprom · Archivo histórico completo de conversaciones WhatsApp · MutualModelo2';
+        } else if (viewId === 'view-mutual-pay') {
+          titleEl.textContent = 'Mutual Modelo APP · Backoffice';
+          subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
+        } else if (viewId === 'view-puntos-mutual') {
+          titleEl.textContent = 'Puntos Mutual Modelo';
+          subEl.textContent = 'Gobernanza centralizada de tasas, catálogo de productos/servicios/beneficios y activación de puntos';
         } else if (viewId === 'view-comercializador') {
           titleEl.textContent = sess.es_titular_organizacion ? 'Gestiones Organización' : 'Mis Gestiones';
           subEl.textContent = 'Seguimiento operativo y alta de solicitudes de ayuda económica';
@@ -7912,6 +8043,45 @@
       if (viewId === 'view-inicio') {
         if (typeof window.initDashboardInicio === 'function') {
           window.initDashboardInicio();
+        }
+      }
+      if (viewId === 'view-evaluaciones-cuad') {
+        const pan = document.getElementById('evalHubPanel_cuad');
+        if (pan && !pan.querySelector('#tbodyEvaluacionesCuad')) {
+          pan.innerHTML = '<div class="ui-skeleton-card" style="padding:20px;"><span class="ui-skeleton" style="width:42%;height:18px;display:block;margin-bottom:10px;"></span><span class="ui-skeleton" style="width:100%;height:48px;display:block;"></span></div>';
+        }
+        cargarModuloOnDemand('evaluacionesCuad').then(() => {
+          if (typeof window.mountEvaluacionesCuadPanel === 'function') {
+            window.mountEvaluacionesCuadPanel('evalHubPanel_cuad');
+          }
+        }).catch((err) => showToast('⚠️ No se pudo cargar Evaluaciones CUAD: ' + (err && err.message || 'Error de red')));
+      }
+      if (viewId === 'view-evaluaciones-fedem') {
+        const pan = document.getElementById('evalHubPanel_fedem');
+        if (pan && !pan.querySelector('#fedemPanel_asociados')) {
+          pan.innerHTML = '<div class="ui-skeleton-card" style="padding:20px;"><span class="ui-skeleton" style="width:42%;height:18px;display:block;margin-bottom:10px;"></span><span class="ui-skeleton" style="width:100%;height:48px;display:block;"></span></div>';
+        }
+        cargarModuloOnDemand('evaluacionesFedem').then(() => {
+          if (typeof window.mountEvaluacionesFedemPanel === 'function') {
+            window.mountEvaluacionesFedemPanel('evalHubPanel_fedem');
+          }
+        }).catch((err) => showToast('⚠️ No se pudo cargar Evaluaciones FEDEM: ' + (err && err.message || 'Error de red')));
+      }
+      if (viewId === 'view-evaluaciones-sidecreer') {
+        const pan = document.getElementById('evalHubPanel_sidecreer');
+        if (pan && !pan.dataset.scMounted) {
+          pan.innerHTML = '<div class="ui-skeleton-card" style="padding:20px;"><span class="ui-skeleton" style="width:42%;height:18px;display:block;margin-bottom:10px;"></span><span class="ui-skeleton" style="width:100%;height:48px;display:block;"></span></div>';
+        }
+        cargarModuloOnDemand('evaluacionesSidecreer').then(() => {
+          if (typeof window.mountEvaluacionesSidecreerPanel === 'function') {
+            if (pan) pan.dataset.scMounted = '1';
+            window.mountEvaluacionesSidecreerPanel('evalHubPanel_sidecreer');
+          }
+        }).catch((err) => showToast('⚠️ No se pudo cargar Evaluaciones SIDECREER: ' + (err && err.message || 'Error de red')));
+      }
+      if (viewId === 'vistaAnalisisCarteras') {
+        if (typeof window.cargarAuditoriasCarteras === 'function') {
+          window.cargarAuditoriasCarteras();
         }
       }
       if (viewId === 'view-whatsapp-bot') {
@@ -7944,12 +8114,11 @@
           cambiarPestana('view-simulador');
           return;
         }
-        const desiredFocus = (options && options.focusMode) || 'full';
+        window._mpMvpFocusMode = 'full';
         const desiredSubtab = (options && options.initialMpSubtab) || null;
-        window._mpMvpFocusMode = desiredFocus;
         cargarModuloOnDemand('mutualPay').then(() => {
           if (typeof window.aplicarModoEnfocadoMpMvp === 'function') {
-            window.aplicarModoEnfocadoMpMvp(desiredFocus, desiredSubtab);
+            window.aplicarModoEnfocadoMpMvp('full', desiredSubtab);
           }
           if (typeof window.initMutualPayMvpBackoffice === 'function') {
             window.initMutualPayMvpBackoffice();
@@ -8032,19 +8201,19 @@
       fichas: { src: 'js/fichasAsociados.js?v=13', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=78', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
-      evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=8', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
+      evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=9', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
       evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=19', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
-      evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=9', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
-      puntosMutual: { src: 'js/puntosMutualBackoffice.js?v=1', check: () => typeof window.initPuntosMutualBackoffice === 'function' },
+      evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=10', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
+      puntosMutual: { src: 'js/puntosMutualBackoffice.js?v=2', check: () => typeof window.initPuntosMutualBackoffice === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
       mutualPay: {
-        src: 'js/mutualPayMvpBackoffice.js?v=53',
-        extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9', 'js/evaluacionesCuad.js?v=8', 'js/evaluacionesFedem.js?v=19', 'js/evaluacionesSidecreer.js?v=9'],
-        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function' && typeof window.mountEvaluacionesCuadPanel === 'function' && typeof window.mountEvaluacionesFedemPanel === 'function' && typeof window.mountEvaluacionesSidecreerPanel === 'function'
+        src: 'js/mutualPayMvpBackoffice.js?v=55',
+        extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9'],
+        check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function'
       }
     };
     const _modulosLazyPromesas = {};
@@ -8608,47 +8777,33 @@
             '<span class="sidebar-nav-icon">' + iconRedComercial + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">Red Comercial</span></button>';
 
-          // 2. ASOCIADOS Y LEGAJOS
-          html += '<div class="sidebar-nav-section-title ' + textCls + '">Asociados y Legajos</div>';
+          // 2. ASOCIADOS Y EVALUACIONES
+          html += '<div class="sidebar-nav-section-title ' + textCls + '">Asociados y Evaluaciones</div>';
           if (puedeVerPadronFichas) {
             html += itemFichasValidaciones;
+          }
+          if (esAdminOAnalista) {
+            html += '<button type="button" id="btnNavEvaluacionesHub" class="sidebar-nav-item" data-view="view-evaluaciones-cuad" data-tooltip="Evaluaciones y Carteras" onclick="cambiarVistaPrincipal(\'evaluaciones-hub\')">' +
+              '<span class="sidebar-nav-icon" style="color:#38bdf8;">' + iconEval + '</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '">Evaluaciones y Carteras</span></button>';
           }
           html += '<a href="https://drive.google.com/drive/folders/1jGnj7xiI76Ck9YQN5cWLSLJt9Tes1LL9" target="_blank" rel="noopener noreferrer" id="btn-sidebar-boveda" class="sidebar-nav-item" style="text-decoration:none;" data-tooltip="3en1 Drive" onclick="return abrir3en1Drive(event)">' +
             '<span class="sidebar-nav-icon">' + iconBoveda + '</span>' +
             '<span class="sidebar-nav-label ' + textCls + '">3en1 Drive</span></a>';
 
-          // 3. EVALUACIONES Y CARTERA
+          // 3. ECOSISTEMA MUTUAL
           if (esAdminOAnalista) {
-            html += '<div class="sidebar-nav-section-title ' + textCls + '">Evaluaciones y Cartera</div>';
-            html += '<button type="button" id="btnNavEvalCuad" class="sidebar-nav-item" data-view="view-evaluaciones-cuad" data-tooltip="Evaluaciones CUAD" onclick="cambiarVistaPrincipal(\'evaluaciones-cuad\')">' +
-              '<span class="sidebar-nav-icon" style="color:#38bdf8;">' + iconEval + '</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '">Eval. CUAD</span></button>';
-            html += '<button type="button" id="btnNavEvalFedem" class="sidebar-nav-item" data-view="view-evaluaciones-fedem" data-tooltip="Evaluaciones FEDEM" onclick="cambiarVistaPrincipal(\'evaluaciones-fedem\')">' +
-              '<span class="sidebar-nav-icon" style="color:#60a5fa;">🏛️</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '">Eval. FEDEM</span></button>';
-            html += '<button type="button" id="btnNavEvalSidecreer" class="sidebar-nav-item" data-view="view-evaluaciones-sidecreer" data-tooltip="Evaluaciones SIDECREER" onclick="cambiarVistaPrincipal(\'evaluaciones-sidecreer\')">' +
-              '<span class="sidebar-nav-icon" style="color:#34d399;">💳</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '">Eval. SIDECREER</span></button>';
-            html += '<button type="button" id="btnNavAnalisisCarteras" class="sidebar-nav-item" data-view="vistaAnalisisCarteras" data-tooltip="Análisis Carteras" onclick="cambiarPestana(\'vistaAnalisisCarteras\'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras();">' +
-              '<span class="sidebar-nav-icon" style="color:#38bdf8;">📂</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '">Análisis Carteras</span></button>';
-
-            // 4. ECOSISTEMA Y COMUNICACIÓN
-            html += '<div class="sidebar-nav-section-title ' + textCls + '">Ecosistema y Canales</div>';
+            html += '<div class="sidebar-nav-section-title ' + textCls + '">Ecosistema Mutual</div>';
             html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Modelo APP" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
               '<span class="sidebar-nav-icon" style="color:#60a5fa;">' + iconMutualPay + '</span>' +
               '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Modelo APP</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
             html += '<button type="button" id="btnNavPuntosMutual" class="sidebar-nav-item" data-view="view-puntos-mutual" data-tooltip="Puntos Mutual Modelo" onclick="cambiarVistaPrincipal(\'puntos-mutual\')">' +
               '<span class="sidebar-nav-icon" style="color:#f59e0b;">⭐</span>' +
               '<span class="sidebar-nav-label ' + textCls + '">Puntos Mutual</span></button>';
-            if (esAdminMenu) {
-              html += '<button type="button" id="btnNavWhatsappBot" class="sidebar-nav-item" data-view="view-whatsapp-bot" data-tooltip="Whatsapp Bot" onclick="cambiarPestana(\'view-whatsapp-bot\')">' +
-                '<span class="sidebar-nav-icon" style="color:#4ade80;">' + iconWhatsappBot + '</span>' +
-                '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Whatsapp Bot</span><span id="navWaBotStatusDot" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;align-items:center;justify-content:center;"></span></span></button>';
-            }
-            html += '<button type="button" id="btnNavHistorialTeleprom" class="sidebar-nav-item" data-view="view-historial-teleprom" data-tooltip="Historial Teleprom" onclick="cambiarPestana(\'view-historial-teleprom\')">' +
-              '<span class="sidebar-nav-icon" style="color:#25d366;">💬</span>' +
-              '<span class="sidebar-nav-label ' + textCls + '">Historial Teleprom</span></button>';
+            const waDefaultView = esAdminMenu ? 'view-whatsapp-bot' : 'view-historial-teleprom';
+            html += '<button type="button" id="btnNavCanalesWhatsapp" class="sidebar-nav-item" data-view="' + waDefaultView + '" data-tooltip="Canales WhatsApp" onclick="cambiarPestana(\'' + waDefaultView + '\')">' +
+              '<span class="sidebar-nav-icon" style="color:#4ade80;">' + iconWhatsappBot + '</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Canales WhatsApp</span><span id="navWaBotStatusDot" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;align-items:center;justify-content:center;"></span></span></button>';
           }
         } else {
           html += '<div class="sidebar-nav-section-title ' + textCls + '">Módulos Operativos</div>';
@@ -12843,11 +12998,12 @@
         return Boolean(sess && String(sess.rol || '').trim().toLowerCase() === 'comercializador');
       };
       window.addEventListener('beforeinstallprompt', (e) => {
+        if (esComercializadorActivo()) return;
         e.preventDefault();
         deferredPwaPrompt = e;
         window._deferredPwaPromptAvailable = true;
         const b = btnInstalar();
-        if (b && !esComercializadorActivo()) b.style.display = 'inline-flex';
+        if (b) b.style.display = 'inline-flex';
       });
       window.addEventListener('appinstalled', () => {
         deferredPwaPrompt = null;
@@ -13222,7 +13378,7 @@
       }
     })();
   </script>
-<script src="js/dashboardInicio.js?v=1" defer></script>
+<script src="js/dashboardInicio.js?v=2" defer></script>
 <script src="js/analisisCarteras.js?v=1" defer></script>
   <style>
     .doc-dropzone-wrap {

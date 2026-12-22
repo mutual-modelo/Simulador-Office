@@ -8203,7 +8203,7 @@
       historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
       evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=9', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
       evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=19', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
-      evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=10', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
+      evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=11', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
       puntosMutual: { src: 'js/puntosMutualBackoffice.js?v=2', check: () => typeof window.initPuntosMutualBackoffice === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
@@ -13197,8 +13197,8 @@
       actualizarVisibilidadCommandBtn();
       window.addEventListener('storage', actualizarVisibilidadCommandBtn);
 
-      const AMMER_EXT_LATEST_VER = '4.1.0';
-      const AMMER_EXT_ZIP_URL = 'https://mutual-modelo.github.io/Simulador-Office/downloads/ammer-extension-v4.1.0.zip';
+      const AMMER_EXT_LATEST_VER = '4.2.0';
+      const AMMER_EXT_ZIP_URL = 'https://mutual-modelo.github.io/Simulador-Office/downloads/ammer-extension-v4.2.0.zip';
 
       function compararVersionesAmmer(a, b) {
         const pa = String(a || '0').replace(/[^0-9.]/g, '').split('.').map(Number);

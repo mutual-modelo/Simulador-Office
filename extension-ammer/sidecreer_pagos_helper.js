@@ -1,12 +1,15 @@
 /* ============================================================================
-   AMMER Extensión v4.1 — Helper Seguro para Sidecreer Pagos (Oracle APEX)
+   AMMER Extensión v4.2 — Helper Ultra-Liviano para Sidecreer Pagos (Oracle APEX)
    Inyectado en: https://pagos.sidecreer.com.ar/* y portal mock local de pruebas.
-   Funciones:
-   1. Extracción SOLO LECTURA de tablas «Mis Operaciones» y «Links Enviados»
-      hacia POST /api/sidecreer/portal/ingestar (vía background.js).
-   2. Pre-llenado asistido del modal «Enviar Link de Pago» (NUNCA presiona Enviar).
-   3. Guard de Checkout: alerta si no se eligió «Plan 3» y bloquea doble clic
-      accidental en el botón «Pagar» por 10 segundos.
+
+   Principios anti-cuelgue (v4.2):
+   - CERO MutationObserver sobre document.body (evita bucles con APEX / jQuery UI).
+   - CERO auto-sincronización ni barras flotantes invasivas en los iframes.
+   - Delegación O(1) en document para Guard de Checkout (Plan 3 + anti doble clic).
+   - Pre-llenado puntual ÚNICAMENTE si hay un paquete pendiente reciente en storage.
+   - Extracción bajo demanda (SIDECREER_PULL_NOW) compatible con Oracle APEX
+     Interactive Grid (.a-GV-w-frozen + .a-GV-w-scroll), Sticky Header (.t-fht)
+     y tablas estándar.
    ============================================================================ */
 (function (root) {
   'use strict';
@@ -32,28 +35,41 @@
     }
   }
 
-  function extraerFilasDeTabla(tableEl) {
-    if (!tableEl) return { headers: [], rows: [] };
-    const ths = Array.from(tableEl.querySelectorAll('thead th, tr:first-child th'));
-    const headers = ths.map((th) => String(th.textContent || '').trim());
-    if (!headers.length) return { headers: [], rows: [] };
+  function _headersDeTabla(tableEl) {
+    if (!tableEl) return [];
+    let ths = Array.from(tableEl.querySelectorAll('thead th'));
+    if (!ths.length) {
+      const firstRow = tableEl.querySelector('tr');
+      if (firstRow) ths = Array.from(firstRow.querySelectorAll('th'));
+    }
+    return ths.map((th) => String(th.textContent || '').trim());
+  }
 
-    const bodyRows = Array.from(tableEl.querySelectorAll('tbody tr'));
+  function _leerValorCelda(td, header) {
+    if (!td) return '';
+    const a = td.querySelector('a[href]');
+    const btnUrl = td.querySelector('[data-link-url]');
+    if (/link/i.test(String(header || '')) && (a || btnUrl)) {
+      return (a && a.href) || (btnUrl && btnUrl.getAttribute('data-link-url')) || String(td.textContent || '').trim();
+    }
+    return String(td.textContent || '').trim();
+  }
+
+  function extraerFilasDePar(hdrTable, bodyTable) {
+    if (!hdrTable || !bodyTable) return { headers: [], rows: [] };
+    const headers = _headersDeTabla(hdrTable);
+    if (!headers.length || headers.every((h) => !h)) return { headers: [], rows: [] };
+
+    const bodyRows = Array.from(bodyTable.querySelectorAll('tbody tr'));
     const rows = [];
     for (const tr of bodyRows) {
+      if (tr.querySelector('th') && !tr.querySelector('td')) continue;
       const tds = Array.from(tr.querySelectorAll('td'));
       if (!tds.length) continue;
       const obj = {};
       headers.forEach((h, i) => {
-        const td = tds[i];
-        if (!td) return;
-        const a = td.querySelector('a[href]');
-        const btnUrl = td.querySelector('[data-link-url]');
-        if (/link/i.test(h) && (a || btnUrl)) {
-          obj[h] = (a && a.href) || (btnUrl && btnUrl.getAttribute('data-link-url')) || String(td.textContent || '').trim();
-        } else {
-          obj[h] = String(td.textContent || '').trim();
-        }
+        const key = h || `col_${i + 1}`;
+        obj[key] = _leerValorCelda(tds[i], key);
       });
       if (Object.values(obj).some((v) => String(v || '').trim() !== '')) {
         rows.push(obj);
@@ -62,19 +78,102 @@
     return { headers, rows };
   }
 
-  function detectarTablasSidecreer(doc) {
-    const d = doc || document;
-    const tables = Array.from(d.querySelectorAll('table'));
-    const halladas = { operaciones: null, links: null };
-    for (const tbl of tables) {
-      const { headers, rows } = extraerFilasDeTabla(tbl);
-      const joined = normTxt(headers.join(' | '));
-      if (!halladas.operaciones && joined.includes('transaccion') && joined.includes('resultado')) {
-        halladas.operaciones = { table: tbl, headers, rows };
-      } else if (!halladas.links && joined.includes('referencia') && (joined.includes('fecha de venc') || joined.includes('e-mail'))) {
-        halladas.links = { table: tbl, headers, rows };
+  function extraerFilasDeInteractiveGrid(gvEl) {
+    if (!gvEl) return { headers: [], rows: [] };
+    const frozenHdrTbl = gvEl.querySelector('.a-GV-hdr .a-GV-w-frozen table');
+    const scrollHdrTbl = gvEl.querySelector('.a-GV-hdr .a-GV-w-scroll table');
+    const frozenBdyTbl = gvEl.querySelector('.a-GV-bdy .a-GV-w-frozen table');
+    const scrollBdyTbl = gvEl.querySelector('.a-GV-bdy .a-GV-w-scroll table');
+
+    const frozenHeaders = _headersDeTabla(frozenHdrTbl);
+    const scrollHeaders = _headersDeTabla(scrollHdrTbl);
+    const headers = [...frozenHeaders, ...scrollHeaders];
+    if (!headers.length || headers.every((h) => !h)) {
+      const hdrTables = Array.from(gvEl.querySelectorAll('.a-GV-hdr table')).filter((t) => _headersDeTabla(t).some(Boolean));
+      const bdyTables = Array.from(gvEl.querySelectorAll('.a-GV-bdy table')).filter((t) => t.querySelectorAll('tbody tr td').length > 0);
+      if (hdrTables.length && bdyTables.length) {
+        return extraerFilasDePar(hdrTables[0], bdyTables[0]);
+      }
+      return { headers: [], rows: [] };
+    }
+
+    const scrollTrs = scrollBdyTbl
+      ? Array.from(scrollBdyTbl.querySelectorAll('tbody tr')).filter((tr) => tr.querySelector('td'))
+      : [];
+    const frozenTrs = frozenBdyTbl
+      ? Array.from(frozenBdyTbl.querySelectorAll('tbody tr')).filter((tr) => tr.querySelector('td'))
+      : [];
+    const totalTrs = Math.max(scrollTrs.length, frozenTrs.length);
+    const rows = [];
+
+    for (let idx = 0; idx < totalTrs; idx++) {
+      const obj = {};
+      const fTr = frozenTrs[idx];
+      const sTr = scrollTrs[idx];
+      const fTds = fTr ? Array.from(fTr.querySelectorAll('td')) : [];
+      const sTds = sTr ? Array.from(sTr.querySelectorAll('td')) : [];
+
+      frozenHeaders.forEach((h, i) => {
+        const key = h || `fcol_${i + 1}`;
+        obj[key] = _leerValorCelda(fTds[i], key);
+      });
+      scrollHeaders.forEach((h, i) => {
+        const key = h || `col_${i + 1}`;
+        obj[key] = _leerValorCelda(sTds[i], key);
+      });
+      if (Object.values(obj).some((v) => String(v || '').trim() !== '')) {
+        rows.push(obj);
       }
     }
+    return { headers, rows };
+  }
+
+  function _clasificarHeaders(headers) {
+    const joined = normTxt((headers || []).join(' | '));
+    if (!joined) return null;
+    if (
+      (joined.includes('transaccion') && joined.includes('resultado')) ||
+      ((joined.includes('transaccion') || joined.includes('autorizacion') || joined.includes('tarjeta')) &&
+        (joined.includes('importe') || joined.includes('resultado')))
+    ) {
+      return 'operaciones';
+    }
+    if (
+      (joined.includes('referencia') && (joined.includes('fecha de venc') || joined.includes('e-mail') || joined.includes('email'))) ||
+      (joined.includes('link') && (joined.includes('referencia') || joined.includes('producto') || joined.includes('venc')))
+    ) {
+      return 'links';
+    }
+    return null;
+  }
+
+  function detectarTablasSidecreer(doc) {
+    const d = doc || document;
+    const halladas = { operaciones: null, links: null };
+
+    const registrar = (el, parsed) => {
+      if (!parsed || !parsed.headers.length) return;
+      const tipo = _clasificarHeaders(parsed.headers);
+      if (tipo === 'operaciones' && (!halladas.operaciones || parsed.rows.length > halladas.operaciones.rows.length)) {
+        halladas.operaciones = { table: el, headers: parsed.headers, rows: parsed.rows };
+      } else if (tipo === 'links' && (!halladas.links || parsed.rows.length > halladas.links.rows.length)) {
+        halladas.links = { table: el, headers: parsed.headers, rows: parsed.rows };
+      }
+    };
+
+    // 1) Oracle APEX Interactive Grid (.a-GV con .a-GV-w-frozen + .a-GV-w-scroll)
+    for (const gv of Array.from(d.querySelectorAll('.a-GV'))) {
+      registrar(gv, extraerFilasDeInteractiveGrid(gv));
+    }
+    // 2) Oracle APEX Sticky Header (.t-fht-wrapper)
+    for (const wrap of Array.from(d.querySelectorAll('.t-fht-wrapper'))) {
+      registrar(wrap, extraerFilasDePar(wrap.querySelector('.t-fht-thead table'), wrap.querySelector('.t-fht-tbody table')));
+    }
+    // 3) Tablas estándar
+    for (const tbl of Array.from(d.querySelectorAll('table'))) {
+      registrar(tbl, extraerFilasDePar(tbl, tbl));
+    }
+
     return halladas;
   }
 
@@ -127,49 +226,6 @@
     return completados;
   }
 
-  function activarGuardCheckout(doc) {
-    const d = doc || document;
-    const selPlan = _buscarInputPorLabel(d, /plan\s+de\s+cuotas/);
-    if (selPlan && selPlan.tagName === 'SELECT' && !selPlan.dataset.ammerPlanGuard) {
-      selPlan.dataset.ammerPlanGuard = '1';
-      const validarPlan = () => {
-        const txtSel = normTxt((selPlan.options[selPlan.selectedIndex] || {}).textContent || selPlan.value);
-        if (txtSel && !txtSel.includes('plan 3')) {
-          selPlan.style.outline = '3px solid #dc2626';
-          _mostrarAvisoFlotante('⚠️ Atención Instructivo AMMER: en Sidecreer Pagos debés elegir SIEMPRE «Plan 3».', 'warn');
-        } else if (txtSel.includes('plan 3')) {
-          selPlan.style.outline = '2px solid #16a34a';
-        }
-      };
-      selPlan.addEventListener('change', validarPlan);
-    }
-
-    const botones = Array.from(d.querySelectorAll('button, input[type="submit"], a.t-Button'));
-    for (const btn of botones) {
-      const lbl = normTxt(btn.textContent || btn.value);
-      if (lbl !== 'pagar' || btn.dataset.ammerDoubleClickGuard) continue;
-      btn.dataset.ammerDoubleClickGuard = '1';
-      btn.addEventListener(
-        'click',
-        (ev) => {
-          if (btn.dataset.ammerLockedUntil && Date.now() < Number(btn.dataset.ammerLockedUntil)) {
-            ev.preventDefault();
-            ev.stopImmediatePropagation();
-            _mostrarAvisoFlotante('🛑 Segundo clic bloqueado por AMMER para evitar cobro duplicado.', 'err');
-            return false;
-          }
-          btn.dataset.ammerLockedUntil = String(Date.now() + DOUBLE_CLICK_LOCK_MS);
-          btn.style.opacity = '0.65';
-          setTimeout(() => {
-            delete btn.dataset.ammerLockedUntil;
-            btn.style.opacity = '';
-          }, DOUBLE_CLICK_LOCK_MS);
-        },
-        true
-      );
-    }
-  }
-
   function _mostrarAvisoFlotante(texto, nivel) {
     if (typeof document === 'undefined' || !document.body) return;
     let el = document.getElementById('ammer-sidecreer-toast');
@@ -177,7 +233,7 @@
       el = document.createElement('div');
       el.id = 'ammer-sidecreer-toast';
       el.style.cssText =
-        'position:fixed;bottom:70px;right:18px;z-index:2147483646;max-width:340px;padding:10px 14px;border-radius:10px;font:600 12px/1.4 system-ui,sans-serif;box-shadow:0 6px 20px rgba(15,39,68,.22);';
+        'position:fixed;bottom:18px;right:18px;z-index:2147483646;max-width:340px;padding:10px 14px;border-radius:10px;font:600 12px/1.4 system-ui,sans-serif;box-shadow:0 6px 20px rgba(15,39,68,.22);pointer-events:none;';
       document.body.appendChild(el);
     }
     el.style.background = nivel === 'err' ? '#fef2f2' : nivel === 'warn' ? '#fef3c7' : '#ecfdf5';
@@ -187,6 +243,67 @@
     el.style.display = 'block';
     clearTimeout(el._t);
     el._t = setTimeout(() => { el.style.display = 'none'; }, 5500);
+  }
+
+  function _esSelectPlanCuotas(sel) {
+    if (!sel || sel.tagName !== 'SELECT') return false;
+    const id = sel.id;
+    if (id && sel.ownerDocument) {
+      const lb = sel.ownerDocument.querySelector(`label[for="${CSS.escape ? CSS.escape(id) : id}"]`);
+      if (lb && /plan\s+de\s+cuotas/.test(normTxt(lb.textContent))) return true;
+    }
+    const parent = sel.closest && sel.closest('div, td, .t-Form-fieldContainer');
+    const lbNear = parent ? parent.querySelector('label') : null;
+    if (lbNear && /plan\s+de\s+cuotas/.test(normTxt(lbNear.textContent))) return true;
+    return Array.from(sel.options || []).some((o) => normTxt(o.textContent).includes('plan 3'));
+  }
+
+  function activarGuardCheckout(doc) {
+    const d = doc || document;
+    if (!d || d.__ammerGuardDelegated) return;
+    d.__ammerGuardDelegated = true;
+
+    // Delegación O(1) para alerta de Plan 3 (sin recorrer el DOM periódicamente)
+    d.addEventListener(
+      'change',
+      (ev) => {
+        const sel = ev && ev.target;
+        if (!sel || sel.tagName !== 'SELECT' || !_esSelectPlanCuotas(sel)) return;
+        const txtSel = normTxt((sel.options[sel.selectedIndex] || {}).textContent || sel.value);
+        if (txtSel && !txtSel.includes('plan 3')) {
+          sel.style.outline = '3px solid #dc2626';
+          _mostrarAvisoFlotante('⚠️ Atención Instructivo AMMER: en Sidecreer Pagos debés elegir SIEMPRE «Plan 3».', 'warn');
+        } else if (txtSel.includes('plan 3')) {
+          sel.style.outline = '2px solid #16a34a';
+        }
+      },
+      true
+    );
+
+    // Delegación O(1) para bloqueo anti doble-clic en botón «Pagar»
+    d.addEventListener(
+      'click',
+      (ev) => {
+        const target = ev && ev.target;
+        const btn = target && target.closest ? target.closest('button, input[type="submit"], a.t-Button') : null;
+        if (!btn) return;
+        const lbl = normTxt(btn.textContent || btn.value);
+        if (lbl !== 'pagar') return;
+        if (btn.dataset.ammerLockedUntil && Date.now() < Number(btn.dataset.ammerLockedUntil)) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          _mostrarAvisoFlotante('🛑 Segundo clic bloqueado por AMMER para evitar cobro duplicado.', 'err');
+          return false;
+        }
+        btn.dataset.ammerLockedUntil = String(Date.now() + DOUBLE_CLICK_LOCK_MS);
+        btn.style.opacity = '0.65';
+        setTimeout(() => {
+          delete btn.dataset.ammerLockedUntil;
+          btn.style.opacity = '';
+        }, DOUBLE_CLICK_LOCK_MS);
+      },
+      true
+    );
   }
 
   function _sincronizarTablaConApi(tipo, rows) {
@@ -221,64 +338,7 @@
     );
   }
 
-  let _ultimaFirmaBarra = '';
-
-  function _inyectarBarraFlotante() {
-    if (typeof document === 'undefined' || !document.body) return;
-    const halladas = detectarTablasSidecreer(document);
-    activarGuardCheckout(document);
-
-    const opsN = halladas.operaciones ? halladas.operaciones.rows.length : 0;
-    const lnkN = halladas.links ? halladas.links.rows.length : 0;
-    const firma = `${opsN}|${lnkN}`;
-    if (firma === _ultimaFirmaBarra) return;
-    _ultimaFirmaBarra = firma;
-
-    const hayAlgo = opsN > 0 || lnkN > 0;
-    let bar = document.getElementById('ammer-sidecreer-floating-bar');
-    if (!hayAlgo) {
-      if (bar) bar.style.display = 'none';
-      return;
-    }
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'ammer-sidecreer-floating-bar';
-      bar.style.cssText =
-        'position:fixed;bottom:16px;right:18px;z-index:2147483645;display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:12px;background:#0f2744;color:#fff;font:700 12px/1.2 system-ui,sans-serif;box-shadow:0 8px 24px rgba(15,39,68,.28);';
-      document.body.appendChild(bar);
-    }
-    bar.style.display = 'flex';
-    bar.innerHTML = '';
-
-    const badge = document.createElement('span');
-    badge.textContent = esEntornoMockLocal() ? '🧪 AMMER Sandbox' : '💳 AMMER Solo Lectura';
-    bar.appendChild(badge);
-
-    if (opsN > 0) {
-      const bOps = document.createElement('button');
-      bOps.type = 'button';
-      bOps.textContent = `📥 Sincronizar Operaciones (${opsN})`;
-      bOps.style.cssText = 'background:#135596;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;';
-      bOps.onclick = () => {
-        const cur = detectarTablasSidecreer(document).operaciones;
-        if (cur) _sincronizarTablaConApi('operaciones', cur.rows);
-      };
-      bar.appendChild(bOps);
-    }
-    if (lnkN > 0) {
-      const bLnk = document.createElement('button');
-      bLnk.type = 'button';
-      bLnk.textContent = `🔗 Sincronizar Links (${lnkN})`;
-      bLnk.style.cssText = 'background:#0d9488;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;';
-      bLnk.onclick = () => {
-        const cur = detectarTablasSidecreer(document).links;
-        if (cur) _sincronizarTablaConApi('links', cur.rows);
-      };
-      bar.appendChild(bLnk);
-    }
-  }
-
-  function _intentarPrefillPendiente() {
+  function _intentarPrefillPendienteUnaVez() {
     if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
     chrome.storage.local.get({ ammerSidecreerPendingPrefill: null }, (res) => {
       const p = res && res.ammerSidecreerPendingPrefill;
@@ -289,25 +349,6 @@
         _mostrarAvisoFlotante(`✅ ${n} campos pre-llenados por AMMER. Revisá y presioná Enviar manualmente.`, 'ok');
       }
     });
-  }
-
-  let _ultimoHashAutoSync = '';
-
-  function _autoSincronizarSiHayDatos() {
-    const halladas = detectarTablasSidecreer(document);
-    if (halladas.operaciones && halladas.operaciones.rows.length) {
-      const fp = 'ops:' + halladas.operaciones.rows.length + ':' + JSON.stringify(halladas.operaciones.rows[0]);
-      if (fp !== _ultimoHashAutoSync) {
-        _ultimoHashAutoSync = fp;
-        _sincronizarTablaConApi('operaciones', halladas.operaciones.rows);
-      }
-    } else if (halladas.links && halladas.links.rows.length) {
-      const fp = 'lnk:' + halladas.links.rows.length + ':' + JSON.stringify(halladas.links.rows[0]);
-      if (fp !== _ultimoHashAutoSync) {
-        _ultimoHashAutoSync = fp;
-        _sincronizarTablaConApi('links', halladas.links.rows);
-      }
-    }
   }
 
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
@@ -330,38 +371,23 @@
     });
   }
 
-  function _esMutacionPropia(mut) {
-    const t = mut && mut.target;
-    if (!t || typeof t.closest !== 'function') return false;
-    return Boolean(t.closest('#ammer-sidecreer-floating-bar, #ammer-sidecreer-toast'));
-  }
-
   if (typeof document !== 'undefined') {
-    let _obsTimer = null;
-    const ejecutarEscaneo = () => {
-      _inyectarBarraFlotante();
-      _intentarPrefillPendiente();
-      _autoSincronizarSiHayDatos();
-    };
-    const programarEscaneo = () => {
-      if (_obsTimer) clearTimeout(_obsTimer);
-      _obsTimer = setTimeout(ejecutarEscaneo, 350);
+    const inicializarPasivo = () => {
+      activarGuardCheckout(document);
+      _intentarPrefillPendienteUnaVez();
     };
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', programarEscaneo, { once: true });
+      document.addEventListener('DOMContentLoaded', inicializarPasivo, { once: true });
     } else {
-      programarEscaneo();
+      inicializarPasivo();
     }
-    const obs = new MutationObserver((mutations) => {
-      if (mutations.every(_esMutacionPropia)) return;
-      programarEscaneo();
-    });
-    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   }
 
   // Exportación para pruebas unitarias en Node
   root.__AmmerSidecreerHelper = {
     detectarTablasSidecreer,
+    extraerFilasDePar,
+    extraerFilasDeInteractiveGrid,
     aplicarPrellenadoLink,
     activarGuardCheckout,
   };

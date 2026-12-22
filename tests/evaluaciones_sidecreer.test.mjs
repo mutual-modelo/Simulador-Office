@@ -75,10 +75,14 @@ test('extension-ammer v4.1 manifest, helper y portal mock están completos y vá
   assert.ok(mockHtml.includes('Plan 3'));
   assert.ok(mockHtml.includes('-1507'));
 
-  // Verificar hotfix anti-bucle en sidecreer_pagos_helper.js
+  // Verificar arquitectura ultra-liviana v4.2 en sidecreer_pagos_helper.js (CERO MutationObserver)
   const helperCode = fs.readFileSync(path.join(ROOT, 'extension-ammer', 'sidecreer_pagos_helper.js'), 'utf-8');
-  assert.ok(helperCode.includes('_esMutacionPropia'), 'Debe filtrar mutaciones propias del MutationObserver');
-  assert.ok(helperCode.includes('_ultimaFirmaBarra'), 'Debe evitar reconstruir la barra si no cambió');
+  assert.ok(!helperCode.includes('new MutationObserver'), 'sidecreer_pagos_helper.js v4.2 NO debe usar MutationObserver');
+  assert.ok(helperCode.includes('extraerFilasDeInteractiveGrid'), 'Debe soportar Oracle APEX Interactive Grid (.a-GV)');
+  assert.ok(helperCode.includes('__ammerGuardDelegated'), 'Debe usar delegación pasiva O(1) para el guard de checkout');
+  const extZip42 = path.join(ROOT, 'downloads', 'ammer-extension-v4.2.0.zip');
+  assert.ok(fs.existsSync(extZip42), 'Debe existir downloads/ammer-extension-v4.2.0.zip');
+  assert.ok(fs.statSync(extZip42).size > 20000);
 
   // Verificar paquete Agente Silencioso Multi-PC y archivos instaladores
   const agentZip = path.join(ROOT, 'downloads', 'ammer-sidecreer-agent.zip');
@@ -111,6 +115,102 @@ test('extension-ammer v4.1 manifest, helper y portal mock están completos y vá
   assert.ok(hubSrc.includes('sidecreerHubSetFiltroOps'));
   assert.ok(hubSrc.includes('sidecreerHubSetOpsPage'));
   assert.ok(hubSrc.includes('sidecreerHubExportarOpsCsv'));
+});
+
+test('Agente v1.4 y Helper v4.2 extraen Oracle APEX Interactive Grid (.a-GV con .a-GV-w-frozen vacío + .a-GV-w-scroll)', async () => {
+  process.env.AMMER_AGENT_NO_AUTOSTART = '1';
+  const { extraerTablaSidecreerEnDocumento, VERSION } = await import('../sidecreer-sync-agent/agent.mjs');
+  assert.equal(VERSION, '1.4.0');
+
+  const mkCell = (text) => ({
+    textContent: text,
+    querySelector: () => null,
+    getAttribute: () => null,
+  });
+  const mkRow = (cells, id) => {
+    const tds = cells.map(mkCell);
+    return {
+      getAttribute: (k) => (k === 'data-id' ? id : null),
+      querySelector: (sel) => (sel === 'td' ? tds[0] || null : null),
+      querySelectorAll: (sel) => (sel === 'td' ? tds : []),
+    };
+  };
+
+  const headers = [
+    'Fecha ↓≡',
+    'Importe',
+    'Origen de pago',
+    'Código Plan',
+    'Cuotas',
+    'Tarjeta',
+    'N° Transacción',
+    'N° de Autorización',
+    'Com. Asociado',
+    'Resultado',
+  ];
+  const emptyTable = {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const scrollHdrTable = {
+    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === 'thead th' ? headers.map(mkCell) : []),
+  };
+  const scrollRows = [
+    mkRow(['21/12/2026', '$497832', 'Link de pago', '3', '24', '5049624098411118', '57527', '6147522', '', 'Autorizado'], 'r1'),
+    mkRow(['21/12/2026', '$146610', 'Link de pago', '3', '6', '5049623279629126', '57525', '6147518', '', 'Autorizado'], 'r2'),
+  ];
+  const scrollBdyTable = {
+    querySelector: () => null,
+    querySelectorAll: (sel) => {
+      if (sel === 'tbody tr') return scrollRows;
+      if (sel === 'tbody tr td') return scrollRows.flatMap((r) => r.querySelectorAll('td'));
+      return [];
+    },
+  };
+  const gvEl = {
+    closest: () => null,
+    textContent: '1 - 5 de 362',
+    querySelector: (sel) => {
+      if (sel === '.a-GV-hdr .a-GV-w-frozen table') return emptyTable;
+      if (sel === '.a-GV-hdr .a-GV-w-scroll table') return scrollHdrTable;
+      if (sel === '.a-GV-bdy .a-GV-w-frozen table') return emptyTable;
+      if (sel === '.a-GV-bdy .a-GV-w-scroll table') return scrollBdyTable;
+      if (sel === '.a-GV-pageRange') return { textContent: '1 - 5 de 362' };
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel === '.a-GV-hdr table') return [emptyTable, scrollHdrTable];
+      if (sel === '.a-GV-bdy table') return [emptyTable, scrollBdyTable];
+      return [];
+    },
+  };
+  const fakeDoc = {
+    defaultView: null,
+    textContent: '1 - 5 de 362',
+    querySelector: (sel) => (sel === '.a-GV-pageRange' ? { textContent: '1 - 5 de 362' } : null),
+    querySelectorAll: (sel) => (sel === '.a-GV' ? [gvEl] : []),
+  };
+
+  // 1) Probar extractor del Agente Silencioso (agent.mjs)
+  const resAgent = extraerTablaSidecreerEnDocumento('operaciones', fakeDoc);
+  assert.equal(resAgent.source, 'apex-ig-dom');
+  assert.equal(resAgent.rangeText, '1 - 5 de 362');
+  assert.equal(resAgent.rows.length, 2);
+  assert.equal(resAgent.rows[0].Fecha, '21/12/2026');
+  assert.equal(resAgent.rows[0].Importe, '$497832');
+  assert.equal(resAgent.rows[0]['N° Transacción'], '57527');
+  assert.equal(resAgent.rows[0].Resultado, 'Autorizado');
+
+  // 2) Probar extractor del Helper de Extensión (sidecreer_pagos_helper.js)
+  const helperSrc = fs.readFileSync(path.join(ROOT, 'extension-ammer', 'sidecreer_pagos_helper.js'), 'utf-8');
+  const helperBox = { window: {}, console, setTimeout, clearTimeout };
+  helperBox.window = helperBox;
+  vm.runInNewContext(helperSrc, helperBox);
+  const resHelper = helperBox.__AmmerSidecreerHelper.detectarTablasSidecreer(fakeDoc);
+  assert.ok(resHelper.operaciones, 'Helper v4.2 debe detectar Mis Operaciones en .a-GV');
+  assert.equal(resHelper.operaciones.rows.length, 2);
+  assert.equal(resHelper.operaciones.rows[1]['N° Transacción'], '57525');
 });
 
 test('Portal Sidecreer Pagos filtra por mes, búsqueda, resultado, cuotas y ordena correctamente', () => {

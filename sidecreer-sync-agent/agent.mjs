@@ -1,18 +1,22 @@
 /**
- * AMMER — Agente Silencioso Multi-PC para Sidecreer Pagos (v1.3.0)
+ * AMMER — Agente Silencioso Multi-PC para Sidecreer Pagos (v1.4.0)
  *
  * Corre oculto en segundo plano en una o varias PCs de la oficina (IP Argentina).
  * - Envía heartbeat y consulta cola de trabajos cada 10 s (HTTPS saliente, sin abrir puertos).
- * - El servidor garantiza exclusión mutua (lease 120 s): solo 1 PC opera a la vez.
+ * - El servidor garantiza exclusión mutua (lease 300 s con renovación en vivo): solo 1 PC opera a la vez.
  * - Si esta PC se apaga, otra PC encendida toma las sincronizaciones automáticamente.
- * - Soporta Oracle APEX Universal Theme (tablas estándar, Sticky Header t-fht y Interactive Grid a-GV).
+ * - Soporta Oracle APEX Universal Theme completo:
+ *   * Interactive Grid (.a-GV con .a-GV-w-frozen + .a-GV-w-scroll y/o modelo JS APEX)
+ *   * Sticky Header (.t-fht-wrapper)
+ *   * Interactive Report / Classic Report (<table>)
+ *   * Paginación completa 1..N (hasta 250 páginas) + botón Filtrar en modales iframe.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.3.2';
+export const VERSION = '1.4.0';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,24 +24,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = process.env.AMMER_AGENT_CONFIG || path.join(__dirname, 'config.json');
 const LOG_PATH = path.join(__dirname, 'agent.log');
 const DEBUG_SHOT_PATH = path.join(__dirname, 'last_debug.png');
-
-const NEXT_BTN_SELECTOR = [
-  'button[title*="Siguiente"]',
-  'a[title*="Siguiente"]',
-  'button[aria-label*="Siguiente"]',
-  'a[aria-label*="Siguiente"]',
-  'button[title*="Next"]',
-  'a[title*="Next"]',
-  'button[aria-label*="Next"]',
-  'a[aria-label*="Next"]',
-  'li.a-IRR-pagination-item--next button',
-  'li.a-IRR-pagination-item--next a',
-  '.a-GV-pageButton--next',
-  'a.t-Report-paginationLink--next',
-  'button.a-IRR-button--pagination[title*="Siguiente"]',
-  'button.a-IRR-button--pagination[title*="Next"]',
-  'button:has-text(">")',
-].join(', ');
 
 function log(msg) {
   const line = `[${new Date().toISOString()}] ${msg}\n`;
@@ -80,100 +66,237 @@ async function apiPost(cfg, route, body) {
   return data;
 }
 
+/**
+ * Función pura ejecutada dentro del navegador (frame.evaluate) y también exportable
+ * para pruebas unitarias en Node sobre DOM real / simulado de Oracle APEX.
+ */
+export function extraerTablaSidecreerEnDocumento(tipo, docOverride) {
+  const doc = docOverride || document;
+  const norm = (s) =>
+    String(s || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ');
+
+  const coincideTipo = (headers) => {
+    const joined = norm((headers || []).join(' | '));
+    if (!joined) return false;
+    if (tipo === 'operaciones') {
+      if (joined.includes('transaccion') && joined.includes('resultado')) return true;
+      if (
+        (joined.includes('transaccion') || joined.includes('autorizacion') || joined.includes('tarjeta')) &&
+        (joined.includes('importe') || joined.includes('resultado'))
+      ) {
+        return true;
+      }
+      return false;
+    }
+    if (tipo === 'links') {
+      if (joined.includes('referencia') && (joined.includes('fecha de venc') || joined.includes('e-mail') || joined.includes('email'))) return true;
+      if (joined.includes('link') && (joined.includes('referencia') || joined.includes('producto') || joined.includes('venc'))) return true;
+      return false;
+    }
+    return false;
+  };
+
+  const leerHeadersTabla = (tbl) => {
+    if (!tbl) return [];
+    let ths = Array.from(tbl.querySelectorAll('thead th'));
+    if (!ths.length) {
+      const firstRow = tbl.querySelector('tr');
+      if (firstRow) ths = Array.from(firstRow.querySelectorAll('th'));
+    }
+    return ths.map((th) => String(th.textContent || '').replace(/[↓↑≡▲▼]/g, '').replace(/\s+/g, ' ').trim());
+  };
+
+  const leerValorCelda = (td, key) => {
+    if (!td) return '';
+    const a = td.querySelector('a[href]');
+    const btnUrl = td.querySelector('[data-link-url]');
+    if (/link/i.test(String(key || '')) && (a || btnUrl)) {
+      return (a && a.href) || (btnUrl && btnUrl.getAttribute('data-link-url')) || String(td.textContent || '').trim();
+    }
+    return String(td.textContent || '').replace(/\s+/g, ' ').trim();
+  };
+
+  const extraerDePar = (hdrTable, bodyTable) => {
+    if (!hdrTable || !bodyTable) return [];
+    const headers = leerHeadersTabla(hdrTable);
+    if (!headers.length || headers.every((h) => !h) || !coincideTipo(headers)) return [];
+
+    const bodyRows = Array.from(bodyTable.querySelectorAll('tbody tr'));
+    const rows = [];
+    for (const tr of bodyRows) {
+      if (tr.querySelector('th') && !tr.querySelector('td')) continue;
+      const tds = Array.from(tr.querySelectorAll('td'));
+      if (!tds.length) continue;
+      const obj = {};
+      headers.forEach((h, i) => {
+        const key = h || `col_${i + 1}`;
+        obj[key] = leerValorCelda(tds[i], key);
+      });
+      if (Object.values(obj).some((v) => String(v || '').trim() !== '')) rows.push(obj);
+    }
+    return rows;
+  };
+
+  const leerRangoPaginacion = (rootEl) => {
+    const scope = rootEl || doc;
+    const sels = [
+      '.a-GV-pageRange',
+      '.a-IRR-pagination-label',
+      '.t-Report-paginationText',
+      '.a-GV-status',
+    ];
+    for (const s of sels) {
+      const el = scope.querySelector(s);
+      if (el) {
+        const t = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t) return t;
+      }
+    }
+    const bodyTxt = String((scope.textContent || '')).replace(/\s+/g, ' ');
+    const m = bodyTxt.match(/\b\d+\s*[-–]\s*\d+\s+(?:de|of)\s+\d+\b/i);
+    return m ? m[0] : '';
+  };
+
+  // 1) Oracle APEX Interactive Grid (.a-GV): fusiona .a-GV-w-frozen + .a-GV-w-scroll
+  //    (Evita el bug clásico donde querySelector('.a-GV-hdr table') agarra el frozen vacío)
+  for (const gv of Array.from(doc.querySelectorAll('.a-GV'))) {
+    const frozenHdrTbl = gv.querySelector('.a-GV-hdr .a-GV-w-frozen table');
+    const scrollHdrTbl = gv.querySelector('.a-GV-hdr .a-GV-w-scroll table');
+    const frozenBdyTbl = gv.querySelector('.a-GV-bdy .a-GV-w-frozen table');
+    const scrollBdyTbl = gv.querySelector('.a-GV-bdy .a-GV-w-scroll table');
+
+    const frozenHeaders = leerHeadersTabla(frozenHdrTbl);
+    const scrollHeaders = leerHeadersTabla(scrollHdrTbl);
+    const mergedHeaders = [...frozenHeaders, ...scrollHeaders];
+
+    if (mergedHeaders.some(Boolean) && coincideTipo(mergedHeaders)) {
+      const frozenTrs = frozenBdyTbl
+        ? Array.from(frozenBdyTbl.querySelectorAll('tbody tr')).filter((tr) => tr.querySelector('td'))
+        : [];
+      const scrollTrs = scrollBdyTbl
+        ? Array.from(scrollBdyTbl.querySelectorAll('tbody tr')).filter((tr) => tr.querySelector('td'))
+        : [];
+
+      const frozenById = new Map();
+      frozenTrs.forEach((tr) => {
+        const rid = tr.getAttribute('data-id');
+        if (rid) frozenById.set(rid, tr);
+      });
+
+      const totalTrs = Math.max(scrollTrs.length, frozenTrs.length);
+      const rows = [];
+      for (let idx = 0; idx < totalTrs; idx++) {
+        const sTr = scrollTrs[idx] || null;
+        const rid = sTr ? sTr.getAttribute('data-id') : null;
+        const fTr = (rid && frozenById.get(rid)) || frozenTrs[idx] || null;
+        const fTds = fTr ? Array.from(fTr.querySelectorAll('td')) : [];
+        const sTds = sTr ? Array.from(sTr.querySelectorAll('td')) : [];
+
+        const obj = {};
+        frozenHeaders.forEach((h, i) => {
+          const key = h || `fcol_${i + 1}`;
+          obj[key] = leerValorCelda(fTds[i], key);
+        });
+        scrollHeaders.forEach((h, i) => {
+          const key = h || `col_${i + 1}`;
+          obj[key] = leerValorCelda(sTds[i], key);
+        });
+        if (Object.values(obj).some((v) => String(v || '').trim() !== '')) rows.push(obj);
+      }
+      if (rows.length) {
+        return { rows, rangeText: leerRangoPaginacion(gv.closest('.a-IG') || gv), source: 'apex-ig-dom' };
+      }
+    }
+
+    // Fallback dentro de .a-GV: primer header no-vacío + primer body no-vacío
+    const hdrTables = Array.from(gv.querySelectorAll('.a-GV-hdr table')).filter((t) => leerHeadersTabla(t).some(Boolean));
+    const bdyTables = Array.from(gv.querySelectorAll('.a-GV-bdy table')).filter((t) => t.querySelectorAll('tbody tr td').length > 0);
+    for (const hTbl of hdrTables) {
+      for (const bTbl of bdyTables) {
+        const rows = extraerDePar(hTbl, bTbl);
+        if (rows.length) {
+          return { rows, rangeText: leerRangoPaginacion(gv.closest('.a-IG') || gv), source: 'apex-ig-fallback' };
+        }
+      }
+    }
+  }
+
+  // 2) Oracle APEX Interactive Grid JS Model (cuando existe window.apex.region)
+  try {
+    const win = doc.defaultView || (typeof window !== 'undefined' ? window : null);
+    if (win && win.apex && typeof win.apex.region === 'function') {
+      for (const igEl of Array.from(doc.querySelectorAll('.a-IG[id], [id$="_ig"]'))) {
+        try {
+          const rid = igEl.id.replace(/_ig$/, '');
+          const reg = win.apex.region(rid) || win.apex.region(igEl.id);
+          const widget = reg && typeof reg.widget === 'function' ? reg.widget() : null;
+          const gridView = widget && typeof widget.interactiveGrid === 'function' ? widget.interactiveGrid('getViews', 'grid') : null;
+          const model = gridView && gridView.model;
+          const cols = gridView && gridView.getColumns ? gridView.getColumns() : [];
+          if (!model || !Array.isArray(cols) || !cols.length) continue;
+          const visCols = cols.filter((c) => c && c.heading && !c.hidden);
+          const headers = visCols.map((c) => String(c.heading || '').replace(/<[^>]+>/g, '').trim());
+          if (!coincideTipo(headers)) continue;
+          const rows = [];
+          model.forEach((rec) => {
+            const obj = {};
+            visCols.forEach((c, idx) => {
+              const rawVal = model.getValue(rec, c.property || c.name);
+              const val = rawVal && typeof rawVal === 'object' ? (rawVal.d ?? rawVal.v ?? '') : rawVal;
+              obj[headers[idx]] = String(val == null ? '' : val).trim();
+            });
+            if (Object.values(obj).some((v) => String(v || '').trim() !== '')) rows.push(obj);
+          });
+          if (rows.length) {
+            return { rows, rangeText: leerRangoPaginacion(igEl), source: 'apex-ig-model' };
+          }
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+
+  // 3) Tablas divididas Oracle APEX Sticky Header (.t-fht-wrapper)
+  for (const wrap of Array.from(doc.querySelectorAll('.t-fht-wrapper'))) {
+    const hdr = wrap.querySelector('.t-fht-thead table');
+    const bdy = wrap.querySelector('.t-fht-tbody table');
+    const rows = extraerDePar(hdr, bdy);
+    if (rows.length) {
+      return { rows, rangeText: leerRangoPaginacion(wrap.parentElement || doc), source: 'apex-fht' };
+    }
+  }
+
+  // 4) Tablas estándar (APEX IRR sin sticky header y Classic Reports)
+  for (const tbl of Array.from(doc.querySelectorAll('table'))) {
+    const rows = extraerDePar(tbl, tbl);
+    if (rows.length) {
+      return { rows, rangeText: leerRangoPaginacion(tbl.parentElement || doc), source: 'table' };
+    }
+  }
+
+  return { rows: [], rangeText: '', source: '' };
+}
+
 async function extraerTablasEnFrames(page, tipoObjetivo) {
   const frames = page.frames();
   for (const frame of frames) {
     try {
-      const res = await frame.evaluate((tipo) => {
-        const norm = (s) =>
-          String(s || '')
-            .trim()
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/\s+/g, ' ');
-
-        const coincideTipo = (headers) => {
-          const joined = norm(headers.join(' | '));
-          if (!joined) return false;
-          if (tipo === 'operaciones') {
-            if (joined.includes('transaccion') && joined.includes('resultado')) return true;
-            if ((joined.includes('transaccion') || joined.includes('autorizacion') || joined.includes('tarjeta')) && (joined.includes('importe') || joined.includes('resultado'))) {
-              return true;
-            }
-            return false;
-          }
-          if (tipo === 'links') {
-            if (joined.includes('referencia') && (joined.includes('fecha de venc') || joined.includes('e-mail') || joined.includes('email'))) return true;
-            if (joined.includes('link') && (joined.includes('referencia') || joined.includes('producto') || joined.includes('venc'))) return true;
-            return false;
-          }
-          return false;
+      const res = await frame.evaluate(extraerTablaSidecreerEnDocumento, tipoObjetivo);
+      if (res && Array.isArray(res.rows) && res.rows.length) {
+        return {
+          frame,
+          rows: res.rows,
+          rangeText: res.rangeText || '',
+          source: res.source || '',
         };
-
-        const extraerDePar = (hdrTable, bodyTable) => {
-          if (!hdrTable || !bodyTable) return [];
-          let ths = Array.from(hdrTable.querySelectorAll('thead th'));
-          if (!ths.length) {
-            const firstRow = hdrTable.querySelector('tr');
-            if (firstRow) ths = Array.from(firstRow.querySelectorAll('th'));
-          }
-          const headers = ths.map((th) => String(th.textContent || '').trim()).filter((h, idx, arr) => h !== '' || arr.length > 1);
-          if (!headers.length || !coincideTipo(headers)) return [];
-
-          const bodyRows = Array.from(bodyTable.querySelectorAll('tbody tr'));
-          const rows = [];
-          for (const tr of bodyRows) {
-            // Saltar fila de encabezado si está dentro de tbody (Oracle APEX IRR)
-            if (tr.querySelector('th') && !tr.querySelector('td')) continue;
-            const tds = Array.from(tr.querySelectorAll('td'));
-            if (!tds.length) continue;
-            const obj = {};
-            headers.forEach((h, i) => {
-              const key = h || `col_${i + 1}`;
-              const td = tds[i];
-              if (!td) return;
-              const a = td.querySelector('a[href]');
-              const btnUrl = td.querySelector('[data-link-url]');
-              if (/link/i.test(key) && (a || btnUrl)) {
-                obj[key] = (a && a.href) || (btnUrl && btnUrl.getAttribute('data-link-url')) || String(td.textContent || '').trim();
-              } else {
-                obj[key] = String(td.textContent || '').trim();
-              }
-            });
-            if (Object.values(obj).some((v) => String(v || '').trim() !== '')) rows.push(obj);
-          }
-          return rows;
-        };
-
-        // 1) Tablas divididas Oracle APEX Sticky Header (.t-fht-wrapper)
-        for (const wrap of Array.from(document.querySelectorAll('.t-fht-wrapper'))) {
-          const hdr = wrap.querySelector('.t-fht-thead table');
-          const bdy = wrap.querySelector('.t-fht-tbody table');
-          const rows = extraerDePar(hdr, bdy);
-          if (rows.length) return rows;
-        }
-
-        // 2) Tablas divididas Oracle APEX Interactive Grid (.a-GV)
-        for (const gv of Array.from(document.querySelectorAll('.a-GV'))) {
-          const hdr = gv.querySelector('.a-GV-hdr table');
-          const bdy = gv.querySelector('.a-GV-bdy table');
-          const rows = extraerDePar(hdr, bdy);
-          if (rows.length) return rows;
-        }
-
-        // 3) Tablas estándar (incluye APEX IRR sin sticky header y Classic Reports)
-        for (const tbl of Array.from(document.querySelectorAll('table'))) {
-          const rows = extraerDePar(tbl, tbl);
-          if (rows.length) return rows;
-        }
-
-        return [];
-      }, tipoObjetivo);
-      if (Array.isArray(res) && res.length) return res;
+      }
     } catch (_) {}
   }
-  return [];
+  return { frame: null, rows: [], rangeText: '', source: '' };
 }
 
 async function diagnosticarPagina(page) {
@@ -183,20 +306,23 @@ async function diagnosticarPagina(page) {
     frames: page.frames().length,
     tables: [],
     menus: [],
+    grids: 0,
   };
   for (const fr of page.frames()) {
     try {
       const fInfo = await fr.evaluate(() => {
+        const grids = document.querySelectorAll('.a-GV, .a-IG').length;
         const hdrs = Array.from(document.querySelectorAll('table'))
-          .map((t) => Array.from(t.querySelectorAll('th')).map((th) => String(th.textContent || '').trim()).filter(Boolean).slice(0, 8))
+          .map((t) => Array.from(t.querySelectorAll('th')).map((th) => String(th.textContent || '').trim()).filter(Boolean).slice(0, 10))
           .filter((arr) => arr.length > 0);
         const clicks = Array.from(document.querySelectorAll('a, button, .t-Card-title, .a-TreeView-label'))
           .map((el) => String(el.textContent || '').trim().replace(/\s+/g, ' '))
           .filter((t) => t.length >= 3 && t.length <= 45)
           .slice(0, 15);
-        return { hdrs, clicks };
+        return { grids, hdrs, clicks };
       });
-      if (fInfo.hdrs.length) info.tables.push(...fInfo.hdrs.slice(0, 3));
+      info.grids += fInfo.grids || 0;
+      if (fInfo.hdrs.length) info.tables.push(...fInfo.hdrs.slice(0, 4));
       if (fInfo.clicks.length) info.menus.push(...fInfo.clicks.slice(0, 8));
     } catch (_) {}
   }
@@ -243,27 +369,42 @@ async function intentarMaximizarFilasPorPagina(page) {
   return false;
 }
 
+async function pulsarBotonFiltrarSiExiste(page) {
+  for (const fr of page.frames()) {
+    try {
+      const btn = fr.locator('button:visible:has-text("Filtrar"), input[type="button"][value*="Filtrar" i]:visible, input[type="submit"][value*="Filtrar" i]:visible').first();
+      if (await btn.count().catch(() => 0)) {
+        await btn.click({ timeout: 5000 }).catch(() => {});
+        log('Click automático en botón «Filtrar» dentro del modal APEX.');
+        await page.waitForTimeout(1200);
+        return true;
+      }
+    } catch (_) {}
+  }
+  return false;
+}
+
 async function esperarTablaEnFrames(page, tipoObjetivo, timeoutMs = 12000) {
   const fin = Date.now() + timeoutMs;
   while (Date.now() < fin) {
-    const filas = await extraerTablasEnFrames(page, tipoObjetivo);
-    if (filas.length) return filas;
-    await page.waitForTimeout(500);
+    const res = await extraerTablasEnFrames(page, tipoObjetivo);
+    if (res.rows.length) return res;
+    await page.waitForTimeout(450);
   }
-  return [];
+  return { frame: null, rows: [], rangeText: '', source: '' };
 }
 
-async function clickearMenuPorTexto(page, regexTextos, timeoutMs = 8000) {
+async function clickearMenuPorTexto(page, regexTextos, timeoutMs = 9000) {
   const intentarEnFrames = async () => {
     for (const fr of page.frames()) {
       for (const rx of regexTextos) {
         const candidates = [
-          fr.locator('a, button, .t-Card, .t-Card-wrap, .a-TreeView-label, [role="treeitem"], [role="menuitem"], [role="button"], li').filter({ hasText: rx }),
+          fr.locator('a, button, .t-Card-wrap, .t-Card, .a-TreeView-label, [role="treeitem"], [role="menuitem"], [role="button"]').filter({ hasText: rx }),
           fr.getByText(rx),
         ];
         for (const loc of candidates) {
           const count = await loc.count().catch(() => 0);
-          for (let i = 0; i < Math.min(count, 6); i++) {
+          for (let i = 0; i < Math.min(count, 8); i++) {
             const item = loc.nth(i);
             if (await item.isVisible().catch(() => false)) {
               await item.click({ timeout: 5000 }).catch(() => {});
@@ -282,14 +423,14 @@ async function clickearMenuPorTexto(page, regexTextos, timeoutMs = 8000) {
     if (await intentarEnFrames()) return true;
     if (!intentoNav) {
       intentoNav = true;
-      const navBtn = page.locator('#t_Button_navControl, button.t-Button--headerTree, button[aria-label*="Menu"], button[title*="Menu"]').first();
+      const navBtn = page.locator('#t_Button_navControl, button.t-Button--headerTree, button[aria-label*="Menu" i], button[title*="Menu" i]').first();
       if ((await navBtn.count().catch(() => 0)) && (await navBtn.isVisible().catch(() => false))) {
         await navBtn.click().catch(() => {});
         await page.waitForTimeout(700);
         if (await intentarEnFrames()) return true;
       }
     }
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(450);
   }
   return false;
 }
@@ -313,19 +454,117 @@ async function esperarHomeRenderizado(page, timeoutMs = 15000) {
   return false;
 }
 
-async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs) {
+/**
+ * Avanza exactamente UNA página hacia adelante en Oracle APEX (Interactive Grid, IRR o Classic Report).
+ * Nunca presiona '>|' (última página).
+ */
+async function clickSiguientePaginaEnFrame(frame) {
+  if (!frame) return false;
+  try {
+    return await frame.evaluate(() => {
+      const estaHabilitado = (el) => {
+        if (!el) return false;
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || st.pointerEvents === 'none') return false;
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return false;
+        if (el.disabled || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+        if (el.classList && (el.classList.contains('is-disabled') || el.classList.contains('disabled'))) return false;
+        return true;
+      };
+
+      // 1) Selectores explícitos de "página siguiente" (case-insensitive)
+      const explicitSels = [
+        '.a-GV-pagination button.js-pg-next',
+        'button.a-GV-pageButton--next',
+        'button[data-action="page-next"]',
+        'li.a-IRR-pagination-item--next button',
+        'li.a-IRR-pagination-item--next a',
+        'a.t-Report-paginationLink--next',
+        'button[title*="siguiente" i]',
+        'a[title*="siguiente" i]',
+        'button[aria-label*="siguiente" i]',
+        'a[aria-label*="siguiente" i]',
+        'button[title*="next" i]',
+        'a[title*="next" i]',
+        'button[aria-label*="next" i]',
+        'a[aria-label*="next" i]',
+      ];
+      for (const sel of explicitSels) {
+        const els = Array.from(document.querySelectorAll(sel));
+        for (const el of els) {
+          const title = String(el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
+          if (title.includes('ultim') || title.includes('últim') || title.includes('last')) continue;
+          if (estaHabilitado(el)) {
+            el.click();
+            return true;
+          }
+        }
+      }
+
+      // 2) Botón con texto exacto '>' o '›' (excluyendo '>|' y '>>')
+      const allBtns = Array.from(document.querySelectorAll('button, a'));
+      for (const el of allBtns) {
+        const txt = String(el.textContent || '').replace(/\s+/g, '').trim();
+        if ((txt === '>' || txt === '›') && estaHabilitado(el)) {
+          el.click();
+          return true;
+        }
+      }
+
+      // 3) Paginación numérica APEX IG: buscar página activa y clickear número N+1
+      const pagWraps = Array.from(document.querySelectorAll('.a-GV-pagination, .a-IRR-pagination, .t-Report-pagination'));
+      for (const wrap of pagWraps) {
+        const activeBtn = wrap.querySelector('[aria-current="page"], .is-active, .is-selected, .a-GV-pageButton--current');
+        if (!activeBtn) continue;
+        const curNum = parseInt(String(activeBtn.textContent || '').trim(), 10);
+        if (!Number.isFinite(curNum)) continue;
+        const nextNumStr = String(curNum + 1);
+        const candidates = Array.from(wrap.querySelectorAll('button, a'));
+        const nextNumBtn = candidates.find((b) => String(b.textContent || '').trim() === nextNumStr && estaHabilitado(b));
+        if (nextNumBtn) {
+          nextNumBtn.click();
+          return true;
+        }
+      }
+
+      return false;
+    });
+  } catch (_) {
+    return false;
+  }
+}
+
+async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs, cfg) {
   await intentarMaximizarFilasPorPagina(page);
   const acum = [];
   const vistas = new Set();
   let ultimaFirma = '';
+  let ultimoRango = '';
+  let paginasLeidas = 0;
+  let lastHeartbeatAt = Date.now();
 
   for (let pag = 0; pag < maxPaginas; pag++) {
     if (Date.now() > deadlineMs) {
       log(`Límite de tiempo preventivo alcanzado en ${tipoObjetivo} (pág ${pag + 1}, ${acum.length} filas).`);
       break;
     }
-    const filas = await extraerTablasEnFrames(page, tipoObjetivo);
-    const firmaActual = filas.length ? JSON.stringify(filas[0]) + '|' + filas.length : '';
+
+    // Renovar heartbeat y lease cada 45 s durante paginaciones largas (ej. 73 páginas)
+    if (cfg && Date.now() - lastHeartbeatAt >= 45000) {
+      lastHeartbeatAt = Date.now();
+      apiPost(cfg, '/api/sidecreer/agent/poll', {
+        hostname: os.hostname(),
+        version_agente: VERSION,
+        habilitar_auto_sync: false,
+      }).catch(() => {});
+    }
+
+    const res = await extraerTablasEnFrames(page, tipoObjetivo);
+    const filas = res.rows;
+    if (res.rangeText) ultimoRango = res.rangeText;
+    const firmaActual = filas.length ? `${res.rangeText}|${JSON.stringify(filas[0])}|${filas.length}` : '';
+
     let nuevas = 0;
     for (const f of filas) {
       const k = JSON.stringify(f);
@@ -335,31 +574,50 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
         nuevas += 1;
       }
     }
+    if (filas.length) paginasLeidas += 1;
+    if (pag === 0 && filas.length) {
+      log(`${tipoObjetivo}: pág 1 detectada vía ${res.source || 'dom'} (${filas.length} filas · rango="${res.rangeText || '-'}")`);
+    }
     if (!nuevas && pag > 0) break;
     ultimaFirma = firmaActual;
 
-    let avanzo = false;
-    for (const fr of page.frames()) {
-      const nextBtn = fr.locator(NEXT_BTN_SELECTOR).first();
-      if ((await nextBtn.count()) && (await nextBtn.isVisible().catch(() => false)) && (await nextBtn.isEnabled().catch(() => false))) {
-        const disabledAttr = await nextBtn.getAttribute('disabled').catch(() => null);
-        const ariaDisabled = await nextBtn.getAttribute('aria-disabled').catch(() => null);
-        if (disabledAttr !== null || ariaDisabled === 'true') continue;
+    // Verificar si ya alcanzamos el final según rango "361 - 362 de 362"
+    const mFin = String(res.rangeText || '').match(/(\d+)\s*[-–]\s*(\d+)\s+(?:de|of)\s+(\d+)/i);
+    if (mFin && Number(mFin[2]) >= Number(mFin[3])) {
+      break;
+    }
 
-        await nextBtn.click().catch(() => {});
-        for (let w = 0; w < 10; w++) {
-          await page.waitForTimeout(400);
-          const check = await extraerTablasEnFrames(page, tipoObjetivo);
-          const firmaNueva = check.length ? JSON.stringify(check[0]) + '|' + check.length : '';
-          if (firmaNueva && firmaNueva !== ultimaFirma) break;
+    const framesOrdenados = res.frame
+      ? [res.frame, ...page.frames().filter((f) => f !== res.frame)]
+      : page.frames();
+
+    let avanzo = false;
+    for (const fr of framesOrdenados) {
+      const clicked = await clickSiguientePaginaEnFrame(fr);
+      if (!clicked) continue;
+
+      // Esperar cambio efectivo de rango o de primera fila (máx 6 s, chequeo cada 250 ms)
+      let cambioDetectado = false;
+      for (let w = 0; w < 24; w++) {
+        await page.waitForTimeout(250);
+        const check = await extraerTablasEnFrames(page, tipoObjetivo);
+        const firmaNueva = check.rows.length
+          ? `${check.rangeText}|${JSON.stringify(check.rows[0])}|${check.rows.length}`
+          : '';
+        if (firmaNueva && firmaNueva !== ultimaFirma) {
+          cambioDetectado = true;
+          break;
         }
+      }
+      if (cambioDetectado) {
         avanzo = true;
         break;
       }
     }
     if (!avanzo) break;
   }
-  return acum;
+
+  return { rows: acum, paginasLeidas, ultimoRango };
 }
 
 async function hacerLoginApex(page, cfg) {
@@ -369,7 +627,6 @@ async function hacerLoginApex(page, cfg) {
     return;
   }
 
-  // Buscar campo usuario priorizando el mismo <form> que el input password
   const formScope = passInp.locator('xpath=ancestor::form[1]');
   const hasForm = (await formScope.count().catch(() => 0)) > 0;
   const scope = hasForm ? formScope : page;
@@ -405,7 +662,6 @@ async function hacerLoginApex(page, cfg) {
   await passInp.fill(cfg.sidecreer_password);
   log(`Login APEX: campos completados (user=${userMeta}, pass=${passMeta})`);
 
-  // Buscar botón de login dentro del mismo form/contenedor primero
   const loginBtnSelectors = [
     '.t-Login-buttons button:visible',
     'button:visible:has-text("Ingresar")',
@@ -435,7 +691,6 @@ async function hacerLoginApex(page, cfg) {
   }
   log(`Login APEX: enviado con "${clickedLabel}"`);
 
-  // Esperar hasta 6s; si no salió del login, reintentar con Enter
   let salio = false;
   for (let i = 0; i < 12; i++) {
     await page.waitForTimeout(500);
@@ -461,7 +716,6 @@ async function hacerLoginApex(page, cfg) {
   const sigueEnLogin = (await page.locator('input[type="password"]:visible').count().catch(() => 0)) > 0;
   if (sigueEnLogin) {
     await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
-    // Leer SOLO contenedores de error de APEX (evitar falsos positivos por texto estático del login)
     const alertTxt = await page
       .evaluate(() => {
         const sels = [
@@ -537,40 +791,53 @@ async function sincronizarPortalReal(cfg, tipoJob) {
     log(`Login OK y Home renderizado -> ${homeUrl}`);
 
     let operaciones = [];
+    let opsPags = 0;
     let links = [];
-    const deadlineMs = Date.now() + 100000;
+    const deadlineMs = Date.now() + 240000;
 
-    // 1) Mis Operaciones (todas las páginas disponibles, hasta 150)
+    // 1) Mis Operaciones (Oracle APEX Interactive Grid en modal iframe, hasta 250 páginas)
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_OPERACIONES') {
       let yaVisible = await extraerTablasEnFrames(page, 'operaciones');
-      if (!yaVisible.length) {
-        const abrio = await clickearMenuPorTexto(page, [/mis\s+operaciones/i, /^operaciones$/i], 8000);
+      if (!yaVisible.rows.length) {
+        const abrio = await clickearMenuPorTexto(page, [/mis\s+operaciones/i, /^operaciones$/i], 9000);
         log(`Click Mis Operaciones: ${abrio ? 'OK' : 'NO ENCONTRADO'} -> ${page.url()}`);
         if (abrio) {
           await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-          await esperarTablaEnFrames(page, 'operaciones', 14000);
+          yaVisible = await esperarTablaEnFrames(page, 'operaciones', 7000);
+          if (!yaVisible.rows.length) {
+            const filtroClick = await pulsarBotonFiltrarSiExiste(page);
+            if (filtroClick) {
+              await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+              yaVisible = await esperarTablaEnFrames(page, 'operaciones', 12000);
+            }
+          }
         }
       }
-      operaciones = await extraerTodasLasPaginas(page, 'operaciones', 150, deadlineMs);
-      log(`Mis Operaciones extraídas: ${operaciones.length}`);
+      const resOps = await extraerTodasLasPaginas(page, 'operaciones', 250, deadlineMs, cfg);
+      operaciones = resOps.rows;
+      opsPags = resOps.paginasLeidas;
+      log(`Mis Operaciones extraídas: ${operaciones.length} (${opsPags} págs · rango="${resOps.ultimoRango || '-'}")`);
       if (operaciones.length === 0) {
         const diagOps = await diagnosticarPagina(page);
         log(`DIAGNÓSTICO 0 OPS: ${JSON.stringify(diagOps)}`);
         await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
       }
 
-      // Cerrar modal APEX si está abierto
-      const btnCerrar = page.locator('button.ui-dialog-titlebar-close:visible, button:visible:has-text("Cerrar")').first();
-      if (await btnCerrar.count().catch(() => 0)) {
-        await btnCerrar.click().catch(() => {});
-        await page.waitForTimeout(700);
+      // Cerrar modal APEX si está abierto (tanto en top frame como dentro del iframe)
+      for (const fr of page.frames()) {
+        const btnCerrar = fr.locator('button.ui-dialog-titlebar-close:visible, button:visible:has-text("Cerrar")').first();
+        if (await btnCerrar.count().catch(() => 0)) {
+          await btnCerrar.click().catch(() => {});
+          await page.waitForTimeout(700);
+          break;
+        }
       }
     }
 
-    // 2) Links Enviados (todas las páginas disponibles, hasta 50)
+    // 2) Links Enviados (todas las páginas disponibles, hasta 80)
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_LINKS') {
       let yaVisible = await extraerTablasEnFrames(page, 'links');
-      if (!yaVisible.length) {
+      if (!yaVisible.rows.length) {
         let abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i], 5000);
         if (!abrio && page.url() !== homeUrl) {
           await page.goto(homeUrl, { waitUntil: 'networkidle' }).catch(() => {});
@@ -583,8 +850,9 @@ async function sincronizarPortalReal(cfg, tipoJob) {
           await esperarTablaEnFrames(page, 'links', 14000);
         }
       }
-      links = await extraerTodasLasPaginas(page, 'links', 50, deadlineMs);
-      log(`Links Enviados extraídos: ${links.length}`);
+      const resLinks = await extraerTodasLasPaginas(page, 'links', 80, deadlineMs, cfg);
+      links = resLinks.rows;
+      log(`Links Enviados extraídos: ${links.length} (${resLinks.paginasLeidas} págs)`);
     }
 
     if (operaciones.length === 0 && links.length === 0) {
@@ -594,14 +862,15 @@ async function sincronizarPortalReal(cfg, tipoJob) {
       return {
         operaciones,
         links,
-        mensaje: `0 ops y 0 links en ${os.hostname()} (URL: ${diag.url} · menús: ${diag.menus.slice(0, 5).join(', ') || 'ninguno'}). Ver agent.log / last_debug.png.`,
+        mensaje: `0 ops y 0 links en ${os.hostname()} (URL: ${diag.url} · grids: ${diag.grids} · menús: ${diag.menus.slice(0, 5).join(', ') || 'ninguno'}). Ver agent.log / last_debug.png.`,
       };
     }
 
+    const sufOps = opsPags > 1 ? ` en ${opsPags} págs` : '';
     return {
       operaciones,
       links,
-      mensaje: `Sincronización headless OK (${operaciones.length} ops, ${links.length} links) desde ${os.hostname()}`,
+      mensaje: `Sincronización headless OK (${operaciones.length} ops${sufOps}, ${links.length} links) desde ${os.hostname()} (v${VERSION})`,
     };
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -703,7 +972,14 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  log(`Error fatal: ${err.message}`);
-  process.exit(1);
-});
+const isEntrypoint =
+  process.env.AMMER_AGENT_NO_AUTOSTART !== '1' &&
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isEntrypoint) {
+  main().catch((err) => {
+    log(`Error fatal: ${err.message}`);
+    process.exit(1);
+  });
+}

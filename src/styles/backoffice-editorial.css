@@ -204,10 +204,14 @@
 .ui-mobile-fab {
   display: none !important;
 }
-.app-layout {
+.app-layout:not([style*="display:none"]):not([style*="display: none"]) {
   display: block !important;
   width: 100% !important;
   min-height: 100vh !important;
+}
+body:has(#view-login.active) #appLayout,
+body:has(#loginScreenWrapper[style*="block"]) #appLayout {
+  display: none !important;
 }
 .app-main-area,
 .main-content-wrapper {

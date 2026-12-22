@@ -271,8 +271,15 @@
           </nav>
         </div>
 
+        <div class="header-center-search">
+          <button type="button" id="btnCommandMenuTopbar" class="topbar-cmd-btn topbar-cmd-btn--prominent" onclick="abrirCommandMenuAmmer()" title="Buscar vistas, acciones o gestiones (Ctrl+K)" aria-label="Buscar vistas, acciones o gestiones">
+            <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span class="topbar-cmd-text">Buscar vistas, DNI o acciones...</span>
+            <kbd class="topbar-cmd-kbd">Ctrl+K</kbd>
+          </button>
+        </div>
+
         <div class="header-right">
-          <button type="button" id="btnCommandMenuTopbar" class="topbar-cmd-btn" onclick="abrirCommandMenuAmmer()" title="Buscar vistas, acciones o gestiones (Ctrl+K)">🔍 Buscar <span class="topbar-cmd-kbd">Ctrl+K</span></button>
           <span id="topbarSyncBadge" class="topbar-sync-badge" style="display:none;" aria-live="polite">🔄 Sincronizando...</span>
 
           <!-- CENTRO DE NOTIFICACIONES FLOTANTE -->
@@ -301,7 +308,7 @@
             </div>
           </div>
 
-          <!-- MENÚ COMPACTO DE HERRAMIENTAS (AGRUPA EXTENSIÓN, PWA, TEMA Y AYUDA) -->
+          <!-- MENÚ COMPACTO DE HERRAMIENTAS (AGRUPA EXTENSIÓN, PWA Y TEMA) -->
           <div class="topbar-tools-wrapper" id="topbarToolsWrapper">
             <button
               type="button"
@@ -311,7 +318,7 @@
               aria-haspopup="true"
               aria-expanded="false"
               aria-controls="topbarToolsPopover"
-              title="Herramientas, apariencia, extensión y ayuda"
+              title="Herramientas, apariencia y extensión"
             >
               <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
               <span class="btn-top-help-label">Herramientas</span>
@@ -343,15 +350,6 @@
               >
                 <span class="theme-toggle-icon" id="themeToggleAdminIcon">◑</span>
                 <span class="theme-toggle-text" id="themeToggleAdminText">Papel Oscuro</span>
-              </button>
-
-              <div class="topbar-tools-divider"></div>
-              <div class="topbar-tools-section-label">Soporte</div>
-
-              <!-- BOTÓN CENTRO DE AYUDA / WIKI -->
-              <button class="topbar-tool-item btn-top-help" id="btnOpenFaqWiki" type="button" role="menuitem" onclick="cerrarTopbarToolsMenu();abrirModalFaqWiki()" title="Base de Conocimiento y Preguntas Frecuentes (FAQ)" aria-label="Centro de Ayuda y Preguntas Frecuentes">
-                <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                <span class="btn-top-help-label">Centro de Ayuda (FAQ)</span>
               </button>
             </div>
           </div>

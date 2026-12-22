@@ -99,8 +99,8 @@
       tip: 'En línea Tarjeta Sidecreer podés consultar el disponible directamente desde la tarjeta antes de simular.'
     },
     'view-mutual-propias': {
-      titulo: 'Mis Gestiones (Sede Central)',
-      objetivo: 'Seguimiento de expedientes originados por sede central y control ágil de legajos.',
+      titulo: 'Mis Gestiones (Sede Social)',
+      objetivo: 'Seguimiento de expedientes originados por Sede Social y control ágil de legajos.',
       pasos: [
         'Alterná entre Tabla, Kanban o Calendario según cómo prefieras organizar tu día.',
         'Hacé clic en el menú ⋮ → «Vista Rápida (Drawer)» para revisar datos y copiar el DNI sin perder tu lugar en la tabla.',
@@ -167,6 +167,16 @@
         'Para liquidaciones o cambios de configuración QR (Admin), revisá siempre la confirmación antes de aplicar.'
       ],
       tip: 'Podés saltar directo a Evaluaciones CUAD, FEDEM o SIDECREER desde el menú lateral izquierdo.'
+    },
+    'view-puntos-mutual': {
+      titulo: 'Puntos Mutual Modelo (Panel Exclusivo)',
+      objetivo: 'Definí de forma centralizada las tasas por origen (QR, Ayudas Económicas y Mostrador), el catálogo de productos/servicios/beneficios y la activación manual de puntos.',
+      pasos: [
+        'En «Reglas y Tasas» configurá cuántos pesos equivalen a 1 punto y habilitá comercios adheridos o multiplicadores.',
+        'En «Catálogo de Canjes» cargá productos, servicios mutuales, vouchers o cortesías con foto y lugar de retiro (Sede Social o Comercio).',
+        'En «Enviar / Activar Puntos» acreditá puntos o cortesías Raspa y Gana a DNIs específicos con motivo trazable y aviso Push.'
+      ],
+      tip: 'Los comercios adheridos nunca pueden alterar tasas ni catálogo; solo operan el mostrador y entregan canjes.'
     },
     'evaluaciones_cuad': {
       titulo: 'Evaluaciones CUAD (Municipalidad de Paraná)',

@@ -3205,6 +3205,12 @@
           </div>
         </div>
       </section>
+
+      <!-- VISTA EXCLUSIVA ADMIN / ANALISTA: PUNTOS MUTUAL MODELO -->
+      <section id="view-puntos-mutual" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Inicio</span> <span>/</span> <strong>Puntos Mutual Modelo</strong></div>
+        <div id="puntosMutualBackofficeRoot"></div>
+      </section>
         </div>
       </main>
       <button type="button" id="mobileFabNuevaSolicitud" class="ui-mobile-fab" onclick="if(typeof abrirNuevaSolicitudDesdeSimulador==='function')abrirNuevaSolicitudDesdeSimulador();else if(typeof abrirModalAltaSolicitud==='function')abrirModalAltaSolicitud();" aria-label="Nueva Solicitud rápida" title="Nueva Solicitud (+)">+</button>
@@ -7712,6 +7718,9 @@
         'mutual-pay': 'view-mutual-pay',
         'mutualpay': 'view-mutual-pay',
         'view-mutual-pay': 'view-mutual-pay',
+        'puntos-mutual': 'view-puntos-mutual',
+        'fidelizacion': 'view-puntos-mutual',
+        'view-puntos-mutual': 'view-puntos-mutual',
         'historial-teleprom': 'view-historial-teleprom',
         'teleprom': 'view-historial-teleprom',
         'view-historial-teleprom': 'view-historial-teleprom',
@@ -7877,6 +7886,9 @@
             titleEl.textContent = 'Mutual Modelo APP · Backoffice';
             subEl.textContent = 'Consola unificada de asociados, KYC, comercios, liquidaciones QR y cruce AMMER';
           }
+        } else if (viewId === 'view-puntos-mutual') {
+          titleEl.textContent = 'Puntos Mutual Modelo';
+          subEl.textContent = 'Gobernanza centralizada de tasas, catálogo de productos/servicios/beneficios y activación de puntos';
         } else if (viewId === 'vistaAnalisisCarteras') {
           titleEl.textContent = 'Análisis de Carteras';
           subEl.textContent = 'Evaluación masiva de padrones, cruces y auditorías históricas';
@@ -7913,6 +7925,18 @@
             window.initWhatsappBotPanelAdmin();
           }
         }).catch((err) => showToast('⚠️ No se pudo cargar Whatsapp Bot: ' + (err && err.message || 'Error de red')));
+      }
+      if (viewId === 'view-puntos-mutual') {
+        if (!tieneAccesoMutualPay(sess)) {
+          showToast('⛔ Acceso restringido: Puntos Mutual Modelo solo está habilitado para rol Admin o Analista.');
+          cambiarPestana('view-simulador');
+          return;
+        }
+        cargarModuloOnDemand('puntosMutual').then(() => {
+          if (typeof window.initPuntosMutualBackoffice === 'function') {
+            window.initPuntosMutualBackoffice();
+          }
+        }).catch((err) => showToast('⚠️ No se pudo cargar Puntos Mutual Modelo: ' + (err && err.message || 'Error de red')));
       }
       if (viewId === 'view-mutual-pay') {
         if (!tieneAccesoMutualPay(sess)) {
@@ -8011,6 +8035,7 @@
       evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=8', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
       evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=19', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
       evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=9', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
+      puntosMutual: { src: 'js/puntosMutualBackoffice.js?v=1', check: () => typeof window.initPuntosMutualBackoffice === 'function' },
       whatsappBot: {
         src: 'js/whatsappBotAdmin.js?v=10',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
@@ -8613,6 +8638,9 @@
             html += '<button type="button" id="btnNavMutualPay" class="sidebar-nav-item" data-view="view-mutual-pay" data-tooltip="Mutual Modelo APP" onclick="cambiarVistaPrincipal(\'mutual-pay\')">' +
               '<span class="sidebar-nav-icon" style="color:#60a5fa;">' + iconMutualPay + '</span>' +
               '<span class="sidebar-nav-label ' + textCls + '" style="display:flex;align-items:center;gap:6px;"><span>Mutual Modelo APP</span><span id="navMutualPayPendingBadge" style="display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9999px;font-size:0.65rem;font-weight:800;background:#f59e0b;color:#0f172a;align-items:center;justify-content:center;"></span></span></button>';
+            html += '<button type="button" id="btnNavPuntosMutual" class="sidebar-nav-item" data-view="view-puntos-mutual" data-tooltip="Puntos Mutual Modelo" onclick="cambiarVistaPrincipal(\'puntos-mutual\')">' +
+              '<span class="sidebar-nav-icon" style="color:#f59e0b;">⭐</span>' +
+              '<span class="sidebar-nav-label ' + textCls + '">Puntos Mutual</span></button>';
             if (esAdminMenu) {
               html += '<button type="button" id="btnNavWhatsappBot" class="sidebar-nav-item" data-view="view-whatsapp-bot" data-tooltip="Whatsapp Bot" onclick="cambiarPestana(\'view-whatsapp-bot\')">' +
                 '<span class="sidebar-nav-icon" style="color:#4ade80;">' + iconWhatsappBot + '</span>' +
@@ -12913,6 +12941,7 @@
           base.push({ label: '💳 Evaluaciones SIDECREER', meta: 'Evaluaciones', run: () => cambiarVistaPrincipal('evaluaciones-sidecreer') });
           base.push({ label: '📂 Análisis de Carteras', meta: 'Evaluaciones', run: () => { cambiarPestana('vistaAnalisisCarteras'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras(); } });
           base.push({ label: '💳 Mutual Modelo APP · Backoffice', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('mutual-pay') });
+          base.push({ label: '⭐ Puntos Mutual Modelo (Panel Exclusivo)', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('puntos-mutual') });
           base.push({ label: '💬 Historial Teleprom', meta: 'Canales', run: () => cambiarPestana('view-historial-teleprom') });
         }
         if (sess && String(sess.rol || '').toLowerCase().includes('admin')) {

@@ -552,8 +552,57 @@
 }
 #view-login .login-logo-img {
   background: #FFFFFF;
-  padding: 6px 12px;
-  border-radius: 10px;
+  height: 86px;
+  width: auto;
+  max-width: 100%;
+  padding: 12px 20px;
+  border-radius: 14px;
+  margin: 0 0 1.65rem;
+  object-fit: contain;
+  display: block;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+}
+@media (max-width: 780px) {
+  #view-login .login-container-wrap {
+    padding: 0.9rem;
+    min-height: 100dvh;
+    align-items: center;
+  }
+  #view-login .login-editorial-shell {
+    grid-template-columns: 1fr;
+    max-width: 440px;
+    border-radius: 16px;
+  }
+  #view-login .login-editorial-dossier {
+    padding: 1.75rem 1.4rem 1.5rem;
+    text-align: center;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  #view-login .login-logo-img {
+    height: 74px;
+    padding: 10px 16px;
+    margin: 0 auto 1.15rem;
+  }
+  #view-login .login-editorial-title {
+    font-size: 1.45rem;
+    margin-bottom: 0.5rem;
+  }
+  #view-login .login-editorial-lead {
+    font-size: 0.8rem;
+  }
+  #view-login .login-editorial-form-col {
+    padding: 1.5rem 1.35rem 1.65rem;
+  }
+  #view-login .login-editorial-form-head {
+    margin-bottom: 1rem;
+    padding-bottom: 0.65rem;
+  }
+  #view-login .input-text,
+  #view-login #btnLoginSubmit {
+    min-height: 46px;
+    font-size: 16px;
+  }
 }
 [data-theme="dark"] #view-login .login-editorial-dossier {
   background: #171B22;

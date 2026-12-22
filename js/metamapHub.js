@@ -1027,7 +1027,7 @@
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
-                  <span>MetaMap Flow ID</span>
+                  <span>MetaMap Flow ID <span style="font-weight:500;color:#64748b;">(Panel MetaMap → Integrate)</span></span>
                   <input id="mmFlFlowId" type="text" required value="${_esc(flEdit.flow_id || '')}" placeholder="6453f810e71757001c75789f" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
                 </label>
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
@@ -1036,6 +1036,12 @@
                     ${['GENERAL', 'MUNICIPALES', 'SIDECREER', 'REVERIFICACION_CAM', 'COMERCIO_KYB'].map((s) => `<option value="${s}" ${flEdit.segmento === s ? 'selected' : ''}>${s}</option>`).join('')}
                   </select>
                 </label>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:7px 10px;font-size:0.73rem;">
+                <span style="font-weight:800;color:#475569;">⚡ Autocompletar Flow ID Red Unisol:</span>
+                <button type="button" onclick="window.mmHubAplicarPresetFlowId('6453f810e71757001c75789f','LEGAJO_DIGITAL_AMMER','Legajo Digital Ammer','GENERAL')" style="padding:3px 9px;border-radius:999px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:700;cursor:pointer;font-size:0.72rem;">General (AMMER)</button>
+                <button type="button" onclick="window.mmHubAplicarPresetFlowId('673253e361b875001c2ddfa5','LEGAJO_MUNICIPALES','Legajo AMMER Municipales','MUNICIPALES')" style="padding:3px 9px;border-radius:999px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-weight:700;cursor:pointer;font-size:0.72rem;">Municipales / CUAD</button>
+                <button type="button" onclick="window.mmHubAplicarPresetFlowId('6790425a9a7359001ce54fc9','LEGAJO_SIDECREER','Legajo AMMER Sidecreer','SIDECREER')" style="padding:3px 9px;border-radius:999px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:700;cursor:pointer;font-size:0.72rem;">Sidecreer</button>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
@@ -1148,6 +1154,17 @@
   global.mmHubSyncWatchlist = sincronizarWatchlistForm;
   global.mmHubGuardarFlujo = guardarFlujoForm;
   global.mmHubEditarFlujo = editarFlujo;
+  global.mmHubAplicarPresetFlowId = (flowId, claveSug, nombreSug, segSug) => {
+    const fEl = document.getElementById('mmFlFlowId');
+    const cEl = document.getElementById('mmFlClave');
+    const nEl = document.getElementById('mmFlNombre');
+    const sEl = document.getElementById('mmFlSeg');
+    if (fEl) fEl.value = flowId || '';
+    if (cEl && !String(cEl.value || '').trim() && claveSug) cEl.value = claveSug;
+    if (nEl && !String(nEl.value || '').trim() && nombreSug) nEl.value = nombreSug;
+    if (sEl && segSug) sEl.value = segSug;
+    _toast(`⚡ Flow ID autocompletado (${nombreSug || flowId}).`);
+  };
   global.mmHubCopiar = _copiar;
   global.mmHubCorrerAmlRapido = (dni, nombre) => {
     cerrarInspector();

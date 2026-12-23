@@ -607,6 +607,12 @@
       const isAct = panel.getAttribute('data-fv-inner-panel') === tab;
       panel.style.display = isAct ? 'block' : 'none';
     });
+    if (tab === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
+      const cache = global._fichaAsociadoActivoCache || {};
+      const asoc = cache.asociado || {};
+      const dni = String(global._fichaPadronDniActivo || asoc.dni || '').replace(/\D/g, '').trim();
+      global.asociadoHub360.renderHistorialSidecreerEn('padronSidecreer360Body', dni, asoc.apellido_nombres || '');
+    }
   }
 
   async function irAFirmasDesdeFicha(dniOpcional = '') {
@@ -823,6 +829,7 @@
               '</div>' +
             '</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" onclick="window.asociadoHub360 && window.asociadoHub360.volverListado()" title="Volver al directorio de asociados">← Volver al directorio</button>' +
               (safeDriveUrl ? ('<a href="' + safeDriveUrl + '" target="_blank" rel="noopener noreferrer" class="audit20-btn audit20-btn--secondary">Carpeta Drive ↗</a>') : '') +
               '<button type="button" data-ficha-action="eliminar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--secondary" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar ficha del padrón">Eliminar</button>' +
             '</div>' +
@@ -865,6 +872,8 @@
           `<button type="button" role="tab" aria-selected="${tabAct === 'mutualpay' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'mutualpay' ? ' is-active' : ''}" data-fv-inner-tab="mutualpay" onclick="cambiarTabFichaAsociado360('mutualpay')">💳 Expedientes Mutual Pay (${mpOrdenesCount})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'documentacion' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'documentacion' ? ' is-active' : ''}" data-fv-inner-tab="documentacion" onclick="cambiarTabFichaAsociado360('documentacion')">📄 Documentación y Auditoría (${docsLegajo.length})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'validaciones' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'validaciones' ? ' is-active' : ''}" data-fv-inner-tab="validaciones" onclick="cambiarTabFichaAsociado360('validaciones')">🛡️ Validaciones de Identidad (${firmasDni.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'sidecreer' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'sidecreer' ? ' is-active' : ''}" data-fv-inner-tab="sidecreer" onclick="cambiarTabFichaAsociado360('sidecreer')">💳 Historial SIDECREER</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'ecosistema' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ecosistema' ? ' is-active' : ''}" data-fv-inner-tab="ecosistema" onclick="cambiarTabFichaAsociado360('ecosistema')">⚡ Evaluaciones y Ecosistema</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'timeline' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'timeline' ? ' is-active' : ''}" data-fv-inner-tab="timeline" onclick="cambiarTabFichaAsociado360('timeline')">Timeline 360°</button>` +
         '</div>';
 
@@ -1356,7 +1365,31 @@
         '</div>';
       })();
 
-      // PANEL 5: TIMELINE 360°
+      // PANEL SIDECREER (Historial completo unificado)
+      const panelSidecreerHtml =
+        `<div data-fv-inner-panel="sidecreer" style="display:${tabAct === 'sidecreer' ? 'block' : 'none'};">` +
+          '<div class="fv-info-block">' +
+            '<div id="padronSidecreer360Body" style="padding:4px 0;">Cargando historial SIDECREER...</div>' +
+          '</div>' +
+        '</div>';
+
+      // PANEL EVALUACIONES Y ECOSISTEMA (Accesos contextualizados por DNI)
+      const panelEcosistemaHtml =
+        `<div data-fv-inner-panel="ecosistema" style="display:${tabAct === 'ecosistema' ? 'block' : 'none'};">` +
+          '<div class="fv-info-block">' +
+            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">Evaluaciones y Ecosistema del Asociado (DNI ' + sanitizeHTML(dniClean) + ')</h4></div>' +
+            '<div class="asoc360-subpanel-grid">' +
+              '<div class="asoc360-module-card"><div><h4>Evaluación CUAD</h4><p>Disponible municipal, pre-cierre y alta en convenio.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'cuad\')">Consultar en CUAD</button></div>' +
+              '<div class="asoc360-module-card"><div><h4>Evaluación FEDEM</h4><p>Padrón provincial, cálculo de ayuda y recibos.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'fedem\')">Consultar en FEDEM</button></div>' +
+              '<div class="asoc360-module-card"><div><h4>Evaluación SIDECREER</h4><p>Disponible en cuotas, tarjeta Sidecreer y link de pago.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'sidecreer\')">Consultar en SIDECREER</button></div>' +
+              '<div class="asoc360-module-card"><div><h4>Mutual Modelo APP</h4><p>Cupo disponible, movimientos y estado de adhesión digital.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'mutual-pay\')">Ver en Mutual APP</button></div>' +
+              '<div class="asoc360-module-card"><div><h4>Puntos Mutual</h4><p>Saldo de puntos acumulados, canjes y beneficios activos.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'puntos-mutual\')">Ver Puntos Mutual</button></div>' +
+              '<div class="asoc360-module-card"><div><h4>WhatsApp y Teleprom</h4><p>Historial de conversaciones y seguimiento por WhatsApp.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-whatsapp-bot\')">Abrir Canales WhatsApp</button></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      // PANEL TIMELINE 360°
       const panelTimelineHtml =
         `<div data-fv-inner-panel="timeline" style="display:${tabAct === 'timeline' ? 'block' : 'none'};">` +
           '<div class="fv-info-block">' +
@@ -1368,7 +1401,10 @@
         '</div>';
 
       global._padronTimeline360Cache = { rawTimeline360, sols, hist, firmasDni };
-      detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelMutualPayHtml + panelDocumentacionHtml + panelValidacionesHtml + panelTimelineHtml;
+      detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelMutualPayHtml + panelDocumentacionHtml + panelValidacionesHtml + panelSidecreerHtml + panelEcosistemaHtml + panelTimelineHtml;
+      if (tabAct === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
+        global.asociadoHub360.renderHistorialSidecreerEn('padronSidecreer360Body', dniClean, asoc.apellido_nombres || '');
+      }
     } catch (err) {
       detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
     }

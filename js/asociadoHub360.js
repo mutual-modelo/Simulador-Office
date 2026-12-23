@@ -446,62 +446,144 @@
       });
   }
 
+  function renderHistorialSidecreerEn(containerId, dniParam, nombreParam) {
+    const el = document.getElementById(containerId);
+    const dni = onlyDigits(dniParam || (state.current && state.current.dni) || '');
+    if (!el || !dni) return;
+    if (nombreParam && (!state.current || state.current.dni !== dni)) {
+      state.current = { dni: dni, nombre: nombreParam, estado: 'ACTIVO' };
+    }
+    const hist = state.sidecreerCache[dni] || null;
+    if (!hist && !state.sidecreerLoading && !state.sidecreerError) {
+      state.sidecreerLoading = true;
+      state.sidecreerError = '';
+      el.innerHTML = '<div style="padding:24px;text-align:center;color:#475569;font-size:0.88rem;">⏳ Cargando historial completo SIDECREER para DNI ' + esc(dni) + '...</div>';
+      const base = (typeof global.RENDER_API_URL === 'string' && global.RENDER_API_URL)
+        ? global.RENDER_API_URL.replace(/\/+$/, '')
+        : 'https://ammer-auditor-api.onrender.com';
+      const headers = (typeof global.getAmmerAuthHeaders === 'function')
+        ? global.getAmmerAuthHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
+      fetch(base + '/api/sidecreer/asociado/' + encodeURIComponent(dni) + '/historial?incluir_pruebas=true', { headers: headers })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status)); return d; }); })
+        .then(function (data) {
+          state.sidecreerCache[dni] = data;
+          state.sidecreerLoading = false;
+          renderHistorialSidecreerEn(containerId, dni, nombreParam);
+        })
+        .catch(function (err) {
+          state.sidecreerLoading = false;
+          state.sidecreerError = err && err.message ? err.message : 'No se pudo cargar historial SIDECREER';
+          renderHistorialSidecreerEn(containerId, dni, nombreParam);
+        });
+      return;
+    }
+    if (state.sidecreerLoading) {
+      el.innerHTML = '<div style="padding:24px;text-align:center;color:#475569;font-size:0.88rem;">⏳ Cargando historial completo SIDECREER para DNI ' + esc(dni) + '...</div>';
+      return;
+    }
+    if (state.sidecreerError) {
+      el.innerHTML = '<div style="padding:14px;border-radius:10px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:0.85rem;">⚠️ ' + esc(state.sidecreerError) + ' <button type="button" class="v6-btn-normal" style="margin-left:8px;padding:4px 10px;font-size:0.75rem;" onclick="window.asociadoHub360.recargarSidecreer(\'' + esc(containerId) + '\',\'' + esc(dni) + '\')">Reintentar</button></div>';
+      return;
+    }
+    const fmtPesos = function (n) {
+      const v = Number(n || 0);
+      return '$ ' + v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+    const res = (hist && hist.resumen) || {};
+    const ops = (hist && hist.operaciones) || [];
+    const lnks = (hist && hist.links) || [];
+    const evals = (hist && hist.evaluaciones) || [];
+
+    const opsRows = ops.length
+      ? ops.map(function (o) {
+          const b = o.resultado === 'AUTORIZADO'
+            ? '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;">Autorizado</span>'
+            : '<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;">' + esc(o.resultado || '—') + '</span>';
+          return '<tr>' +
+            '<td class="tabular-nums">' + esc(o.fecha_operacion || '—') + '<div style="font-size:11px;color:#64748B;">Tx #' + esc(o.nro_transaccion || '—') + ' · Aut: ' + esc(o.nro_autorizacion || '—') + '</div></td>' +
+            '<td class="tabular-nums"><strong>' + fmtPesos(o.importe) + '</strong><div style="font-size:11px;color:#64748B;">Plan ' + esc(o.codigo_plan || '—') + ' · ' + esc(o.cuotas || '—') + ' cuotas</div></td>' +
+            '<td class="tabular-nums">' + esc(o.numero_tarjeta || o.tarjeta_enmascarada || '—') + '<div style="font-size:11px;color:#64748B;">' + esc(o.origen_pago || 'Link de pago') + '</div></td>' +
+            '<td>' + b + '</td>' +
+          '</tr>';
+        }).join('')
+      : '<tr><td colspan="4" style="text-align:center;padding:16px;color:#64748B;">Sin operaciones Sidecreer vinculadas a este DNI todavía.</td></tr>';
+
+    const lnksRows = lnks.length
+      ? lnks.map(function (l) {
+          const est = String(l.estado_conciliado || 'PENDIENTE_PAGO').toUpperCase();
+          const bEst = est === 'AUTORIZADO'
+            ? '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;">Cobrado</span>'
+            : est === 'RECHAZADO'
+            ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;">Rechazado</span>'
+            : '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;">' + esc(est) + '</span>';
+          const btnLink = l.link_url
+            ? '<div style="display:flex;gap:4px;"><a href="' + esc(l.link_url) + '" target="_blank" rel="noopener noreferrer" class="v6-btn-normal" style="padding:3px 8px;font-size:11px;text-decoration:none;">Link</a><button type="button" class="v6-btn-normal" style="padding:3px 8px;font-size:11px;" onclick="navigator.clipboard && navigator.clipboard.writeText(\'' + esc(l.link_url) + '\'); window.showToast && window.showToast(\'📋 Link copiado\')">Copiar</button></div>'
+            : '—';
+          return '<tr>' +
+            '<td><strong>' + esc(l.nro_referencia || '—') + '</strong><div style="font-size:11px;color:#64748B;">' + esc(l.producto || '—') + '</div></td>' +
+            '<td class="tabular-nums"><strong>' + fmtPesos(l.importe) + '</strong><div style="font-size:11px;color:#64748B;">' + esc(l.fecha_emision || '—') + ' → ' + esc(l.fecha_vencimiento || '—') + '</div></td>' +
+            '<td>' + esc(l.email_destino || '—') + '</td>' +
+            '<td>' + bEst + '</td>' +
+            '<td>' + btnLink + '</td>' +
+          '</tr>';
+        }).join('')
+      : '<tr><td colspan="5" style="text-align:center;padding:16px;color:#64748B;">Sin links de pago Sidecreer vinculados a este DNI todavía.</td></tr>';
+
+    const evalsRows = evals.length
+      ? evals.map(function (ev) {
+          return '<tr>' +
+            '<td class="tabular-nums">' + esc((ev.ultima_consulta_en || '').slice(0, 16).replace('T', ' ') || '—') + '</td>' +
+            '<td class="tabular-nums">' + esc(ev.tarjeta_enmascarada || '—') + '</td>' +
+            '<td class="tabular-nums"><strong>' + fmtPesos(ev.saldo_cuotas) + '</strong></td>' +
+            '<td class="tabular-nums">' + fmtPesos(ev.cuota_objetivo_sugerida) + '</td>' +
+            '<td>' + esc(ev.estado || '—') + '</td>' +
+          '</tr>';
+        }).join('')
+      : '<tr><td colspan="5" style="text-align:center;padding:16px;color:#64748B;">Sin evaluaciones de saldo Sidecreer registradas para este DNI.</td></tr>';
+
+    el.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
+        '<div><h4 style="margin:0;font-size:0.95rem;color:#0F2744;">Historial Completo SIDECREER (DNI ' + esc(dni) + ')</h4><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Operaciones del portal, links de pago enviados y evaluaciones de saldo vinculadas.</p></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.asociadoHub360.recargarSidecreer(\'' + esc(containerId) + '\',\'' + esc(dni) + '\')">Actualizar</button>' +
+          '<button type="button" class="btn-primary" style="padding:6px 12px;font-size:0.78rem;" onclick="window.asociadoHub360.irLinkPagoSidecreer()">+ Generar Link de Pago</button>' +
+        '</div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;">' +
+        '<div style="padding:10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:11px;font-weight:700;color:#64748b;">OPERACIONES</div><div class="tabular-nums" style="font-size:18px;font-weight:800;color:#0f2744;">' + Number(res.total_operaciones || 0) + ' <span style="font-size:12px;color:#065f46;">(' + Number(res.operaciones_autorizadas || 0) + ' aut.)</span></div></div>' +
+        '<div style="padding:10px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;"><div style="font-size:11px;font-weight:700;color:#166534;">MONTO AUTORIZADO</div><div class="tabular-nums" style="font-size:16px;font-weight:800;color:#065f46;">' + fmtPesos(res.monto_autorizado || 0) + '</div></div>' +
+        '<div style="padding:10px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;"><div style="font-size:11px;font-weight:700;color:#1e40af;">LINKS ENVIADOS</div><div class="tabular-nums" style="font-size:18px;font-weight:800;color:#0f2744;">' + Number(res.total_links || 0) + '</div></div>' +
+        '<div style="padding:10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:11px;font-weight:700;color:#64748b;">SALDO CUOTAS</div><div class="tabular-nums" style="font-size:16px;font-weight:800;color:#0f2744;">' + (res.saldo_cuotas_actual != null ? fmtPesos(res.saldo_cuotas_actual) : '—') + '</div></div>' +
+      '</div>' +
+      '<h4 style="margin:12px 0 6px;font-size:0.88rem;color:#0F2744;">Operaciones del Portal (' + ops.length + ')</h4>' +
+      '<div style="overflow-x:auto;margin-bottom:14px;"><table class="asoc360-recent-table"><thead><tr><th>Fecha / Tx / Aut</th><th>Importe / Plan</th><th>Tarjeta / Origen</th><th>Resultado</th></tr></thead><tbody>' + opsRows + '</tbody></table></div>' +
+      '<h4 style="margin:12px 0 6px;font-size:0.88rem;color:#0F2744;">Links de Pago Enviados (' + lnks.length + ')</h4>' +
+      '<div style="overflow-x:auto;margin-bottom:14px;"><table class="asoc360-recent-table"><thead><tr><th>Referencia / Producto</th><th>Importe / Vigencia</th><th>Email</th><th>Estado</th><th>Link</th></tr></thead><tbody>' + lnksRows + '</tbody></table></div>' +
+      '<h4 style="margin:12px 0 6px;font-size:0.88rem;color:#0F2744;">Evaluaciones de Saldo (' + evals.length + ')</h4>' +
+      '<div style="overflow-x:auto;"><table class="asoc360-recent-table"><thead><tr><th>Fecha</th><th>Tarjeta</th><th>Saldo Cuotas</th><th>Cuota Sugerida</th><th>Estado</th></tr></thead><tbody>' + evalsRows + '</tbody></table></div>';
+  }
+
   function renderStickyShell() {
     const shell = document.getElementById('asoc360ContextShell');
+    const panel = document.getElementById('asoc360SubpanelContainer');
     const emptyDash = document.getElementById('asoc360EmptyDashboard');
-    if (!shell) return;
-
-    if (!state.current) {
+    if (shell) {
       shell.style.display = 'none';
       shell.innerHTML = '';
+    }
+    if (panel) {
+      panel.style.display = 'none';
+      panel.innerHTML = '';
+    }
+    if (!state.current) {
       if (emptyDash) {
         emptyDash.style.display = 'block';
         renderDirectoryDashboard();
       }
       return;
     }
-
     if (emptyDash) emptyDash.style.display = 'none';
-    const c = state.current;
-    const tabs = [
-      { id: 'resumen', label: '1. Resumen y Datos' },
-      { id: 'gestiones', label: '2. Gestiones' },
-      { id: 'evaluaciones', label: '3. Evaluaciones' },
-      { id: 'auditoria', label: '4. Documentación y Auditoría IA' },
-      { id: 'firmas', label: '5. Firmas y Legajo Digital' },
-      { id: 'ecosistema', label: '6. Ecosistema' },
-      { id: 'sidecreer', label: '7. Historial SIDECREER' },
-    ];
-
-    shell.style.display = 'block';
-    shell.innerHTML =
-      '<div class="asoc360-sticky-bar">' +
-        '<div class="asoc360-sticky-top">' +
-          '<div class="asoc360-identity">' +
-            '<div class="asoc360-avatar" aria-hidden="true">' + esc(getInitials(c.nombre, c.dni)) + '</div>' +
-            '<div>' +
-              '<h3 class="asoc360-name">' + esc(c.nombre || ('Asociado ' + c.dni)) + '</h3>' +
-              '<div class="asoc360-meta">' +
-                '<span>DNI ' + esc(c.dni) + '</span>' +
-                (c.cuil ? '<span>CUIL ' + esc(c.cuil) + '</span>' : '') +
-                (c.estado ? '<span>Estado: ' + esc(c.estado) + '</span>' : '') +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-            '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.asociadoHub360.volverListado()">← Volver al directorio</button>' +
-            '<button type="button" class="btn-primary" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-simulador\')">+ Nueva Gestión</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="asoc360-tabs" role="tablist" aria-label="Sub-pestañas de Ficha 360°">' +
-          tabs.map(function (t) {
-            const act = t.id === state.activeTab;
-            return '<button type="button" role="tab" aria-selected="' + (act ? 'true' : 'false') + '" class="asoc360-tab' + (act ? ' active' : '') + '" onclick="window.asociadoHub360.setTab(\'' + t.id + '\')">' + esc(t.label) + '</button>';
-          }).join('') +
-        '</div>' +
-      '</div>';
-
-    renderSubpanel();
   }
 
   function detectLoadedAssociateFromDom() {
@@ -601,12 +683,18 @@
       renderSubpanel();
     },
     refreshDashboard: renderDirectoryDashboard,
-    recargarSidecreer: function () {
-      if (!state.current || !state.current.dni) return;
-      delete state.sidecreerCache[state.current.dni];
+    renderHistorialSidecreerEn: renderHistorialSidecreerEn,
+    recargarSidecreer: function (containerId, dniParam) {
+      const d = onlyDigits(dniParam || (state.current && state.current.dni) || '');
+      if (!d) return;
+      delete state.sidecreerCache[d];
       state.sidecreerError = '';
-      cargarHistorialSidecreer360(state.current.dni);
-      renderSubpanel();
+      if (containerId) {
+        renderHistorialSidecreerEn(containerId, d, state.current && state.current.nombre);
+      } else {
+        cargarHistorialSidecreer360(d);
+        renderSubpanel();
+      }
     },
     irLinkPagoSidecreer: function () {
       const c = state.current || {};

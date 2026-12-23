@@ -294,7 +294,11 @@ test('Agente v1.5 ejecuta CREAR_LINK_PAGO en Sandbox y UI expone generador autom
   assert.ok(hubSrc.includes('sidecreerHubAbrirFicha360'));
 
   const f360Src = fs.readFileSync(new URL('../js/asociadoHub360.js', import.meta.url), 'utf8');
-  assert.ok(f360Src.includes('7. Historial SIDECREER'));
+  assert.ok(f360Src.includes('renderHistorialSidecreerEn'));
   assert.ok(f360Src.includes('/api/sidecreer/asociado/'));
+
+  const fichasSrc = fs.readFileSync(new URL('../js/fichasAsociados.js', import.meta.url), 'utf8');
+  assert.ok(fichasSrc.includes('Historial SIDECREER'));
+  assert.ok(fichasSrc.includes('Evaluaciones y Ecosistema'));
 });
 

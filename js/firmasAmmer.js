@@ -1747,8 +1747,8 @@
       const selF = document.getElementById('selFirmaMetamapFlujo');
       if (selF && p.metamap_flow_clave) selF.value = p.metamap_flow_clave;
       setC('chkFirmaMmAml', p.metamap_check_aml !== false);
-      const acc = document.getElementById('firmasPersonalizarValidacionesAccordion');
-      if (acc) acc.open = true;
+      setC('chkFirmaMmEmail', Boolean(p.metamap_check_email));
+      setC('chkFirmaMmPhone', Boolean(p.metamap_check_phone));
     }
     setC('chkGenReqFirma', p.firma_olografa);
     setC('chkGenReqGps', p.gps_obligatorio);
@@ -1758,6 +1758,179 @@
     if (inpTit && !p.requiere_pdf) inpTit.value = p.tituloSinPdf || 'Validación de Identidad AMMER';
     _sincronizarBotonesPresetFirmas(presetId);
     renderCamposCompletarFormulario();
+  }
+
+  const STORAGE_PERFILES_EQUIPO_FIRMAS = 'ammer_firmas_perfiles_v1';
+
+  function actualizarVistaPreviaRutaFirma_(valsOpt) {
+    const bar = document.getElementById('firmaRutaPreviewBar');
+    if (!bar) return;
+    const vals = valsOpt || obtenerValidacionesGenerador();
+    const pasos = [];
+    if (vals.requiere_pdf) pasos.push('Documento PDF');
+    if (vals.declaracion_uif) pasos.push('DDJJ UIF');
+    if (vals.dni_frente_dorso) pasos.push('Fotos DNI');
+    if (vals.selfie_liveness) pasos.push('Selfie Liveness');
+    if (vals.selfie_voz_consentimiento) pasos.push('Voz Dinámica');
+    if (vals.firma_olografa) pasos.push('Firma Ológrafa');
+    if (vals.gps_obligatorio) pasos.push('GPS');
+    if (vals.requiere_pin_email && vals.requiere_pin_whatsapp) pasos.push('PIN Email + WhatsApp');
+    else if (vals.requiere_pin_email) pasos.push('PIN Email');
+    else if (vals.requiere_pin_whatsapp || vals.requiere_pin_otp) pasos.push('PIN WhatsApp');
+
+    const rutaTxt = pasos.length ? pasos.join(' → ') : 'Constancia básica de identidad';
+    let mmBadge = '';
+    if (vals.metamap_habilitado) {
+      const modoMap = {
+        HEADLESS_API: 'Automático con capturas (Headless)',
+        SDK_EMBEBIDO: 'SDK embebido en firmar.html',
+        STANDALONE_AML: 'Solo Checks AML / Riesgo',
+      };
+      const modoTxt = modoMap[vals.metamap_modo] || 'Automático (Headless)';
+      const checks = [];
+      if (vals.metamap_check_aml !== false) checks.push('AML');
+      if (vals.metamap_check_email) checks.push('Email');
+      if (vals.metamap_check_phone) checks.push('Tel');
+      const chkTxt = checks.length ? ` · ${checks.join('/')}` : '';
+      mmBadge = `<span style="padding:2px 8px;border-radius:6px;background:#E8F1FA;border:1px solid #C8DDF2;color:#135596;font-weight:700;font-size:0.72rem;">MetaMap: ${escHtml(modoTxt)}${escHtml(chkTxt)}</span>`;
+    }
+    bar.innerHTML = `<span><strong>Ruta del firmante:</strong> ${escHtml(rutaTxt)}</span>${mmBadge}`;
+  }
+
+  function _leerCachePerfilesEquipoFirmas() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PERFILES_EQUIPO_FIRMAS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function _guardarCachePerfilesEquipoFirmas(lista) {
+    try {
+      localStorage.setItem(STORAGE_PERFILES_EQUIPO_FIRMAS, JSON.stringify(Array.isArray(lista) ? lista : []));
+    } catch (_) {}
+  }
+
+  function _renderPerfilesEquipoFirmas(perfiles) {
+    const bar = document.getElementById('firmaPerfilesEquipoBar');
+    if (!bar) return;
+    const lista = Array.isArray(perfiles) ? perfiles : [];
+    state.perfilesEquipoFirmas = lista;
+    if (!lista.length) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      return;
+    }
+    bar.style.display = 'flex';
+    const itemsHtml = lista.map((p) => {
+      const pid = escHtml(p.id || '');
+      const nom = escHtml(p.nombre || 'Perfil');
+      const autor = p.creado_por ? ` · ${escHtml(p.creado_por)}` : '';
+      return `<span style="display:inline-flex;align-items:center;gap:2px;background:#FFFFFF;border:1px solid #C8DDF2;border-radius:8px;padding:2px 4px 2px 8px;">
+        <button type="button" class="firmas-btn firmas-btn--xs" style="border:none;background:transparent;color:#0F2744;padding:2px 4px;font-weight:600;" title="Aplicar perfil del equipo${autor}" onclick="window.aplicarPerfilEquipoFirmas('${pid}')">${nom}</button>
+        <button type="button" class="firmas-btn firmas-btn--xs" style="border:none;background:transparent;color:#9B2C2C;padding:2px 5px;font-weight:700;" aria-label="Eliminar perfil ${nom}" title="Eliminar perfil del equipo" onclick="window.eliminarPerfilEquipoFirmas('${pid}')">×</button>
+      </span>`;
+    }).join('');
+    bar.innerHTML = `<span style="font-size:0.72rem;font-weight:700;color:#475569;margin-right:4px;">Perfiles del equipo:</span>${itemsHtml}`;
+  }
+
+  async function cargarPerfilesValidacionEquipo() {
+    const cached = _leerCachePerfilesEquipoFirmas();
+    if (cached.length) _renderPerfilesEquipoFirmas(cached);
+    try {
+      const res = await apiFetchJson('/api/firmas/perfiles-validacion');
+      if (res && Array.isArray(res.perfiles)) {
+        _guardarCachePerfilesEquipoFirmas(res.perfiles);
+        _renderPerfilesEquipoFirmas(res.perfiles);
+      }
+    } catch (_) {
+      // Fallback silencioso a cache local si el backend aún no respondió
+    }
+  }
+
+  async function guardarPerfilValidacionEquipo() {
+    const nombreRaw = window.prompt('Nombre para este perfil compartido de validaciones (visible para todo el equipo):', '');
+    if (nombreRaw === null) return;
+    const nombre = String(nombreRaw || '').trim();
+    if (!nombre) {
+      notify('Ingresá un nombre para guardar el perfil del equipo.', 'warning');
+      return;
+    }
+    const vals = obtenerValidacionesGenerador();
+    const btn = document.getElementById('btnGuardarPerfilEquipoFirma');
+    const prevTxt = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+    }
+    try {
+      const res = await apiFetchJson('/api/firmas/perfiles-validacion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre, validaciones: vals }),
+      });
+      const lista = (res && Array.isArray(res.perfiles)) ? res.perfiles : _leerCachePerfilesEquipoFirmas();
+      _guardarCachePerfilesEquipoFirmas(lista);
+      _renderPerfilesEquipoFirmas(lista);
+      notify(`Perfil "${nombre}" guardado y compartido con todo el equipo.`, 'success');
+    } catch (err) {
+      notify(`No se pudo guardar el perfil del equipo: ${err?.message || err}`, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = prevTxt || '+ Guardar perfil del equipo';
+      }
+    }
+  }
+
+  function aplicarPerfilEquipoFirmas(perfilId) {
+    const lista = Array.isArray(state.perfilesEquipoFirmas) && state.perfilesEquipoFirmas.length
+      ? state.perfilesEquipoFirmas
+      : _leerCachePerfilesEquipoFirmas();
+    const perfil = lista.find((x) => String(x.id) === String(perfilId));
+    if (!perfil || !perfil.validaciones) {
+      notify('No se encontró la configuración de este perfil.', 'warning');
+      return;
+    }
+    const v = perfil.validaciones;
+    const setC = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+    setC('chkGenReqPdf', v.requiere_pdf !== false);
+    setC('chkGenReqUif', Boolean(v.declaracion_uif));
+    setC('chkGenReqDni', Boolean(v.dni_frente_dorso));
+    setC('chkGenReqSelfie', Boolean(v.selfie_liveness || v.selfie_voz_consentimiento));
+    setC('chkGenReqVoz', Boolean(v.selfie_voz_consentimiento));
+    setC('chkGenReqFirma', Boolean(v.firma_olografa));
+    setC('chkGenReqGps', Boolean(v.gps_obligatorio));
+    setC('chkGenReqPinEmail', Boolean(v.requiere_pin_email));
+    setC('chkGenReqPin', Boolean(v.requiere_pin_whatsapp || (v.requiere_pin_otp && !v.requiere_pin_email)));
+    setC('chkGenReqMetamap', Boolean(v.metamap_habilitado));
+    const selM = document.getElementById('selFirmaMetamapModo');
+    if (selM && v.metamap_modo) selM.value = v.metamap_modo;
+    const selF = document.getElementById('selFirmaMetamapFlujo');
+    if (selF && v.metamap_flow_clave) selF.value = v.metamap_flow_clave;
+    setC('chkFirmaMmAml', v.metamap_check_aml !== false);
+    setC('chkFirmaMmEmail', Boolean(v.metamap_check_email));
+    setC('chkFirmaMmPhone', Boolean(v.metamap_check_phone));
+    onToggleValidacionGenerador();
+    notify(`Perfil "${perfil.nombre}" aplicado.`, 'info');
+  }
+
+  async function eliminarPerfilEquipoFirmas(perfilId) {
+    if (!perfilId) return;
+    if (!window.confirm('¿Eliminar este perfil compartido para todo el equipo?')) return;
+    try {
+      const res = await apiFetchJson(`/api/firmas/perfiles-validacion/${encodeURIComponent(perfilId)}`, {
+        method: 'DELETE',
+      });
+      const lista = (res && Array.isArray(res.perfiles)) ? res.perfiles : [];
+      _guardarCachePerfilesEquipoFirmas(lista);
+      _renderPerfilesEquipoFirmas(lista);
+      notify('Perfil eliminado.', 'success');
+    } catch (err) {
+      notify(`Error al eliminar perfil: ${err?.message || err}`, 'error');
+    }
   }
 
   function onToggleValidacionGenerador() {
@@ -1862,6 +2035,7 @@
     if (wrapTitSinPdf) wrapTitSinPdf.style.display = vals.requiere_pdf ? 'none' : 'block';
     if (wrapVoz) wrapVoz.style.display = vals.selfie_voz_consentimiento ? 'block' : 'none';
     if (wrapMm) wrapMm.style.display = vals.metamap_habilitado ? 'block' : 'none';
+    actualizarVistaPreviaRutaFirma_(vals);
 
     const exp = getExpedienteSeleccionadoEnGenerador();
     const wrapVinc = document.getElementById('wrapChkFirmaMostrarVerValidacion');
@@ -4297,48 +4471,74 @@
 
     const mmResFicha = fichaRes.metamap_resumen || r.metamap_resumen || (ek && ek.metamap_resumen) || null;
     const metamapBoxHtml = (() => {
-      if (!mmResFicha && !valsR.metamap_habilitado) return '';
+      if (soloAnalista && !mmResFicha && !valsR.metamap_habilitado) return '';
       const mm = mmResFicha || {};
       const mmSen = mm.senales || {};
-      const mmSt = String(mm.estado || (valsR.metamap_habilitado ? 'PENDIENTE' : 'NO_EJECUTADO')).toUpperCase();
       const mmVid = String(mm.verification_id || '').trim();
+      const mmDirectLink = String(mm.direct_link || '').trim();
+      const tieneFotos = Boolean(ek && ek.capturas && (ek.capturas.dni_frente_b64 || ek.capturas.selfie_b64));
+      const mmSt = String(mm.estado || (mmVid ? 'EN_PROCESO' : (mmDirectLink ? 'ENLACE_GENERADO' : 'SIN_VALIDAR'))).toUpperCase();
       const mmModo = String(mm.modo || valsR.metamap_modo || 'HEADLESS_API');
       const mmChecks = Array.isArray(mm.checks_standalone) ? mm.checks_standalone : [];
       const mmDisc = Array.isArray(mm.discrepancias) ? mm.discrepancias : [];
-      const mmBg = mmSt === 'VERIFICADO' ? '#f0fdf4' : (mmSt === 'RECHAZADO' ? '#fef2f2' : '#eff6ff');
-      const mmBd = mmSt === 'VERIFICADO' ? '#86efac' : (mmSt === 'RECHAZADO' ? '#fca5a5' : '#93c5fd');
-      const mmCol = mmSt === 'VERIFICADO' ? '#166534' : (mmSt === 'RECHAZADO' ? '#b91c1c' : '#1e3a8a');
       const solIdEsc = escHtml(r.id);
       const dniEscMm = escHtml(r.dni_solicitante || '');
-      const chip = (txt, alert) => `<span style="padding:2px 8px;border-radius:999px;font-size:0.71rem;font-weight:700;background:${alert ? '#fee2e2' : '#ffffff'};border:1px solid ${alert ? '#fca5a5' : mmBd};color:${alert ? '#991b1b' : '#0f2744'};">${escHtml(txt)}</span>`;
+      const chip = (txt, alert) => `<span style="padding:2px 8px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:700;background:${alert ? '#FEF2F2' : '#FFFFFF'};border:1px solid ${alert ? '#FCA5A5' : '#DDD8CE'};color:${alert ? '#991B1B' : '#0F2744'};">${escHtml(txt)}</span>`;
       const chips = [
-        chip(`Estado: ${mmSt}`, mmSt === 'RECHAZADO' || mmSt === 'ERROR_API'),
-        chip(`Modo: ${mmModo}`, false),
+        chip(`Estado: ${mmSt.replace(/_/g, ' ')}`, mmSt === 'RECHAZADO' || mmSt === 'ERROR_API'),
         mm.flow_nombre ? chip(`Flujo: ${mm.flow_nombre}`, false) : '',
-        mm.facematch_score != null ? chip(`Facematch MM: ${mm.facematch_score}%`, Number(mm.facematch_score) < 70) : '',
+        mm.facematch_score != null ? chip(`Facematch: ${mm.facematch_score}%`, Number(mm.facematch_score) < 70) : '',
         mmSen.renaper_ok === true ? chip('RENAPER: OK', false) : (mmSen.renaper_ok === false ? chip('RENAPER: OBSERVADO', true) : ''),
         mmSen.afip_ok === true ? chip('AFIP: OK', false) : (mmSen.afip_ok === false ? chip('AFIP: OBSERVADO', true) : ''),
-        mmSen.alteracion_detectada ? chip('⚠️ Alteración DNI', true) : '',
-        mmSen.duplicado_facial_mm ? chip('🚨 Duplicado Facial MM', true) : '',
-        mmSen.watchlist_hit ? chip('🚨 Hit Watchlist AML', true) : '',
-        ...mmChecks.map((c) => chip(`${c.tipo_check}: ${c.ok ? (c.tiene_hits ? `⚠️ ${c.hits_count} hit(s)` : (c.riesgo_score != null ? `Score ${c.riesgo_score}` : 'Limpio')) : 'N/D'}`, Boolean(c.tiene_hits || (c.riesgo_score != null && Number(c.riesgo_score) >= 70)))),
+        mmSen.alteracion_detectada ? chip('Alteración DNI', true) : '',
+        mmSen.duplicado_facial_mm ? chip('Duplicado Facial', true) : '',
+        mmSen.watchlist_hit ? chip('Hit Watchlist AML', true) : '',
+        ...mmChecks.map((c) => chip(`${c.tipo_check}: ${c.ok ? (c.tiene_hits ? `${c.hits_count} hit(s)` : (c.riesgo_score != null ? `Score ${c.riesgo_score}` : 'Limpio')) : 'N/D'}`, Boolean(c.tiene_hits || (c.riesgo_score != null && Number(c.riesgo_score) >= 70)))),
       ].filter(Boolean).join('');
-      return `
-        <div class="firmas-section-box" style="margin-bottom:0.85rem;background:${mmBg};border:1.5px solid ${mmBd};">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.45rem;">
-            <strong style="font-size:0.84rem;color:${mmCol};">Dictamen Complementario MetaMap (incrustado en PDF y ZIP AMMER)</strong>
-            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-              <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.sincronizarMetamapSolicitudFirma('${solIdEsc}', '${escHtml(mmVid)}')">Sincronizar MetaMap y Actualizar PDF</button>
-              <button type="button" class="firmas-btn firmas-btn--xs" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Ver en Legajo Digital</button>
+
+      const accionesHtml = mmVid
+        ? `
+          <button type="button" class="firmas-btn firmas-btn--xs btn-primary" onclick="window.sincronizarMetamapSolicitudFirma('${solIdEsc}', '${escHtml(mmVid)}')">Sincronizar y Actualizar PDF</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'checks_standalone')">Correr Checks AML</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Ver en Legajo Digital</button>`
+        : `
+          ${tieneFotos ? `<button type="button" class="firmas-btn firmas-btn--xs btn-primary" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'headless_capturas')">Crear y Validar en MetaMap</button>` : ''}
+          <button type="button" class="firmas-btn firmas-btn--xs ${tieneFotos ? 'v6-btn-normal' : 'btn-primary'}" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'generar_link')">Generar Enlace MetaMap</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'checks_standalone')">Correr Checks AML / Riesgo</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Legajo Digital</button>`;
+
+      const linkBoxHtml = mmDirectLink
+        ? `<div style="margin-top:0.5rem;padding:0.5rem 0.65rem;background:#FFFFFF;border:1px solid #C8DDF2;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.74rem;">
+            <span style="color:#0F2744;word-break:break-all;"><strong>Enlace MetaMap listo:</strong> <code>${escHtml(mmDirectLink.slice(0, 72))}…</code></span>
+            <span style="display:inline-flex;gap:6px;">
+              <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.copiarTextoSeguro('${escHtml(mmDirectLink)}', 'Enlace MetaMap')">Copiar Enlace</button>
+              ${r.telefono_whatsapp ? `<a class="firmas-btn firmas-btn--xs btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;" target="_blank" rel="noopener" href="https://wa.me/${escHtml(String(r.telefono_whatsapp || '').replace(/\D+/g, ''))}?text=${encodeURIComponent('Hola ' + (r.nombre_solicitante || '') + ', completá tu validación de identidad MetaMap de Mutual Modelo aquí: ' + mmDirectLink)}">Enviar por WhatsApp</a>` : ''}
+            </span>
+          </div>`
+        : '';
+
+      const manualVidHtml = !mmVid
+        ? `<details style="margin-top:0.45rem;font-size:0.72rem;color:#64748B;">
+            <summary style="cursor:pointer;font-weight:600;color:#475569;">¿Ya tenés un Verification ID creado en MetaMap? Vincular manualmente</summary>
+            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+              <input type="text" id="inpManualVidFirma_${solIdEsc}" class="firmas-input firmas-input--sm" placeholder="Pegar Verification ID de MetaMap" style="flex:1;min-width:180px;height:32px;"/>
+              <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.vincularVidManualMetamapFirma('${solIdEsc}')">Vincular y Sincronizar</button>
             </div>
+          </details>`
+        : '';
+
+      return `
+        <div class="firmas-section-box" style="margin-bottom:0.85rem;background:#FAF8F5;border:1px solid #DDD8CE;border-radius:10px;padding:0.85rem 1rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.5rem;">
+            <strong style="font-size:0.84rem;color:#0F2744;">Validación MetaMap (RENAPER · Biometría · AML)</strong>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">${accionesHtml}</div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.4rem;">${chips}</div>
-          <div style="font-size:0.74rem;color:#334155;" class="tabular-nums">
-            <strong>VID:</strong> <code>${escHtml(mmVid || 'Sin VID (podés vincularlo al sincronizar)')}</code>
-            ${mm.dashboard_url ? ` · <a href="${escHtml(mm.dashboard_url)}" target="_blank" rel="noopener" style="color:#135596;font-weight:700;">MetaMap ↗</a>` : ''}
-          </div>
-          ${mmDisc.length ? `<div style="margin-top:0.35rem;font-size:0.74rem;color:#991b1b;font-weight:700;">⚠️ Discrepancias OCR (${mmDisc.length}): ${mmDisc.map((x) => escHtml(x.detalle || x)).join(' · ')}</div>` : ''}
-          ${mm.error ? `<div style="margin-top:0.35rem;font-size:0.73rem;color:#92400e;">ℹ️ Nota técnica MetaMap: ${escHtml(mm.error)}</div>` : ''}
+          ${mmVid ? `<div style="font-size:0.74rem;color:#475569;" class="tabular-nums"><strong>VID:</strong> <code>${escHtml(mmVid)}</code>${mm.dashboard_url ? ` · <a href="${escHtml(mm.dashboard_url)}" target="_blank" rel="noopener" style="color:#135596;font-weight:700;">Abrir en MetaMap ↗</a>` : ''}</div>` : `<div style="font-size:0.74rem;color:#64748B;">${tieneFotos ? 'Esta firma tiene fotos DNI/Selfie listas: hacé clic en «Crear y Validar en MetaMap» para generar el VID automáticamente.' : 'Esta firma no tiene fotos DNI/Selfie: podés generar un enlace MetaMap para el asociado o correr Checks AML/Riesgo en 1 clic.'}</div>`}
+          ${linkBoxHtml}
+          ${mmDisc.length ? `<div style="margin-top:0.35rem;font-size:0.74rem;color:#991B1B;font-weight:700;">Discrepancias OCR (${mmDisc.length}): ${mmDisc.map((x) => escHtml(x.detalle || x)).join(' · ')}</div>` : ''}
+          ${mm.error ? `<div style="margin-top:0.35rem;font-size:0.73rem;color:#B45309;">Nota técnica MetaMap: ${escHtml(mm.error)}</div>` : ''}
+          ${manualVidHtml}
         </div>
       `;
     })();
@@ -8244,6 +8444,7 @@
     poblarSelectorExpedientes();
     cargarEstadoBotWhatsappFirmas();
     cargarEstadoEmailFirmas();
+    cargarPerfilesValidacionEquipo();
     await cargarPlantillas();
     if (!state.initialized) {
       state.initialized = true;
@@ -9411,27 +9612,23 @@
 
   async function sincronizarMetamapSolicitudFirma(solId, vidActual) {
     if (!solId) return;
-    let vidUse = String(vidActual || '').trim();
+    const vidUse = String(vidActual || '').trim();
     if (!vidUse) {
-      const ingresado = window.prompt(
-        'Ingresá el Verification ID de MetaMap para vincularlo a este legajo (dejá vacío para re-consultar el vinculado):',
-        ''
-      );
-      if (ingresado === null) return;
-      vidUse = String(ingresado || '').trim();
+      notify('Esta firma aún no tiene un Verification ID en MetaMap. Usá "Crear y Validar en MetaMap", "Generar Enlace" o vinculá un VID manualmente.', 'warning');
+      return;
     }
     const btn = document.querySelector('button[onclick*="sincronizarMetamapSolicitudFirma"]');
     const prevHtml = btn ? btn.innerHTML : '';
     if (btn) {
       btn.disabled = true;
-      btn.textContent = '⏳ Sincronizando MetaMap...';
+      btn.textContent = 'Sincronizando MetaMap...';
     }
     try {
       const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/sincronizar-metamap`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          verification_id: vidUse || undefined,
+          verification_id: vidUse,
           regenerar_pdf: true,
         }),
       });
@@ -9439,7 +9636,7 @@
       const st = mm.status_normalizado || mm.estado || 'SINCRONIZADO';
       const scoreTxt = mm.score_hibrido != null ? ` · Score ${mm.score_hibrido}/100` : '';
       const pdfTxt = res && res.pdf_regenerado ? ' · PDF AMMER actualizado' : '';
-      notify(`🛡️ MetaMap sincronizado (${st}${scoreTxt})${pdfTxt}.`, 'success');
+      notify(`MetaMap sincronizado (${st}${scoreTxt})${pdfTxt}.`, 'success');
       await abrirFichaSolicitudFirma(solId);
       cargarBandejaFirmas();
     } catch (err) {
@@ -9452,11 +9649,81 @@
     }
   }
 
+  async function ejecutarMetamapSolicitudFirma(solId, accion) {
+    if (!solId) return;
+    const accNorm = String(accion || 'headless_capturas').trim().toLowerCase();
+    const selBtn = `button[onclick*="ejecutarMetamapSolicitudFirma('${solId}', '${accNorm}')"]`;
+    const btn = document.querySelector(selBtn);
+    const prevHtml = btn ? btn.innerHTML : '';
+    const labelsCargando = {
+      headless_capturas: 'Creando y validando...',
+      generar_link: 'Generando enlace...',
+      checks_standalone: 'Ejecutando checks...',
+    };
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = labelsCargando[accNorm] || 'Procesando MetaMap...';
+    }
+    try {
+      const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/ejecutar-metamap`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accion: accNorm,
+          check_aml: true,
+          check_email: true,
+          check_phone: true,
+          regenerar_pdf: true,
+        }),
+      });
+      const mm = (res && res.metamap_resumen) || {};
+      if (accNorm === 'generar_link' && (res.direct_link || mm.direct_link)) {
+        const link = res.direct_link || mm.direct_link;
+        copiarTextoSeguro(link, 'Enlace MetaMap');
+        notify('Enlace MetaMap generado y copiado al portapapeles. Cuando el asociado lo complete, se vinculará automáticamente a esta firma.', 'success');
+      } else if (accNorm === 'checks_standalone') {
+        const nChecks = Array.isArray(mm.checks_standalone) ? mm.checks_standalone.length : 0;
+        notify(`Checks automáticos MetaMap completados (${nChecks} controles ejecutados).`, 'success');
+      } else {
+        const st = mm.estado || 'EN_PROCESO';
+        const vidTxt = mm.verification_id ? ` · VID ${mm.verification_id}` : '';
+        notify(`Validación MetaMap creada (${st}${vidTxt}).`, 'success');
+      }
+      await abrirFichaSolicitudFirma(solId);
+      cargarBandejaFirmas();
+    } catch (err) {
+      notify(`Error al ejecutar MetaMap: ${err?.message || err}`, 'error');
+    } finally {
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+    }
+  }
+
+  async function vincularVidManualMetamapFirma(solId) {
+    if (!solId) return;
+    const inp = document.getElementById(`inpManualVidFirma_${solId}`);
+    const vid = inp ? String(inp.value || '').trim() : '';
+    if (!vid) {
+      notify('Pegá el Verification ID de MetaMap antes de vincular.', 'warning');
+      if (inp) inp.focus();
+      return;
+    }
+    await sincronizarMetamapSolicitudFirma(solId, vid);
+  }
+
   global.renovarEnlaceSolicitudFirma = renovarEnlaceSolicitudFirma;
   global.abrirFichaSolicitudFirma = abrirFichaSolicitudFirma;
   global.repararTodosPdfsFirmasCorruptos = repararTodosPdfsFirmasCorruptos;
   global.regenerarPdfSolicitudFirma = regenerarPdfSolicitudFirma;
   global.sincronizarMetamapSolicitudFirma = sincronizarMetamapSolicitudFirma;
+  global.ejecutarMetamapSolicitudFirma = ejecutarMetamapSolicitudFirma;
+  global.vincularVidManualMetamapFirma = vincularVidManualMetamapFirma;
+  global.cargarPerfilesValidacionEquipo = cargarPerfilesValidacionEquipo;
+  global.guardarPerfilValidacionEquipo = guardarPerfilValidacionEquipo;
+  global.aplicarPerfilEquipoFirmas = aplicarPerfilEquipoFirmas;
+  global.eliminarPerfilEquipoFirmas = eliminarPerfilEquipoFirmas;
   global.cambiarTabFichaSolicitudModal = cambiarTabFichaSolicitudModal;
   global.zoomFichaPdfModal = zoomFichaPdfModal;
   global.revocarSolicitudFirma = revocarSolicitudFirma;

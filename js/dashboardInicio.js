@@ -1317,18 +1317,14 @@
 
         const onMove = (moveEv) => {
           moveEv.preventDefault();
-          const newW = Math.max(120, startWidth + (moveEv.clientX - startX));
+          const newW = Math.max(100, startWidth + (moveEv.clientX - startX));
           const ratio = newW / Math.max(1, gridRect.width);
-          let nextSpan = 12;
-          if (ratio <= 0.41) nextSpan = 4;
-          else if (ratio <= 0.58) nextSpan = 6;
-          else if (ratio <= 0.80) nextSpan = 8;
-          else nextSpan = 12;
+          const nextSpan = Math.max(2, Math.min(12, Math.round(ratio * 12)));
           if (w.span !== nextSpan) {
             slot.classList.remove(`home-span-${w.span}`);
             w.span = nextSpan;
             slot.classList.add(`home-span-${nextSpan}`);
-            badge.textContent = `Ancho: ${spanLabels[nextSpan]}`;
+            badge.textContent = `Ancho: ${spanLabels[nextSpan] || `${nextSpan}/12`}`;
           }
         };
 
@@ -1354,20 +1350,20 @@
         if (!slot || !w) return;
 
         const startY = ev.clientY;
-        const order = ['compact', 'normal', 'tall'];
-        const labels = { compact: 'Compacto', normal: 'Normal', tall: 'Alto' };
+        const order = ['compact', 'normal', 'tall', 'row3', 'row4'];
+        const labels = { compact: 'Compacto', normal: '1 fila', tall: '2 filas', row3: '3 filas', row4: '4 filas' };
         const startIdx = Math.max(0, order.indexOf(w.height || 'normal'));
 
         const badge = document.createElement('div');
         badge.className = 'home-resize-badge';
-        badge.textContent = `Alto: ${labels[w.height || 'normal']}`;
+        badge.textContent = `Alto: ${labels[w.height || 'normal'] || w.height}`;
         slot.appendChild(badge);
         slot.classList.add('is-resizing');
 
         const onMove = (moveEv) => {
           moveEv.preventDefault();
           const dy = moveEv.clientY - startY;
-          const step = dy > 45 ? 1 : (dy < -45 ? -1 : 0);
+          const step = Math.round(dy / 70);
           const nextH = order[Math.max(0, Math.min(order.length - 1, startIdx + step))];
           if (w.height !== nextH) {
             slot.classList.remove(`home-height-${w.height || 'normal'}`);

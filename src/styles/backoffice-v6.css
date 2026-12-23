@@ -1525,15 +1525,22 @@ body.modal-scroll-locked {
 }
 
 .home-widgets-grid.is-editorial {
-  grid-auto-rows: 168px;
+  grid-auto-rows: 196px;
   align-items: stretch;
-  gap: 14px;
+  gap: 16px;
+}
+
+.home-widgets-grid.is-editorial.is-editing {
+  grid-auto-rows: 236px;
+  gap: 18px;
 }
 
 .home-widget-slot {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   transition: transform 0.16s ease, opacity 0.15s ease;
 }
 

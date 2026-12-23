@@ -1148,13 +1148,24 @@
       setSpan: function (id, span) {
         if (!_homeState.draftLayout) return;
         const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
-        if (w && [4, 6, 8, 12].includes(Number(span))) w.span = Number(span);
+        if (w && [3, 4, 5, 6, 7, 8, 9, 12].includes(Number(span))) w.span = Number(span);
         renderDashboardInicio();
       },
       setHeight: function (id, h) {
         if (!_homeState.draftLayout) return;
         const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
         if (w && ['compact', 'normal', 'tall'].includes(h)) w.height = h;
+        renderDashboardInicio();
+      },
+      setOffset: function (id, offset) {
+        if (!_homeState.draftLayout) return;
+        const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
+        if (w && ['auto', 'up', 'none', 'down', 'deep'].includes(offset)) w.offset = offset;
+        renderDashboardInicio();
+      },
+      toggleEditorial: function () {
+        if (!_homeState.draftLayout) return;
+        _homeState.draftLayout.editorial = _homeState.draftLayout.editorial === false;
         renderDashboardInicio();
       },
       setOption: function (id, key, val) {
@@ -1349,9 +1360,13 @@
       if (!editMode || _homeState.openOptionsId !== w.id) return '';
       const opt = w.options || {};
       const spanBtns = [
+        { v: 3, l: '1/4' },
         { v: 4, l: '1/3' },
+        { v: 5, l: '5/12' },
         { v: 6, l: '1/2' },
+        { v: 7, l: '7/12' },
         { v: 8, l: '2/3' },
+        { v: 9, l: '3/4' },
         { v: 12, l: 'Completo' },
       ]
         .map(
@@ -1432,18 +1447,34 @@
             <div class="home-opt-label">Alto del widget</div>
             <div class="home-opt-pills">${hBtns}</div>
           </div>
+          <div class="home-opt-section">
+            <div class="home-opt-label">Desfase vertical (efecto escalonado)</div>
+            <div class="home-opt-pills">
+              ${[
+                { v: 'auto', l: 'Auto' },
+                { v: 'up', l: '↑ Arriba' },
+                { v: 'none', l: 'Plano' },
+                { v: 'down', l: '↓ Bajo' },
+                { v: 'deep', l: '↓↓ Collage' },
+              ].map((o) => `<button type="button" class="home-opt-pill${(w.offset || 'auto') === o.v ? ' is-active' : ''}" onclick="window.homeWidgetsApi.setOffset('${w.id}', '${o.v}')">${o.l}</button>`).join('')}
+            </div>
+          </div>
           ${extraHtml}
         </div>`;
     };
 
+    const isEditorial = layout.editorial !== false;
     const editDrawerHtml = editMode
       ? `
         <section class="home-android-edit-bar" aria-label="Barra de edición visual de widgets">
           <div class="home-android-edit-info">
             <strong>Modo edición visual</strong>
-            <span>Arrastrá cualquier widget para moverlo, tirá de los bordes azules para cambiar tamaño o tocá ⚙️ para configurar sus opciones.</span>
+            <span>Arrastrá cualquier widget para moverlo, ajustá anchos asimétricos (1/4 a Completo) y el desfase vertical en ⚙️ para armar tu collage.</span>
           </div>
           <div class="home-customize-actions">
+            <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.toggleEditorial()" title="Alternar entre grilla asimétrica escalonada y grilla rígida">
+              ${isEditorial ? '✦ Asimétrico' : '▦ Rígido'}
+            </button>
             <button type="button" class="v6-btn-normal home-add-widget-btn" onclick="window.homeWidgetsApi.togglePicker()">
               + Agregar widget ${hiddenWidgets.length ? `(${hiddenWidgets.length})` : ''}
             </button>
@@ -1499,11 +1530,11 @@
 
         ${editDrawerHtml}
 
-        <div class="home-widgets-grid${editMode ? ' is-editing' : ''}" aria-label="Tablero personalizable de widgets">
+        <div class="home-widgets-grid${isEditorial ? ' is-editorial' : ''}${editMode ? ' is-editing' : ''}" aria-label="Tablero personalizable de widgets">
           ${visibleWidgets.length
             ? visibleWidgets
                 .map((w) => {
-                  const spanLbl = { 4: '1/3', 6: '1/2', 8: '2/3', 12: 'Completo' }[w.span] || `${w.span}/12`;
+                  const spanLbl = { 3: '1/4', 4: '1/3', 5: '5/12', 6: '1/2', 7: '7/12', 8: '2/3', 9: '3/4', 12: 'Completo' }[w.span] || `${w.span}/12`;
                   const toolbar = editMode
                     ? `<div class="home-widget-toolbar">
                         <span class="home-widget-drag-handle" title="Arrastrá para mover" aria-hidden="true">⋮⋮</span>
@@ -1521,7 +1552,8 @@
                     : '';
                   const dragAttr = editMode ? ` onpointerdown="window.homeWidgetsApi.startDrag(event,'${w.id}')"` : '';
                   const hCls = `home-height-${w.height || 'normal'}`;
-                  return `<div class="home-widget-slot home-span-${w.span} ${hCls}" data-widget-id="${w.id}"${dragAttr}>${toolbar}${_renderWidgetOptionsPopover(w)}${widgetContent[w.id]}${handles}</div>`;
+                  const oCls = `home-offset-${w.offset || 'auto'}`;
+                  return `<div class="home-widget-slot home-span-${w.span} ${hCls} ${oCls}" data-widget-id="${w.id}"${dragAttr}>${toolbar}${_renderWidgetOptionsPopover(w)}${widgetContent[w.id]}${handles}</div>`;
                 })
                 .join('')
             : `<div class="home-panel home-span-12" style="text-align:center;padding:28px;">

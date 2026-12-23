@@ -1521,13 +1521,28 @@ body.modal-scroll-locked {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 14px;
   align-items: stretch;
+  grid-auto-flow: dense;
+}
+
+.home-widgets-grid.is-editorial {
+  align-items: start;
+  gap: 18px 16px;
 }
 
 .home-widget-slot {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  transition: transform 0.12s ease, opacity 0.12s ease;
+  transition: transform 0.18s ease, opacity 0.15s ease, margin-top 0.18s ease;
+}
+
+.home-widget-slot > .home-widget-fill {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.home-widgets-grid.is-editorial .home-widget-slot:not(.is-dragging):hover > .home-widget-fill {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -14px rgba(15, 39, 68, 0.22);
 }
 
 .home-widget-fill {
@@ -1536,10 +1551,33 @@ body.modal-scroll-locked {
   margin-bottom: 0 !important;
 }
 
+.home-span-3 { grid-column: span 3; }
 .home-span-4 { grid-column: span 4; }
+.home-span-5 { grid-column: span 5; }
 .home-span-6 { grid-column: span 6; }
+.home-span-7 { grid-column: span 7; }
 .home-span-8 { grid-column: span 8; }
+.home-span-9 { grid-column: span 9; }
 .home-span-12 { grid-column: span 12; }
+
+/* Efecto escalonado / editorial roto en escritorio */
+@media (min-width: 980px) {
+  .home-widgets-grid.is-editorial .home-offset-up { margin-top: -10px; }
+  .home-widgets-grid.is-editorial .home-offset-none { margin-top: 0; }
+  .home-widgets-grid.is-editorial .home-offset-down { margin-top: 22px; }
+  .home-widgets-grid.is-editorial .home-offset-deep { margin-top: 44px; }
+
+  /* Ritmo orgánico automático para widgets sin desfase explícito */
+  .home-widgets-grid.is-editorial .home-widget-slot.home-offset-auto:nth-child(4n + 2) {
+    margin-top: 16px;
+  }
+  .home-widgets-grid.is-editorial .home-widget-slot.home-offset-auto:nth-child(4n + 3) {
+    margin-top: -4px;
+  }
+  .home-widgets-grid.is-editorial .home-widget-slot.home-offset-auto:nth-child(4n + 4) {
+    margin-top: 24px;
+  }
+}
 
 .home-widgets-grid.is-editing .home-widget-slot {
   border: 1.5px dashed #135596;

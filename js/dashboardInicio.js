@@ -1507,11 +1507,11 @@
         <section class="home-android-edit-bar" aria-label="Barra de edición visual de widgets">
           <div class="home-android-edit-info">
             <strong>Modo edición visual</strong>
-            <span>Arrastrá cualquier widget para moverlo, ajustá anchos asimétricos (1/4 a Completo) y el desfase vertical en ⚙️ para armar tu collage.</span>
+            <span>Arrastrá cualquier widget para reordenarlo. En ⚙️ elegí su ancho (1/4 a Completo) y su alto (<strong>Alto</strong> ocupa 2 filas exactas para lograr armonía Bento).</span>
           </div>
           <div class="home-customize-actions">
-            <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.toggleEditorial()" title="Alternar entre grilla asimétrica escalonada y grilla rígida">
-              ${isEditorial ? '✦ Asimétrico' : '▦ Rígido'}
+            <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.toggleEditorial()" title="Alternar entre grilla Bento armónica y grilla rígida">
+              ${isEditorial ? '✦ Bento' : '▦ Rígido'}
             </button>
             <button type="button" class="v6-btn-normal home-add-widget-btn" onclick="window.homeWidgetsApi.togglePicker()">
               + Agregar widget ${hiddenWidgets.length ? `(${hiddenWidgets.length})` : ''}

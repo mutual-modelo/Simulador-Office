@@ -183,7 +183,7 @@
         : 'Estos carteles son normales en FEDEM: la gestión continúa y podés seguir operando o reprocesar.'
     );
     const dismissBtn = opts.onDismiss
-      ? `<button type="button" onclick="${opts.onDismiss}" style="min-height:26px;padding:0.1rem 0.5rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.71rem;font-weight:700;cursor:pointer;">✕</button>`
+      ? `<button type="button" onclick="${opts.onDismiss}" style="min-height:26px;padding:0.1rem 0.5rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.71rem;font-weight:700;cursor:pointer;"></button>`
       : '';
     return `
       <div${idAttr} style="margin-bottom:10px;padding:10px 13px;border-radius:10px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.79rem;">
@@ -893,7 +893,7 @@
     const lblSt = 'display:block;font-size:0.72rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;';
     wrap.innerHTML = `
       <div id="fedemAltaAsocPanel" style="margin-bottom:14px;padding:14px;border-radius:12px;border:1px solid #059669;background:var(--bg-subtle,#f8fafc);">
-        <div style="font-size:0.88rem;font-weight:800;color:var(--text-main,#0f172a);margin-bottom:10px;">➕ Alta de Nuevo Asociado en FEDEM (Sucursal 15230 · Mutual Modelo)</div>
+        <div style="font-size:0.88rem;font-weight:800;color:var(--text-main,#0f172a);margin-bottom:10px;">Alta de Nuevo Asociado en FEDEM (Sucursal 15230 · Mutual Modelo)</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
           <div><label for="inpFedemAltaDni" style="${lblSt}">DNI *</label><input id="inpFedemAltaDni" class="tabular-nums" inputmode="numeric" placeholder="Ej: 35111222" style="${inpSt}"/></div>
           <div><label for="inpFedemAltaCuit" style="${lblSt}">CUIT / CUIL *</label><input id="inpFedemAltaCuit" class="tabular-nums" inputmode="numeric" placeholder="Ej: 20351112224" style="${inpSt}"/></div>
@@ -955,7 +955,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Alta de Asociado en FEDEM (Mutual Modelo 15230)</div>
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">Paso 2 de 2 — Confirmar Alta de Asociado en FEDEM (Mutual Modelo 15230)</div>
       <div style="font-size:0.78rem;margin-bottom:8px;">
         Se dará de alta a <strong>${_esc(d.apellido)}, ${_esc(d.nombre)}</strong> · DNI <strong class="tabular-nums">${_esc(d.documento)}</strong> · CUIT <strong class="tabular-nums">${_esc(d.cuit)}</strong>${d.banco ? ` · Banco ${_esc(d.banco)}` : ''}.
       </div>
@@ -1051,7 +1051,7 @@
           </div>
         ` : `
           <div id="fedemOtrasMutualesBox" style="padding:9px 14px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);color:var(--text-muted,#475569);font-size:0.8rem;">
-            🏛️ Tampoco figura como asociado en otras mutuales dentro de FEDEM.
+            Tampoco figura como asociado en otras mutuales dentro de FEDEM.
           </div>
         `}
       </div>
@@ -1084,7 +1084,7 @@
     });
 
     const badgesRiesgo = [
-      r.es_incobrable === true ? '<span style="padding:2px 9px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;">⛔ Incobrable</span>' : '',
+      r.es_incobrable === true ? '<span style="padding:2px 9px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;">Incobrable</span>' : '',
       r.en_analisis_legal === true ? '<span style="padding:2px 9px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;">En Análisis Legal</span>' : '',
       (r.bloqueos && r.bloqueos.length) ? `<span style="padding:2px 9px;border-radius:999px;background:#fffbeb;color:#92400e;border:1px solid #fde68a;font-size:0.72rem;font-weight:700;">⚠️ ${r.bloqueos.length} Bloqueo(s)</span>` : '',
       (alertasAsociado.length && !(r.bloqueos && r.bloqueos.length)) ? `<span style="padding:2px 9px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.72rem;font-weight:700;">${alertasAsociado.length} Notificación(es)</span>` : '',
@@ -1205,7 +1205,7 @@
     const wrap = document.getElementById('fedemFicha360Container');
     if (!wrap) return;
     if (state.ficha360Loading && !state.ficha360) {
-      wrap.innerHTML = `<div style="padding:14px;border-radius:10px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);font-size:0.82rem;color:var(--text-muted,#475569);">⏳ Cargando Ficha 360° completa desde FEDEM (Datos laborales, CBU, Contactos, CRM, Préstamos, Cuenta Corriente y Documentos)...</div>`;
+      wrap.innerHTML = `<div style="padding:14px;border-radius:10px;background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);font-size:0.82rem;color:var(--text-muted,#475569);">Cargando Ficha 360° completa desde FEDEM (Datos laborales, CBU, Contactos, CRM, Préstamos, Cuenta Corriente y Documentos)...</div>`;
       return;
     }
     if (state.ficha360Error && !state.ficha360) {
@@ -1260,7 +1260,7 @@
     if (valCred) {
       badgesV560.push(valCred.puede_solicitar
         ? '<span id="badgeFedemValCredOk" style="padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.7rem;font-weight:800;">✅ Habilitado p/ Crédito FEDEM</span>'
-        : `<span id="badgeFedemValCredNo" style="padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:0.7rem;font-weight:800;" title="${_esc(valCred.mensaje || '')}">⚠️ Restricción Crédito FEDEM</span>`);
+        : `<span id="badgeFedemValCredNo" style="padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:0.7rem;font-weight:800;" title="${_esc(valCred.mensaje || '')}">Restricción Crédito FEDEM</span>`);
     }
     if (mutAct.length) {
       const esTope = mutAct.length >= 2;
@@ -1374,7 +1374,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Modificación en FEDEM</div>
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">Paso 2 de 2 — Confirmar Modificación en FEDEM</div>
       <div style="font-size:0.78rem;margin-bottom:8px;">
         Se actualizará la ficha FEDEM #<strong>${_esc(state.ficha360.codigo_cliente)}</strong> (${_esc(c.apellido)} ${_esc(c.nombre)} · Banco: ${_esc(c.banco || '—')} · CBU/Alias: ${_esc(c.cbuAlias || '—')} · Legajo: ${_esc(c.numeroLegajo || '—')}).
       </div>
@@ -1449,7 +1449,7 @@
     return `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
         <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);">
-          <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">📞 Teléfonos y Emails</div>
+          <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">Teléfonos y Emails</div>
           <div class="mpmvp-table-wrap">
             <table class="mpmvp-table">
               <thead><tr><th>Tipo</th><th>Dato</th><th>Obs.</th><th style="text-align:right;">Acción</th></tr></thead>
@@ -1457,7 +1457,7 @@
             </table>
           </div>
           <div style="display:grid;grid-template-columns:110px 1fr;gap:8px;margin-top:10px;">
-            <select id="selF360ContactoTipo" aria-label="Tipo de contacto" style="${inpSt}"><option value="tel">📞 Teléfono</option><option value="mail">✉️ Email</option></select>
+            <select id="selF360ContactoTipo" aria-label="Tipo de contacto" style="${inpSt}"><option value="tel">Teléfono</option><option value="mail">Email</option></select>
             <input id="inpF360ContactoValor" aria-label="Teléfono o email" placeholder="Teléfono o correo@dominio.com" style="${inpSt}"/>
           </div>
           <div style="display:flex;gap:8px;margin-top:8px;">
@@ -1467,7 +1467,7 @@
         </div>
 
         <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);">
-          <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">📍 Domicilios</div>
+          <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">Domicilios</div>
           <div class="mpmvp-table-wrap">
             <table class="mpmvp-table">
               <thead><tr><th>Dirección</th><th>Localidad / Provincia</th></tr></thead>
@@ -1512,7 +1512,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Acción de Contacto en FEDEM</div>
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">Paso 2 de 2 — Confirmar Acción de Contacto en FEDEM</div>
       <div style="font-size:0.78rem;margin-bottom:8px;">${_esc(label)} para el asociado #<strong>${_esc(state.ficha360.codigo_cliente)}</strong>.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" id="btnFedemConfirmContacto" onclick="window.confirmarContactoFedem && window.confirmarContactoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Ejecutar en FEDEM</button>
@@ -1584,7 +1584,7 @@
 
     return `
       <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);margin-bottom:12px;">
-        <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">💬 Registrar Nueva Gestión / Nota en CRM FEDEM</div>
+        <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">Registrar Nueva Gestión / Nota en CRM FEDEM</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <div>
             <label for="selF360CrmAccion" style="${lblSt}">Acción CRM *</label>
@@ -1651,7 +1651,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Registro en CRM FEDEM</div>
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">Paso 2 de 2 — Confirmar Registro en CRM FEDEM</div>
       <div style="font-size:0.78rem;margin-bottom:8px;">Se grabará una nueva nota CRM en la ficha #<strong>${_esc(state.ficha360.codigo_cliente)}</strong>: "${_esc(obs.slice(0, 140))}".</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" id="btnFedemConfirmCrm" onclick="window.confirmarCrearCrmFedem && window.confirmarCrearCrmFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Grabar en CRM FEDEM</button>
@@ -1758,7 +1758,7 @@
               <td>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
                   <button type="button" onclick="window.toggleCuotasConvenioFedem && window.toggleCuotasConvenioFedem(${Number(id)})" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.72rem;font-weight:700;cursor:pointer;">${cMap && cMap.abierto ? '▲ Ocultar' : '📅 Ver Cuotas'}</button>
-                  <button type="button" onclick="window.abrirCambioEstadoConvenioFedem && window.abrirCambioEstadoConvenioFedem(${Number(id)})" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.72rem;font-weight:700;cursor:pointer;">🔁 Estado</button>
+                  <button type="button" onclick="window.abrirCambioEstadoConvenioFedem && window.abrirCambioEstadoConvenioFedem(${Number(id)})" style="min-height:30px;padding:0.2rem 0.55rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.72rem;font-weight:700;cursor:pointer;">Estado</button>
                 </div>
               </td>
             </tr>
@@ -1771,7 +1771,7 @@
       <div style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid #135596;background:var(--bg-subtle,#f8fafc);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
           <strong style="font-size:0.83rem;">🔁 Cambiar Estado del Convenio #${_esc(chg.idConvenio)} en FEDEM</strong>
-          <button type="button" onclick="window.cerrarCambioEstadoConvenioFedem && window.cerrarCambioEstadoConvenioFedem()" style="min-height:28px;padding:0.15rem 0.5rem;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);font-size:0.72rem;cursor:pointer;">✕</button>
+          <button type="button" onclick="window.cerrarCambioEstadoConvenioFedem && window.cerrarCambioEstadoConvenioFedem()" style="min-height:28px;padding:0.15rem 0.5rem;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);font-size:0.72rem;cursor:pointer;"></button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
           <div style="flex:1;min-width:200px;">
@@ -1790,7 +1790,7 @@
         </div>
         <div id="fedemEstadoConvConfirmBox" style="display:${chg.validado ? 'block' : 'none'};margin-top:10px;padding:12px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;">
           ${chg.validado ? `
-            <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Cambio de Estado en FEDEM</div>
+            <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">Paso 2 de 2 — Confirmar Cambio de Estado en FEDEM</div>
             ${chg.esWarning && Array.isArray(chg.alertas) && chg.alertas.length ? _renderAlertasFedemHtml(chg.alertas, { titulo: '🔔 Aviso normal de FEDEM (podés continuar)' }) : ''}
             <div style="font-size:0.78rem;margin-bottom:8px;">${chg.esWarning ? '⚠️' : '✅'} ${_esc(chg.mensaje || 'Validación aprobada.')} Se pasará el convenio #<strong>${_esc(chg.idConvenio)}</strong> al estado <strong>${_esc(chg.descripcion || chg.codigoEstado)}</strong>.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -2052,7 +2052,7 @@
               <td style="font-weight:600;">${_esc(desc)}</td>
               <td>${_esc(nom)}</td>
               <td style="text-align:right;">
-                ${id ? `<button type="button" onclick="window.descargarDocAsociadoFedem && window.descargarDocAsociadoFedem(${Number(id)}, '${_escJs(nom)}')" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.73rem;font-weight:700;cursor:pointer;">⬇️ Descargar / Ver</button>` : '—'}
+                ${id ? `<button type="button" onclick="window.descargarDocAsociadoFedem && window.descargarDocAsociadoFedem(${Number(id)}, '${_escJs(nom)}')" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.73rem;font-weight:700;cursor:pointer;">Descargar / Ver</button>` : '—'}
               </td>
             </tr>
           `;
@@ -2060,7 +2060,7 @@
 
     return `
       <div style="border:1px solid var(--border-color,#e2e8f0);border-radius:10px;padding:12px;background:var(--bg-subtle,#f8fafc);margin-bottom:12px;">
-        <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">📤 Subir Nuevo Documento a la Ficha FEDEM</div>
+        <div style="font-size:0.83rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">Subir Nuevo Documento a la Ficha FEDEM</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end;">
           <div>
             <label for="selF360DocTipo" style="${lblSt}">Tipo de Documento</label>
@@ -2115,7 +2115,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Subida de Documento a FEDEM</div>
+      <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">Paso 2 de 2 — Confirmar Subida de Documento a FEDEM</div>
       <div style="font-size:0.78rem;margin-bottom:8px;">Se adjuntará <strong>${_esc(state.docAsocNombre)}</strong> a la ficha FEDEM #<strong>${_esc(state.ficha360.codigo_cliente)}</strong>.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" id="btnFedemConfirmSubirDocAsoc" onclick="window.confirmarSubirDocAsociadoFedem && window.confirmarSubirDocAsociadoFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.79rem;font-weight:800;cursor:pointer;">✅ Sí, Subir Documento a FEDEM</button>
@@ -2419,7 +2419,7 @@
       <div style="padding:10px 12px;border-radius:10px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.79rem;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
           <div><strong>${pref}</strong> ${_esc(r.mensaje || 'Respuesta recibida de FEDEM.')}</div>
-          <button type="button" onclick="window.descartarResultadoProcesarDocsFedem && window.descartarResultadoProcesarDocsFedem()" style="min-height:24px;padding:0.1rem 0.45rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.7rem;font-weight:700;cursor:pointer;">✕</button>
+          <button type="button" onclick="window.descartarResultadoProcesarDocsFedem && window.descartarResultadoProcesarDocsFedem()" style="min-height:24px;padding:0.1rem 0.45rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.7rem;font-weight:700;cursor:pointer;"></button>
         </div>
         ${alertasHtml}
       </div>
@@ -2445,7 +2445,7 @@
     const bannerAuditoriaHtml = snap
       ? `<div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid #0284c7;background:var(--bg-subtle,#f0f9ff);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div style="font-size:0.8rem;color:var(--text-main,#0f172a);">
-            <strong>🧠 Recibo disponible desde Auditoría IA (AMMER):</strong>
+            <strong>Recibo disponible desde Auditoría IA (AMMER):</strong>
             ${_esc(snap.titular || 'Asociado')} · DNI <strong class="tabular-nums">${_esc(snap.dni || '—')}</strong> ·
             ${_esc(snap.organismo || 'Organismo')} · <strong>${Array.isArray(snap.conceptos) ? snap.conceptos.length : 0} conceptos</strong>
             ${snap.archivo ? ` · 📎 ${_esc(snap.archivo.nombre)}` : ' · (sin archivo adjunto en memoria)'}
@@ -2481,11 +2481,11 @@
           <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle,#f0f9ff);border:1px solid #bae6fd;display:flex;flex-direction:column;gap:6px;">
             <label style="display:flex;align-items:center;gap:7px;font-size:0.77rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
               <input type="checkbox" id="chkFedemDualAuditoria" checked onchange="window._syncFedemDualAuditoria && window._syncFedemDualAuditoria(this.checked)"/>
-              🧠 Analizar con Auditoría IA (AMMER) en paralelo, auto-completar ítems (MODIFIQUE) y reprocesar automáticamente en FEDEM
+              Analizar con Auditoría IA (AMMER) en paralelo, auto-completar ítems (MODIFIQUE) y reprocesar automáticamente en FEDEM
             </label>
             <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;">
               <input type="checkbox" id="chkFedemSanearIafas" ${state.docSanearIafas ? 'checked' : ''} onchange="window._syncFedemSanearIafas && window._syncFedemSanearIafas(this.checked)"/>
-              🧹 Pre-procesar recibos IAFAS automáticamente (quitar marca de agua y omitir filas en 0,00 para FEDEM)
+              Pre-procesar recibos IAFAS automáticamente (quitar marca de agua y omitir filas en 0,00 para FEDEM)
             </label>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;">
@@ -2500,7 +2500,7 @@
         </div>
 
         <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
-          <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">🔎 Buscar Recibos Analizados en FEDEM</h4>
+          <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Buscar Recibos Analizados en FEDEM</h4>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
             <div style="flex:1;min-width:150px;">
               <label for="inpFedemDocsFiltroDni" style="display:block;font-size:0.74rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">Filtrar por DNI (opcional)</label>
@@ -2575,7 +2575,7 @@
           <td class="tabular-nums" style="padding:7px 8px;font-size:0.76rem;color:var(--text-muted,#475569);">${_esc(_fmtFecha(d.FechaYHora))}</td>
           <td style="padding:7px 8px;font-size:0.75rem;color:var(--text-muted,#475569);max-width:280px;">${_esc(String(d.Observaciones || 'Sin observaciones').slice(0, 140))}</td>
           <td style="padding:7px 8px;text-align:right;">
-            <button type="button" onclick="window.verResultadoDocFedem && window.verResultadoDocFedem(${Number(id)}, '${_esc(codScr)}', '${_esc(numDoc)}')" style="min-height:32px;padding:0.25rem 0.65rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">🔎 Ver / Corregir</button>
+            <button type="button" onclick="window.verResultadoDocFedem && window.verResultadoDocFedem(${Number(id)}, '${_esc(codScr)}', '${_esc(numDoc)}')" style="min-height:32px;padding:0.25rem 0.65rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">Ver / Corregir</button>
           </td>
         </tr>
       `;
@@ -2600,7 +2600,7 @@
     return `
       <div id="fedemComparadorAuditoriaBox" style="margin-bottom:12px;padding:12px;border-radius:10px;border:1px solid ${cmp.dniCoincide ? '#0284c7' : '#f59e0b'};background:var(--bg-surface,#ffffff);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <div style="font-size:0.82rem;font-weight:800;color:var(--text-main,#0f172a);">⚖️ Comparador Lado a Lado: Auditoría IA (AMMER) vs. FEDEM IA</div>
+          <div style="font-size:0.82rem;font-weight:800;color:var(--text-main,#0f172a);">Comparador Lado a Lado: Auditoría IA (AMMER) vs. FEDEM IA</div>
           <span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:${cmp.dniCoincide ? '#dcfce7' : '#fef3c7'};color:${cmp.dniCoincide ? '#166534' : '#92400e'};">
             ${cmp.dniCoincide ? `✅ Mismo DNI (${_esc(cmp.dniFedem)})` : `⚠️ DNI Auditoría (${_esc(cmp.dniAmmer || '—')}) ≠ FEDEM (${_esc(cmp.dniFedem || '—')})`}
           </span>
@@ -2623,7 +2623,7 @@
                   <td class="tabular-nums" style="padding:5px 6px;text-align:right;font-family:var(--font-mono,monospace);">${_esc(_fmtPesos(f.ammer))}</td>
                   <td class="tabular-nums" style="padding:5px 6px;text-align:right;font-family:var(--font-mono,monospace);">${f.fedem != null ? _esc(_fmtPesos(f.fedem)) : '—'}</td>
                   <td class="tabular-nums" style="padding:5px 6px;text-align:right;font-family:var(--font-mono,monospace);color:${f.estado === 'DIFERENCIA' ? '#b91c1c' : '#15803d'};font-weight:700;">${f.diferencia != null ? _esc(_fmtPesos(f.diferencia)) : '—'}</td>
-                  <td style="padding:5px 6px;">${f.estado === 'OK' ? '<span style="color:#15803d;font-weight:700;">✅ Coincide</span>' : (f.estado === 'DIFERENCIA' ? '<span style="color:#b91c1c;font-weight:700;">⚠️ Discrepancia</span>' : '<span style="color:#64748b;">Sin dato</span>')}</td>
+                  <td style="padding:5px 6px;">${f.estado === 'OK' ? '<span style="color:#15803d;font-weight:700;">✅ Coincide</span>' : (f.estado === 'DIFERENCIA' ? '<span style="color:#b91c1c;font-weight:700;">Discrepancia</span>' : '<span style="color:#64748b;">Sin dato</span>')}</td>
                 </tr>
               `).join('')}
               <tr>
@@ -2786,7 +2786,7 @@
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
                   <span style="padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.72rem;font-weight:800;">${_esc(o.cuotas)} CUOTAS</span>
-                  ${esMejor ? '<span style="padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.66rem;font-weight:800;">★ MAYOR MONTO</span>' : ''}
+                  ${esMejor ? '<span style="padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.66rem;font-weight:800;">MAYOR MONTO</span>' : ''}
                 </div>
                 <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;">Oferta Disponible</div>
                 <div class="tabular-nums" style="font-size:1.18rem;font-weight:900;color:${o.montoOferta > 0 ? '#059669' : 'var(--text-main,#0f172a)'};margin-top:1px;">
@@ -2971,7 +2971,7 @@
             ${state.docAutoReprocesoInfo && state.docAutoReprocesoInfo.ok
               ? `<span id="badgeFedemAutoReprocesado" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;">Reprocesado vía Auditoría IA</span>`
               : (state.docAutoReprocesoInfo && !state.docAutoReprocesoInfo.ok
-                ? `<span style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">⚠️ Auto-reproceso falló — reintentá abajo</span>`
+                ? `<span style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">Auto-reproceso falló — reintentá abajo</span>`
                 : '')}
             ${state.docSaneamientoInfo && state.docSaneamientoInfo.aplicado
               ? `<span id="badgeFedemSaneadoIafas" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#115e59;border:1px solid #5eead4;">Pre-procesado IAFAS</span>`
@@ -2979,7 +2979,7 @@
             ${state.docCodigoReproceso ? `<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#075985;">Reproceso #${_esc(state.docCodigoReproceso)}</span>` : ''}
             ${alertasDocComb.length ? `<span style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">${alertasDocComb.length} aviso(s) FEDEM</span>` : ''}
           </div>
-          <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
+          <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">Cerrar</button>
         </div>
 
         ${state.docSaneamientoInfo && state.docSaneamientoInfo.aplicado ? `
@@ -2994,7 +2994,7 @@
             ${state.docSaneamientoInfo.pdf_saneado_base64 ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" onclick="window.verPdfSaneadoFedem && window.verPdfSaneadoFedem()" style="min-height:30px;padding:0.24rem 0.65rem;border-radius:8px;border:1px solid #14b8a6;background:#ffffff;color:#0f766e;font-size:0.72rem;font-weight:700;cursor:pointer;">Ver PDF enviado</button>
-                <button type="button" onclick="window.descargarPdfSaneadoFedem && window.descargarPdfSaneadoFedem()" style="min-height:30px;padding:0.24rem 0.65rem;border-radius:8px;border:1px solid #14b8a6;background:#ffffff;color:#0f766e;font-size:0.72rem;font-weight:700;cursor:pointer;">⬇ Copia</button>
+                <button type="button" onclick="window.descargarPdfSaneadoFedem && window.descargarPdfSaneadoFedem()" style="min-height:30px;padding:0.24rem 0.65rem;border-radius:8px;border:1px solid #14b8a6;background:#ffffff;color:#0f766e;font-size:0.72rem;font-weight:700;cursor:pointer;">Copia</button>
               </div>
             ` : ''}
           </div>
@@ -3002,13 +3002,13 @@
 
         ${state.docAutoReprocesoBackendInfo && state.docAutoReprocesoBackendInfo.ok ? `
           <div id="fedemAutoReprocesoBackendBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.79rem;">
-            <strong>⚡ Totales / ítems en cero reparados y reprocesados automáticamente en FEDEM:</strong>
+            <strong>Totales / ítems en cero reparados y reprocesados automáticamente en FEDEM:</strong>
             ${Array.isArray(state.docAutoReprocesoBackendInfo.correcciones) ? state.docAutoReprocesoBackendInfo.correcciones.map((c) => `<span>• ${_esc(c)}</span>`).join(' &nbsp; ') : ''}
             ${state.docAutoReprocesoBackendInfo.id_nuevo ? ` · Transacción recalculada <strong>#${_esc(state.docAutoReprocesoBackendInfo.id_nuevo)}</strong>` : ''}.
           </div>
         ` : (state.docAutoReprocesoBackendInfo && state.docAutoReprocesoBackendInfo.ok === false ? `
           <div id="fedemAutoReprocesoBackendBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:0.79rem;">
-            <strong>⚠️ Se repararon valores en cero localmente, pero el auto-reproceso informó un aviso:</strong>
+            <strong>Se repararon valores en cero localmente, pero el auto-reproceso informó un aviso:</strong>
             ${_esc(state.docAutoReprocesoBackendInfo.error || 'Podés reprocesar manualmente abajo.')}
           </div>
         ` : '')}
@@ -3016,13 +3016,13 @@
         ${state.docAutoReprocesoInfo && state.docAutoReprocesoInfo.ok ? `
           <div id="fedemAutoReprocesoBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #6ee7b7;background:#ecfdf5;color:#065f46;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div>
-              <strong>🔄 Documento reprocesado automáticamente en FEDEM:</strong>
+              <strong>Documento reprocesado automáticamente en FEDEM:</strong>
               se corrigieron <strong>${_esc(state.docAutoReprocesoInfo.autoCompletados)}</strong> campo(s) <code>(MODIFIQUE)</code> mediante <strong>"Auditoría IA"</strong>${state.docAutoReprocesoInfo.idNuevo ? ` · Nueva Transacción <strong>#${_esc(state.docAutoReprocesoInfo.idNuevo)}</strong>` : ''}${state.docAutoReprocesoInfo.pendientesDespues > 0 ? ` (quedan ${state.docAutoReprocesoInfo.pendientesDespues} pendiente(s) manuales)` : ' · Disponible y ofertas ya recalculados'}.
             </div>
           </div>
         ` : (state.docAutoReprocesoInfo && !state.docAutoReprocesoInfo.ok ? `
           <div id="fedemAutoReprocesoBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:0.8rem;">
-            <strong>⚠️ Se corrigieron ${_esc(state.docAutoReprocesoInfo.autoCompletados)} campo(s) <code>(MODIFIQUE)</code> mediante "Auditoría IA"</strong>, pero falló el reproceso automático en FEDEM (${_esc(state.docAutoReprocesoInfo.error || 'Error')}). Podés reintentar con <strong>"🔄 Reprocesar en FEDEM"</strong>.
+            <strong>⚠️ Se corrigieron ${_esc(state.docAutoReprocesoInfo.autoCompletados)} campo(s) <code>(MODIFIQUE)</code> mediante "Auditoría IA"</strong>, pero falló el reproceso automático en FEDEM (${_esc(state.docAutoReprocesoInfo.error || 'Error')}). Podés reintentar con <strong>"Reprocesar en FEDEM"</strong>.
           </div>
         ` : '')}
 
@@ -3058,13 +3058,13 @@
 
         ${state.docAutoMatchInfo ? `
           <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:0.76rem;font-weight:600;">
-            ✨ Auto-completado aplicado: <strong>${state.docAutoMatchInfo.coincidencias.length}</strong> ítem(s) completados con código y descripción de Auditoría IA${state.docAutoMatchInfo.pendientesSinMatch ? ` · quedan <strong>${state.docAutoMatchInfo.pendientesSinMatch}</strong> sin coincidencia exacta (podés editarlos manualmente abajo)` : ' · ¡0 pendientes! Revisá y presioná "Reprocesar en FEDEM"'}.
+            Auto-completado aplicado: <strong>${state.docAutoMatchInfo.coincidencias.length}</strong> ítem(s) completados con código y descripción de Auditoría IA${state.docAutoMatchInfo.pendientesSinMatch ? ` · quedan <strong>${state.docAutoMatchInfo.pendientesSinMatch}</strong> sin coincidencia exacta (podés editarlos manualmente abajo)` : ' · ¡0 pendientes! Revisá y presioná "Reprocesar en FEDEM"'}.
           </div>
         ` : ''}
 
         ${state.mostrarFormNuevoRenglon ? `
           <div style="margin-bottom:10px;padding:12px;border-radius:10px;border:1px solid #0284c7;background:var(--bg-surface,#ffffff);">
-            <div style="font-size:0.78rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">➕ Agregar renglón al documento para reproceso</div>
+            <div style="font-size:0.78rem;font-weight:800;margin-bottom:8px;color:var(--text-main,#0f172a);">Agregar renglón al documento para reproceso</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;">
               <div>
                 <label for="inpFedemNewSeccion" style="display:block;font-size:0.7rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:3px;">Sección</label>
@@ -3301,7 +3301,7 @@
     const pend = _contarPendientesEdit();
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.86rem;">⚠️ Paso 2 de 2 — Confirmar Reprocesamiento en FEDEM GyA</div>
+      <div style="font-weight:800;font-size:0.86rem;">Paso 2 de 2 — Confirmar Reprocesamiento en FEDEM GyA</div>
       <div style="font-size:0.79rem;margin-top:4px;">
         Transacción origen <strong>#${_esc(state.docIdOrigen || '—')}</strong> · Script <strong>${_esc(codOrig)}</strong>${state.docCodigoReproceso ? ` · Reproceso <strong>#${_esc(state.docCodigoReproceso)}</strong>` : ''} ·
         <strong>${state.docRenglonesEdit.length}</strong> renglones (${state.docEditadosIdx.size} editados/agregados${pend ? `, ⚠️ ${pend} aún pendientes` : ', 0 pendientes'}).
@@ -3453,7 +3453,7 @@
       box.innerHTML = '<div style="font-size:0.76rem;color:#b45309;">Ingresá el DNI arriba para buscar préstamos refinanciables.</div>';
       return;
     }
-    box.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted,#475569);">⏳ Consultando préstamos refinanciables...</div>';
+    box.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted,#475569);">Consultando préstamos refinanciables...</div>';
     try {
       const data = await _apiFedem(`/documentos/refinanciables/${encodeURIComponent(dni)}`);
       state.prestamosRefinanciables = Array.isArray(data.prestamos) ? data.prestamos : [];
@@ -3513,7 +3513,7 @@
     state.docNotifLeidas = false;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.84rem;">⏳ Verificando notificaciones previas en FEDEM (v560)...</div>
+      <div style="font-weight:800;font-size:0.84rem;">Verificando notificaciones previas en FEDEM (v560)...</div>
       <div style="font-size:0.77rem;margin-top:4px;">DNI <strong class="tabular-nums">${_esc(dni)}</strong> · Tipo: <strong>${_esc(desc)}</strong></div>
     `;
 
@@ -3552,7 +3552,7 @@
     ` : (avisoConsulta ? `<div style="margin-top:6px;font-size:0.73rem;color:#92400e;">ℹ️ No se pudieron consultar notificaciones previas (${_esc(avisoConsulta)}). Podés continuar normalmente.</div>` : '');
 
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.86rem;">⚠️ Paso 2 de 2 — Confirmar Envío a Motor IA de FEDEM</div>
+      <div style="font-weight:800;font-size:0.86rem;">Paso 2 de 2 — Confirmar Envío a Motor IA de FEDEM</div>
       <div style="font-size:0.8rem;margin-top:4px;">DNI <strong class="tabular-nums">${_esc(dni)}</strong> · Tipo: <strong>${_esc(desc)}</strong> · Archivo: <strong>${_esc(state.archivoNombre)}</strong></div>
       ${notifHtml}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
@@ -3759,7 +3759,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.84rem;">⚠️ Paso 2 de 2 — Confirmar Procesamiento en FEDEM</div>
+      <div style="font-weight:800;font-size:0.84rem;">Paso 2 de 2 — Confirmar Procesamiento en FEDEM</div>
       <div style="font-size:0.78rem;margin-top:4px;">Se procesarán <strong>${state.docsSeleccionados.size}</strong> documento(s) con la operación <strong>${_esc(opTxt)}</strong>.</div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
         <button type="button" onclick="document.getElementById('fedemDocProcesarConfirm').style.display='none'" style="min-height:32px;padding:0.25rem 0.7rem;border-radius:7px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.76rem;font-weight:700;cursor:pointer;">Cancelar</button>
@@ -4075,7 +4075,7 @@
       : '';
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.9rem;">⚠️ Paso 2 de 2 — Confirmar Alta Real de Convenio en FEDEM GyA</div>
+      <div style="font-weight:800;font-size:0.9rem;">Paso 2 de 2 — Confirmar Alta Real de Convenio en FEDEM GyA</div>
       <div class="tabular-nums" style="font-size:0.82rem;margin-top:6px;line-height:1.55;">
         DNI Asociado: <strong>${_esc(d.dni)}</strong> · Línea: <strong>${_esc(d.linea.descripcion)}</strong><br/>
         Plan: <strong>${c.cuotas} cuotas de ${_esc(_fmtPesos(c.valor_cuota))}</strong> (Total: <strong>${_esc(_fmtPesos(c.total_prestamo))}</strong>)<br/>
@@ -4207,7 +4207,7 @@
           return `
             <span style="display:inline-flex;align-items:center;border-radius:999px;border:1px solid ${act ? '#135596' : '#fcd34d'};background:${act ? '#135596' : '#ffffff'};overflow:hidden;">
               <button type="button" onclick="window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(c.codigo_consulta)}')" style="border:none;background:transparent;color:${act ? '#ffffff' : '#78350f'};padding:4px 9px;font-size:0.75rem;font-weight:700;cursor:pointer;line-height:1.2;" title="Abrir ${_esc(c.descripcion)}">${_esc(c.descripcion)}</button>
-              <button type="button" onclick="window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(c.codigo_consulta)}')" aria-label="Quitar ${_esc(c.descripcion)} de favoritos" title="Quitar de favoritos" style="border:none;border-left:1px solid ${act ? 'rgba(255,255,255,0.25)' : '#fde68a'};background:transparent;color:${act ? '#fde68a' : '#b45309'};padding:4px 7px;font-size:0.7rem;font-weight:800;cursor:pointer;line-height:1.2;">✕</button>
+              <button type="button" onclick="window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(c.codigo_consulta)}')" aria-label="Quitar ${_esc(c.descripcion)} de favoritos" title="Quitar de favoritos" style="border:none;border-left:1px solid ${act ? 'rgba(255,255,255,0.25)' : '#fde68a'};background:transparent;color:${act ? '#fde68a' : '#b45309'};padding:4px 7px;font-size:0.7rem;font-weight:800;cursor:pointer;line-height:1.2;"></button>
             </span>
           `;
         }).join('')}
@@ -4257,7 +4257,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <div>
               <h4 style="margin:0;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Lanzador de Consultas FEDEM (<span id="fedemLanzCount">${state.consultas.length}</span> consultas habilitadas)</h4>
-              <div style="font-size:0.76rem;color:var(--text-muted,#64748b);margin-top:2px;">Reportes oficiales XLS/CSV/PDF y procesos administrativos. Tocá <strong>☆</strong> para fijar tus consultas frecuentes arriba.</div>
+              <div style="font-size:0.76rem;color:var(--text-muted,#64748b);margin-top:2px;">Reportes oficiales XLS/CSV/PDF y procesos administrativos. Tocá <strong></strong> para fijar tus consultas frecuentes arriba.</div>
             </div>
             <button type="button" onclick="window.cargarCatalogoLanzadorFedem && window.cargarCatalogoLanzadorFedem()" style="min-height:34px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">Actualizar Catálogo</button>
           </div>
@@ -4267,7 +4267,7 @@
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <select id="selFedemLanzTema" aria-label="Filtrar consultas por tema" onchange="window.filtrarLanzadorFedem && window.filtrarLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;">${temasOpts}</select>
             <input type="search" id="inpFedemLanzBuscar" aria-label="Buscar consulta en lanzador FEDEM" oninput="window.filtrarLanzadorFedem && window.filtrarLanzadorFedem()" placeholder="Buscar reporte, código o palabra clave (ej: Padrón, Vikingo, DNI, Saldos)..." style="flex:1;min-width:200px;min-height:36px;padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;"/>
-            <button type="button" id="btnFedemLanzSoloFavs" onclick="window.toggleSoloFavoritosLanzadorFedem && window.toggleSoloFavoritosLanzadorFedem()" style="min-height:36px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">☆ Favoritas (0)</button>
+            <button type="button" id="btnFedemLanzSoloFavs" onclick="window.toggleSoloFavoritosLanzadorFedem && window.toggleSoloFavoritosLanzadorFedem()" style="min-height:36px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">Favoritas (0)</button>
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;">
@@ -4351,12 +4351,12 @@
           </td>
           <td style="padding:7px 8px;">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-main,#0f172a);">${_esc(c.descripcion)}</div>
-            <div class="tabular-nums" style="font-size:0.71rem;color:var(--text-muted,#64748b);">${esFav ? '<span style="color:#b45309;font-weight:700;">★ Fijada</span> · ' : ''}${_esc(c.tema_nombre)} · Cód. ${_esc(cod)}</div>
+            <div class="tabular-nums" style="font-size:0.71rem;color:var(--text-muted,#64748b);">${esFav ? '<span style="color:#b45309;font-weight:700;">Fijada</span> · ' : ''}${_esc(c.tema_nombre)} · Cód. ${_esc(cod)}</div>
             ${obsResumen ? `<div style="font-size:0.71rem;color:#1e40af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;">📝 ${_esc(obsResumen)}</div>` : ''}
           </td>
           <td style="padding:7px 8px;white-space:nowrap;">
             ${c.es_escritura
-              ? '<span style="padding:2px 7px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.68rem;font-weight:800;">⚠️ PROCESO</span>'
+              ? '<span style="padding:2px 7px;border-radius:999px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:0.68rem;font-weight:800;">PROCESO</span>'
               : `<span style="padding:2px 7px;border-radius:999px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.68rem;font-weight:700;">${_esc(c.formato_exportacion)}</span>`}
           </td>
           <td style="padding:7px 8px;text-align:right;">
@@ -4397,12 +4397,12 @@
 
       ${obsTxt ? `
         <div id="fedemLanzObservacionesBox" style="margin-bottom:10px;padding:9px 12px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;font-size:0.79rem;line-height:1.45;">
-          <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.03em;color:#1d4ed8;margin-bottom:2px;">📝 Observaciones de la consulta</div>
+          <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.03em;color:#1d4ed8;margin-bottom:2px;">Observaciones de la consulta</div>
           <div style="white-space:pre-line;">${_esc(obsTxt)}</div>
         </div>
       ` : ''}
 
-      ${c.es_escritura ? '<div style="margin-bottom:10px;padding:9px 11px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.78rem;font-weight:700;">⚠️ ATENCIÓN: Esta consulta ejecuta un proceso que MODIFICA DATOS en FEDEM. Requiere confirmación en 2 pasos.</div>' : ''}
+      ${c.es_escritura ? '<div style="margin-bottom:10px;padding:9px 11px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.78rem;font-weight:700;">ATENCIÓN: Esta consulta ejecuta un proceso que MODIFICA DATOS en FEDEM. Requiere confirmación en 2 pasos.</div>' : ''}
 
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${tieneFechaDesde ? `<div><label for="inpFedemLanzFDesde" style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:3px;">Fecha Desde</label><input type="date" id="inpFedemLanzFDesde" value="${hoyIso}" style="${inpSt}"/></div>` : ''}
@@ -4432,7 +4432,7 @@
 
       <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
         ${c.es_escritura
-          ? '<button type="button" onclick="window.pasoConfirmarLanzadorFedem && window.pasoConfirmarLanzadorFedem()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">⚠️ Solicitar Ejecución de Proceso →</button>'
+          ? '<button type="button" onclick="window.pasoConfirmarLanzadorFedem && window.pasoConfirmarLanzadorFedem()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">Solicitar Ejecución de Proceso →</button>'
           : '<button type="button" id="btnFedemEjecutarLanz" onclick="window.ejecutarConsultaLanzadorFedem && window.ejecutarConsultaLanzadorFedem(false)" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">Ejecutar y Previsualizar Online</button>'}
       </div>
       <div id="fedemLanzResultado" style="margin-top:12px;"></div>
@@ -4445,11 +4445,11 @@
     if (!c || !box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.86rem;">⚠️ Paso 2 de 2 — Confirmar Proceso de Escritura en FEDEM</div>
+      <div style="font-weight:800;font-size:0.86rem;">Paso 2 de 2 — Confirmar Proceso de Escritura en FEDEM</div>
       <div style="font-size:0.8rem;margin-top:4px;">Vas a ejecutar <strong>${_esc(c.descripcion)}</strong> (Código ${_esc(c.codigo_consulta)}), que modifica registros en FEDEM.</div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
         <button type="button" onclick="document.getElementById('fedemLanzConfirmBox').style.display='none'" style="min-height:34px;padding:0.3rem 0.75rem;border-radius:8px;border:1px solid #dc2626;background:#ffffff;color:#7f1d1d;font-size:0.78rem;font-weight:700;cursor:pointer;">Cancelar</button>
-        <button type="button" id="btnFedemEjecutarLanz" onclick="window.ejecutarConsultaLanzadorFedem && window.ejecutarConsultaLanzadorFedem(true)" style="min-height:34px;padding:0.3rem 0.9rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:pointer;">⚠️ Confirmar y Ejecutar Proceso</button>
+        <button type="button" id="btnFedemEjecutarLanz" onclick="window.ejecutarConsultaLanzadorFedem && window.ejecutarConsultaLanzadorFedem(true)" style="min-height:34px;padding:0.3rem 0.9rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:pointer;">Confirmar y Ejecutar Proceso</button>
       </div>
     `;
   }
@@ -4827,13 +4827,13 @@
     } else if (p.tipoPreview === 'url_externa' && p.urlPublica) {
       bodyHtml = `
         <div style="padding:14px;border-radius:10px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e40af;font-size:0.82rem;">
-          Este reporte está alojado en almacenamiento externo de FEDEM y no permitió previsualización embebida directa. Usá <strong>↗️ Abrir en Pestaña Nueva</strong> o <strong>⬇️ Descargar Archivo</strong> arriba.
+          Este reporte está alojado en almacenamiento externo de FEDEM y no permitió previsualización embebida directa. Usá <strong>↗️ Abrir en Pestaña Nueva</strong> o <strong>Descargar Archivo</strong> arriba.
         </div>
       `;
     } else {
       bodyHtml = `
         <div style="padding:14px;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);font-size:0.82rem;color:var(--text-muted,#475569);">
-          Formato binario (${_esc(p.filename)}). Presioná <strong>⬇️ Descargar Archivo</strong> arriba si deseás guardarlo en tu equipo.
+          Formato binario (${_esc(p.filename)}). Presioná <strong>Descargar Archivo</strong> arriba si deseás guardarlo en tu equipo.
         </div>
       `;
     }
@@ -4849,9 +4849,9 @@
             <div class="tabular-nums" style="font-size:0.74rem;color:var(--text-muted,#475569);margin-top:3px;">Archivo: <strong>${_esc(p.filename)}</strong>${p.tamanoKb ? ` · ${p.tamanoKb} KB` : ''} · Solo lectura en pantalla (no se descarga automáticamente)</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="btnFedemLanzDescargarPreview" onclick="window.descargarPreviewLanzadorFedem && window.descargarPreviewLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.79rem;font-weight:700;cursor:pointer;">⬇️ Descargar Archivo</button>
+            <button type="button" id="btnFedemLanzDescargarPreview" onclick="window.descargarPreviewLanzadorFedem && window.descargarPreviewLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.79rem;font-weight:700;cursor:pointer;">Descargar Archivo</button>
             <button type="button" onclick="window.abrirPreviewLanzadorNuevaPestana && window.abrirPreviewLanzadorNuevaPestana()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #135596;background:var(--bg-surface,#ffffff);color:#135596;font-size:0.78rem;font-weight:700;cursor:pointer;">↗️ Pestaña Nueva</button>
-            <button type="button" onclick="window.cerrarPreviewLanzadorFedem && window.cerrarPreviewLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">✕ Cerrar</button>
+            <button type="button" onclick="window.cerrarPreviewLanzadorFedem && window.cerrarPreviewLanzadorFedem()" style="min-height:36px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">Cerrar</button>
           </div>
         </div>
         ${bodyHtml}
@@ -4917,7 +4917,7 @@
           const borderCol = esWarn ? '#fcd34d' : '#a7f3d0';
           const bgCol = esWarn ? '#fffbeb' : '#ecfdf5';
           const txtCol = esWarn ? '#92400e' : '#065f46';
-          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.82rem;">${esWarn ? '⚠️' : '✅'} Vista previa online lista abajo (<strong>${_esc((state.lanzadorPreview && state.lanzadorPreview.filename) || fmt)}</strong>). Podés revisarlo online o presionar <strong>⬇️ Descargar Archivo</strong>.</div>${alertasHtml}`;
+          out.innerHTML = `<div style="padding:10px 12px;border-radius:9px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.82rem;">${esWarn ? '⚠️' : '✅'} Vista previa online lista abajo (<strong>${_esc((state.lanzadorPreview && state.lanzadorPreview.filename) || fmt)}</strong>). Podés revisarlo online o presionar <strong>Descargar Archivo</strong>.</div>${alertasHtml}`;
         }
         _toast(esWarn ? '⚠️ Reporte listo con avisos de FEDEM.' : '✅ Reporte listo en vista previa online.');
       } else {

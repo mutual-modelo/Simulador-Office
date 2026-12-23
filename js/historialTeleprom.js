@@ -93,7 +93,7 @@
     state.loading = true;
     const listEl = document.getElementById('tlpChatList');
     if (listEl) {
-      listEl.innerHTML = '<div class="tlp-empty-list">⏳ Cargando historial completo de Teleprom...</div>';
+      listEl.innerHTML = '<div class="tlp-empty-list">Cargando historial completo de Teleprom...</div>';
     }
     try {
       let data = null;
@@ -120,7 +120,7 @@
       aplicarFiltrosTeleprom(true);
     } catch (err) {
       if (listEl) {
-        listEl.innerHTML = '<div class="tlp-empty-list" style="color:#b91c1c;">❌ No se pudo cargar el historial Teleprom: ' + escHtml((err && err.message) || err) + '</div>';
+        listEl.innerHTML = '<div class="tlp-empty-list" style="color:#b91c1c;">No se pudo cargar el historial Teleprom: ' + escHtml((err && err.message) || err) + '</div>';
       }
     } finally {
       state.loading = false;
@@ -204,7 +204,7 @@
         const active = c.p === state.selectedPhone;
         const dirIcon = c.d === 'in' ? '📩' : '↩️';
         const opTag = (c.ops && c.ops.length) ? '<span class="tlp-mini-badge tlp-mini-badge--op">' + escHtml(c.ops[0].split('@')[0]) + '</span>' : '';
-        const errTag = c.err ? '<span class="tlp-mini-badge tlp-mini-badge--err" title="Contiene mensajes fallidos">⚠️</span>' : '';
+        const errTag = c.err ? '<span class="tlp-mini-badge tlp-mini-badge--err" title="Contiene mensajes fallidos"></span>' : '';
         return '<button type="button" class="tlp-wa-chat-item' + (active ? ' active' : '') + '" onclick="window.seleccionarChatTeleprom(\'' + escHtml(c.p) + '\')">' +
           '<div class="tlp-wa-avatar" aria-hidden="true">' + escHtml(c.p.slice(-2)) + '</div>' +
           '<div class="tlp-wa-chat-meta">' +
@@ -295,7 +295,7 @@
     if (headerSub) headerSub.textContent = chatInfo.n + ' mensajes (' + chatInfo.in + ' entrantes · ' + chatInfo.out + ' salientes)';
     if (actionsEl) actionsEl.style.display = 'inline-flex';
     if (msgContainer) {
-      msgContainer.innerHTML = '<div class="tlp-empty-chat">⏳ Cargando mensajes de ' + escHtml(formatPhoneAr(phone)) + '...</div>';
+      msgContainer.innerHTML = '<div class="tlp-empty-chat">Cargando mensajes de ' + escHtml(formatPhoneAr(phone)) + '...</div>';
     }
 
     try {
@@ -305,14 +305,14 @@
       renderMensajesChat(chatInfo, msgs);
     } catch (err) {
       if (msgContainer) {
-        msgContainer.innerHTML = '<div class="tlp-empty-chat" style="color:#b91c1c;">❌ Error cargando mensajes: ' + escHtml((err && err.message) || err) + '</div>';
+        msgContainer.innerHTML = '<div class="tlp-empty-chat" style="color:#b91c1c;">Error cargando mensajes: ' + escHtml((err && err.message) || err) + '</div>';
       }
     }
   }
 
   function iconoEstadoWa(st) {
     const low = String(st || '').toLowerCase();
-    if (low.includes('fallido') || low.includes('invalido')) return '<span class="tlp-tick tlp-tick--err" title="' + escHtml(st) + '">⚠️</span>';
+    if (low.includes('fallido') || low.includes('invalido')) return '<span class="tlp-tick tlp-tick--err" title="' + escHtml(st) + '"></span>';
     if (low.includes('leído') || low.includes('leido')) return '<span class="tlp-tick tlp-tick--read" title="Leído">✓✓</span>';
     if (low.includes('entregado')) return '<span class="tlp-tick" title="Entregado">✓✓</span>';
     if (low.includes('enviado') || low.includes('encolado')) return '<span class="tlp-tick" title="' + escHtml(st) + '">✓</span>';
@@ -345,7 +345,7 @@
 
       let senderHdr = '';
       if (isNote) {
-        senderHdr = '<div class="tlp-msg-sender tlp-msg-sender--note">📝 Nota interna' + (m.op ? ' · ' + escHtml(m.op) : '') + '</div>';
+        senderHdr = '<div class="tlp-msg-sender tlp-msg-sender--note">Nota interna' + (m.op ? ' · ' + escHtml(m.op) : '') + '</div>';
       } else if (!isIn && (m.op || m.c)) {
         const parts = [];
         if (m.op) parts.push('👤 ' + escHtml(m.op));
@@ -362,7 +362,7 @@
         mediaHtml = '<div class="tlp-msg-media-muted">[' + escHtml(m.t) + ']</div>';
       }
 
-      const errHtml = m.e ? '<div class="tlp-msg-error">⚠️ ' + escHtml(m.e) + '</div>' : '';
+      const errHtml = m.e ? '<div class="tlp-msg-error">' + escHtml(m.e) + '</div>' : '';
       const timeOnly = m.dt ? (m.dt.split(' ')[1] || m.dt) : '';
       const tickHtml = isIn ? '' : iconoEstadoWa(m.st);
 

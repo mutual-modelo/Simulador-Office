@@ -116,8 +116,8 @@
   function _badgeEstado(est) {
     const e = String(est || 'INICIADO').toUpperCase();
     if (e === 'VERIFICADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dcfce7;color:#166534;">✅ Verificado</span>';
-    if (e === 'EN_REVISION') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fef3c7;color:#92400e;">🔎 En Revisión</span>';
-    if (e === 'RECHAZADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fee2e2;color:#991b1b;">❌ Rechazado</span>';
+    if (e === 'EN_REVISION') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fef3c7;color:#92400e;">En Revisión</span>';
+    if (e === 'RECHAZADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fee2e2;color:#991b1b;">Rechazado</span>';
     if (e === 'EXPIRADO' || e === 'CANCELADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#e2e8f0;color:#475569;">⌛ ' + _esc(e) + '</span>';
     return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dbeafe;color:#1e40af;">' + _esc(e.replace(/_/g, ' ')) + '</span>';
   }
@@ -489,7 +489,7 @@
       return `
         <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;">
           <div style="background:#fff;border-radius:18px;padding:28px;max-width:420px;width:100%;text-align:center;">
-            <p style="font-weight:800;color:#0f2744;">🔎 Cargando Inspector 360° MetaMap × AMMER...</p>
+            <p style="font-weight:800;color:#0f2744;">Cargando Inspector 360° MetaMap × AMMER...</p>
           </div>
         </div>
       `;
@@ -525,7 +525,7 @@
               ${v.verification_id
                 ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">Re-consultar API</button>`
                 : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:#94a3b8;border:none;font-size:0.76rem;font-weight:700;cursor:not-allowed;">Sin VID aún</button>`}
-              <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;">✕</button>
+              <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;"></button>
             </div>
           </div>
 
@@ -533,7 +533,7 @@
           <div style="padding:18px 20px;overflow-y:auto;display:grid;gap:16px;">
             ${!v.verification_id ? `
               <div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:14px;padding:13px 15px;display:grid;gap:8px;">
-                <div style="font-size:0.83rem;font-weight:800;color:#92400e;">⏳ Verificación enviada por Direct Link · Pendiente de Verification ID (VID)</div>
+                <div style="font-size:0.83rem;font-weight:800;color:#92400e;">Verificación enviada por Direct Link · Pendiente de Verification ID (VID)</div>
                 <div style="font-size:0.76rem;color:#78350f;line-height:1.45;">
                   Mientras Red Unisol no active el Webhook, los enlaces enviados por WhatsApp / Direct Link no informan automáticamente su <strong>Verification ID</strong> al servidor. Si el asociado ya completó la validación en MetaMap, copiá el <strong>Verification ID</strong> desde <em>MetaMap Dashboard → Verifications</em> y pegalo acá para sincronizar OCR, fotos, Merits y PDF:
                 </div>
@@ -546,7 +546,7 @@
             <!-- Score Híbrido AMMER × MetaMap -->
             <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="color:#0f2744;font-size:0.9rem;">⚡ Score de Confianza Híbrido AMMER × MetaMap</strong>
+                <strong style="color:#0f2744;font-size:0.9rem;">Score de Confianza Híbrido AMMER × MetaMap</strong>
                 ${_badgeScore(sc.score_confianza, sc.nivel_riesgo)}
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -563,7 +563,7 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
               <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                  <strong style="color:#0f2744;font-size:0.88rem;">🪪 Cotejo OCR MetaMap ↔ Ficha AMMER</strong>
+                  <strong style="color:#0f2744;font-size:0.88rem;">Cotejo OCR MetaMap ↔ Ficha AMMER</strong>
                   <button type="button" onclick="window.mmHubAplicarOcr('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0284c7;background:#e0f2fe;color:#0369a1;font-size:0.72rem;font-weight:800;cursor:pointer;">Aplicar OCR a Ficha</button>
                 </div>
                 ${disc.length > 0 ? `
@@ -611,7 +611,7 @@
               </div>
 
               <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
-                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">🔬 Merits y Pasos Ejecutados</strong>
+                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">Merits y Pasos Ejecutados</strong>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:0.74rem;font-weight:700;">
                   <span style="padding:3px 8px;border-radius:8px;background:#f1f5f9;">Facematch: ${v.facematch_score != null ? _esc(v.facematch_score) + '%' : '—'}</span>
                   <span style="padding:3px 8px;border-radius:8px;background:${sen.liveness_ok === false ? '#fee2e2;color:#991b1b' : '#f1f5f9'};">Liveness: ${sen.liveness_ok === true ? 'OK' : (sen.liveness_ok === false ? 'FALLO' : '—')}</span>
@@ -634,7 +634,7 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
               <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                  <strong style="color:#0f2744;font-size:0.88rem;">📸 Evidencia Multimedia y PDF Certificado</strong>
+                  <strong style="color:#0f2744;font-size:0.88rem;">Evidencia Multimedia y PDF Certificado</strong>
                   ${v.verification_id
                     ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">Archivar PDF MetaMap</button>`
                     : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:4px 9px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">PDF (requiere VID)</button>`}
@@ -653,9 +653,9 @@
               </div>
 
               <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
-                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">🔗 Fusión con Herramientas Propias AMMER</strong>
+                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">Fusión con Herramientas Propias AMMER</strong>
                 <div style="font-size:0.76rem;display:grid;gap:6px;">
-                  <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">⚠️ Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">✅ Sin alertas</span>'}</div>
+                  <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">✅ Sin alertas</span>'}</div>
                   <div><strong>Firmas AMMER registradas:</strong> ${(fusion.firmas || []).length} ${(fusion.firmas_score_propio != null) ? `(Score propio: ${Math.round(fusion.firmas_score_propio)}/100)` : ''}</div>
                   <div><strong>Checks Standalone (AML/Riesgo):</strong> ${(fusion.checks_standalone || []).length}</div>
                 </div>
@@ -667,7 +667,7 @@
 
             <!-- Panel de Decisión Bidireccional -->
             <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">
-              <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">⚖️ Decisión del Analista (Sincronizada con MetaMap Cloud)</strong>
+              <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">Decisión del Analista (Sincronizada con MetaMap Cloud)</strong>
               <textarea id="mmHubObsAnalista" rows="2" placeholder="Observación de auditoría interna..." style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:0.82rem;margin-bottom:8px;">${_esc(v.observacion_analista || '')}</textarea>
               <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px;font-size:0.78rem;">
                 <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="mmHubChkSyncMm" checked /> Sincronizar estado en MetaMap Cloud (<code>PUT /status</code>)</label>
@@ -675,8 +675,8 @@
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:8px;">
                 <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">✅ Aprobar (Verified)</button>
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="padding:8px 14px;border-radius:10px;border:none;background:#d97706;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">🔎 Dejar en Revisión</button>
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">❌ Rechazar (Rejected)</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="padding:8px 14px;border-radius:10px;border:none;background:#d97706;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">Dejar en Revisión</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">Rechazar (Rejected)</button>
               </div>
             </div>
           </div>
@@ -691,8 +691,8 @@
       <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this){window.mmHubToggleModalEnviar(false);}">
         <div style="background:#fff;border-radius:18px;max-width:520px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
           <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
-            <strong>📲 Enviar Validación MetaMap (Auto-Flujo Red Unisol + WhatsApp)</strong>
-            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">✕</button>
+            <strong>Enviar Validación MetaMap (Auto-Flujo Red Unisol + WhatsApp)</strong>
+            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;"></button>
           </div>
           <form onsubmit="window.mmHubEnviarLinkSubmit(event)" style="padding:18px;display:grid;gap:12px;">
             <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
@@ -735,7 +735,7 @@
             ` : ''}
             <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;">
               <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Cerrar</button>
-              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;cursor:pointer;">🚀 Generar / Enviar</button>
+              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;cursor:pointer;">Generar / Enviar</button>
             </div>
           </form>
         </div>
@@ -749,8 +749,8 @@
       <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this){window.mmHubToggleModalImportar(false);}">
         <div style="background:#fff;border-radius:18px;max-width:480px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
           <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
-            <strong>📥 Importar Verificación desde MetaMap Dashboard</strong>
-            <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">✕</button>
+            <strong>Importar Verificación desde MetaMap Dashboard</strong>
+            <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;"></button>
           </div>
           <form onsubmit="window.mmHubImportarSubmit(event)" style="padding:18px;display:grid;gap:12px;">
             <p style="font-size:0.78rem;color:#475569;margin:0;">Pegá un <strong>Verification ID</strong> del panel de MetaMap para descargar el OCR, evidencia y calcular el Score Híbrido AMMER × MetaMap sin esperar webhook.</p>
@@ -890,7 +890,7 @@
                       <td style="padding:10px 12px;">${_badgeScore(v.score_hibrido, v.nivel_riesgo_hibrido)}</td>
                       <td class="tabular-nums" style="padding:10px 12px;font-size:0.74rem;color:#475569;">${_fmtFecha(v.updated_at)}</td>
                       <td style="padding:10px 12px;text-align:right;white-space:nowrap;">
-                        <button type="button" onclick="window.mmHubAbrirInspector('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:none;background:#0f2744;color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">🔎 Inspeccionar 360°</button>
+                        <button type="button" onclick="window.mmHubAbrirInspector('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:none;background:#0f2744;color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">Inspeccionar 360°</button>
                         ${v.verification_id ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" title="Sincronizar con MetaMap API" style="padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:0.74rem;cursor:pointer;margin-left:4px;"></button>` : ''}
                       </td>
                     </tr>
@@ -904,7 +904,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;">
             <!-- Consola Standalone Checks -->
             <form onsubmit="window.mmHubEjecutarStandalone(event)" style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;">
-              <strong style="color:#0f2744;font-size:0.95rem;">🔍 Ejecutar Check Standalone On-Demand (Sin fricción para el socio)</strong>
+              <strong style="color:#0f2744;font-size:0.95rem;">Ejecutar Check Standalone On-Demand (Sin fricción para el socio)</strong>
               <p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá listas globales AML/PEP (ComplyAdvantage +1.200 listas), Email Risk o Phone Risk directamente por API MetaMap.</p>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
@@ -951,7 +951,7 @@
 
             <!-- Custom Watchlist AMMER -> MetaMap -->
             <form onsubmit="window.mmHubSyncWatchlist(event)" style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start;">
-              <strong style="color:#0f2744;font-size:0.95rem;">🚫 Sincronizar Custom Watchlist Propia AMMER → MetaMap</strong>
+              <strong style="color:#0f2744;font-size:0.95rem;">Sincronizar Custom Watchlist Propia AMMER → MetaMap</strong>
               <p style="margin:0;font-size:0.76rem;color:#64748b;">Exporta en formato CSV oficial los DNI bloqueados/alertados de AMMER para que MetaMap marque automáticamente cualquier intento de fraude futuro.</p>
               <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                 <span>Watchlist ID (MetaMap Dashboard)</span>
@@ -1000,7 +1000,7 @@
             <!-- Diagnóstico OAuth y Webhooks -->
             <div style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="color:#0f2744;font-size:0.95rem;">🩺 Diagnóstico de Conexión MetaMap API</strong>
+                <strong style="color:#0f2744;font-size:0.95rem;">Diagnóstico de Conexión MetaMap API</strong>
                 <button type="button" onclick="window.mmHubProbarOAuth()" style="padding:6px 12px;border-radius:9px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;">Probar OAuth2</button>
               </div>
               <div style="font-size:0.78rem;display:grid;gap:5px;color:#334155;">

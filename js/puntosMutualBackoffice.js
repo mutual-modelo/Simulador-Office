@@ -394,7 +394,7 @@
                 </table>
               </div>`
             : `<div class="home-empty-state">
-                <div class="home-empty-icon">⭐</div>
+                <div class="home-empty-icon"></div>
                 <strong>Aún no hay asociados en este segmento</strong>
                 <p>Cuando se aprueben Órdenes de Compra QR, Ayudas Económicas o acreditaciones manuales aparecerán automáticamente aquí.</p>
                 <button type="button" class="btn-action-primary" onclick="window.pmCambiarTab('asignar')">Activar primeros puntos</button>
@@ -634,8 +634,8 @@
             <label for="pmAsigMotivo" class="form-label">Motivo institucional</label>
             <select id="pmAsigMotivo" class="form-control">
               <option value="CUOTA_AL_DIA">✅ Cuota Social al día</option>
-              <option value="CUMPLEANOS">🎂 Cumpleaños del Asociado</option>
-              <option value="ANTIGUEDAD">🏅 Reconocimiento por Antigüedad</option>
+              <option value="CUMPLEANOS">Cumpleaños del Asociado</option>
+              <option value="ANTIGUEDAD">Reconocimiento por Antigüedad</option>
               <option value="REFERIDO">Asociado Referido</option>
               <option value="CAMPANA_ESPECIAL">Campaña Especial Mutual</option>
               <option value="BIENVENIDA">Bienvenida</option>
@@ -659,7 +659,7 @@
               <input id="pmAsigPush" type="checkbox" checked />
               Enviar notificación Push inmediata a la App del asociado
             </label>
-            <button type="submit" class="btn-action-primary">🚀 Activar puntos / cortesía</button>
+            <button type="submit" class="btn-action-primary">Activar puntos / cortesía</button>
           </div>
         </form>
       </div>
@@ -709,7 +709,7 @@
       <div class="home-panel">
         <div class="home-panel-head">
           <div>
-            <h3 class="home-panel-title">📒 Libro Mayor de Movimientos (Auditoría)</h3>
+            <h3 class="home-panel-title">Libro Mayor de Movimientos (Auditoría)</h3>
           </div>
           <div style="display:flex;gap:8px;">
             <input id="pmMovFiltroDni" type="text" class="form-control tabular-nums" style="max-width:180px;" placeholder="Filtrar por DNI..." value="${_esc(state.filtroMovDni)}" />

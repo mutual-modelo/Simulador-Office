@@ -381,7 +381,7 @@
     const bannerSandbox = state.modoPruebas
       ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;margin-bottom:14px;">
            <div style="font-size:13px;">
-             <strong>🧪 ENTORNO DE PRUEBAS (SANDBOX ACTIVO)</strong> — Las consultas y lotes usan simulador seguro sin tocar WhatsApp ni operaciones reales en Sidecreer.
+             <strong>ENTORNO DE PRUEBAS (SANDBOX ACTIVO)</strong> — Las consultas y lotes usan simulador seguro sin tocar WhatsApp ni operaciones reales en Sidecreer.
            </div>
            <div style="display:flex;align-items:center;gap:8px;">
              <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubLimpiarSandbox()">Limpiar pruebas</button>
@@ -390,7 +390,7 @@
          </div>`
       : `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#e8f1fa;border:1px solid #93c5fd;color:#0f2744;margin-bottom:14px;">
            <div style="font-size:13px;">
-             <strong>🟢 MODO OPERATIVO REAL</strong> — Consultas de saldo vía Bot WhatsApp Sidecreer ${state.whatsappConfigurado ? '(conectado)' : '(pendiente de configurar)'} y sincronización en segundo plano con Sidecreer Pagos.
+             <strong>MODO OPERATIVO REAL</strong> — Consultas de saldo vía Bot WhatsApp Sidecreer ${state.whatsappConfigurado ? '(conectado)' : '(pendiente de configurar)'} y sincronización en segundo plano con Sidecreer Pagos.
            </div>
            <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubToggleModo(true)">Volver a Modo Pruebas</button>
          </div>`;
@@ -595,7 +595,7 @@
           </div>
           <div style="display:flex;gap:8px;">
             <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubRefrescar()">Actualizar</button>
-            <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubExportarCsv()">⬇️ Exportar CSV</button>
+            <button type="button" class="mp-btn" style="font-size:12px;" onclick="window.sidecreerHubExportarCsv()">Exportar CSV</button>
           </div>
         </div>
         ${state.evaluaciones.length
@@ -813,11 +813,11 @@
               ${[25, 50, 100, 250, 999999].map((n) => `<option value="${n}" ${size === n ? 'selected' : ''}>${n >= 999999 ? 'Todas' : n}</option>`).join('')}
             </select>
           </label>
-          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(1)">⏮</button>
+          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(1)"></button>
           <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(${cur - 1})">◀ Anterior</button>
           <span class="tabular-nums" style="padding:0 6px;font-weight:700;color:#0f2744;">Pág. ${cur} / ${totalPages}</span>
           <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur >= totalPages ? 'disabled' : ''} onclick="window.${fnPage}(${cur + 1})">Siguiente ▶</button>
-          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur >= totalPages ? 'disabled' : ''} onclick="window.${fnPage}(${totalPages})">⏭</button>
+          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur >= totalPages ? 'disabled' : ''} onclick="window.${fnPage}(${totalPages})"></button>
         </div>
       </div>
     `;
@@ -840,20 +840,20 @@
     const agOn = Number(state.resumenAgentes.online || 0);
     const agBadge = agOn > 0
       ? `<span class="mpmvp-badge mpmvp-badge--ok tabular-nums">🟢 ${agOn} ${agOn === 1 ? 'PC en línea' : 'PCs en línea'} (Agente Silencioso)</span>`
-      : `<span class="mpmvp-badge mpmvp-badge--warn">🔴 Ningún Agente Silencioso conectado — instalalo en 1 o más PCs de oficina</span>`;
+      : `<span class="mpmvp-badge mpmvp-badge--warn">Ningún Agente Silencioso conectado — instalalo en 1 o más PCs de oficina</span>`;
 
     const ultimoJob = state.jobEnCurso || (state.jobsRecientes && state.jobsRecientes[0]) || null;
     const jobActivoHtml = state.jobEnCurso && ['PENDIENTE', 'PROCESANDO'].includes(state.jobEnCurso.estado)
       ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;color:#0f2744;">
-           ⏳ <strong>Sincronizando en segundo plano</strong> (${_esc(state.jobEnCurso.estado)}${state.jobEnCurso.agente_nombre ? ' · ejecutando en ' + _esc(state.jobEnCurso.agente_nombre) : ' · aguardando una PC encendida'})...
+           <strong>Sincronizando en segundo plano</strong> (${_esc(state.jobEnCurso.estado)}${state.jobEnCurso.agente_nombre ? ' · ejecutando en ' + _esc(state.jobEnCurso.agente_nombre) : ' · aguardando una PC encendida'})...
          </div>`
       : (state.resumenAgentes.auth_circuit_breaker
           ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#fef2f2;border:1px solid #f87171;font-size:12px;color:#991b1b;">
-               🛑 <strong>Auto-sync pausado por seguridad:</strong> el último intento reportó error de usuario/clave en Sidecreer Pagos. Revisá las credenciales del agente antes de reintentar.
+               <strong>Auto-sync pausado por seguridad:</strong> el último intento reportó error de usuario/clave en Sidecreer Pagos. Revisá las credenciales del agente antes de reintentar.
              </div>`
           : (ultimoJob && (ultimoJob.estado === 'ERROR' || ultimoJob.estado === 'ERROR_AUTH')
               ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:12px;color:#991b1b;">
-                   ⚠️ <strong>Última sincronización con error</strong> (${_esc(ultimoJob.agente_nombre || 'Agente')} · ${_fechaAr(ultimoJob.finalizado_en || ultimoJob.creado_en)}): ${_esc(ultimoJob.error_mensaje || 'Error desconocido')}
+                   <strong>Última sincronización con error</strong> (${_esc(ultimoJob.agente_nombre || 'Agente')} · ${_fechaAr(ultimoJob.finalizado_en || ultimoJob.creado_en)}): ${_esc(ultimoJob.error_mensaje || 'Error desconocido')}
                  </div>`
               : (ultimoJob && ultimoJob.estado === 'COMPLETADO' && ultimoJob.resultado_json && ultimoJob.resultado_json.mensaje
                   ? `<div style="margin-top:10px;padding:8px 12px;border-radius:9px;background:#f0fdf4;border:1px solid #86efac;font-size:12px;color:#166534;">
@@ -949,7 +949,7 @@
         `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${filtrosLinksHtml}${
           lSlice.length
             ? `<div style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Referencia</th><th>Producto</th><th>Importe</th><th>Emisión / Venc.</th><th>Email</th><th>Link</th></tr></thead><tbody>${lRows}</tbody></table></div>${_renderPaginacionPortal('links', lPage, lSize, linksFiltrados.length)}`
-            : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.links.length ? 'No hay Links Enviados que coincidan con los filtros seleccionados.' : 'Aún no hay Links Enviados sincronizados. Tocá <strong>🔄 Sincronizar Portal Real (Fondo)</strong> para traerlos automáticamente.'}</div>`
+            : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.links.length ? 'No hay Links Enviados que coincidan con los filtros seleccionados.' : 'Aún no hay Links Enviados sincronizados. Tocá <strong>Sincronizar Portal Real (Fondo)</strong> para traerlos automáticamente.'}</div>`
         }</div>`
       );
     }
@@ -970,16 +970,16 @@
           <select class="sc-hub-input" style="min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroOps('filtroOpsResultado', this.value)">
             <option value="">Todos los resultados</option>
             <option value="AUTORIZADO" ${state.filtroOpsResultado === 'AUTORIZADO' ? 'selected' : ''}>✅ Autorizados</option>
-            <option value="RECHAZADO" ${state.filtroOpsResultado === 'RECHAZADO' ? 'selected' : ''}>❌ Rechazados</option>
-            <option value="DUPLICADOS" ${state.filtroOpsResultado === 'DUPLICADOS' ? 'selected' : ''}>⚠️ Posibles dobles cobros</option>
+            <option value="RECHAZADO" ${state.filtroOpsResultado === 'RECHAZADO' ? 'selected' : ''}>Rechazados</option>
+            <option value="DUPLICADOS" ${state.filtroOpsResultado === 'DUPLICADOS' ? 'selected' : ''}>Posibles dobles cobros</option>
           </select>
           <select class="sc-hub-input" style="min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroOps('filtroOpsCuotas', this.value)">
             <option value="">Todas las cuotas</option>
             ${cuotasDisponibles.map((c) => `<option value="${_esc(c)}" ${state.filtroOpsCuotas === c ? 'selected' : ''}>${_esc(c)} cuotas</option>`).join('')}
           </select>
           <select class="sc-hub-input" style="min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroOps('ordenOps', this.value)">
-            <option value="fecha_desc" ${state.ordenOps === 'fecha_desc' ? 'selected' : ''}>⬇️ Más recientes primero</option>
-            <option value="fecha_asc" ${state.ordenOps === 'fecha_asc' ? 'selected' : ''}>⬆️ Más antiguos primero</option>
+            <option value="fecha_desc" ${state.ordenOps === 'fecha_desc' ? 'selected' : ''}>Más recientes primero</option>
+            <option value="fecha_asc" ${state.ordenOps === 'fecha_asc' ? 'selected' : ''}>Más antiguos primero</option>
             <option value="importe_desc" ${state.ordenOps === 'importe_desc' ? 'selected' : ''}>Mayor importe</option>
             <option value="importe_asc" ${state.ordenOps === 'importe_asc' ? 'selected' : ''}>Menor importe</option>
           </select>
@@ -1011,7 +1011,7 @@
             ? '<span class="mpmvp-badge mpmvp-badge--err">Rechazado</span>'
             : '<span class="mpmvp-badge">' + _esc(op.resultado) + '</span>';
         const alerta = op.es_duplicado_sospechoso
-          ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--warn">⚠️ Posible doble cobro</span></div>'
+          ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--warn">Posible doble cobro</span></div>'
           : op.alerta_motivo
           ? '<div style="font-size:11px;color:#b91c1c;margin-top:2px;">' + _esc(op.alerta_motivo) + '</div>'
           : '';
@@ -1031,7 +1031,7 @@
       `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${filtrosOpsHtml}${
         oSlice.length
           ? `<div class="mpmvp-table-wrap"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan</th><th>Tarjeta / Asociado</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>${_renderPaginacionPortal('operaciones', oPage, oSize, opsFiltradas.length)}`
-          : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.operaciones.length ? 'No hay operaciones que coincidan con los filtros actuales.' : 'Sin operaciones sincronizadas. Tocá <strong>🔄 Sincronizar Portal Real (Fondo)</strong> o importá el CSV de <strong>Archivo de Movimientos</strong>.'}</div>`
+          : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.operaciones.length ? 'No hay operaciones que coincidan con los filtros actuales.' : 'Sin operaciones sincronizadas. Tocá <strong>Sincronizar Portal Real (Fondo)</strong> o importá el CSV de <strong>Archivo de Movimientos</strong>.'}</div>`
       }</div>`
     );
   }
@@ -1053,12 +1053,12 @@
            </div>
            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
              ${!prep.bloqueante
-               ? `<button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubEnviarPrellenadoExt()">🚀 Abrir y Pre-llenar en Sidecreer Pagos (sin auto-enviar)</button>`
+               ? `<button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubEnviarPrellenadoExt()">Abrir y Pre-llenar en Sidecreer Pagos (sin auto-enviar)</button>`
                : ''}
              <button type="button" class="mp-btn" onclick="window.sidecreerHubCopiarResumenLink()">Copiar campos al portapapeles</button>
            </div>
            <p style="margin:8px 0 0;font-size:11px;color:#475569;">
-             ⚠️ Recordatorio del Instructivo: elegir siempre <strong>Plan 3</strong> en el checkout y presionar <strong>un solo clic</strong> en Pagar (la extensión AMMER v4.1 bloquea dobles clics accidentales).
+             Recordatorio del Instructivo: elegir siempre <strong>Plan 3</strong> en el checkout y presionar <strong>un solo clic</strong> en Pagar (la extensión AMMER v4.1 bloquea dobles clics accidentales).
            </p>
          </div>`
       : '';
@@ -1119,10 +1119,10 @@
       .map((a) => {
         const bEstado =
           a.estado === 'ONLINE'
-            ? '<span class="mpmvp-badge mpmvp-badge--ok">🟢 EN LÍNEA</span>'
+            ? '<span class="mpmvp-badge mpmvp-badge--ok">EN LÍNEA</span>'
             : a.estado === 'REVOCADO'
             ? '<span class="mpmvp-badge mpmvp-badge--err">Revocado</span>'
-            : '<span class="mpmvp-badge mpmvp-badge--warn">🔴 OFFLINE</span>';
+            : '<span class="mpmvp-badge mpmvp-badge--warn">OFFLINE</span>';
         return `
           <tr>
             <td><strong>${_esc(a.nombre_pc)}</strong><div style="font-size:11px;color:#64748b;">${_esc(a.hostname || 'Aguardando primera conexión')} ${a.version_agente ? '· v' + _esc(a.version_agente) : ''}</div></td>
@@ -1150,18 +1150,18 @@
               <h3 style="margin:0;font-size:17px;color:#0f2744;">Agente Silencioso Sidecreer (Multi-PC · \$0/mes)</h3>
               <p style="margin:4px 0 0;font-size:12px;color:#475569;">Podés instalarlo en 2, 3 o más PCs de oficina con Google Chrome. Solo 1 PC sincroniza a la vez; si se apaga, otra toma el relevo automáticamente.</p>
             </div>
-            <button type="button" class="mp-btn" aria-label="Cerrar" onclick="window.sidecreerHubCerrarModalAgente()">✕</button>
+            <button type="button" class="mp-btn" aria-label="Cerrar" onclick="window.sidecreerHubCerrarModalAgente()"></button>
           </div>
 
           <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px;">
-            <div style="font-size:13px;font-weight:800;color:#0f2744;margin-bottom:8px;">➕ Instalar en una nueva computadora (3 pasos)</div>
+            <div style="font-size:13px;font-weight:800;color:#0f2744;margin-bottom:8px;">Instalar en una nueva computadora (3 pasos)</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
               <div style="flex:1;min-width:210px;">
                 <label class="sc-hub-label" for="scNuevoAgenteNombre">1. Nombre de la PC (ej. PC-ADMIN-01, PC-CAJA-02)</label>
                 <input id="scNuevoAgenteNombre" type="text" class="sc-hub-input" placeholder="PC-OFICINA-1" />
               </div>
-              <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">🔑 Generar y Bajar Config</button>
-              <a href="downloads/ammer-sidecreer-agent.zip?v=7" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">⬇️ 2. Bajar Instalador (.zip v1.4)</a>
+              <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">Generar y Bajar Config</button>
+              <a href="downloads/ammer-sidecreer-agent.zip?v=7" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">2. Bajar Instalador (.zip v1.4)</a>
             </div>
             <div style="font-size:11.5px;color:#475569;margin-top:8px;">
               <strong>3.</strong> Descomprimí el <code>.zip</code> en la PC Windows y hacé doble clic en <code>INSTALAR_AGENTE.bat</code>. Instala automáticamente todo lo necesario (incluyendo Node.js si falta, sin permisos de administrador), te pide usuario/clave de Sidecreer Pagos una sola vez y queda corriendo oculto al iniciar Windows.

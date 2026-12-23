@@ -117,7 +117,7 @@
         (f, idx) =>
           `<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;background:#f8fafc;">
             <span style="font-size:0.82rem;font-weight:600;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(f.nombre)}</span>
-            <button type="button" onclick="window.quitarArchivoCartera(${idx})" style="border:none;background:transparent;color:#ef4444;cursor:pointer;font-weight:700;font-size:0.85rem;">✕</button>
+            <button type="button" onclick="window.quitarArchivoCartera(${idx})" style="border:none;background:transparent;color:#ef4444;cursor:pointer;font-weight:700;font-size:0.85rem;"></button>
           </div>`
       )
       .join('');
@@ -331,20 +331,20 @@
           </div>
         </div>
         <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px;">
-          <div style="font-size:0.75rem;font-weight:800;color:#0f2744;margin-bottom:4px;">📝 Comentario / Resumen del Análisis</div>
+          <div style="font-size:0.75rem;font-weight:800;color:#0f2744;margin-bottom:4px;">Comentario / Resumen del Análisis</div>
           <div style="font-size:0.84rem;color:#1e293b;line-height:1.45;">${escHtml(item.resumen_ia || 'Sin resumen automático registrado.')}</div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <div style="background:#fff;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;">
-            <strong style="font-size:0.78rem;color:#991b1b;">⚠️ Diferencias / Discrepancias</strong>
+            <strong style="font-size:0.78rem;color:#991b1b;">Diferencias / Discrepancias</strong>
             <ul style="margin:4px 0 0 16px;padding:0;font-size:0.8rem;color:#b91c1c;">${discs}</ul>
           </div>
           <div style="background:#fff;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;">
-            <strong style="font-size:0.78rem;color:#9a3412;">📄 Documentos Faltantes</strong>
+            <strong style="font-size:0.78rem;color:#9a3412;">Documentos Faltantes</strong>
             <ul style="margin:4px 0 0 16px;padding:0;font-size:0.8rem;color:#b45309;">${falts}</ul>
           </div>
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;">
-            <strong style="font-size:0.78rem;color:#334155;">🔎 Alertas Forenses</strong>
+            <strong style="font-size:0.78rem;color:#334155;">Alertas Forenses</strong>
             <ul style="margin:4px 0 0 16px;padding:0;font-size:0.8rem;color:#475569;">${forenses}</ul>
           </div>
         </div>

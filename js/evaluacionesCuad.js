@@ -609,7 +609,7 @@
   async function cargarEvaluacionesCuad(silencioso = false) {
     const tbody = document.getElementById('tbodyEvaluacionesCuad');
     if (tbody && !state.evaluaciones.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="padding:1.5rem;text-align:center;color:var(--text-muted,#64748b);">⏳ Cargando evaluaciones CUAD...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="padding:1.5rem;text-align:center;color:var(--text-muted,#64748b);">Cargando evaluaciones CUAD...</td></tr>';
     }
     try {
       const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/evaluaciones?limit=2000`, { method: 'GET' }, 30000);
@@ -1392,9 +1392,9 @@
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;">
-            <button type="button" id="btnCuadPendSimular" onclick="window.procesarPendientesAltaCuad && window.procesarPendientesAltaCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">🔎 Simular en CUAD (sin cobrar)</button>
+            <button type="button" id="btnCuadPendSimular" onclick="window.procesarPendientesAltaCuad && window.procesarPendientesAltaCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">Simular en CUAD (sin cobrar)</button>
             <button type="button" id="btnCuadProgAprobar" onclick="window.pasoConfirmarAprobacionAutoCuad && window.pasoConfirmarAprobacionAutoCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">✅ Confirmar Control y Aprobar Auto-Ejecución (30/31)</button>
-            <button type="button" id="btnCuadProgRevocar" onclick="window.revocarAprobacionAutoCuad && window.revocarAprobacionAutoCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⛔ Revocar Aprobación</button>
+            <button type="button" id="btnCuadProgRevocar" onclick="window.revocarAprobacionAutoCuad && window.revocarAprobacionAutoCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">Revocar Aprobación</button>
             <button type="button" id="btnCuadPendEjecutarAhora" onclick="window.pasoConfirmarEjecucionPendientesCuad && window.pasoConfirmarEjecucionPendientesCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">Ejecutar Alta Masiva Ahora (Manual)</button>
           </div>
           <div id="cuadPendConfirmBox" style="display:none;margin-top:12px;padding:12px 14px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
@@ -1504,8 +1504,8 @@
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" id="btnCuadExcelSimular" onclick="window.ejecutarLoteAltasExcelCuad && window.ejecutarLoteAltasExcelCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">🔎 Simular Planilla en CUAD (sin cobrar)</button>
-            <button type="button" id="btnCuadExcelConfirmarPaso" onclick="window.pasoConfirmarAltasExcelCuad && window.pasoConfirmarAltasExcelCuad()" style="min-height:38px;padding:0.45rem 1.05rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">🚀 Ejecutar Altas Masivas en CUAD →</button>
+            <button type="button" id="btnCuadExcelSimular" onclick="window.ejecutarLoteAltasExcelCuad && window.ejecutarLoteAltasExcelCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">Simular Planilla en CUAD (sin cobrar)</button>
+            <button type="button" id="btnCuadExcelConfirmarPaso" onclick="window.pasoConfirmarAltasExcelCuad && window.pasoConfirmarAltasExcelCuad()" style="min-height:38px;padding:0.45rem 1.05rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">Ejecutar Altas Masivas en CUAD →</button>
             <button type="button" id="btnCuadAltasDetener" onclick="window.detenerLoteAltasMasivasCuad && window.detenerLoteAltasMasivasCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">Detener Lote</button>
           </div>
 
@@ -1646,7 +1646,7 @@
             <h3 id="cuadModalTitle" style="margin:0;font-size:1.05rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(titulo)}</h3>
             ${subtitulo ? `<p style="margin:4px 0 0;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(subtitulo)}</p>` : ''}
           </div>
-          <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" aria-label="Cerrar ventana" style="min-height:36px;min-width:36px;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:1rem;font-weight:700;cursor:pointer;">✕</button>
+          <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" aria-label="Cerrar ventana" style="min-height:36px;min-width:36px;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:1rem;font-weight:700;cursor:pointer;"></button>
         </div>
         <div id="cuadModalBody" style="padding:18px 20px;overflow-y:auto;flex:1;">
           ${bodyHtml}
@@ -1859,7 +1859,7 @@
           </div>
         </div>
 
-        ${emp.suspendido ? '<div style="padding:10px 12px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.82rem;font-weight:700;margin-bottom:12px;">⛔ Este asociado figura SUSPENDIDO en CUAD para altas de descuentos.</div>' : ''}
+        ${emp.suspendido ? '<div style="padding:10px 12px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:0.82rem;font-weight:700;margin-bottom:12px;">Este asociado figura SUSPENDIDO en CUAD para altas de descuentos.</div>' : ''}
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
           <div>
@@ -1966,7 +1966,7 @@
     _renderModalShell(
       '➕ Alta de Ayuda Económica / Orden de Compra en CUAD',
       `Consultando CUAD Paraná para DNI ${dni}...`,
-      '<div style="padding:2rem;text-align:center;color:var(--text-muted,#475569);font-size:0.88rem;">⏳ Conectando con Sistema CUAD para obtener disponible, períodos vigentes y código correlativo...</div>'
+      '<div style="padding:2rem;text-align:center;color:var(--text-muted,#475569);font-size:0.88rem;">Conectando con Sistema CUAD para obtener disponible, períodos vigentes y código correlativo...</div>'
     );
     try {
       const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/alta/preparar`, {
@@ -2085,7 +2085,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.9rem;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Alta Real en Sistema CUAD</div>
+      <div style="font-weight:800;font-size:0.9rem;margin-bottom:6px;">Paso 2 de 2 — Confirmar Alta Real en Sistema CUAD</div>
       <div class="tabular-nums" style="font-size:0.82rem;line-height:1.55;">
         Estás por registrar un descuento en <strong>CUAD Municipalidad de Paraná</strong> para <strong>${_esc(emp.apellido_nombre || v.dni)}</strong> (DNI <strong>${_esc(v.dni)}</strong>):<br/>
         • Servicio: <strong>${_esc(v.svrNombre)}</strong> · Código/Clave: <strong>${_esc(v.conCod || 'Automático')}</strong> · Inicio: <strong>${_esc(v.periodoDesc)} (${_esc(v.fecha)})</strong><br/>
@@ -2199,7 +2199,7 @@
     if (st.ordenActiva) {
       const ord = st.ordenActiva;
       if (st.cargandoCuotas) {
-        cuotasPanelHtml = '<div style="margin-top:16px;padding:18px;border-radius:12px;border:1px solid var(--border-color,#cbd5e1);text-align:center;color:var(--text-muted,#475569);font-size:0.84rem;">⏳ Cargando cuotas de la orden Clave ' + _esc(ord.clave) + '...</div>';
+        cuotasPanelHtml = '<div style="margin-top:16px;padding:18px;border-radius:12px;border:1px solid var(--border-color,#cbd5e1);text-align:center;color:var(--text-muted,#475569);font-size:0.84rem;">Cargando cuotas de la orden Clave ' + _esc(ord.clave) + '...</div>';
       } else {
         const cuotasSelObjs = st.cuotas.filter((c) => st.seleccionadas.has(Number(c.cuc_id)));
         const totalSel = _round2(cuotasSelObjs.reduce((acc, c) => acc + (Number(c.saldo) || 0), 0));
@@ -2235,8 +2235,8 @@
                 <div class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#475569);margin-top:2px;">${_esc(ord.servicio)} · Fecha ${_esc(ord.fecha)} · Pendientes cancelables: <strong>${pendientesCount}</strong> de ${st.cuotas.length}</div>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" onclick="window.cuadOrdenesSeleccionarPendientes && window.cuadOrdenesSeleccionarPendientes(true)" style="min-height:34px;padding:0.3rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:700;cursor:pointer;">☑ Seleccionar pendientes</button>
-                <button type="button" onclick="window.cuadOrdenesSeleccionarPendientes && window.cuadOrdenesSeleccionarPendientes(false)" style="min-height:34px;padding:0.3rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:700;cursor:pointer;">☐ Limpiar</button>
+                <button type="button" onclick="window.cuadOrdenesSeleccionarPendientes && window.cuadOrdenesSeleccionarPendientes(true)" style="min-height:34px;padding:0.3rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:700;cursor:pointer;">Seleccionar pendientes</button>
+                <button type="button" onclick="window.cuadOrdenesSeleccionarPendientes && window.cuadOrdenesSeleccionarPendientes(false)" style="min-height:34px;padding:0.3rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:700;cursor:pointer;">Limpiar</button>
               </div>
             </div>
 
@@ -2347,7 +2347,7 @@
     _renderModalShell(
       '🧾 Órdenes Entidad MODELO y Cancelación de Cuotas',
       `Consultando movimientos de entidad MODELO para DNI ${st.dni}...`,
-      '<div style="padding:2rem;text-align:center;color:var(--text-muted,#475569);font-size:0.88rem;">⏳ Buscando órdenes en Entidad MODELO en Sistema CUAD...</div>'
+      '<div style="padding:2rem;text-align:center;color:var(--text-muted,#475569);font-size:0.88rem;">Buscando órdenes en Entidad MODELO en Sistema CUAD...</div>'
     );
     try {
       const resp = await fetchConTimeout(`${_apiBase()}/api/cuad/ordenes`, {
@@ -2502,7 +2502,7 @@
     if (!box) return;
     box.style.display = 'block';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.9rem;margin-bottom:6px;">⚠️ Paso 2 de 2 — Confirmar Cancelación Definitiva en CUAD</div>
+      <div style="font-weight:800;font-size:0.9rem;margin-bottom:6px;">Paso 2 de 2 — Confirmar Cancelación Definitiva en CUAD</div>
       <div class="tabular-nums" style="font-size:0.82rem;line-height:1.55;">
         Asociado: <strong>${_esc((st.empleado && st.empleado.apellido_nombre) || st.dni)}</strong> (DNI <strong>${_esc(st.dni)}</strong>)<br/>
         Orden Clave: <strong>${_esc((st.ordenActiva && st.ordenActiva.clave) || '')}</strong> · Cuotas (${sel.length}): <strong>${_esc(detalleCuotasTxt)}</strong><br/>
@@ -2510,7 +2510,7 @@
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
         <button type="button" onclick="document.getElementById('cuadCancelConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #dc2626;background:#ffffff;color:#7f1d1d;font-size:0.8rem;font-weight:700;cursor:pointer;">← Volver</button>
-        <button type="button" id="btnCuadCancelConfirmarFinal" onclick="window.cuadOrdenesConfirmarCancel && window.cuadOrdenesConfirmarCancel()" style="min-height:36px;padding:0.4rem 1.05rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">⚠️ Confirmar Cancelación en CUAD</button>
+        <button type="button" id="btnCuadCancelConfirmarFinal" onclick="window.cuadOrdenesConfirmarCancel && window.cuadOrdenesConfirmarCancel()" style="min-height:36px;padding:0.4rem 1.05rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">Confirmar Cancelación en CUAD</button>
       </div>
     `;
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -3343,10 +3343,10 @@
     const minP = _round2(Number(document.getElementById('inpCuadPendMinParcial')?.value || 100));
     box.style.display = '';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.86rem;">⚠️ Confirmación de Altas REALES en CUAD (Descuento sobre haberes)</div>
+      <div style="font-weight:800;font-size:0.86rem;">Confirmación de Altas REALES en CUAD (Descuento sobre haberes)</div>
       <p style="margin:6px 0 10px;font-size:0.8rem;">Se enviarán a CUAD <strong>${k.elegibles_cobro || 0} consumos pendientes</strong> por un saldo objetivo de <strong>${_esc(_formatPesosAr(k.monto_pendiente_total || 0))}</strong> (Cobro parcial: <strong>${parcial ? `SÍ, mín. ${_esc(_formatPesosAr(minP))}` : 'NO'}</strong>).</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" onclick="window.procesarPendientesAltaCuad && window.procesarPendientesAltaCuad('REAL', true)" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">🚀 Confirmar y Ejecutar Altas Reales Ahora</button>
+        <button type="button" onclick="window.procesarPendientesAltaCuad && window.procesarPendientesAltaCuad('REAL', true)" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">Confirmar y Ejecutar Altas Reales Ahora</button>
         <button type="button" onclick="document.getElementById('cuadPendConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
       </div>
     `;
@@ -3498,10 +3498,10 @@
     const minP = _round2(Number(document.getElementById('inpCuadExcelMinParcial')?.value || 100));
     box.style.display = '';
     box.innerHTML = `
-      <div style="font-weight:800;font-size:0.86rem;">⚠️ Confirmación de Altas Masivas REALES en CUAD</div>
+      <div style="font-weight:800;font-size:0.86rem;">Confirmación de Altas Masivas REALES en CUAD</div>
       <p style="margin:6px 0 10px;font-size:0.8rem;">Se enviarán <strong>${altasState.excelFilasValidas.length} altas reales</strong> desde <code>${_esc(altasState.excelArchivoNombre)}</code> por un total de <strong>${_esc(_formatPesosAr(tot))}</strong> · Cobro parcial: <strong>${parcial ? `SÍ (mín. ${_esc(_formatPesosAr(minP))})` : 'NO'}</strong> · Guardar saldo en Pendientes: <strong>${guardarPend ? 'SÍ' : 'NO'}</strong>.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" onclick="window.ejecutarLoteAltasExcelCuad && window.ejecutarLoteAltasExcelCuad('REAL', true)" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">🚀 Confirmar y Ejecutar Altas Reales</button>
+        <button type="button" onclick="window.ejecutarLoteAltasExcelCuad && window.ejecutarLoteAltasExcelCuad('REAL', true)" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#b91c1c;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">Confirmar y Ejecutar Altas Reales</button>
         <button type="button" onclick="document.getElementById('cuadExcelConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
       </div>
     `;

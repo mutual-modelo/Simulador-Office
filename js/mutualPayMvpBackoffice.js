@@ -842,7 +842,7 @@
     _bindGlobalUiListeners();
 
     if (!tienePermisoMvp()) {
-      root.innerHTML = `<div class="mpmvp-empty">⛔ Acceso restringido: el Backoffice de Mutual Pay está habilitado solo para usuarios <strong>Admin</strong> y <strong>Analista</strong>.</div>`;
+      root.innerHTML = `<div class="mpmvp-empty">Acceso restringido: el Backoffice de Mutual Pay está habilitado solo para usuarios <strong>Admin</strong> y <strong>Analista</strong>.</div>`;
       return;
     }
 
@@ -1045,7 +1045,7 @@
               ${meta.updated_by ? `<br/>Última modificación: <strong>${esc(meta.updated_by)}</strong>${meta.updated_at ? ` (${esc(meta.updated_at)})` : ''}` : ''}
             </p>
           </div>
-          ${!inConfigPage ? `<button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelOperacionQrMpMvp()">✖ Cerrar</button>` : ''}
+          ${!inConfigPage ? `<button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelOperacionQrMpMvp()">Cerrar</button>` : ''}
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0.75rem;margin-top:0.85rem;">
@@ -1062,8 +1062,8 @@
                     <span class="mpmvp-pill ${sel ? 'mpmvp-pill--brand' : ''}" style="font-size:0.7rem;">${esc(op.badge)}</span>
                   </div>
                   <div style="font-size:0.78rem;color:#475569;line-height:1.45;">
-                    <div><strong>🏪 Comercio:</strong> ${esc(op.descComercio)}</div>
-                    <div style="margin-top:0.25rem;"><strong>👤 Asociado:</strong> ${esc(op.descAsociado)}</div>
+                    <div><strong>Comercio:</strong> ${esc(op.descComercio)}</div>
+                    <div style="margin-top:0.25rem;"><strong>Asociado:</strong> ${esc(op.descAsociado)}</div>
                   </div>
                 </label>
               `;
@@ -1158,12 +1158,12 @@
       <div class="mpmvp-form-card" style="margin-bottom:1rem;border:1.5px solid #bfdbfe;">
         <div class="mpmvp-form-head">
           <div>
-            <h4 style="margin:0;">☁️ Migración de Imágenes a Cloudflare R2 (WebP)</h4>
+            <h4 style="margin:0;">Migración de Imágenes a Cloudflare R2 (WebP)</h4>
             <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">
               Pasa logos de comercios, banners de promociones, productos de e-commerce y fotos de reservas desde Supabase Storage a R2 en formato WebP liviano.
             </p>
           </div>
-          ${!inConfigPage ? `<button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelMigrarCdnMpMvp()">✖ Cerrar</button>` : ''}
+          ${!inConfigPage ? `<button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelMigrarCdnMpMvp()">Cerrar</button>` : ''}
         </div>
 
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;margin-top:0.85rem;">
@@ -1269,7 +1269,7 @@
     const panel = document.getElementById('mpMvpPanel_configuracion');
     if (!panel) return;
     if (!esAdminMvp()) {
-      panel.innerHTML = `<div class="mpmvp-empty">⛔ Sección exclusiva para rol Administrador.</div>`;
+      panel.innerHTML = `<div class="mpmvp-empty">Sección exclusiva para rol Administrador.</div>`;
       return;
     }
     panel.innerHTML = `
@@ -1356,7 +1356,7 @@
         <span class="mpmvp-kpi-sub">Solicitudes: ${esc((state.solicitudesPendientes || 0) + (state.solicitudesLineaPendientes || 0) + (state.solicitudesAyudaPendientes || 0))} · Legal SLA: ${esc(state.gestionesLegalesPendientes || 0)}</span>
       </button>
       <button type="button" class="mpmvp-kpi-card mpmvp-kpi-card--clickable mpmvp-kpi-card--brand" onclick="window.cambiarSubtabMpMvp('liquidaciones')">
-        <span class="mpmvp-kpi-lbl">💸 Ventas y Pendiente Liquidar</span>
+        <span class="mpmvp-kpi-lbl">Ventas y Pendiente Liquidar</span>
         <strong class="mpmvp-kpi-val tabular-nums">${esc(fmtArs(venMonto))}</strong>
         <span class="mpmvp-kpi-sub tabular-nums">${esc(venCant)} ops · Pend. liquidar: ${esc(fmtArs(pendLiq))} · Sin ticket: ${esc(sinFact)}</span>
       </button>
@@ -1918,7 +1918,7 @@
 
           if (errores.length > 0) {
             setBanner(
-              `⚠️ Algunas secciones no se pudieron cargar (${esc(errores.join(' · '))}). Tocá <strong>🔄 Actualizar</strong> para reintentar.`,
+              `⚠️ Algunas secciones no se pudieron cargar (${esc(errores.join(' · '))}). Tocá <strong>Actualizar</strong> para reintentar.`,
               'err'
             );
           } else if (notify) {
@@ -1966,7 +1966,7 @@
         <input type="text" class="mpmvp-fam-nom" value="${esc(f.nombre || '')}" placeholder="Apellido y Nombre" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
         <input type="text" class="mpmvp-fam-dni" value="${esc(f.dni || '')}" placeholder="DNI" maxlength="10" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
         <input type="date" class="mpmvp-fam-fnac" value="${esc(f.fecha_nacimiento || '')}" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.76rem;" />
-        <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar">✖</button>
+        <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar"></button>
       </div>
     `;
 
@@ -1976,7 +1976,7 @@
           <h4>${isEdit ? `✏️ Editar Asociado · DNI ${esc(a.dni)}` : '➕ Alta Individual de Asociado'}</h4>
           <div style="display:flex;align-items:center;gap:0.5rem;">
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.buscarCrmAsociadoMpMvp()" title="Autocompletar datos personales, laborales y grupo familiar desde la Ficha CRM por DNI">Traer datos del CRM</button>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">Cerrar</button>
           </div>
         </div>
         <form id="frmMpMvpAsociado" onsubmit="window.guardarAsociadoMpMvp(event)" class="mpmvp-form-grid">
@@ -2016,14 +2016,14 @@
             <span>Estado *</span>
             <select id="selMpMvpAsocEstado">
               <option value="ACTIVO" ${estado === 'ACTIVO' ? 'selected' : ''}>✅ ACTIVO</option>
-              <option value="BLOQUEADO" ${estado === 'BLOQUEADO' ? 'selected' : ''}>⛔ BLOQUEADO</option>
+              <option value="BLOQUEADO" ${estado === 'BLOQUEADO' ? 'selected' : ''}>BLOQUEADO</option>
             </select>
           </label>
           <label class="mpmvp-field">
             <span>Situación de Consumos (Bloquea QR)</span>
             <select id="selMpMvpAsocMora">
-              <option value="AL_DIA" ${estadoMora === 'AL_DIA' ? 'selected' : ''}>🟢 Al día (Habilitado)</option>
-              <option value="ADEUDA_CONSUMOS" ${estadoMora === 'ADEUDA_CONSUMOS' ? 'selected' : ''}>🔴 Asociado Adeuda Consumos (Bloquea QR)</option>
+              <option value="AL_DIA" ${estadoMora === 'AL_DIA' ? 'selected' : ''}>Al día (Habilitado)</option>
+              <option value="ADEUDA_CONSUMOS" ${estadoMora === 'ADEUDA_CONSUMOS' ? 'selected' : ''}>Asociado Adeuda Consumos (Bloquea QR)</option>
             </select>
           </label>
           <label class="mpmvp-field">
@@ -2046,7 +2046,7 @@
           <!-- Sección Ficha de Asociado & Segmentación (alineada con CRM) -->
           <div style="grid-column:1/-1;margin-top:0.35rem;padding:0.95rem;border-radius:12px;background:#f8fafc;border:1px solid #dbe4f0;display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:0.75rem;">
             <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding-bottom:0.4rem;border-bottom:1px solid #e2e8f0;">
-              <strong style="font-size:0.84rem;color:#0f2744;">📋 Datos de Ficha y Segmentación (CRM)</strong>
+              <strong style="font-size:0.84rem;color:#0f2744;">Datos de Ficha y Segmentación (CRM)</strong>
               <span style="font-size:0.72rem;color:#64748b;">Se usan para segmentar Campañas Push, Tarjetas de Inicio y Beneficios</span>
             </div>
 
@@ -2126,14 +2126,14 @@
                 <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarFamiliarAsocMpMvp()">Agregar Familiar</button>
               </div>
               <div id="listMpMvpAsocGrupoFamiliar" style="display:flex;flex-direction:column;gap:0.45rem;">
-                ${gfInit.length > 0 ? gfInit.map((f) => renderFamRowHtml(f)).join('') : '<div class="mpmvp-fam-empty" style="font-size:0.74rem;color:#64748b;">Sin familiares cargados. Hacé clic en «➕ Agregar Familiar» o «📥 Traer datos del CRM».</div>'}
+                ${gfInit.length > 0 ? gfInit.map((f) => renderFamRowHtml(f)).join('') : '<div class="mpmvp-fam-empty" style="font-size:0.74rem;color:#64748b;">Sin familiares cargados. Hacé clic en «Agregar Familiar» o «Traer datos del CRM».</div>'}
               </div>
             </div>
           </div>
 
           <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
             <input type="checkbox" id="chkMpMvpAsocReqOnb" ${(isEdit ? Boolean(a.requiere_onboarding) : Boolean(state.onboardingConfig && state.onboardingConfig.activo_por_defecto)) ? 'checked' : ''} />
-            🛡️ Exigir validación de identidad y firma en primer ingreso
+            Exigir validación de identidad y firma en primer ingreso
           </label>
           <div class="mpmvp-form-actions">
             <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormAsociadoMpMvp()">Cancelar</button>
@@ -2216,8 +2216,8 @@
         <div class="mpmvp-form-head">
           <h4>Carga Masiva de Asociados (CSV, Excel .xlsx/.xls, Google Sheets o Pegado)</h4>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="mp-btn mp-btn-primary" onclick="window.descargarPlantillaAsociadosMpMvp()">⬇️ Descargar Plantilla Modelo (.csv)</button>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleImportadorLoteMpMvp(false)">✖ Cerrar</button>
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.descargarPlantillaAsociadosMpMvp()">Descargar Plantilla Modelo (.csv)</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleImportadorLoteMpMvp(false)">Cerrar</button>
           </div>
         </div>
         <p class="mpmvp-help">
@@ -2316,7 +2316,7 @@
       <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
         <div class="mpmvp-form-head">
           <h4>Configurar Primer Login · Validación de Identidad (Firmas AMMER + MetaMap)</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp(false)">✖ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp(false)">Cerrar</button>
         </div>
         <p class="mpmvp-cell-sub" style="margin:0 0 0.75rem 0;">
           Podés operar con <strong>ambas herramientas en simultáneo</strong>: elegí cuál será el proveedor por defecto para nuevos asociados y, si necesitás, sobreescribilo individualmente en cualquier asociado.
@@ -2339,7 +2339,7 @@
           <div style="grid-column:1/-1;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;padding:0.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;">
             <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
               <div>
-                <strong style="font-size:0.85rem;color:#0f2744;">🌐 Configuración MetaMap (Web SDK + Direct Link)</strong>
+                <strong style="font-size:0.85rem;color:#0f2744;">Configuración MetaMap (Web SDK + Direct Link)</strong>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
                   <span class="mpmvp-badge ${mmCreds.configurado_sdk ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${mmCreds.configurado_sdk ? '✅ SDK listo' : '⚠️ Falta METAMAP_CLIENT_ID / Flow ID'}</span>
                   <span class="mpmvp-badge ${mmCreds.configurado_api ? 'mpmvp-badge--ok' : 'mpmvp-badge--neutral'}">${mmCreds.configurado_api ? '✅ API OAuth activa' : 'ℹ️ Sin METAMAP_CLIENT_SECRET'}</span>
@@ -2378,21 +2378,21 @@
           </label>
           <label class="mpmvp-check-pill" style="width:fit-content;">
             <input type="checkbox" id="chkMpMvpOnbEmail" ${cfg.enviar_copia_email !== false ? 'checked' : ''} />
-            📧 Enviar copia firmada automáticamente al email del asociado
+            Enviar copia firmada automáticamente al email del asociado
           </label>
 
           <div class="mpmvp-field" style="grid-column:1/-1;">
             <span>Validaciones de Firmas AMMER (Herramienta Interna: PDF, UIF, DNI, Selfie, Voz, Firma, GPS, PIN)</span>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPdf" ${(vals.requiere_pdf !== undefined ? vals.requiere_pdf : selSet.size > 0) ? 'checked' : ''} /> 📄 Con documento PDF</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValUif" ${vals.declaracion_uif !== false ? 'checked' : ''} /> 📋 DDJJ UIF</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValDni" ${vals.dni_frente_dorso !== false ? 'checked' : ''} /> 🪪 Fotos DNI (Frente/Dorso)</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValSelfie" ${vals.selfie_liveness !== false ? 'checked' : ''} /> 🤳 Video Selfie Liveness</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValVoz" ${vals.selfie_voz_consentimiento ? 'checked' : ''} onchange="if(this.checked){var s=document.getElementById('chkMpMvpOnbValSelfie');if(s)s.checked=true;}" /> 🎙️ Validación Extra Voz + Frase</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValFirma" ${vals.firma_olografa !== false ? 'checked' : ''} /> ✍️ Firma Ológrafa</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValGps" ${vals.gps_obligatorio ? 'checked' : ''} /> 📍 GPS</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPinWa" ${(vals.requiere_pin_whatsapp || (vals.requiere_pin_otp && !vals.requiere_pin_email)) ? 'checked' : ''} /> 🔐 PIN 2FA (WhatsApp)</label>
-              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPinEmail" ${vals.requiere_pin_email ? 'checked' : ''} /> 📧 Confirmar con PIN por Email (Domicilio Electrónico)</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPdf" ${(vals.requiere_pdf !== undefined ? vals.requiere_pdf : selSet.size > 0) ? 'checked' : ''} /> Con documento PDF</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValUif" ${vals.declaracion_uif !== false ? 'checked' : ''} /> DDJJ UIF</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValDni" ${vals.dni_frente_dorso !== false ? 'checked' : ''} /> Fotos DNI (Frente/Dorso)</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValSelfie" ${vals.selfie_liveness !== false ? 'checked' : ''} /> Video Selfie Liveness</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValVoz" ${vals.selfie_voz_consentimiento ? 'checked' : ''} onchange="if(this.checked){var s=document.getElementById('chkMpMvpOnbValSelfie');if(s)s.checked=true;}" /> Validación Extra Voz + Frase</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValFirma" ${vals.firma_olografa !== false ? 'checked' : ''} /> Firma Ológrafa</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValGps" ${vals.gps_obligatorio ? 'checked' : ''} /> GPS</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPinWa" ${(vals.requiere_pin_whatsapp || (vals.requiere_pin_otp && !vals.requiere_pin_email)) ? 'checked' : ''} /> PIN 2FA (WhatsApp)</label>
+              <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpOnbValPinEmail" ${vals.requiere_pin_email ? 'checked' : ''} /> Confirmar con PIN por Email (Domicilio Electrónico)</label>
             </div>
           </div>
 
@@ -2453,15 +2453,15 @@
           const mmDash = a.onboarding_metamap_dashboard_url || '';
           const mmLink = a.metamap_direct_link || '';
           let onbBadge = '';
-          const mmHubBtn = `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Inspeccionar DNI ${esc(a.dni)} en Legajo Digital Mutual Modelo" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}else if(typeof window.cargarModuloOnDemand==='function'){await window.cargarModuloOnDemand('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${esc(a.dni)}');}else if(typeof window.cambiarVistaPrincipal==='function'){window.cambiarVistaPrincipal('metamap-hub');}})()">🛡️ Legajo</button>`;
+          const mmHubBtn = `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Inspeccionar DNI ${esc(a.dni)} en Legajo Digital Mutual Modelo" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}else if(typeof window.cargarModuloOnDemand==='function'){await window.cargarModuloOnDemand('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${esc(a.dni)}');}else if(typeof window.cambiarVistaPrincipal==='function'){window.cambiarVistaPrincipal('metamap-hub');}})()">Legajo</button>`;
           if (a.requiere_onboarding) {
             if (a.onboarding_completado) {
               const provLbl = provEf === 'METAMAP' ? ' · MetaMap' : '';
-              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--ok" title="Adherido ${esc(a.onboarding_completado_fecha || '')}">Adherido${provLbl}</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">🔎 MetaMap ↗</a>` : ''}${provEf === 'METAMAP' ? mmHubBtn : ''}</div>`;
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--ok" title="Adherido ${esc(a.onboarding_completado_fecha || '')}">Adherido${provLbl}</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">MetaMap ↗</a>` : ''}${provEf === 'METAMAP' ? mmHubBtn : ''}</div>`;
             } else if (provEf === 'METAMAP' && mmEst === 'EN_REVISION') {
-              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--warn">🔎 MetaMap En Revisión</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--indigo" style="text-decoration:none;">Ver ↗</a>` : ''}<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:22px;padding:1px 7px;font-size:10.5px;" onclick="window.aprobarRevisionMetamapMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}')">✅ Aprobar</button>${mmHubBtn}</div>`;
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--warn">MetaMap En Revisión</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--indigo" style="text-decoration:none;">Ver ↗</a>` : ''}<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" style="min-height:22px;padding:1px 7px;font-size:10.5px;" onclick="window.aprobarRevisionMetamapMpMvp('${esc(a.id)}', '${esc(a.apellido_nombre)}')">✅ Aprobar</button>${mmHubBtn}</div>`;
             } else if (provEf === 'METAMAP' && mmEst === 'RECHAZADO') {
-              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--danger">❌ MetaMap Rechazado</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">Ver ↗</a>` : ''}${mmHubBtn}</div>`;
+              onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--danger">MetaMap Rechazado</span>${mmDash ? `<a href="${esc(mmDash)}" target="_blank" rel="noopener" class="mpmvp-badge mpmvp-badge--neutral" style="text-decoration:none;">Ver ↗</a>` : ''}${mmHubBtn}</div>`;
             } else if (provEf === 'METAMAP') {
               onbBadge = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span class="mpmvp-badge mpmvp-badge--indigo">MetaMap Pendiente</span>${mmLink ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" style="min-height:22px;padding:1px 7px;font-size:10.5px;" title="Copiar Direct Link MetaMap para enviar por WhatsApp" onclick="window.copiarTextoMpMvp('${esc(mmLink)}', 'Direct Link MetaMap')">Link</button>` : ''}${mmHubBtn}</div>`;
             } else {
@@ -2544,10 +2544,10 @@
           <div class="mpmvp-toolbar-actions" style="flex-wrap:wrap;">
             ${esAdminMvp() ? `
               <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleConfigOnboardingMpMvp()">Primer Login</button>
-              <button type="button" class="mpmvp-btn-ghost" onclick="window.descargarPlantillaAsociadosMpMvp()" title="Descargar plantilla CSV modelo con todos los datos de perfil y disponible">⬇️ Plantilla CSV</button>
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.descargarPlantillaAsociadosMpMvp()" title="Descargar plantilla CSV modelo con todos los datos de perfil y disponible">Plantilla CSV</button>
               <button type="button" class="mp-btn mp-btn-success" onclick="window.toggleImportadorLoteMpMvp()">Importar Lote</button>
             ` : `
-              <button type="button" class="mpmvp-btn-ghost" onclick="window.descargarPlantillaAsociadosMpMvp()" title="Descargar plantilla CSV modelo">⬇️ Plantilla CSV</button>
+              <button type="button" class="mpmvp-btn-ghost" onclick="window.descargarPlantillaAsociadosMpMvp()" title="Descargar plantilla CSV modelo">Plantilla CSV</button>
             `}
           </div>
         </div>
@@ -2782,7 +2782,7 @@
       <input type="text" class="mpmvp-fam-nom" value="${esc(f.nombre || '')}" placeholder="Apellido y Nombre" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
       <input type="text" class="mpmvp-fam-dni" value="${esc(f.dni || '')}" placeholder="DNI" maxlength="10" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
       <input type="date" class="mpmvp-fam-fnac" value="${esc(f.fecha_nacimiento || '')}" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.76rem;" />
-      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar">✖</button>
+      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar"></button>
     `;
     cont.appendChild(div);
   }
@@ -3054,7 +3054,7 @@
       <div class="mpmvp-form-card">
         <div class="mpmvp-form-head">
           <h4>${isEdit ? `✏️ Editar Comercio · CUIT ${esc(c.cuit)}` : '➕ Alta de Comercio Adherido'}</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormComercioMpMvp()">✖ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormComercioMpMvp()">Cerrar</button>
         </div>
         <form onsubmit="window.guardarComercioMpMvp(event)" class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -3097,7 +3097,7 @@
             <span>Estado</span>
             <select id="selMpMvpComEstado">
               <option value="ACTIVO" ${estado === 'ACTIVO' ? 'selected' : ''}>✅ ACTIVO</option>
-              <option value="SUSPENDIDO" ${estado === 'SUSPENDIDO' ? 'selected' : ''}>⛔ SUSPENDIDO</option>
+              <option value="SUSPENDIDO" ${estado === 'SUSPENDIDO' ? 'selected' : ''}>SUSPENDIDO</option>
             </select>
           </label>
           <label class="mpmvp-field">
@@ -3115,8 +3115,8 @@
           <!-- Sección Logo Curado y Mapa -->
           <div class="mpmvp-form-grid" style="grid-column:1/-1;padding:0.95rem 1rem;border-radius:10px;border:1px dashed #93c5fd;background:#f8fbff;">
             <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:0.4rem;border-bottom:1px solid #dbeafe;">
-              <strong style="font-size:0.84rem;color:#0f2744;">🎨 Perfil Público en App (Logo Oficial y Mapa)</strong>
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.geocodificarComercioMpMvp()">📍 Buscar Coordenadas desde Dirección</button>
+              <strong style="font-size:0.84rem;color:#0f2744;">Perfil Público en App (Logo Oficial y Mapa)</strong>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.geocodificarComercioMpMvp()">Buscar Coordenadas desde Dirección</button>
             </div>
             <label class="mpmvp-field">
               <span>Logo Oficial (PNG/JPG · auto 384×384)</span>
@@ -3149,19 +3149,19 @@
             </label>
             <label class="mpmvp-check-pill" style="grid-column:1/-1;background:#eff6ff;border-color:#bfdbfe;padding:0.55rem 0.75rem;">
               <input type="checkbox" id="chkMpMvpComEcom" ${c.ecommerce_habilitado ? 'checked' : ''} />
-              <strong>🛒 Habilitar E-commerce en App</strong> (muestra catálogo, promos destacadas y pedidos online en la App de Asociados + pestaña Ecommerce en la App del Comercio)
+              <strong>Habilitar E-commerce en App</strong> (muestra catálogo, promos destacadas y pedidos online en la App de Asociados + pestaña Ecommerce en la App del Comercio)
             </label>
             <label class="mpmvp-field" style="grid-column:1/-1;">
               <span>Modalidad de Comercialización del Catálogo E-commerce</span>
               <select id="selMpMvpComEcomMod">
                 <option value="ORDEN_COMPRA" ${(c.ecom_modalidad || 'ORDEN_COMPRA') === 'ORDEN_COMPRA' ? 'selected' : ''}>Saldo de Orden de Compra (Carrito estándar)</option>
                 <option value="AYUDA_ECONOMICA" ${c.ecom_modalidad === 'AYUDA_ECONOMICA' ? 'selected' : ''}>Análisis Previo de Ayuda Económica (Ficha de producto con solicitud integrada)</option>
-                <option value="AMBOS" ${c.ecom_modalidad === 'AMBOS' ? 'selected' : ''}>🔀 Mixta (se define por cada producto en el catálogo)</option>
+                <option value="AMBOS" ${c.ecom_modalidad === 'AMBOS' ? 'selected' : ''}>Mixta (se define por cada producto en el catálogo)</option>
               </select>
             </label>
             <label class="mpmvp-check-pill" style="grid-column:1/-1;background:#fefce8;border-color:#fde68a;padding:0.55rem 0.75rem;">
               <input type="checkbox" id="chkMpMvpComDestHome" ${c.promo_destacada ? 'checked' : ''} />
-              <strong>⭐ Carrousel Especial de Catálogo en Pantalla Principal</strong> (destaca este comercio con un carrousel propio de sus productos en el inicio de la App de Asociados; requiere E-commerce activo)
+              <strong>Carrousel Especial de Catálogo en Pantalla Principal</strong> (destaca este comercio con un carrousel propio de sus productos en el inicio de la App de Asociados; requiere E-commerce activo)
             </label>
           </div>
 
@@ -3188,7 +3188,7 @@
             : `${getApiBase()}/api/mp-mvp/comercios/${encodeURIComponent(c.id)}/logo?v=${encodeURIComponent(String(logoVer))}`;
           const logoImg = c.tiene_logo
             ? `<img src="${esc(logoSrc)}" alt="" loading="lazy" style="width:36px;height:36px;border-radius:8px;object-fit:contain;border:1px solid #e2e8f0;background:#fff;padding:2px;flex-shrink:0;" />`
-            : `<div style="width:36px;height:36px;border-radius:8px;background:#e8f1fa;color:#135596;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;">🏪</div>`;
+            : `<div style="width:36px;height:36px;border-radius:8px;background:#e8f1fa;color:#135596;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;"></div>`;
           const tieneCoords = c.lat != null && c.lng != null;
           return `
           <tr>
@@ -3199,9 +3199,9 @@
                 <div>
                   <div class="mpmvp-cell-main">
                     ${esc(c.nombre_fantasia || c.razon_social)}
-                    ${c.ecommerce_habilitado ? '<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:5px;">🛒 E-commerce</span>' : ''}
+                    ${c.ecommerce_habilitado ? '<span class="mpmvp-badge mpmvp-badge--indigo" style="margin-left:5px;">E-commerce</span>' : ''}
                     ${c.ecommerce_habilitado && c.ecom_modalidad === 'AYUDA_ECONOMICA' ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">Catálogo Ayuda Econ.</span>' : ''}
-                    ${c.ecommerce_habilitado && c.ecom_modalidad === 'AMBOS' ? '<span class="mpmvp-badge mpmvp-badge--neutral" style="margin-left:4px;">🔀 OC / Ayuda Econ.</span>' : ''}
+                    ${c.ecommerce_habilitado && c.ecom_modalidad === 'AMBOS' ? '<span class="mpmvp-badge mpmvp-badge--neutral" style="margin-left:4px;">OC / Ayuda Econ.</span>' : ''}
                     ${c.ecommerce_habilitado && c.promo_destacada ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">Carrousel Home</span>' : ''}
                   </div>
                   <div class="mpmvp-cell-sub">${esc(c.rubro || 'Sin rubro')}${c.localidad ? ' · ' + esc(c.localidad) : ''}${tieneCoords ? ' · 📍 En Mapa' : ''}</div>
@@ -3411,7 +3411,7 @@
       <div class="mpmvp-form-card">
         <div class="mpmvp-form-head">
           <h4>Cargar Venta Manual (Backoffice Mutual)</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleFormVentaManualMpMvp(false)">✖ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleFormVentaManualMpMvp(false)">Cerrar</button>
         </div>
         <form onsubmit="window.guardarVentaManualMpMvp(event)" class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -3471,7 +3471,7 @@
       <div class="mpmvp-detail-card">
         <div class="mpmvp-form-head">
           <h4>Gestionar Venta · <span class="mpmvp-mono">${esc(v.nro_comprobante)}</span> (${esc(v.asociado_nombre || '')} · ${esc(fmtArs(v.monto))})</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">✖ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarGestionFedemMpMvp()">Cerrar</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:0.75rem;">
           <span class="mpmvp-badge ${v.estado === 'APROBADA' ? 'mpmvp-badge--ok' : (v.estado === 'ANULADA' ? 'mpmvp-badge--danger' : 'mpmvp-badge--warn')}">Venta: ${esc(v.estado)}</span>
@@ -3489,7 +3489,7 @@
             <select id="selMpMvpFedemEstado" required>
               <option value="PENDIENTE" ${estFed === 'PENDIENTE' ? 'selected' : ''}>Pendiente</option>
               <option value="CARGADO" ${estFed === 'CARGADO' ? 'selected' : ''}>✅ Cargado</option>
-              <option value="OBSERVACION" ${estFed === 'OBSERVACION' ? 'selected' : ''}>⚠️ Observación</option>
+              <option value="OBSERVACION" ${estFed === 'OBSERVACION' ? 'selected' : ''}>Observación</option>
             </select>
           </label>
           <label class="mpmvp-field">
@@ -3503,7 +3503,7 @@
           ${puedeAutoLiq ? `
             <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
               <input type="checkbox" id="chkMpMvpFedemAutoLiq" checked />
-              📑 Al guardar en estado <strong>Cargado</strong>, incorporar automáticamente a Liquidaciones del comercio (estado Emitida)
+              Al guardar en estado <strong>Cargado</strong>, incorporar automáticamente a Liquidaciones del comercio (estado Emitida)
             </label>
           ` : ''}
           ${v.fedem_actualizado_por ? `
@@ -3639,12 +3639,12 @@
                         ? `<button type="button" role="menuitem" class="mpmvp-row-menu-item" onclick="window.liquidarVentaIndividualMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">Incorporar a Liquidación</button>`
                         : ''}
                       <button type="button" role="menuitem" class="mpmvp-row-menu-item" onclick="window.verComprobantePdfMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">Comprobante PDF</button>
-                      <button type="button" role="menuitem" class="mpmvp-row-menu-item" onclick="window.verComprobanteImgMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">🖼️ Comprobante Imagen</button>
+                      <button type="button" role="menuitem" class="mpmvp-row-menu-item" onclick="window.verComprobanteImgMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">Comprobante Imagen</button>
                       ${v.estado === 'APROBADA'
                         ? `<button type="button" role="menuitem" class="mpmvp-row-menu-item" onclick="window.reenviarWhatsappVentaMpMvp('${esc(v.id)}')">Reenviar WhatsApp / Email</button>`
                         : ''}
                       ${esAdminMvp() && v.estado === 'APROBADA' && !yaLiq
-                        ? `<button type="button" role="menuitem" class="mpmvp-row-menu-item mpmvp-row-menu-item--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">⛔ Anular venta</button>`
+                        ? `<button type="button" role="menuitem" class="mpmvp-row-menu-item mpmvp-row-menu-item--danger" onclick="window.anularVentaAdminMpMvp('${esc(v.id)}', '${esc(v.nro_comprobante)}')">Anular venta</button>`
                         : ''}
                     </div>
                   </div>
@@ -3663,7 +3663,7 @@
               <option value="TODOS" ${state.filtroVentas.estado_fedem === 'TODOS' ? 'selected' : ''}>Fedem-Vikingo: Todos</option>
               <option value="PENDIENTE" ${state.filtroVentas.estado_fedem === 'PENDIENTE' ? 'selected' : ''}>Pendiente</option>
               <option value="CARGADO" ${state.filtroVentas.estado_fedem === 'CARGADO' ? 'selected' : ''}>✅ Cargado</option>
-              <option value="OBSERVACION" ${state.filtroVentas.estado_fedem === 'OBSERVACION' ? 'selected' : ''}>⚠️ Observación</option>
+              <option value="OBSERVACION" ${state.filtroVentas.estado_fedem === 'OBSERVACION' ? 'selected' : ''}>Observación</option>
             </select>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosVentasMpMvp()">Buscar</button>
             ${hayFiltrosVen ? `<button type="button" class="mpmvp-btn-ghost" onclick="window.limpiarFiltrosVentasMpMvp()">↺ Limpiar</button>` : ''}
@@ -3912,7 +3912,7 @@
         <div class="mpmvp-detail-card">
           <div class="mpmvp-form-head">
             <h4>Cargando detalle de ventas de la liquidación...</h4>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleLiquidacionMpMvp()">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleLiquidacionMpMvp()">Cerrar</button>
           </div>
         </div>
       `;
@@ -3980,7 +3980,7 @@
             <span class="mpmvp-badge ${pagada ? 'mpmvp-badge--ok' : 'mpmvp-badge--warn'}">${pagada ? '✅ PAGADA' : '⏳ EMITIDA'}</span>
             ${l.tiene_factura_comercio_pdf
               ? `<span class="mpmvp-badge mpmvp-badge--ok">Factura PDF Comercio cargada</span>`
-              : `<span class="mpmvp-badge mpmvp-badge--warn">⚠️ Pendiente Factura PDF Comercio</span>`}
+              : `<span class="mpmvp-badge mpmvp-badge--warn">Pendiente Factura PDF Comercio</span>`}
           </div>
           <div class="mpmvp-action-group">
             ${l.tiene_factura_comercio_pdf
@@ -3992,7 +3992,7 @@
               : ''}
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'pdf')">PDF</button>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.descargarLiquidacionMpMvp('${esc(l.id)}', '${esc(l.nro_liquidacion)}', 'csv')">Excel</button>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleLiquidacionMpMvp()">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleLiquidacionMpMvp()">Cerrar</button>
           </div>
         </div>
 
@@ -4056,8 +4056,8 @@
     return `
       <div class="mpmvp-detail-card" style="border-left-color:#15803d;">
         <div class="mpmvp-form-head">
-          <h4>💸 Pago y Comprobante de Transferencia · <span class="mpmvp-mono">${esc(l.nro_liquidacion)}</span> (${esc(com.nombre_fantasia || com.razon_social || '')})</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarPagoLiquidacionMpMvp()">✖ Cerrar</button>
+          <h4>Pago y Comprobante de Transferencia · <span class="mpmvp-mono">${esc(l.nro_liquidacion)}</span> (${esc(com.nombre_fantasia || com.razon_social || '')})</h4>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarPagoLiquidacionMpMvp()">Cerrar</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:0.75rem;font-size:0.8rem;">
           <span><strong>Neto a transferir:</strong> <span style="color:#15803d;font-weight:800;">${esc(fmtArs(l.monto_neto))}</span></span>
@@ -4070,7 +4070,7 @@
                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--ok" onclick="window.verFacturaComercioLiqMpMvp('${esc(l.id)}', '${esc(l.factura_comercio_pdf_nombre || 'factura_comercio.pdf')}')">Ver Factura PDF</button>
              </div>`
           : `<div style="padding:0.55rem 0.75rem;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.78rem;margin-bottom:0.75rem;">
-               ⚠️ <strong>Atención:</strong> el comercio todavía <strong>no cargó la Factura PDF</strong> por el total de esta liquidación desde su App. Recordale cargarla antes de transferir.
+               <strong>Atención:</strong> el comercio todavía <strong>no cargó la Factura PDF</strong> por el total de esta liquidación desde su App. Recordale cargarla antes de transferir.
              </div>`}
         <form onsubmit="window.guardarPagoLiquidacionMpMvp(event)" class="mpmvp-form-grid">
           <label class="mpmvp-field">
@@ -4166,7 +4166,7 @@
                 <div style="margin-top:3px;">
                   ${l.tiene_factura_comercio_pdf
                     ? `<span class="mpmvp-badge mpmvp-badge--ok">Factura PDF OK</span>`
-                    : `<span class="mpmvp-badge mpmvp-badge--warn">⚠️ Sin Factura PDF</span>`}
+                    : `<span class="mpmvp-badge mpmvp-badge--warn">Sin Factura PDF</span>`}
                 </div>
                 ${l.referencia_pago ? `<div class="mpmvp-cell-sub tabular-nums">🏦 Ref: ${esc(l.referencia_pago)}</div>` : ''}
                 ${l.pagada_fecha_ar ? `<div class="mpmvp-cell-sub tabular-nums">📅 ${esc(l.pagada_fecha_ar)}</div>` : ''}
@@ -4212,7 +4212,7 @@
         <div class="mpmvp-form-card" style="margin-bottom:1rem;">
           <div class="mpmvp-form-head">
             <h4>Generar Liquidación Manual por Período</h4>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleFormLiqManualMpMvp(false)">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.toggleFormLiqManualMpMvp(false)">Cerrar</button>
           </div>
           <p class="mpmvp-help" style="margin-top:0;">
             Recordá que al cambiar una venta a estado <strong>Cargado</strong> en Ventas se liquida automáticamente. Usá este formulario solo si querés agrupar manualmente un período específico.
@@ -4494,14 +4494,14 @@
       <div class="mpmvp-form-card" style="border-color:#93c5fd;background:#f8fbff;">
         <div class="mpmvp-form-head">
           <h4>🔎 Ficha de Solicitud de Disponible · ${esc(s.asociado_nombre)} (DNI ${esc(s.asociado_dni)})</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAumentoMpMvp()">✖ Cerrar Ficha</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAumentoMpMvp()">Cerrar Ficha</button>
         </div>
 
         <div class="mpmvp-form-grid" style="margin-bottom:0.85rem;">
           <div class="mpmvp-field">
             <span>Límite Global / Cupo Actual</span>
             <strong style="font-size:0.95rem;color:#0f2744;">${esc(fmtArs(s.asociado_cupo_disponible))} disp. / ${esc(fmtArs(s.asociado_limite_total))} tope</strong>
-            ${s.asociado_estado_mora === 'ADEUDA_CONSUMOS' ? '<span class="mpmvp-badge mpmvp-badge--danger" style="width:fit-content;margin-top:3px;">⚠️ Adeuda Consumos</span>' : '<span class="mpmvp-badge mpmvp-badge--ok" style="width:fit-content;margin-top:3px;">Al día</span>'}
+            ${s.asociado_estado_mora === 'ADEUDA_CONSUMOS' ? '<span class="mpmvp-badge mpmvp-badge--danger" style="width:fit-content;margin-top:3px;">Adeuda Consumos</span>' : '<span class="mpmvp-badge mpmvp-badge--ok" style="width:fit-content;margin-top:3px;">Al día</span>'}
           </div>
           <div class="mpmvp-field">
             <span>Destino del Aumento</span>
@@ -4548,12 +4548,12 @@
           </label>
           <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
             <input type="checkbox" id="chkMpMvpSolWa" />
-            📲 Enviar aviso también por WhatsApp al resolver
+            Enviar aviso también por WhatsApp al resolver
           </label>
           <div class="mpmvp-form-actions" style="flex-wrap:wrap;">
             <button type="button" class="mp-btn mp-btn-success" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'APROBAR')">✅ Aprobar Aumento</button>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--warn" style="padding:8px 12px;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'MAS_DOCUMENTACION')">Pedir Más Documentación</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'DENEGAR')">⛔ Denegar</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'DENEGAR')">Denegar</button>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.resolverSolicitudAumentoMpMvp('${esc(s.id)}', 'NOTA_INTERNA')">Guardar Solo Nota</button>
           </div>
         </div>
@@ -4576,7 +4576,7 @@
       <div class="mpmvp-form-card" style="border-color:${esc(s.linea_color_hex || '#135596')};background:#f8fbff;">
         <div class="mpmvp-form-head">
           <h4>Ficha de Solicitud · ${esc(s.linea_nombre)} — ${esc(s.asociado_nombre)} (DNI ${esc(s.asociado_dni)})</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudLineaMpMvp()">✖ Cerrar Ficha</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudLineaMpMvp()">Cerrar Ficha</button>
         </div>
 
         <div class="mpmvp-form-grid" style="margin-bottom:0.85rem;">
@@ -4648,12 +4648,12 @@
           </label>
           <label class="mpmvp-check-pill" style="grid-column:1/-1;width:fit-content;">
             <input type="checkbox" id="chkMpMvpSolLinWa" />
-            📲 Enviar aviso también por WhatsApp al resolver
+            Enviar aviso también por WhatsApp al resolver
           </label>
           <div class="mpmvp-form-actions" style="flex-wrap:wrap;">
             <button type="button" class="mp-btn mp-btn-success" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'APROBAR')">✅ Aprobar y Activar Línea</button>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--warn" style="padding:8px 12px;" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'MAS_DOCUMENTACION')">Pedir Más Documentación</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'DENEGAR')">⛔ Denegar</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" style="padding:8px 12px;" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'DENEGAR')">Denegar</button>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.resolverSolicitudLineaMpMvp('${esc(s.id)}', 'NOTA_INTERNA')">Guardar Solo Nota</button>
           </div>
         </div>
@@ -4686,7 +4686,7 @@
       <div class="mpmvp-form-card" style="margin-bottom:1rem;border-color:#93c5fd;background:#f8fafc;">
         <div class="mpmvp-form-head">
           <h4>Ficha Solicitud ${esc(s.nro_solicitud)} — ${esc(s.asociado_nombre || 'Asociado')} (DNI ${esc(s.asociado_dni || '-')})</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAyudaMpMvp()">✕ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFichaSolicitudAyudaMpMvp()">Cerrar</button>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.6rem;margin-bottom:0.75rem;font-size:12px;">
@@ -4747,7 +4747,7 @@
                     <label class="mpmvp-field">
                       <span>Estado luego de revertir</span>
                       <select id="selMpMvpRevCuadEst">
-                        <option value="DENEGADA">⛔ Anulada / No aprobada</option>
+                        <option value="DENEGADA">Anulada / No aprobada</option>
                         <option value="EN_ANALISIS">Volver a En proceso de análisis (para modificar)</option>
                       </select>
                     </label>
@@ -4786,7 +4786,7 @@
                 <option value="PROPUESTA_ENVIADA" ${s.estado === 'PROPUESTA_ENVIADA' ? 'selected' : ''}>Enviar Propuesta al Asociado (Aceptar / Declinar)</option>
                 <option value="ACEPTADA" ${s.estado === 'ACEPTADA' ? 'selected' : ''}>Aprobado · Pendiente de depósito</option>
                 <option value="DESEMBOLSADA" ${s.estado === 'DESEMBOLSADA' ? 'selected' : ''}>✅ Aprobado y depositado (pasa a Ayudas Vigentes)</option>
-                <option value="DENEGADA" ${s.estado === 'DENEGADA' ? 'selected' : ''}>⛔ No aprobada / Denegada</option>
+                <option value="DENEGADA" ${s.estado === 'DENEGADA' ? 'selected' : ''}>No aprobada / Denegada</option>
               </select>
             </label>
             <label class="mpmvp-field">
@@ -4901,7 +4901,7 @@
                 <td>
                   ${slaBadge}
                   ${tr.fecha_limite_20d_ar ? `<div class="mpmvp-cell-sub">Vence: ${esc(tr.fecha_limite_20d_ar)}</div>` : ''}
-                  ${tr.requiere_reversion_cuad ? `<div class="mpmvp-cell-sub" style="color:#b91c1c;font-weight:700;">⚠️ Revisar reversión CUAD</div>` : ''}
+                  ${tr.requiere_reversion_cuad ? `<div class="mpmvp-cell-sub" style="color:#b91c1c;font-weight:700;">Revisar reversión CUAD</div>` : ''}
                 </td>
                 <td>
                   <span class="mpmvp-badge ${estBadge}">${esc(String(tr.estado || '').replace(/_/g, ' '))}</span>
@@ -4909,7 +4909,7 @@
                 </td>
                 <td class="mpmvp-actions-cell">
                   <div class="mpmvp-action-group">
-                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaLegalMpMvp('${esc(tr.codigo)}')">🔎 Gestionar</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaLegalMpMvp('${esc(tr.codigo)}')">Gestionar</button>
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.descargarConstanciaLegalAdminMpMvp('${esc(tr.codigo)}')" title="Descargar Constancia Oficial PDF">PDF</button>
                   </div>
                 </td>
@@ -4934,7 +4934,7 @@
             </div>
             <div style="display:flex;gap:0.4rem;">
               <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.descargarConstanciaLegalAdminMpMvp('${esc(act.codigo)}')">Descargar Constancia PDF</button>
-              <button type="button" class="mpmvp-btn-sm" onclick="window.cerrarFichaLegalMpMvp()">✖ Cerrar</button>
+              <button type="button" class="mpmvp-btn-sm" onclick="window.cerrarFichaLegalMpMvp()">Cerrar</button>
             </div>
           </div>
 
@@ -5121,7 +5121,7 @@
                 </td>
                 <td class="mpmvp-actions-cell">
                   <div class="mpmvp-action-group">
-                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAyudaMpMvp('${esc(s.id)}')">🔎 Analizar / Propuesta</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAyudaMpMvp('${esc(s.id)}')">Analizar / Propuesta</button>
                     ${tienePermisoMvp() && ['PROPUESTA_ENVIADA', 'ACEPTADA', 'DESEMBOLSADA'].includes(s.estado)
                       ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.abrirAltaCuadDesdeAyudaMpMvp('${esc(s.id)}')" title="Dar de Alta esta Ayuda Económica pre-llenada en Sistema CUAD">Alta CUAD</button>`
                       : ''}
@@ -5149,7 +5149,7 @@
               <select id="selMpMvpFiltroSolAyOrig" onchange="window.aplicarFiltroSolicitudesAyudaMpMvp()">
                 <option value="TODOS" ${state.filtroSolAyuda.tipo_origen === 'TODOS' ? 'selected' : ''}>Todos los orígenes</option>
                 <option value="GENERAL" ${state.filtroSolAyuda.tipo_origen === 'GENERAL' ? 'selected' : ''}>Ayudas Generales</option>
-                <option value="PRODUCTO_COMERCIO" ${state.filtroSolAyuda.tipo_origen === 'PRODUCTO_COMERCIO' ? 'selected' : ''}>🛒 Productos de Comercio</option>
+                <option value="PRODUCTO_COMERCIO" ${state.filtroSolAyuda.tipo_origen === 'PRODUCTO_COMERCIO' ? 'selected' : ''}>Productos de Comercio</option>
               </select>
               <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroSolicitudesAyudaMpMvp()">Actualizar</button>
             </div>
@@ -5214,7 +5214,7 @@
                 </td>
                 <td class="mpmvp-actions-cell">
                   <div class="mpmvp-action-group">
-                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudLineaMpMvp('${esc(s.id)}')">🔎 Abrir Ficha</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudLineaMpMvp('${esc(s.id)}')">Abrir Ficha</button>
                   </div>
                 </td>
               </tr>
@@ -5231,7 +5231,7 @@
                 <option value="EN_ANALISIS" ${state.filtroSolLinea.estado === 'EN_ANALISIS' ? 'selected' : ''}>En Análisis</option>
                 <option value="MAS_DOCUMENTACION" ${state.filtroSolLinea.estado === 'MAS_DOCUMENTACION' ? 'selected' : ''}>Más Documentación</option>
                 <option value="APROBADA" ${state.filtroSolLinea.estado === 'APROBADA' ? 'selected' : ''}>✅ Aprobadas</option>
-                <option value="DENEGADA" ${state.filtroSolLinea.estado === 'DENEGADA' ? 'selected' : ''}>⛔ Denegadas</option>
+                <option value="DENEGADA" ${state.filtroSolLinea.estado === 'DENEGADA' ? 'selected' : ''}>Denegadas</option>
               </select>
               <select id="selMpMvpFiltroSolLinId" onchange="window.aplicarFiltroSolicitudesLineaMpMvp()">
                 <option value="">Todas las líneas</option>
@@ -5300,7 +5300,7 @@
               </td>
               <td class="mpmvp-actions-cell">
                 <div class="mpmvp-action-group">
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAumentoMpMvp('${esc(s.id)}')">🔎 Abrir Ficha</button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirFichaSolicitudAumentoMpMvp('${esc(s.id)}')">Abrir Ficha</button>
                 </div>
               </td>
             </tr>
@@ -5317,7 +5317,7 @@
               <option value="EN_ANALISIS" ${state.filtroSolicitudes === 'EN_ANALISIS' ? 'selected' : ''}>En Análisis</option>
               <option value="MAS_DOCUMENTACION" ${state.filtroSolicitudes === 'MAS_DOCUMENTACION' ? 'selected' : ''}>Más Documentación</option>
               <option value="APROBADA" ${state.filtroSolicitudes === 'APROBADA' ? 'selected' : ''}>✅ Aprobadas</option>
-              <option value="DENEGADA" ${state.filtroSolicitudes === 'DENEGADA' ? 'selected' : ''}>⛔ Denegadas</option>
+              <option value="DENEGADA" ${state.filtroSolicitudes === 'DENEGADA' ? 'selected' : ''}>Denegadas</option>
             </select>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltroSolicitudesMpMvp()">Actualizar</button>
           </div>
@@ -5815,11 +5815,11 @@
     const pctClic = Math.min(100, Number(c.ctr_pct || 0));
 
     const badgeEstEnt = (est) => {
-      if (est === 'CLICKEADA') return '<span class="mpmvp-badge mpmvp-badge--indigo">👆 Abierta / Clic</span>';
+      if (est === 'CLICKEADA') return '<span class="mpmvp-badge mpmvp-badge--indigo">Abierta / Clic</span>';
       if (est === 'RECIBIDA') return '<span class="mpmvp-badge mpmvp-badge--ok">Recibida</span>';
       if (est === 'ACEPTADA') return '<span class="mpmvp-badge mpmvp-badge--neutral">Aceptada FCM/APNs</span>';
       if (est === 'BAJA_410') return '<span class="mpmvp-badge mpmvp-badge--warn">Baja 410</span>';
-      if (est === 'FALLIDA') return '<span class="mpmvp-badge mpmvp-badge--danger">⚠️ Fallida</span>';
+      if (est === 'FALLIDA') return '<span class="mpmvp-badge mpmvp-badge--danger">Fallida</span>';
       return `<span class="mpmvp-badge mpmvp-badge--neutral">${esc(est)}</span>`;
     };
 
@@ -5835,7 +5835,7 @@
                 <span class="mpmvp-badge mpmvp-badge--neutral">${esc(c.url_destino || '/')}</span>
               </div>
             </div>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()" aria-label="Cerrar">✖</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()" aria-label="Cerrar"></button>
           </div>
           <div class="mpmvp-modal-body">
             <p style="margin:0 0 0.9rem;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.65rem 0.85rem;">
@@ -5843,7 +5843,7 @@
             </p>
             ${resumenResp.length > 0 ? `
               <div style="margin-bottom:0.9rem;padding:0.65rem 0.85rem;border-radius:10px;background:#ebf3fb;border:1px solid #cfe0f5;display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;">
-                <strong style="font-size:0.78rem;color:#0f2744;">🗳️ Respuestas / Acciones CTA registradas:</strong>
+                <strong style="font-size:0.78rem;color:#0f2744;">Respuestas / Acciones CTA registradas:</strong>
                 ${resumenResp.map((r) => `<span class="mpmvp-badge mpmvp-badge--indigo">${esc(r.label)}: <strong>${esc(r.cantidad)}</strong></span>`).join('')}
               </div>
             ` : ''}
@@ -5911,7 +5911,7 @@
           </div>
           <div class="mpmvp-modal-foot">
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.duplicarCampanaPushMpMvp('${esc(c.id)}')">Duplicar campaña</button>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()">Cerrar</button>
           </div>
         </div>
       </div>
@@ -5998,19 +5998,19 @@
       contenidoSubtab = `
         <div class="mpmvp-form-card">
           <div class="mpmvp-form-head">
-            <h4>🚀 Estudio de Campañas Push y Acciones CTA / CPA</h4>
+            <h4>Estudio de Campañas Push y Acciones CTA / CPA</h4>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.refrescarMetricasPushMpMvp()">Actualizar datos</button>
           </div>
 
           <div class="mpmvp-push-templates">
             <span style="font-size:0.75rem;font-weight:800;color:#475569;margin-right:0.25rem;">Plantillas rápidas:</span>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('promo')">🎁 Promo</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('comercio')">🏪 Comercio</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('promo')">Promo</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('comercio')">Comercio</button>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('ayuda')">Ayuda Económica</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('invitacion')">🎟️ Invitación / Reserva</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('invitacion')">Invitación / Reserva</button>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('formulario')">Formulario / Link</button>
             <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('cierre')">Cierre</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('reactivacion')">😴 Reactivación</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.aplicarPlantillaPushMpMvp('reactivacion')">Reactivación</button>
           </div>
 
           <div class="mpmvp-push-studio">
@@ -6026,21 +6026,21 @@
               <label class="mpmvp-field">
                 <span>Categoría</span>
                 <select id="selMpMvpNotifCat">
-                  <option value="PROMO" ${catInit === 'PROMO' ? 'selected' : ''}>🎁 Promo / Publicidad</option>
-                  <option value="NOVEDAD" ${catInit === 'NOVEDAD' ? 'selected' : ''}>📰 Noticia / Invitación</option>
+                  <option value="PROMO" ${catInit === 'PROMO' ? 'selected' : ''}>Promo / Publicidad</option>
+                  <option value="NOVEDAD" ${catInit === 'NOVEDAD' ? 'selected' : ''}>Noticia / Invitación</option>
                   <option value="DISPONIBLE" ${catInit === 'DISPONIBLE' ? 'selected' : ''}>Disponible / Ayuda Econ.</option>
-                  <option value="ALERTA" ${catInit === 'ALERTA' ? 'selected' : ''}>⚠️ Alerta Importante</option>
+                  <option value="ALERTA" ${catInit === 'ALERTA' ? 'selected' : ''}>Alerta Importante</option>
                 </select>
               </label>
               <label class="mpmvp-field">
                 <span>Destino principal al tocar Push</span>
                 <select id="selMpMvpPushDestTipo" onchange="window.toggleDestinoPushMpMvp()">
                   <option value="INICIO" ${destTipoInit === 'INICIO' ? 'selected' : ''}>Inicio de la App</option>
-                  <option value="PROMOS" ${destTipoInit === 'PROMOS' ? 'selected' : ''}>🎁 Catálogo de Promociones</option>
+                  <option value="PROMOS" ${destTipoInit === 'PROMOS' ? 'selected' : ''}>Catálogo de Promociones</option>
                   <option value="LINEAS" ${destTipoInit === 'LINEAS' ? 'selected' : ''}>Líneas de Ayuda Económica</option>
-                  <option value="COMERCIO" ${destTipoInit === 'COMERCIO' ? 'selected' : ''}>🏪 Un Comercio Adherido específico</option>
+                  <option value="COMERCIO" ${destTipoInit === 'COMERCIO' ? 'selected' : ''}>Un Comercio Adherido específico</option>
                   <option value="PROMO" ${destTipoInit === 'PROMO' ? 'selected' : ''}>Una Promoción específica</option>
-                  <option value="MAPA" ${destTipoInit === 'MAPA' ? 'selected' : ''}>🗺️ Mapa de Comercios</option>
+                  <option value="MAPA" ${destTipoInit === 'MAPA' ? 'selected' : ''}>Mapa de Comercios</option>
                   <option value="AUMENTO" ${destTipoInit === 'AUMENTO' ? 'selected' : ''}>Solicitar Aumento / Ayuda Económica</option>
                   <option value="CUOTAS" ${destTipoInit === 'CUOTAS' ? 'selected' : ''}>Mis Cuotas y Resúmenes</option>
                   <option value="COMPRAS" ${destTipoInit === 'COMPRAS' ? 'selected' : ''}>Mis Últimas Compras</option>
@@ -6057,7 +6057,7 @@
                   <option value="30" selected>30 días (recomendado)</option>
                   <option value="60">60 días</option>
                   <option value="FECHA">Fecha exacta de vencimiento</option>
-                  <option value="0">♾️ Sin vencimiento</option>
+                  <option value="0">Sin vencimiento</option>
                 </select>
               </label>
               <label class="mpmvp-field" id="wrapMpMvpNotifExpiraFecha" style="display:none;">
@@ -6094,17 +6094,17 @@
                 <select id="selMpMvpPushSegTipo" onchange="window.toggleReglaSegmentoPushMpMvp()">
                   <option value="ACTIVOS">✅ Asociados activos</option>
                   <option value="CON_SALDO">Con disponible mínimo</option>
-                  <option value="SIN_COMPRAS_RECIENTES">😴 Sin compras recientes</option>
-                  <option value="COMPRO_EN_COMERCIO">🏪 Compraron en un comercio</option>
+                  <option value="SIN_COMPRAS_RECIENTES">Sin compras recientes</option>
+                  <option value="COMPRO_EN_COMERCIO">Compraron en un comercio</option>
                   <option value="COMPRO_EN_RUBRO">Compraron en un rubro</option>
                   <option value="CON_LINEA">Tienen una Línea de Ayuda activa</option>
                   <option value="SIN_LINEA">NO tienen una Línea de Ayuda (adopción)</option>
                   <option value="SECTOR_LABORAL">Por Sector Laboral (Provincial / Municipal / Privado)</option>
                   <option value="CONDICION_LABORAL">Por Condición (Activo / Pasivo)</option>
-                  <option value="LOCALIDAD">📍 Por Localidad</option>
+                  <option value="LOCALIDAD">Por Localidad</option>
                   <option value="ORGANISMO">Por Organismo / Repartición</option>
-                  <option value="CON_GRUPO_FAMILIAR">👨‍👩‍👧 Por Grupo Familiar</option>
-                  <option value="PERFIL_COMBINADO">🎛️ Perfil Combinado (Sector + Condición + Localidad + Familia)</option>
+                  <option value="CON_GRUPO_FAMILIAR">‍‍Por Grupo Familiar</option>
+                  <option value="PERFIL_COMBINADO">Perfil Combinado (Sector + Condición + Localidad + Familia)</option>
                   <option value="PLATAFORMA">Por plataforma (Android / iOS / PC)</option>
                 </select>
               </label>
@@ -6166,7 +6166,7 @@
               <label class="mpmvp-field" id="wrapMpMvpPushSegFamilia" style="display:none;">
                 <span>Grupo Familiar</span>
                 <select id="selMpMvpPushSegFamilia" onchange="window.previsualizarSegmentoPushMpMvp()">
-                  <option value="CON">👨‍👩‍👧 Con grupo familiar cargado</option>
+                  <option value="CON">‍‍Con grupo familiar cargado</option>
                   <option value="SIN">Sin grupo familiar cargado</option>
                 </select>
               </label>
@@ -6211,7 +6211,7 @@
                 <span>Plataforma objetivo</span>
                 <select id="selMpMvpPushSegPlat" onchange="window.previsualizarSegmentoPushMpMvp()">
                   <option value="ANDROID">Android (App + Web)</option>
-                  <option value="IOS">🍎 iOS (iPhone / iPad PWA)</option>
+                  <option value="IOS">iOS (iPhone / iPad PWA)</option>
                   <option value="DESKTOP">PC / Escritorio</option>
                 </select>
               </label>
@@ -6228,11 +6228,11 @@
               <!-- Constructor de Botones Interactivos CTA / CPA (hasta 2 botones en la notificación) -->
               <div class="mpmvp-push-cta-box">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
-                  <strong style="font-size:0.8rem;color:#0f2744;">⚡ Botones de Acción CTA / CPA en la notificación (opcional, hasta 2)</strong>
+                  <strong style="font-size:0.8rem;color:#0f2744;">Botones de Acción CTA / CPA en la notificación (opcional, hasta 2)</strong>
                   <select id="selMpMvpPushCtaPreset" onchange="window.toggleCtaPresetPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;font-weight:700;background:#fff;color:#0f2744;">
                     <option value="NINGUNA" ${ctaPresetInit === 'NINGUNA' ? 'selected' : ''}>Sin botones extra</option>
-                    <option value="CONFIRMAR_RECHAZAR">✅ Confirmar / ❌ Rechazar (Invitación o Reserva)</option>
-                    <option value="INTERESA_NO">👍 Me interesa / 🔕 Ahora no (Lead comercial)</option>
+                    <option value="CONFIRMAR_RECHAZAR">✅ Confirmar / Rechazar (Invitación o Reserva)</option>
+                    <option value="INTERESA_NO">Me interesa / Ahora no (Lead comercial)</option>
                     <option value="VER_DESTINO">Botón principal hacia el destino elegido</option>
                     <option value="PERSONALIZADO" ${ctaPresetInit === 'PERSONALIZADO' ? 'selected' : ''}>Personalizar 1 o 2 botones</option>
                   </select>
@@ -6242,7 +6242,7 @@
                     <span style="font-size:0.72rem;font-weight:800;color:#135596;">BOTÓN 1 (Principal)</span>
                     <input type="text" id="inpMpMvpPushAct1Title" maxlength="32" value="${esc(act1.title)}" placeholder="Ej: ✅ Confirmo asistencia" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
                     <select id="selMpMvpPushAct1Tipo" onchange="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.55rem;font-size:0.76rem;">
-                      <option value="RESPUESTA" ${act1.tipo === 'RESPUESTA' ? 'selected' : ''}>🗳️ Registrar respuesta rápida (sin abrir app)</option>
+                      <option value="RESPUESTA" ${act1.tipo === 'RESPUESTA' ? 'selected' : ''}>Registrar respuesta rápida (sin abrir app)</option>
                       <option value="URL" ${act1.tipo === 'URL' ? 'selected' : ''}>Abrir destino / link / formulario</option>
                     </select>
                     <input type="text" id="inpMpMvpPushAct1Url" value="${esc(act1.url)}" placeholder="URL opcional (si queda vacío usa el destino principal)" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:32px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.74rem;" />
@@ -6251,7 +6251,7 @@
                     <span style="font-size:0.72rem;font-weight:800;color:#475569;">BOTÓN 2 (Secundario · opcional)</span>
                     <input type="text" id="inpMpMvpPushAct2Title" maxlength="32" value="${esc(act2.title)}" placeholder="Ej: ❌ No puedo ir" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
                     <select id="selMpMvpPushAct2Tipo" onchange="window.actualizarPreviewCelularPushMpMvp()" style="height:34px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.55rem;font-size:0.76rem;">
-                      <option value="RESPUESTA" ${act2.tipo === 'RESPUESTA' ? 'selected' : ''}>🗳️ Registrar respuesta rápida (sin abrir app)</option>
+                      <option value="RESPUESTA" ${act2.tipo === 'RESPUESTA' ? 'selected' : ''}>Registrar respuesta rápida (sin abrir app)</option>
                       <option value="URL" ${act2.tipo === 'URL' ? 'selected' : ''}>Abrir destino / link / formulario</option>
                     </select>
                     <input type="text" id="inpMpMvpPushAct2Url" value="${esc(act2.url)}" placeholder="URL opcional (https://... o /?tab=...)" oninput="window.actualizarPreviewCelularPushMpMvp()" style="height:32px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.74rem;" />
@@ -6262,26 +6262,26 @@
               <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
                 <label class="mpmvp-check-pill" id="wrapMpMvpNotifPush">
                   <input type="checkbox" id="chkMpMvpNotifPush" ${vapidOk || alcInit === 'SEGMENTO' ? 'checked' : ''} />
-                  🔔 Enviar como Notificación Push al celular
+                  Enviar como Notificación Push al celular
                 </label>
                 <label class="mpmvp-check-pill" id="wrapMpMvpNotifHome">
                   <input type="checkbox" id="chkMpMvpNotifHome" ${homeInit ? 'checked' : ''} onchange="window.toggleHomeCardCampanaMpMvp()" />
-                  🏠 Mostrar como Tarjeta en Inicio de la App
+                  Mostrar como Tarjeta en Inicio de la App
                 </label>
                 <label class="mpmvp-check-pill" id="wrapMpMvpNotifCamp" style="display:${alcInit === 'SEGMENTO' ? 'inline-flex' : 'none'};">
                   <input type="checkbox" id="chkMpMvpNotifCamp" checked />
-                  📥 Guardar también en la campanita del asociado
+                  Guardar también en la campanita del asociado
                 </label>
                 <label class="mpmvp-check-pill" id="wrapMpMvpNotifWa" style="display:${alcInit === 'ESPECIFICA' ? 'inline-flex' : 'none'};">
                   <input type="checkbox" id="chkMpMvpNotifWa" />
-                  📲 Enviar también copia por WhatsApp
+                  Enviar también copia por WhatsApp
                 </label>
               </div>
 
               <!-- Configuración opcional de Tarjeta Visual en Inicio (Stack estilo Mercado Pago) -->
               <div id="wrapMpMvpHomeCardCfg" style="grid-column:1/-1;display:${homeInit ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.75rem;padding:0.9rem;border-radius:12px;background:#f0f6fc;border:1px solid #bfdbfe;">
                 <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                  <strong style="font-size:0.82rem;color:#0f2744;">🏠 Tarjeta Apilable en Inicio (Novedades y Publicidades)</strong>
+                  <strong style="font-size:0.82rem;color:#0f2744;">Tarjeta Apilable en Inicio (Novedades y Publicidades)</strong>
                   <span style="font-size:0.72rem;color:#475569;">Aparece apilada al scrollear en Consumos · Se respeta la vigencia elegida</span>
                 </div>
                 <label class="mpmvp-field">
@@ -6306,7 +6306,7 @@
                     <label class="mpmvp-btn-sm mpmvp-btn-sm--info" style="cursor:pointer;margin:0;display:inline-flex;align-items:center;gap:0.35rem;">Subir imagen
                       <input type="file" id="fileMpMvpHomeImg" accept="image/*" style="display:none;" onchange="window.cargarImagenHomeCampanaMpMvp(this)" />
                     </label>
-                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.limpiarImagenHomeCampanaMpMvp()">✖ Quitar</button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.limpiarImagenHomeCampanaMpMvp()">Quitar</button>
                   </div>
                 </div>
               </div>
@@ -6317,7 +6317,7 @@
               </div>
 
               <div class="mpmvp-form-actions">
-                <button type="submit" class="mp-btn mp-btn-primary">🚀 Lanzar Campaña y Publicar</button>
+                <button type="submit" class="mp-btn mp-btn-primary">Lanzar Campaña y Publicar</button>
               </div>
             </form>
 
@@ -6338,7 +6338,7 @@
                 </div>
               </div>
               <div id="mpMvpHomeCardPrevWrap" style="display:${homeInit ? 'block' : 'none'};margin-top:0.75rem;">
-                <div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">🏠 Vista previa Tarjeta en Inicio</div>
+                <div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">Vista previa Tarjeta en Inicio</div>
                 <div id="mpMvpHomeCardPrev" style="position:relative;border-radius:16px;overflow:hidden;min-height:126px;padding:0.9rem;color:#fff;background:${esc(homeColorInit)};display:flex;flex-direction:column;justify-content:space-between;background-size:cover;background-position:center;${homeImgInit ? `background-image:linear-gradient(125deg,rgba(15,39,68,0.88),rgba(15,39,68,0.35)),url('${esc(homeImgInit)}');` : ''}">
                   <div>
                     <div id="mpMvpHomeCardPrevTitle" style="font-size:0.95rem;font-weight:900;line-height:1.15;">${esc(titInit || 'Título de la novedad')}</div>
@@ -6348,8 +6348,8 @@
                 </div>
               </div>
               <div class="mpmvp-push-preview-tips">
-                <div>🔗 Destino al tocar: <strong id="mpMvpPhonePrevUrl" style="color:#ffffff;">🏠 Inicio de la App</strong></div>
-                <div style="margin-top:0.35rem;">💡 <strong>Respuestas CTA:</strong> Los botones tipo <em>Registrar respuesta</em> guardan el voto/confirmación de cada asociado directo en <strong>🔍 Detalle</strong> sin obligarlo a abrir la app.</div>
+                <div>Destino al tocar: <strong id="mpMvpPhonePrevUrl" style="color:#ffffff;">Inicio de la App</strong></div>
+                <div style="margin-top:0.35rem;"><strong>Respuestas CTA:</strong> Los botones tipo <em>Registrar respuesta</em> guardan el voto/confirmación de cada asociado directo en <strong>Detalle</strong> sin obligarlo a abrir la app.</div>
               </div>
             </aside>
           </div>
@@ -6366,7 +6366,7 @@
       const pClic = Math.min(100, Number(kpis.ctr_promedio_pct || 0));
 
       const campRowsHtml = campanas.length === 0
-        ? `<tr><td colspan="7" class="mpmvp-empty-cell">Todavía no se enviaron campañas Web Push. Creá tu primera campaña desde la pestaña 🚀 Crear Campaña.</td></tr>`
+        ? `<tr><td colspan="7" class="mpmvp-empty-cell">Todavía no se enviaron campañas Web Push. Creá tu primera campaña desde la pestaña Crear Campaña.</td></tr>`
         : campanas.map((c) => {
             const estCls = c.estado === 'COMPLETADA' || c.estado === 'SOLO_INICIO'
               ? 'mpmvp-badge--ok'
@@ -6510,7 +6510,7 @@
               <select id="selMpMvpFiltroPushSubPlat" onchange="window.aplicarFiltroSuscriptosPushMpMvp()">
                 <option value="TODAS" ${fplat === 'TODAS' ? 'selected' : ''}>Todas las plataformas</option>
                 <option value="ANDROID" ${fplat === 'ANDROID' ? 'selected' : ''}>Android</option>
-                <option value="IOS" ${fplat === 'IOS' ? 'selected' : ''}>🍎 iOS (iPhone/iPad)</option>
+                <option value="IOS" ${fplat === 'IOS' ? 'selected' : ''}>iOS (iPhone/iPad)</option>
                 <option value="DESKTOP" ${fplat === 'DESKTOP' ? 'selected' : ''}>PC / Escritorio</option>
               </select>
               <label class="mpmvp-check-pill">
@@ -6548,7 +6548,7 @@
                   : (n.expira_fecha
                     ? `<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--neutral">Hasta ${esc(n.expira_fecha)}</span></div>`
                     : (Number(n.duracion_dias) === 0
-                      ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--ok">♾️ Sin vto.</span></div>'
+                      ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--ok">Sin vto.</span></div>'
                       : ''))}
               </td>
               <td>
@@ -6623,7 +6623,7 @@
 
       <div class="mpmvp-push-subtabs" role="tablist" aria-label="Secciones de Notificaciones y Campañas">
         <button type="button" class="mpmvp-push-subtab ${tabActiva === 'crear' ? 'active' : ''}" onclick="window.cambiarPushSubtabMpMvp('crear')">
-          🚀 Crear Campaña
+          Crear Campaña
         </button>
         <button type="button" class="mpmvp-push-subtab ${tabActiva === 'campanas' ? 'active' : ''}" onclick="window.cambiarPushSubtabMpMvp('campanas')">Campañas y Métricas (${esc(campanas.length)})
         </button>
@@ -7131,7 +7131,7 @@
       <div class="mpmvp-form-card" style="border-color:#cbd5e1;background:#f8fafc;">
         <div class="mpmvp-form-head">
           <h4>Configurar Fechas de Cierre Mensual y Vencimiento</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelCiclosCtacteMpMvp(false)">✖ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelCiclosCtacteMpMvp(false)">Cerrar</button>
         </div>
         <p class="mpmvp-cell-sub" style="margin:0 0 0.7rem 0;">
           Definí la regla general (<code>DEFAULT</code>) o una excepción puntual para un mes específico (ej. <code>2026-12</code> si cae feriado). Las compras realizadas hasta el día de cierre vencen el día de vencimiento del mes siguiente.
@@ -7219,7 +7219,7 @@
       <div style="margin-top:0.9rem;padding:0.85rem;border-radius:10px;background:#ffffff;border:1px solid #93c5fd;">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0.65rem;">
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-            <strong style="font-size:0.88rem;color:#0f2744;">🔍 Previsualización FIFO (Dry Run)</strong>
+            <strong style="font-size:0.88rem;color:#0f2744;">Previsualización FIFO (Dry Run)</strong>
             <span class="mpmvp-badge mpmvp-badge--neutral">Filas: ${esc(p.filas_procesadas || 0)}</span>
             <span class="mpmvp-badge mpmvp-badge--ok">Conciliadas: ${esc(p.cuotas_conciliadas || 0)}</span>
             <span class="mpmvp-badge mpmvp-badge--warn">Parciales: ${esc(p.cuotas_parciales || 0)}</span>
@@ -7257,7 +7257,7 @@
     const lotesHtml = state.ctacteConciliaciones.length === 0
       ? ''
       : `<div style="margin-top:0.85rem;border-top:1px solid #cbd5e1;padding-top:0.65rem;">
-           <strong style="font-size:0.8rem;color:#475569;">📜 Últimos lotes conciliados</strong>
+           <strong style="font-size:0.8rem;color:#475569;">Últimos lotes conciliados</strong>
            <div style="display:flex;flex-direction:column;gap:4px;margin-top:5px;font-size:11.5px;color:#334155;">
              ${state.ctacteConciliaciones.slice(0, 6).map((l) => `
                <div>
@@ -7277,8 +7277,8 @@
         <div class="mpmvp-form-head">
           <h4>Conciliación Automática de Cobros FIFO (Excel / CSV / Google Sheets)</h4>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="mpmvp-btn-sm" onclick="window.descargarPlantillaConcCtacteMpMvp()">⬇️ Plantilla CSV</button>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelConcCtacteMpMvp(false)">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-sm" onclick="window.descargarPlantillaConcCtacteMpMvp()">Plantilla CSV</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelConcCtacteMpMvp(false)">Cerrar</button>
           </div>
         </div>
         <p class="mpmvp-cell-sub" style="margin:0 0 0.7rem 0;">
@@ -7319,7 +7319,7 @@
     const prox = state.ctacteProximoCierre;
 
     const rowsHtml = state.ctacteCuotas.length === 0
-      ? `<tr><td colspan="8" class="mpmvp-empty-cell">No hay cuotas registradas con el filtro actual. Si ya tenés ventas aprobadas anteriores a Fase 3, tocá <strong>🔄 Sincronizar</strong> para generar el calendario automáticamente.</td></tr>`
+      ? `<tr><td colspan="8" class="mpmvp-empty-cell">No hay cuotas registradas con el filtro actual. Si ya tenés ventas aprobadas anteriores a Fase 3, tocá <strong>Sincronizar</strong> para generar el calendario automáticamente.</td></tr>`
       : state.ctacteCuotas.map((c) => {
           const est = c.estado || 'PENDIENTE';
           const badgeCls = est === 'CONCILIADA'
@@ -7396,10 +7396,10 @@
             <select id="selMpMvpCtacteEstado" onchange="window.aplicarFiltrosCtacteMpMvp()">
               <option value="TODAS" ${state.filtroCtacte.estado === 'TODAS' ? 'selected' : ''}>Estado cuota: Todas</option>
               <option value="PENDIENTE" ${state.filtroCtacte.estado === 'PENDIENTE' ? 'selected' : ''}>Pendientes</option>
-              <option value="PARCIAL" ${state.filtroCtacte.estado === 'PARCIAL' ? 'selected' : ''}>🌗 Parciales</option>
+              <option value="PARCIAL" ${state.filtroCtacte.estado === 'PARCIAL' ? 'selected' : ''}>Parciales</option>
               <option value="MORA" ${state.filtroCtacte.estado === 'MORA' ? 'selected' : ''}>En Mora</option>
               <option value="CONCILIADA" ${state.filtroCtacte.estado === 'CONCILIADA' ? 'selected' : ''}>✅ Conciliadas</option>
-              <option value="ANULADA" ${state.filtroCtacte.estado === 'ANULADA' ? 'selected' : ''}>⛔ Anuladas</option>
+              <option value="ANULADA" ${state.filtroCtacte.estado === 'ANULADA' ? 'selected' : ''}>Anuladas</option>
             </select>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.aplicarFiltrosCtacteMpMvp()">Filtrar</button>
           </div>
@@ -7407,8 +7407,8 @@
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.togglePanelConcCtacteMpMvp()">Conciliar Cobros (FIFO)</button>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.togglePanelCiclosCtacteMpMvp()">Ciclos (19 / 1)</button>
             <button type="button" class="mpmvp-btn-ghost" onclick="window.sincronizarCuotasCtacteMpMvp()" title="Genera cuotas para ventas históricas aprobadas">Sincronizar</button>
-            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.marcarMoraCtacteMpMvp()">⚠️ Marcar Mora</button>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.exportarLibroCtacteMpMvp()">⬇️ CSV</button>
+            <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.marcarMoraCtacteMpMvp()">Marcar Mora</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.exportarLibroCtacteMpMvp()">CSV</button>
           </div>
         </div>
 
@@ -7897,7 +7897,7 @@
             ${logoUrl ? `
               <img src="${esc(logoUrl)}" alt="${esc(alcanceLabel)}" style="width:100%;height:100%;object-fit:contain;transform:scale(1.06);" />
             ` : `
-              <span style="font-size:20px;">🏪</span>
+              <span style="font-size:20px;"></span>
             `}
           </div>
         </div>
@@ -8164,7 +8164,7 @@
               Configurá las reglas, el diseño visual del banner en la App Asociado, vigencia, absorción en liquidaciones y la letra chica automática.
             </p>
           </div>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormPromoMpMvp()">✖ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormPromoMpMvp()">Cerrar</button>
         </div>
 
         <form id="formMpMvpPromo" onsubmit="window.guardarPromocionMpMvp(event)" oninput="window.actualizarUiFormularioPromoMpMvp()" onchange="window.actualizarUiFormularioPromoMpMvp()">
@@ -8180,7 +8180,7 @@
             <label class="mpmvp-field">
               <span>Alcance de la promoción</span>
               <select id="selMpMvpPromoAlcance">
-                <option value="COMERCIO" ${p.alcance === 'COMERCIO' ? 'selected' : ''}>🏪 Un comercio adherido puntual</option>
+                <option value="COMERCIO" ${p.alcance === 'COMERCIO' ? 'selected' : ''}>Un comercio adherido puntual</option>
                 <option value="RUBRO" ${p.alcance === 'RUBRO' ? 'selected' : ''}>Un rubro completo (ej. Supermercados)</option>
                 <option value="TODOS" ${p.alcance === 'TODOS' ? 'selected' : ''}>Todos los comercios adheridos</option>
               </select>
@@ -8248,7 +8248,7 @@
             <label class="mpmvp-field">
               <span>Quién absorbe el costo (Liquidaciones)</span>
               <select id="selMpMvpPromoAbsorcion">
-                <option value="COMERCIO" ${p.absorcion_tipo === 'COMERCIO' ? 'selected' : ''}>🏪 100% Comercio</option>
+                <option value="COMERCIO" ${p.absorcion_tipo === 'COMERCIO' ? 'selected' : ''}>100% Comercio</option>
                 <option value="MUTUAL" ${p.absorcion_tipo === 'MUTUAL' ? 'selected' : ''}>100% Mutual Modelo</option>
                 <option value="COMPARTIDO" ${p.absorcion_tipo === 'COMPARTIDO' ? 'selected' : ''}>Compartido (Mutual / Comercio)</option>
               </select>
@@ -8292,7 +8292,7 @@
 
                 <div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;">
-                    <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">📸 Foto del banner (lado derecho)</span>
+                    <span style="font-size:0.78rem;font-weight:800;color:#0f2744;">Foto del banner (lado derecho)</span>
                     <button
                       type="button"
                       id="btnMpMvpPromoBannerQuitar"
@@ -8309,7 +8309,7 @@
                     ondrop="window.onDropBannerFilePromoMpMvp(event)"
                     style="border:2px dashed #cbd5e1;border-radius:12px;background:#ffffff;padding:0.85rem;text-align:center;cursor:pointer;transition:all 0.15s ease;"
                   >
-                    <div style="font-size:1.3rem;margin-bottom:2px;">🖼️</div>
+                    <div style="font-size:1.3rem;margin-bottom:2px;"></div>
                     <div id="lblMpMvpPromoBannerUploadStatus" style="font-size:0.76rem;font-weight:700;color:#334155;">
                       Arrastrá una foto acá o tocá para elegir (JPG, PNG, WEBP · máx. 8 MB)
                     </div>
@@ -8407,7 +8407,7 @@
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:0.85rem;font-size:0.8rem;font-weight:700;color:#1e293b;">
                 <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-                  <input type="checkbox" id="chkMpMvpPromoDest" ${p.destacada ? 'checked' : ''} /> ⭐ Destacada en Carrusel
+                  <input type="checkbox" id="chkMpMvpPromoDest" ${p.destacada ? 'checked' : ''} /> Destacada en Carrusel
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
                   <input type="checkbox" id="chkMpMvpPromoAcum" ${p.acumulable ? 'checked' : ''} /> Acumulable
@@ -8532,7 +8532,7 @@
             ${lista.length === 0 ? `
               <tr>
                 <td colspan="7" style="text-align:center;padding:2rem;color:#64748b;">
-                  Todavía no hay promociones cargadas con este filtro. Tocá <strong>➕ Nueva Promoción</strong> para crear la primera.
+                  Todavía no hay promociones cargadas con este filtro. Tocá <strong>Nueva Promoción</strong> para crear la primera.
                 </td>
               </tr>
             ` : lista.map((p) => {
@@ -8614,13 +8614,13 @@
                 ${p.vigencia_texto ? `<span class="mpmvp-badge mpmvp-badge--neutral">${esc(p.vigencia_texto)}</span>` : ''}
               </div>
             </div>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()" aria-label="Cerrar modal">✖</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()" aria-label="Cerrar modal"></button>
           </div>
           <div class="mpmvp-modal-body">
             <div class="mpmvp-modal-legal">${esc(textoLegal)}</div>
           </div>
           <div class="mpmvp-modal-foot">
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()">Cerrar</button>
             <button type="button" class="mp-btn mp-btn-primary" onclick="window.copiarLetraChicaPromoMpMvp()">Copiar texto legal</button>
           </div>
         </div>
@@ -9195,7 +9195,7 @@
       <div id="mpMvpSeccionReglasOc" class="mpmvp-push-cta-box" style="margin-top:0.95rem;border-color:#93c5fd;background:#f8fbff;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
           <div>
-            <strong style="font-size:0.88rem;color:#0f2744;">⚙️ Motor de Análisis de Disponible — Mutual Modelo - Orden de Compra</strong>
+            <strong style="font-size:0.88rem;color:#0f2744;">Motor de Análisis de Disponible — Mutual Modelo - Orden de Compra</strong>
             <div class="mpmvp-cell-sub">Personalizá mínimos, máximos, fórmula CUAD, cuotas habilitadas y análisis en vivo para cada condición.</div>
           </div>
           <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.restaurarReglasOcDefaultMpMvp()">↩️ Restaurar defaults</button>
@@ -9203,7 +9203,7 @@
 
         <div style="padding:0.75rem;background:#fff;border:1px solid #dbeafe;border-radius:10px;margin-bottom:0.7rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
-            <strong style="font-size:0.82rem;color:#0f2744;">🏛️ Activos Municipales (Evaluaciones CUAD)</strong>
+            <strong style="font-size:0.82rem;color:#0f2744;">Activos Municipales (Evaluaciones CUAD)</strong>
             <label class="mpmvp-check-pill">
               <input type="checkbox" id="chkMpMvpRegMuniActivo" ${m.activo !== false ? 'checked' : ''} onchange="window.actualizarPreviewReglasOcMpMvp(false)" /> Regla automática activa
             </label>
@@ -9250,7 +9250,7 @@
           ${tramosHtml}
 
           <div style="margin-top:0.7rem;">
-            <div style="font-size:0.76rem;font-weight:700;color:#1e40af;margin-bottom:0.35rem;">📊 Vista previa en vivo (simulación según Margen CUAD mensual)</div>
+            <div style="font-size:0.76rem;font-weight:700;color:#1e40af;margin-bottom:0.35rem;">Vista previa en vivo (simulación según Margen CUAD mensual)</div>
             <div class="mpmvp-table-wrap" style="max-height:220px;overflow:auto;">
               <table class="mpmvp-table" style="font-size:0.78rem;">
                 <thead>
@@ -9271,7 +9271,7 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0.7rem;margin-bottom:0.7rem;">
           <div style="padding:0.75rem;background:#fff;border:1px solid #e2e8f0;border-radius:10px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-              <strong style="font-size:0.8rem;color:#0f2744;">🏢 Activos Provinciales</strong>
+              <strong style="font-size:0.8rem;color:#0f2744;">Activos Provinciales</strong>
               <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegActProvActivo" ${ap.activo !== false ? 'checked' : ''} /> Activa</label>
             </div>
             <label class="mpmvp-field" style="margin-bottom:0.5rem;">
@@ -9291,7 +9291,7 @@
 
           <div style="padding:0.75rem;background:#fff;border:1px solid #e2e8f0;border-radius:10px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-              <strong style="font-size:0.8rem;color:#0f2744;">👵 Pasivos Provinciales</strong>
+              <strong style="font-size:0.8rem;color:#0f2744;">Pasivos Provinciales</strong>
               <label class="mpmvp-check-pill"><input type="checkbox" id="chkMpMvpRegPasProvActivo" ${pp.activo !== false ? 'checked' : ''} /> Activa</label>
             </div>
             <label class="mpmvp-field" style="margin-bottom:0.5rem;">
@@ -9312,7 +9312,7 @@
 
         <div style="padding:0.65rem 0.75rem;background:#fff;border:1px solid #e2e8f0;border-radius:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
           <label class="mpmvp-check-pill">
-            <input type="checkbox" id="chkMpMvpRegVivoAbrir" ${av.actualizar_al_abrir_app !== false ? 'checked' : ''} /> 🔄 Analizar disponible en vivo cada vez que el asociado abre la App
+            <input type="checkbox" id="chkMpMvpRegVivoAbrir" ${av.actualizar_al_abrir_app !== false ? 'checked' : ''} /> Analizar disponible en vivo cada vez que el asociado abre la App
           </label>
           <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.78rem;color:#475569;">
             <span>Intervalo anti-ráfaga (seg):</span>
@@ -9341,7 +9341,7 @@
                 <select data-field="tipo" onchange="window.actualizarTipoCampoLineaMpMvp(${idx}, this.value)">
                   <option value="ARCHIVO" ${c.tipo === 'ARCHIVO' ? 'selected' : ''}>Archivo (Foto / PDF)</option>
                   <option value="TEXTO" ${c.tipo === 'TEXTO' ? 'selected' : ''}>Pregunta Texto</option>
-                  <option value="NUMERO" ${c.tipo === 'NUMERO' ? 'selected' : ''}>🔢 Número</option>
+                  <option value="NUMERO" ${c.tipo === 'NUMERO' ? 'selected' : ''}>Número</option>
                   <option value="SI_NO" ${c.tipo === 'SI_NO' ? 'selected' : ''}>Sí / No</option>
                   <option value="OPCIONES" ${c.tipo === 'OPCIONES' ? 'selected' : ''}>Lista de Opciones</option>
                 </select>
@@ -9362,7 +9362,7 @@
       <form class="mpmvp-form-card" onsubmit="window.guardarLineaAyudaMpMvp(event)" style="border-color:#93c5fd;">
         <div class="mpmvp-form-head">
           <h4>${isEdit ? `✏️ Editar Línea: ${esc(l.nombre)}` : '➕ Nueva Línea de Ayuda Económica'}</h4>
-          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormLineaAyudaMpMvp()">✖ Cerrar</button>
+          <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarFormLineaAyudaMpMvp()">Cerrar</button>
         </div>
 
         <div class="mpmvp-form-grid">
@@ -9419,7 +9419,7 @@
                 <input type="checkbox" id="chkMpMvpLinActiva" ${l.activa !== false ? 'checked' : ''} /> ✅ Línea Activa
               </label>
               <label class="mpmvp-check-pill">
-                <input type="checkbox" id="chkMpMvpLinVisibleSol" ${l.visible_para_solicitud !== false ? 'checked' : ''} /> 📱 Solicitable desde la App
+                <input type="checkbox" id="chkMpMvpLinVisibleSol" ${l.visible_para_solicitud !== false ? 'checked' : ''} /> Solicitable desde la App
               </label>
             </div>
           </div>
@@ -9428,14 +9428,14 @@
         <!-- Constructor Dinámico de Documentación y Preguntas Personalizadas -->
         <div class="mpmvp-push-cta-box" style="margin-top:0.9rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-            <strong style="font-size:0.84rem;color:#0f2744;">🧩 Formulario de Solicitud en la App (Documentación y Preguntas Personalizadas)</strong>
+            <strong style="font-size:0.84rem;color:#0f2744;">Formulario de Solicitud en la App (Documentación y Preguntas Personalizadas)</strong>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('recibo')">+ 📄 Recibo Sueldo</button>
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('sidecreer_frente')">+ 💳 Frente Sidecreer</button>
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('sidecreer_dorso')">+ 💳 Dorso Sidecreer</button>
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('reparticion')">+ 🏢 Repartición</button>
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.agregarCampoLineaPresetMpMvp('pregunta')">+ ❓ Pregunta Libre</button>
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.agregarCampoLineaPresetMpMvp('sino')">+ 🔘 Sí / No</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('recibo')">+ Recibo Sueldo</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('sidecreer_frente')">+ Frente Sidecreer</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('sidecreer_dorso')">+ Dorso Sidecreer</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.agregarCampoLineaPresetMpMvp('reparticion')">+ Repartición</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.agregarCampoLineaPresetMpMvp('pregunta')">+ Pregunta Libre</button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.agregarCampoLineaPresetMpMvp('sino')">+ Sí / No</button>
             </div>
           </div>
           <div id="mpMvpLinCamposWrap" style="display:flex;flex-direction:column;gap:0.55rem;margin-top:0.65rem;">
@@ -9462,7 +9462,7 @@
       panel.innerHTML = `
         <div class="mpmvp-card">
           <div class="mpmvp-banner mpmvp-banner--info" style="display:block;">
-            🛠️ <strong>Migración SQL pendiente:</strong> ejecutá el archivo <code>supabase_mp_mvp_lineas_ayuda.sql</code> en el SQL Editor de Supabase para habilitar el módulo de múltiples Líneas de Ayuda Económica y luego tocá <strong>🔄 Actualizar</strong>.
+            <strong>Migración SQL pendiente:</strong> ejecutá el archivo <code>supabase_mp_mvp_lineas_ayuda.sql</code> en el SQL Editor de Supabase para habilitar el módulo de múltiples Líneas de Ayuda Económica y luego tocá <strong>Actualizar</strong>.
           </div>
         </div>
       `;
@@ -9653,7 +9653,7 @@
               <select id="selMpMvpLoteAccion">
                 <option value="ACTIVAR">✅ Activar línea y asignar disponible</option>
                 <option value="ACTUALIZAR_CUPO">Actualizar disponible / límite</option>
-                <option value="DESACTIVAR">⛔ Desactivar línea para el lote</option>
+                <option value="DESACTIVAR">Desactivar línea para el lote</option>
               </select>
             </label>
             <label class="mpmvp-field">
@@ -9729,7 +9729,7 @@
         <div class="mpmvp-form-card" style="margin-top:0.85rem;border-color:#93c5fd;">
           <div class="mpmvp-form-head">
             <h4>Líneas de Ayuda de <strong>${esc(det.asociado.apellido_nombre)}</strong> (DNI ${esc(det.asociado.dni)})</h4>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLineasAsociadoMpMvp()">✖ Cerrar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLineasAsociadoMpMvp()">Cerrar</button>
           </div>
           <div class="mpmvp-lineas-asoc-grid">
             ${(det.lineas || []).map((l) => {
@@ -9787,7 +9787,7 @@
                       <span>Estado</span>
                       <select id="selMpMvpAlEst_${esc(l.linea_id)}">
                         <option value="ACTIVA" ${l.estado === 'ACTIVA' ? 'selected' : ''}>✅ ACTIVA</option>
-                        <option value="INACTIVA" ${l.estado === 'INACTIVA' ? 'selected' : ''}>⛔ INACTIVA</option>
+                        <option value="INACTIVA" ${l.estado === 'INACTIVA' ? 'selected' : ''}>INACTIVA</option>
                         <option value="BLOQUEADA" ${l.estado === 'BLOQUEADA' ? 'selected' : ''}>BLOQUEADA</option>
                       </select>
                     </label>

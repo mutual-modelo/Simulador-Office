@@ -193,7 +193,7 @@
       showToast('⚠️ Error guardando ficha: ' + (err.message || String(err)));
       return false;
     } finally {
-      if (btnGuardar) { btnGuardar.disabled = false; btnGuardar.innerHTML = '<span>💾 Guardar Auditoría en Ficha</span>'; }
+      if (btnGuardar) { btnGuardar.disabled = false; btnGuardar.innerHTML = '<span>Guardar Auditoría en Ficha</span>'; }
     }
   }
 
@@ -312,7 +312,7 @@
 
     if (opts.forceOpen) {
       dd.style.display = 'block';
-      dd.innerHTML = '<div style="padding:0.75rem 0.9rem;color:#64748b;font-size:0.78rem;">⏳ Buscando coincidencias...</div>';
+      dd.innerHTML = '<div style="padding:0.75rem 0.9rem;color:#64748b;font-size:0.78rem;">Buscando coincidencias...</div>';
     }
 
     try {
@@ -403,7 +403,7 @@
     } catch (err) {
       if (seq !== _padronSearchAbortSeq) return;
       dd.style.display = 'block';
-      dd.innerHTML = '<div style="padding:0.85rem;color:#9f1239;background:#fff1f2;font-size:0.78rem;">⚠️ Error buscando asociados: ' + sanitizeHTML(err.message || String(err)) + '</div>';
+      dd.innerHTML = '<div style="padding:0.85rem;color:#9f1239;background:#fff1f2;font-size:0.78rem;">Error buscando asociados: ' + sanitizeHTML(err.message || String(err)) + '</div>';
     }
   }
 
@@ -659,7 +659,7 @@
     if (!detEl || dniClean.length < 7) return;
     global._fichaPadronDniActivo = dniClean;
 
-    detEl.innerHTML = '<div style="padding:1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;">⏳ Cargando ficha 360° del asociado DNI ' + sanitizeHTML(dniClean) + '...</div>';
+    detEl.innerHTML = '<div style="padding:1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;">Cargando ficha 360° del asociado DNI ' + sanitizeHTML(dniClean) + '...</div>';
 
     try {
       const mpHeaders = (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {};
@@ -686,8 +686,8 @@
             '<div style="font-weight:800;color:#0f172a;font-size:0.95rem;">Sin registros previos para el DNI ' + sanitizeHTML(dniClean) + '</div>' +
             '<p style="font-size:0.8rem;color:#64748b;margin:6px 0 14px 0;">Podés auditar su documentación en Auditoría IA, cargar sus datos o crear directamente una solicitud.</p>' +
             '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
-              '<button type="button" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="" class="audit20-btn audit20-btn--navy">🤖 Validar Documentos</button>' +
-              '<button type="button" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(\'' + sanitizeHTML(dniClean) + '\')" class="audit20-btn audit20-btn--emerald">➕ Solicitud Nueva</button>' +
+              '<button type="button" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="" class="audit20-btn audit20-btn--navy">Validar Documentos</button>' +
+              '<button type="button" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(\'' + sanitizeHTML(dniClean) + '\')" class="audit20-btn audit20-btn--emerald">Solicitud Nueva</button>' +
             '</div>' +
           '</div>';
         return;
@@ -815,7 +815,7 @@
                   '<span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:#e0e7ff;color:#1e3a8a;">Legajo Único 360°</span>' +
                 '</div>' +
                 '<div style="font-size:0.8rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">' +
-                  '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong> <button type="button" class="drawer-360-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + sanitizeHTML(dniClean) + '\');if(typeof showToast===\'function\')showToast(\'📋 DNI copiado\')" title="Copiar DNI">📋</button></span>' +
+                  '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong> <button type="button" class="drawer-360-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + sanitizeHTML(dniClean) + '\');if(typeof showToast===\'function\')showToast(\'📋 DNI copiado\')" title="Copiar DNI"></button></span>' +
                   (cuilLimpio ? ('<span>CUIL: <strong class="tabular-nums">' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
                   '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
                   '<span>Domicilio: <strong>' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</strong></span>' +
@@ -823,23 +823,23 @@
               '</div>' +
             '</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">' +
-              (safeDriveUrl ? ('<a href="' + safeDriveUrl + '" target="_blank" rel="noopener noreferrer" class="audit20-btn audit20-btn--secondary">📁 Carpeta Drive ↗</a>') : '') +
-              '<button type="button" data-ficha-action="eliminar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--secondary" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar ficha del padrón">🗑️ Eliminar</button>' +
+              (safeDriveUrl ? ('<a href="' + safeDriveUrl + '" target="_blank" rel="noopener noreferrer" class="audit20-btn audit20-btn--secondary">Carpeta Drive ↗</a>') : '') +
+              '<button type="button" data-ficha-action="eliminar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--secondary" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar ficha del padrón">Eliminar</button>' +
             '</div>' +
           '</div>' +
           '<div class="fv-kpi-row">' +
             '<div class="fv-kpi-card">' +
-              '<span class="fv-kpi-label">💰 Último Disponible</span>' +
+              '<span class="fv-kpi-label">Último Disponible</span>' +
               '<span class="fv-kpi-value tabular-nums">' + sanitizeHTML(_formatPesosAR(asoc.ultimo_disponible)) + '</span>' +
-              '<div class="fv-kpi-sub"><span class="fv-periodo-badge">📅 Período: ' + sanitizeHTML(reciboPeriodo || 'Sin recibo analizado') + '</span></div>' +
+              '<div class="fv-kpi-sub"><span class="fv-periodo-badge">Período: ' + sanitizeHTML(reciboPeriodo || 'Sin recibo analizado') + '</span></div>' +
             '</div>' +
             '<div class="fv-kpi-card">' +
-              '<span class="fv-kpi-label">🛡️ Pilares Auditados</span>' +
+              '<span class="fv-kpi-label">Pilares Auditados</span>' +
               '<span class="fv-kpi-value tabular-nums">' + pilaresAptos + ' / 5 aptos</span>' +
               '<div class="fv-kpi-sub">' + pilaresEvaluados + ' evaluado(s) · ' + sols.length + ' ayuda(s) económica(s)</div>' +
             '</div>' +
             '<div class="fv-kpi-card">' +
-              '<span class="fv-kpi-label">✍️ Identidad y Firmas</span>' +
+              '<span class="fv-kpi-label">Identidad y Firmas</span>' +
               '<span class="fv-kpi-value tabular-nums">' + firmasDni.length + ' gestión(es)</span>' +
               '<div class="fv-kpi-sub">' + firmasFirmadas + ' firmada(s) · ' + docsLegajo.length + ' documento(s) histórico(s)</div>' +
             '</div>' +
@@ -848,24 +848,24 @@
 
       const actionsBarHtml =
         '<div class="fv-actions-bar" role="toolbar" aria-label="Acciones rápidas del asociado">' +
-          '<button type="button" id="btnFvAccionSolicitudNueva" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">➕ Solicitud Nueva</button>' +
-          '<button type="button" id="btnFvAccionValidarDocs" class="audit20-btn audit20-btn--navy" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '">🤖 Validar Documentos</button>' +
-          '<button type="button" id="btnFvAccionNuevaFirma" class="audit20-btn audit20-btn--secondary" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">✍️ Nueva Validación / Firma</button>' +
-          '<button type="button" id="btnFvAccionMetamapHub" class="audit20-btn audit20-btn--secondary" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}else if(typeof window.cargarModuloOnDemand===\'function\'){await window.cargarModuloOnDemand(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dniClean) + '\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'metamap-hub\');}} )()">🛡️ Legajo Digital Mutual Modelo</button>' +
-          '<button type="button" id="btnFvAccionModificarDatos" class="audit20-btn audit20-btn--secondary" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">✏️ Modificar Datos</button>' +
-          '<button type="button" id="btnFvAccionNuevaDoc" class="audit20-btn audit20-btn--secondary" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">📤 Nueva Documentación</button>' +
+          '<button type="button" id="btnFvAccionSolicitudNueva" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">Solicitud Nueva</button>' +
+          '<button type="button" id="btnFvAccionValidarDocs" class="audit20-btn audit20-btn--navy" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '">Validar Documentos</button>' +
+          '<button type="button" id="btnFvAccionNuevaFirma" class="audit20-btn audit20-btn--secondary" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">Nueva Validación / Firma</button>' +
+          '<button type="button" id="btnFvAccionMetamapHub" class="audit20-btn audit20-btn--secondary" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}else if(typeof window.cargarModuloOnDemand===\'function\'){await window.cargarModuloOnDemand(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dniClean) + '\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'metamap-hub\');}} )()">Legajo Digital Mutual Modelo</button>' +
+          '<button type="button" id="btnFvAccionModificarDatos" class="audit20-btn audit20-btn--secondary" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Modificar Datos</button>' +
+          '<button type="button" id="btnFvAccionNuevaDoc" class="audit20-btn audit20-btn--secondary" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">Nueva Documentación</button>' +
         '</div>';
 
       const mpOrdenesCount = Array.isArray(dataMpExp && dataMpExp.ordenes_compra) ? dataMpExp.ordenes_compra.length : 0;
       const tabAct = global._fichaTabActiva360 || 'completa';
       const innerTabsHtml =
         '<div class="fv-inner-tabs" role="tablist" aria-label="Secciones de la ficha del asociado">' +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'completa' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'completa' ? ' is-active' : ''}" data-fv-inner-tab="completa" onclick="cambiarTabFichaAsociado360('completa')">👤 Ficha Completa</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'completa' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'completa' ? ' is-active' : ''}" data-fv-inner-tab="completa" onclick="cambiarTabFichaAsociado360('completa')">Ficha Completa</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'ayudas' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ayudas' ? ' is-active' : ''}" data-fv-inner-tab="ayudas" onclick="cambiarTabFichaAsociado360('ayudas')">💼 Ayudas Económicas (${sols.length})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'mutualpay' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'mutualpay' ? ' is-active' : ''}" data-fv-inner-tab="mutualpay" onclick="cambiarTabFichaAsociado360('mutualpay')">💳 Expedientes Mutual Pay (${mpOrdenesCount})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'documentacion' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'documentacion' ? ' is-active' : ''}" data-fv-inner-tab="documentacion" onclick="cambiarTabFichaAsociado360('documentacion')">📄 Documentación y Auditoría (${docsLegajo.length})</button>` +
           `<button type="button" role="tab" aria-selected="${tabAct === 'validaciones' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'validaciones' ? ' is-active' : ''}" data-fv-inner-tab="validaciones" onclick="cambiarTabFichaAsociado360('validaciones')">🛡️ Validaciones de Identidad (${firmasDni.length})</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'timeline' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'timeline' ? ' is-active' : ''}" data-fv-inner-tab="timeline" onclick="cambiarTabFichaAsociado360('timeline')">🌐 Timeline 360°</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'timeline' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'timeline' ? ' is-active' : ''}" data-fv-inner-tab="timeline" onclick="cambiarTabFichaAsociado360('timeline')">Timeline 360°</button>` +
         '</div>';
 
       // PANEL 1: FICHA COMPLETA (Personales + Grupo Familiar | Laborales | Económicos + Período | Bancarios + Sidecreer)
@@ -885,7 +885,7 @@
               '</div>' +
               '<div style="font-size:0.74rem;color:#334155;">DNI: <strong class="tabular-nums">' + dniF + '</strong></div>' +
               '<div style="font-size:0.74rem;color:#334155;">F. Nacimiento: <strong class="tabular-nums">' + nacConEdad + '</strong></div>' +
-              '<div style="font-size:0.72rem;color:#64748b;">📧 ' + emailF + ' · 📞 <span class="tabular-nums">' + telF + '</span></div>' +
+              '<div style="font-size:0.72rem;color:#64748b;">' + emailF + ' · <span class="tabular-nums">' + telF + '</span></div>' +
             '</div>';
           }).join('') + '</div>')
         : '<div style="padding:0.65rem;border-radius:9px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:0.76rem;color:#64748b;">Sin integrantes cargados en Grupo Familiar.</div>';
@@ -893,8 +893,8 @@
       const bloquePersonales =
         '<div class="fv-info-block">' +
           '<div class="fv-info-block-head">' +
-            '<h4 class="fv-info-block-title">👤 Datos Personales y Grupo Familiar</h4>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">✏️ Editar</button>' +
+            '<h4 class="fv-info-block-title">Datos Personales y Grupo Familiar</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Editar</button>' +
           '</div>' +
           '<div class="fv-info-grid">' +
             _renderInfoItem('DNI', sanitizeHTML(dniClean), true) +
@@ -912,8 +912,8 @@
           '</div>' +
           '<div style="margin-top:0.5rem;padding-top:0.65rem;border-top:1px dashed #e2e8f0;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">' +
-              '<span style="font-size:0.77rem;font-weight:800;color:#0f2744;">👨‍👩‍👧‍👦 Grupo Familiar (' + grupoFamiliar.length + ')</span>' +
-              '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">➕ Gestionar familiares</button>' +
+              '<span style="font-size:0.77rem;font-weight:800;color:#0f2744;">‍‍‍Grupo Familiar (' + grupoFamiliar.length + ')</span>' +
+              '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Gestionar familiares</button>' +
             '</div>' +
             famHtml +
           '</div>' +
@@ -922,8 +922,8 @@
       const bloqueLaborales =
         '<div class="fv-info-block">' +
           '<div class="fv-info-block-head">' +
-            '<h4 class="fv-info-block-title">💼 Datos Laborales</h4>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'laborales\')">✏️ Editar</button>' +
+            '<h4 class="fv-info-block-title">Datos Laborales</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'laborales\')">Editar</button>' +
           '</div>' +
           '<div class="fv-info-grid">' +
             _renderInfoItem('Organismo Empleador', sanitizeHTML(orgLimpia)) +
@@ -940,11 +940,11 @@
       const bloqueEconomicos =
         '<div class="fv-info-block">' +
           '<div class="fv-info-block-head">' +
-            '<h4 class="fv-info-block-title">💰 Datos Económicos y Crediticios</h4>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'economicos\')">✏️ Editar</button>' +
+            '<h4 class="fv-info-block-title">Datos Económicos y Crediticios</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'economicos\')">Editar</button>' +
           '</div>' +
           '<div style="padding:0.5rem 0.75rem;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.78rem;font-weight:700;">' +
-            '📅 Período del recibo analizado: <span>' + sanitizeHTML(reciboPeriodo || 'Sin recibo analizado aún') + '</span>' +
+            'Período del recibo analizado: <span>' + sanitizeHTML(reciboPeriodo || 'Sin recibo analizado aún') + '</span>' +
           '</div>' +
           '<div class="fv-info-grid">' +
             _renderInfoItem('Último Disponible', sanitizeHTML(_formatPesosAR(asoc.ultimo_disponible)), true) +
@@ -960,8 +960,8 @@
       const bloqueBancarios =
         '<div class="fv-info-block">' +
           '<div class="fv-info-block-head">' +
-            '<h4 class="fv-info-block-title">🏦 Datos Bancarios y Tarjeta Sidecreer</h4>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">✏️ Editar</button>' +
+            '<h4 class="fv-info-block-title">Datos Bancarios y Tarjeta Sidecreer</h4>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">Editar</button>' +
           '</div>' +
           '<div class="fv-info-grid">' +
             _renderInfoItem('Banco', sanitizeHTML(_limpiarTextoFicha(asoc.banco, '—'))) +
@@ -972,8 +972,8 @@
           '</div>' +
           '<div class="fv-sidecreer-card">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">' +
-              '<span style="font-size:0.78rem;font-weight:800;color:#9a3412;">💳 Datos de Tarjeta Sidecreer</span>' +
-              '<button type="button" style="border:none;background:transparent;color:#9a3412;font-size:0.73rem;font-weight:700;cursor:pointer;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">' + (tieneSidecreer ? '✏️ Editar tarjeta' : '➕ Cargar Sidecreer') + '</button>' +
+              '<span style="font-size:0.78rem;font-weight:800;color:#9a3412;">Datos de Tarjeta Sidecreer</span>' +
+              '<button type="button" style="border:none;background:transparent;color:#9a3412;font-size:0.73rem;font-weight:700;cursor:pointer;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">' + (tieneSidecreer ? 'Editar tarjeta' : 'Cargar Sidecreer') + '</button>' +
             '</div>' +
             '<div class="fv-info-grid">' +
               _renderInfoItem('Nro de Tarjeta', sanitizeHTML(_limpiarTextoFicha(asoc.tarjeta_sidecreer_numero, '—')), true) +
@@ -1005,7 +1005,7 @@
               '<td style="padding:0.6rem 0.75rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(formatearFechaAR(s.created_at)) + '</td>' +
               '<td style="padding:0.6rem 0.75rem;">' + (firmaVin ? _badgeEstadoFichaHtml(firmaVin.estado || 'PENDIENTE', true) : '<span style="font-size:11px;color:#94a3b8;">Sin firma</span>') + '</td>' +
               '<td style="padding:0.6rem 0.75rem;text-align:right;">' +
-                (safeId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + safeId + '\');}" style="padding:5px 10px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.73rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha Completa</button>' : '—') +
+                (safeId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + safeId + '\');}" style="padding:5px 10px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.73rem;font-weight:700;cursor:pointer;">Ver Ficha Completa</button>' : '—') +
               '</td>' +
             '</tr>';
           }).join('')
@@ -1015,8 +1015,8 @@
         `<div data-fv-inner-panel="ayudas" style="display:${tabAct === 'ayudas' ? 'block' : 'none'};">` +
           '<div class="fv-info-block">' +
             '<div class="fv-info-block-head">' +
-              '<h4 class="fv-info-block-title">💼 Historial de Ayudas Económicas (' + sols.length + ')</h4>' +
-              '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">➕ Solicitud Nueva</button>' +
+              '<h4 class="fv-info-block-title">Historial de Ayudas Económicas (' + sols.length + ')</h4>' +
+              '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">Solicitud Nueva</button>' +
             '</div>' +
             '<div style="overflow-x:auto;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:0.79rem;text-align:left;">' +
@@ -1060,11 +1060,11 @@
               '<td style="padding:0.55rem 0.75rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(fechaDocTxt) + '</td>' +
               '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(docItem.estado || 'VERIFICADO', true) + '</td>' +
               '<td style="padding:0.55rem 0.75rem;text-align:right;">' +
-                (docUrl ? ('<a href="' + docUrl + '" target="_blank" rel="noopener noreferrer" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;text-decoration:none;">🔗 Abrir ↗</a>') : '<span style="font-size:11px;color:#64748b;">En legajo</span>') +
+                (docUrl ? ('<a href="' + docUrl + '" target="_blank" rel="noopener noreferrer" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;text-decoration:none;">Abrir ↗</a>') : '<span style="font-size:11px;color:#64748b;">En legajo</span>') +
               '</td>' +
             '</tr>';
           }).join('')
-        : '<tr><td colspan="7" style="padding:1.15rem;color:#64748b;text-align:center;font-size:0.79rem;">Todavía no hay documentación histórica registrada. Hacé clic en «📤 Nueva Documentación» para agregar archivos.</td></tr>';
+        : '<tr><td colspan="7" style="padding:1.15rem;color:#64748b;text-align:center;font-size:0.79rem;">Todavía no hay documentación histórica registrada. Hacé clic en «Nueva Documentación» para agregar archivos.</td></tr>';
 
       const mostrarJsonTecnico = _esAdminActual();
       const timelineHtml = hist.length > 0
@@ -1088,7 +1088,7 @@
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
                   '<span class="tabular-nums" style="font-size:11px;color:#64748b;">' + sanitizeHTML(fechaTxt) + (ev.analista_nombre ? (' · ' + sanitizeHTML(ev.analista_nombre)) : '') + '</span>' +
-                  (evSafeExpId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + evSafeExpId + '\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha</button>' : '') +
+                  (evSafeExpId ? '<button type="button" onclick="if(typeof verFichaCompleta===\'function\'){verFichaCompleta(\'' + evSafeExpId + '\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;">Ver Ficha</button>' : '') +
                 '</div>' +
               '</div>' +
               (ev.resumen ? ('<div style="font-size:0.76rem;color:#334155;margin-top:4px;">' + sanitizeHTML(ev.resumen) + '</div>') : '') +
@@ -1102,8 +1102,8 @@
         `<div data-fv-inner-panel="documentacion" style="display:${tabAct === 'documentacion' ? 'block' : 'none'};">` +
           '<div class="fv-info-block" style="margin-bottom:1rem;">' +
             '<div class="fv-info-block-head">' +
-              '<h4 class="fv-info-block-title">📁 Historial Completo de Documentación Cargada (' + docsLegajo.length + ')</h4>' +
-              '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">📤 Nueva Documentación</button>' +
+              '<h4 class="fv-info-block-title">Historial Completo de Documentación Cargada (' + docsLegajo.length + ')</h4>' +
+              '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">Nueva Documentación</button>' +
             '</div>' +
             '<div style="overflow-x:auto;max-height:360px;overflow-y:auto;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
@@ -1113,11 +1113,11 @@
             '</div>' +
           '</div>' +
           '<div class="fv-info-block" style="margin-bottom:1rem;">' +
-            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">📌 Resumen de Validaciones por Pilar (Auditoría IA)</h4></div>' +
+            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">Resumen de Validaciones por Pilar (Auditoría IA)</h4></div>' +
             '<div class="padron-pilares-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:0.6rem;">' + pilaresHtml + '</div>' +
           '</div>' +
           '<details class="ui-accordion" open>' +
-            '<summary>🕒 Bitácora Histórica de Auditoría IA (' + hist.length + ')</summary>' +
+            '<summary>Bitácora Histórica de Auditoría IA (' + hist.length + ')</summary>' +
             '<div class="ui-accordion-body"><div style="max-height:340px;overflow-y:auto;padding-right:4px;">' + timelineHtml + '</div></div>' +
           '</details>' +
         '</div>';
@@ -1141,8 +1141,8 @@
               '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(estF, true) + ' ' + scBadge + '</td>' +
               '<td style="padding:0.55rem 0.75rem;color:#64748b;" class="tabular-nums">' + sanitizeHTML(fechaF) + '</td>' +
               '<td style="padding:0.55rem 0.75rem;text-align:right;white-space:nowrap;">' +
-                (fid ? `<button type="button" onclick="abrirModalVincularValidacionExpediente('${fid}','${sanitizeHTML(nomDocEsc)}','${sanitizeHTML(expCur)}')" style="padding:4px 9px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:4px;">🔗 Vincular</button>` : '') +
-                (fid ? `<button type="button" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('firmas');}if(typeof window.abrirFichaSolicitudFirma==='function'){window.abrirFichaSolicitudFirma('${fid}');}})()" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">👁️ Ver Ficha Validación</button>` : '—') +
+                (fid ? `<button type="button" onclick="abrirModalVincularValidacionExpediente('${fid}','${sanitizeHTML(nomDocEsc)}','${sanitizeHTML(expCur)}')" style="padding:4px 9px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:4px;">Vincular</button>` : '') +
+                (fid ? `<button type="button" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('firmas');}if(typeof window.abrirFichaSolicitudFirma==='function'){window.abrirFichaSolicitudFirma('${fid}');}})()" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">Ver Ficha Validación</button>` : '—') +
               '</td>' +
             '</tr>';
           }).join('')
@@ -1159,20 +1159,20 @@
       const capturasIdentidad360Html = tieneCaps360
         ? ('<div class="fv-info-block" style="margin-bottom:1rem;">' +
             '<div class="fv-info-block-head">' +
-              '<h4 class="fv-info-block-title">🪪 Capturas Biométricas del DNI Guardadas Online (Foto y Firma · 2 Modos)</h4>' +
+              '<h4 class="fv-info-block-title">Capturas Biométricas del DNI Guardadas Online (Foto y Firma · 2 Modos)</h4>' +
               (idCaps360.origen ? ('<span style="font-size:0.7rem;color:#64748b;">Origen: <strong>' + sanitizeHTML(idCaps360.origen) + '</strong>' + (idCaps360.actualizado_en ? (' · ' + sanitizeHTML(formatearFechaHoraAR(idCaps360.actualizado_en))) : '') + '</span>') : '') +
             '</div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.75rem;">' +
               (fotoOrig360
                 ? ('<div data-audit20-foto-card="1" data-src-orig="' + sanitizeHTML(fotoOrig360) + '" data-src-enh="' + sanitizeHTML(fotoEnh360) + '" style="background:var(--bg-elevated,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;">' +
                     '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                      '<span style="font-size:0.77rem;font-weight:800;color:var(--color-primary,#0f2744);">🪪 Foto del Titular (DNI)</span>' +
-                      '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-title="🪪 Foto del Titular (DNI · Original)" onclick="var img=this.closest(\'[data-audit20-foto-card]\').querySelector(\'img[data-audit20-foto-img]\');if(img&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(img.src,this.getAttribute(\'data-audit20-zoom-title\'));}else if(img){window.open(img.src,\'_blank\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
+                      '<span style="font-size:0.77rem;font-weight:800;color:var(--color-primary,#0f2744);">Foto del Titular (DNI)</span>' +
+                      '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-title="🪪 Foto del Titular (DNI · Original)" onclick="var img=this.closest(\'[data-audit20-foto-card]\').querySelector(\'img[data-audit20-foto-img]\');if(img&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(img.src,this.getAttribute(\'data-audit20-zoom-title\'));}else if(img){window.open(img.src,\'_blank\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">Ampliar</button>' +
                     '</div>' +
                     (fotoEnh360
                       ? ('<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
-                          '<button type="button" data-audit20-foto-mode="original" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'original\');}else{var c=this.closest(\'[data-audit20-foto-card]\');var im=c&&c.querySelector(\'img[data-audit20-foto-img]\');if(im)im.src=c.getAttribute(\'data-src-orig\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:10.5px;font-weight:700;cursor:pointer;">📷 Original</button>' +
-                          '<button type="button" data-audit20-foto-mode="mejorada" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'mejorada\');}else{var c=this.closest(\'[data-audit20-foto-card]\');var im=c&&c.querySelector(\'img[data-audit20-foto-img]\');if(im)im.src=c.getAttribute(\'data-src-enh\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;">✨ Mejorada</button>' +
+                          '<button type="button" data-audit20-foto-mode="original" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'original\');}else{var c=this.closest(\'[data-audit20-foto-card]\');var im=c&&c.querySelector(\'img[data-audit20-foto-img]\');if(im)im.src=c.getAttribute(\'data-src-orig\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:10.5px;font-weight:700;cursor:pointer;">Original</button>' +
+                          '<button type="button" data-audit20-foto-mode="mejorada" onclick="if(typeof window.alternarModoFotoDniAudit20===\'function\'){window.alternarModoFotoDniAudit20(this,\'mejorada\');}else{var c=this.closest(\'[data-audit20-foto-card]\');var im=c&&c.querySelector(\'img[data-audit20-foto-img]\');if(im)im.src=c.getAttribute(\'data-src-enh\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;">Mejorada</button>' +
                         '</div>')
                       : '') +
                     '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:155px;">' +
@@ -1187,12 +1187,12 @@
                     const titInit = defAisl ? '✒️ Firma del DNI (✒️ Modo Firma Aislada)' : '✒️ Firma del DNI (📷 Modo Original)';
                     return '<div data-audit20-firma-card="1" data-src-orig="' + sanitizeHTML(firmaOrig360) + '" data-src-aislada="' + sanitizeHTML(firmaAisl360) + '" style="background:var(--bg-elevated,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;">' +
                       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                        '<span style="font-size:0.77rem;font-weight:800;color:var(--color-primary,#0f2744);">✒️ Firma del DNI</span>' +
-                        '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-src="' + sanitizeHTML(srcInit) + '" data-audit20-zoom-title="' + sanitizeHTML(titInit) + '" onclick="var c=this.closest(\'[data-audit20-firma-card]\');var img=c&&c.querySelector(\'img[data-audit20-firma-img]\');var src=(img&&img.src)||this.getAttribute(\'data-audit20-zoom-src\');if(src&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(src,this.getAttribute(\'data-audit20-zoom-title\'));}else if(src){window.open(src,\'_blank\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">🔍 Ampliar</button>' +
+                        '<span style="font-size:0.77rem;font-weight:800;color:var(--color-primary,#0f2744);">Firma del DNI</span>' +
+                        '<button type="button" data-audit20-zoom-btn="1" data-audit20-zoom-src="' + sanitizeHTML(srcInit) + '" data-audit20-zoom-title="' + sanitizeHTML(titInit) + '" onclick="var c=this.closest(\'[data-audit20-firma-card]\');var img=c&&c.querySelector(\'img[data-audit20-firma-img]\');var src=(img&&img.src)||this.getAttribute(\'data-audit20-zoom-src\');if(src&&typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(src,this.getAttribute(\'data-audit20-zoom-title\'));}else if(src){window.open(src,\'_blank\');}" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f2744;font-size:11px;font-weight:700;cursor:pointer;">Ampliar</button>' +
                       '</div>' +
                       '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
-                        (firmaOrig360 ? ('<button type="button" data-audit20-firma-mode="original" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'original\');}else{var c=this.closest(\'[data-audit20-firma-card]\');var im=c&&c.querySelector(\'img[data-audit20-firma-img]\');if(im)im.src=c.getAttribute(\'data-src-orig\');}" style="padding:2px 8px;border-radius:7px;border:1px solid ' + (!defAisl ? '#0f2744' : '#cbd5e1') + ';background:' + (!defAisl ? '#0f2744' : '#f1f5f9') + ';color:' + (!defAisl ? '#fff' : '#334155') + ';font-size:10.5px;font-weight:700;cursor:pointer;">📷 Modo Original</button>') : '') +
-                        (firmaAisl360 ? ('<button type="button" data-audit20-firma-mode="aislada" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'aislada\');}else{var c=this.closest(\'[data-audit20-firma-card]\');var im=c&&c.querySelector(\'img[data-audit20-firma-img]\');if(im)im.src=c.getAttribute(\'data-src-aislada\');}" style="padding:2px 8px;border-radius:7px;border:1px solid ' + (defAisl ? '#0f2744' : '#cbd5e1') + ';background:' + (defAisl ? '#0f2744' : '#f1f5f9') + ';color:' + (defAisl ? '#fff' : '#334155') + ';font-size:10.5px;font-weight:700;cursor:pointer;">✒️ Modo Firma Aislada</button>') : '') +
+                        (firmaOrig360 ? ('<button type="button" data-audit20-firma-mode="original" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'original\');}else{var c=this.closest(\'[data-audit20-firma-card]\');var im=c&&c.querySelector(\'img[data-audit20-firma-img]\');if(im)im.src=c.getAttribute(\'data-src-orig\');}" style="padding:2px 8px;border-radius:7px;border:1px solid ' + (!defAisl ? '#0f2744' : '#cbd5e1') + ';background:' + (!defAisl ? '#0f2744' : '#f1f5f9') + ';color:' + (!defAisl ? '#fff' : '#334155') + ';font-size:10.5px;font-weight:700;cursor:pointer;">Modo Original</button>') : '') +
+                        (firmaAisl360 ? ('<button type="button" data-audit20-firma-mode="aislada" onclick="if(typeof window.alternarModoFirmaDniAudit20===\'function\'){window.alternarModoFirmaDniAudit20(this,\'aislada\');}else{var c=this.closest(\'[data-audit20-firma-card]\');var im=c&&c.querySelector(\'img[data-audit20-firma-img]\');if(im)im.src=c.getAttribute(\'data-src-aislada\');}" style="padding:2px 8px;border-radius:7px;border:1px solid ' + (defAisl ? '#0f2744' : '#cbd5e1') + ';background:' + (defAisl ? '#0f2744' : '#f1f5f9') + ';color:' + (defAisl ? '#fff' : '#334155') + ';font-size:10.5px;font-weight:700;cursor:pointer;">Modo Firma Aislada</button>') : '') +
                       '</div>' +
                       '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:9px;padding:0.35rem;display:flex;align-items:center;justify-content:center;height:155px;">' +
                         '<img data-audit20-firma-img="1" src="' + srcInit + '" alt="Firma DNI" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:pointer;" onclick="if(typeof window.abrirZoomCapturaDniAudit20===\'function\'){window.abrirZoomCapturaDniAudit20(this.src,\'✒️ Firma del DNI\');}"/>' +
@@ -1209,8 +1209,8 @@
           capturasIdentidad360Html +
           '<div class="fv-info-block">' +
             '<div class="fv-info-block-head">' +
-              '<h4 class="fv-info-block-title">🛡️ Validaciones de Identidad y Firmas AMMER (' + firmasDni.length + ')</h4>' +
-              '<button type="button" class="audit20-btn audit20-btn--navy" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">✍️ Nueva Validación / Firma</button>' +
+              '<h4 class="fv-info-block-title">Validaciones de Identidad y Firmas AMMER (' + firmasDni.length + ')</h4>' +
+              '<button type="button" class="audit20-btn audit20-btn--navy" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">Nueva Validación / Firma</button>' +
             '</div>' +
             '<div style="overflow-x:auto;max-height:360px;overflow-y:auto;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
@@ -1227,9 +1227,9 @@
         if (!enc) {
           return `<div data-fv-inner-panel="mutualpay" style="display:${tabAct === 'mutualpay' ? 'block' : 'none'};">` +
             '<div class="fv-info-block" style="text-align:center;padding:1.6rem;">' +
-              '<div style="font-weight:800;color:#0f2744;font-size:0.9rem;">💳 Este asociado aún no tiene cuenta activa en Mutual Modelo - Alianzas y Beneficios</div>' +
+              '<div style="font-weight:800;color:#0f2744;font-size:0.9rem;">Este asociado aún no tiene cuenta activa en Mutual Modelo - Alianzas y Beneficios</div>' +
               '<p style="font-size:0.78rem;color:#64748b;margin:6px 0 12px 0;">Podés darle de alta su disponible desde el módulo <strong>Mutual Pay → Asociados y Cupos</strong>.</p>' +
-              '<button type="button" class="audit20-btn audit20-btn--navy" onclick="cambiarVistaPrincipal(\'mutual-pay\')">💳 Ir a Alianzas y Beneficios</button>' +
+              '<button type="button" class="audit20-btn audit20-btn--navy" onclick="cambiarVistaPrincipal(\'mutual-pay\')">Ir a Alianzas y Beneficios</button>' +
             '</div>' +
           '</div>';
         }
@@ -1258,7 +1258,7 @@
                 '<td style="padding:0.5rem 0.65rem;"><span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;' + estCls + '">' + sanitizeHTML(estU) + '</span></td>' +
                 '<td style="padding:0.5rem 0.65rem;color:#64748b;" class="tabular-nums">' + sanitizeHTML(f.fecha_ar || '—') + '</td>' +
                 '<td style="padding:0.5rem 0.65rem;text-align:right;white-space:nowrap;">' +
-                  (fid ? `<button type="button" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('firmas');}if(typeof window.abrirFichaSolicitudFirma==='function'){window.abrirFichaSolicitudFirma('${fid}');}})()" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">👁️ Abrir Legajo Firmado</button>` : '—') +
+                  (fid ? `<button type="button" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('firmas');}if(typeof window.abrirFichaSolicitudFirma==='function'){window.abrirFichaSolicitudFirma('${fid}');}})()" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">Abrir Legajo Firmado</button>` : '—') +
                 '</td>' +
               '</tr>';
             }).join('')
@@ -1277,8 +1277,8 @@
                 '<td style="padding:0.5rem 0.65rem;" class="tabular-nums"><strong>' + sanitizeHTML(fmtPesosFicha(o.monto)) + '</strong><div style="font-size:11px;color:#64748b;">' + sanitizeHTML(o.cuotas) + ' cuota(s) de ' + sanitizeHTML(fmtPesosFicha(o.valor_cuota)) + '</div></td>' +
                 '<td style="padding:0.5rem 0.65rem;"><span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;' + fedStyle + '">' + sanitizeHTML(estFed) + '</span>' + (o.estado === 'ANULADA' ? ' <span style="padding:2px 6px;border-radius:999px;font-size:0.68rem;font-weight:700;background:#fee2e2;color:#b91c1c;">ANULADA</span>' : '') + '</td>' +
                 '<td style="padding:0.5rem 0.65rem;text-align:right;white-space:nowrap;">' +
-                  `<button type="button" onclick="window.verComprobanteMutualPayFicha360('${vid}','pdf','${sanitizeHTML(nroEsc)}')" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f2744;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:4px;">📄 PDF</button>` +
-                  `<button type="button" onclick="window.verComprobanteMutualPayFicha360('${vid}','png','${sanitizeHTML(nroEsc)}')" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f2744;font-size:0.72rem;font-weight:700;cursor:pointer;">🖼️ Imagen</button>` +
+                  `<button type="button" onclick="window.verComprobanteMutualPayFicha360('${vid}','pdf','${sanitizeHTML(nroEsc)}')" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f2744;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:4px;">PDF</button>` +
+                  `<button type="button" onclick="window.verComprobanteMutualPayFicha360('${vid}','png','${sanitizeHTML(nroEsc)}')" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f2744;font-size:0.72rem;font-weight:700;cursor:pointer;">Imagen</button>` +
                 '</td>' +
               '</tr>';
             }).join('')
@@ -1286,7 +1286,7 @@
 
         const proxCuotasHtml = mpProxCuotas.length > 0
           ? '<div style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px dashed #e2e8f0;">' +
-              '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:6px;">📅 Próximas Cuotas / Cuenta Corriente (Vencimientos DD/MM/AAAA)</div>' +
+              '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:6px;">Próximas Cuotas / Cuenta Corriente (Vencimientos DD/MM/AAAA)</div>' +
               '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;">' +
                 mpProxCuotas.map((q) => {
                   const isMora = q.estado === 'MORA';
@@ -1301,13 +1301,13 @@
 
         const solAumHtml = mpSolAum.length > 0
           ? '<div style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px dashed #e2e8f0;">' +
-              '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:6px;">📈 Historial de Solicitudes de Aumento de Disponible</div>' +
+              '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:6px;">Historial de Solicitudes de Aumento de Disponible</div>' +
               mpSolAum.map((sa) => (
                 '<div style="font-size:0.75rem;color:#334155;padding:4px 0;border-bottom:1px solid #f1f5f9;">' +
                   '<strong>' + sanitizeHTML(sa.fecha_ar) + '</strong> · ' + (sa.destino === 'USO_LIBRE' ? 'Uso Libre' : 'Comercios y Alianzas') +
                   ' · Estado: <strong>' + sanitizeHTML(sa.estado) + '</strong>' +
                   (sa.nuevo_limite_aprobado ? (' · Nuevo tope: <strong>' + sanitizeHTML(fmtPesosFicha(sa.nuevo_limite_aprobado)) + '</strong>') : '') +
-                  (sa.resuelto_por ? (' · 👤 ' + sanitizeHTML(sa.resuelto_por)) : '') +
+                  (sa.resuelto_por ? (' · ' + sanitizeHTML(sa.resuelto_por)) : '') +
                 '</div>'
               )).join('') +
             '</div>'
@@ -1318,20 +1318,20 @@
           // Bloque 1: Resumen de cuenta + Legajo de Adhesión Firmas AMMER
           '<div class="fv-info-block" style="margin-bottom:1rem;">' +
             '<div class="fv-info-block-head">' +
-              '<h4 class="fv-info-block-title">🛡️ Legajo de Adhesión y Estado en Mutual Modelo - Alianzas y Beneficios</h4>' +
+              '<h4 class="fv-info-block-title">Legajo de Adhesión y Estado en Mutual Modelo - Alianzas y Beneficios</h4>' +
               '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                `<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.73rem;" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}else if(typeof window.cargarModuloOnDemand==='function'){await window.cargarModuloOnDemand('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${sanitizeHTML(dniClean)}');}else if(typeof window.cambiarVistaPrincipal==='function'){window.cambiarVistaPrincipal('metamap-hub');}})()">🛡️ Ver en Legajo Digital Mutual Modelo</button>` +
-                `<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.73rem;" onclick="window.solicitarRevalidacionMutualPayFicha360('${mpAsocIdEsc}','${sanitizeHTML(dniClean)}')">🛡️ Pedir Re-validación / Firma</button>` +
-                '<button type="button" class="audit20-btn audit20-btn--navy" style="padding:4px 10px;font-size:0.73rem;" onclick="cambiarVistaPrincipal(\'mutual-pay\')">💳 Abrir Backoffice Alianzas</button>' +
+                `<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.73rem;" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}else if(typeof window.cargarModuloOnDemand==='function'){await window.cargarModuloOnDemand('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${sanitizeHTML(dniClean)}');}else if(typeof window.cambiarVistaPrincipal==='function'){window.cambiarVistaPrincipal('metamap-hub');}})()">Ver en Legajo Digital Mutual Modelo</button>` +
+                `<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.73rem;" onclick="window.solicitarRevalidacionMutualPayFicha360('${mpAsocIdEsc}','${sanitizeHTML(dniClean)}')">Pedir Re-validación / Firma</button>` +
+                '<button type="button" class="audit20-btn audit20-btn--navy" style="padding:4px 10px;font-size:0.73rem;" onclick="cambiarVistaPrincipal(\'mutual-pay\')">Abrir Backoffice Alianzas</button>' +
               '</div>' +
             '</div>' +
             '<div class="fv-info-grid" style="margin-bottom:0.8rem;">' +
               _renderInfoItem('Disponible Global / Tope', '<strong>' + sanitizeHTML(fmtPesosFicha(mpAsoc.cupo_disponible)) + '</strong> / ' + sanitizeHTML(fmtPesosFicha(mpAsoc.limite_total)), true) +
-              _renderInfoItem('Situación Cuenta', mpAsoc.estado_mora === 'ADEUDA_CONSUMOS' ? '<span style="color:#b91c1c;font-weight:800;">⚠️ Adeuda Consumos (' + sanitizeHTML(fmtPesosFicha(mpAsoc.saldo_adeudado)) + ')</span>' : '<span style="color:#15803d;font-weight:800;">🟢 Al día (' + sanitizeHTML(mpAsoc.estado || 'ACTIVO') + ')</span>') +
+              _renderInfoItem('Situación Cuenta', mpAsoc.estado_mora === 'ADEUDA_CONSUMOS' ? '<span style="color:#b91c1c;font-weight:800;">Adeuda Consumos (' + sanitizeHTML(fmtPesosFicha(mpAsoc.saldo_adeudado)) + ')</span>' : '<span style="color:#15803d;font-weight:800;">Al día (' + sanitizeHTML(mpAsoc.estado || 'ACTIVO') + ')</span>') +
               _renderInfoItem('Adhesión Primer Login (Firmas AMMER)', onbBadge) +
               _renderInfoItem('Cuenta Corriente (Cuotas)', sanitizeHTML(mpCuotasRes.pendientes) + ' pend. (' + sanitizeHTML(fmtPesosFicha(mpCuotasRes.saldo_pendiente)) + ') · ' + sanitizeHTML(mpCuotasRes.mora) + ' mora · ' + sanitizeHTML(mpCuotasRes.conciliadas) + ' pagas', true) +
             '</div>' +
-            '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:5px;">📂 Contratos, DDJJ UIF, Fotos DNI, Selfie y Firmas Archivadas (Firmas AMMER)</div>' +
+            '<div style="font-size:0.76rem;font-weight:800;color:#0f2744;margin-bottom:5px;">Contratos, DDJJ UIF, Fotos DNI, Selfie y Firmas Archivadas (Firmas AMMER)</div>' +
             '<div style="overflow-x:auto;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:0.77rem;text-align:left;">' +
                 '<thead style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;text-transform:uppercase;"><tr><th style="padding:0.45rem 0.65rem;">Documento / Adhesión</th><th style="padding:0.45rem 0.65rem;">Expediente</th><th style="padding:0.45rem 0.65rem;">Estado</th><th style="padding:0.45rem 0.65rem;">Fecha AR (DD/MM/AAAA)</th><th style="padding:0.45rem 0.65rem;text-align:right;">Archivo</th></tr></thead>' +
@@ -1342,7 +1342,7 @@
           // Bloque 2: Expedientes de Órdenes de Compra + Cuotas
           '<div class="fv-info-block">' +
             '<div class="fv-info-block-head">' +
-              '<h4 class="fv-info-block-title">🧾 Expedientes de Órdenes de Compra (' + mpOrdenes.length + ')</h4>' +
+              '<h4 class="fv-info-block-title">Expedientes de Órdenes de Compra (' + mpOrdenes.length + ')</h4>' +
             '</div>' +
             '<div style="overflow-x:auto;max-height:360px;overflow-y:auto;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:0.77rem;text-align:left;">' +
@@ -1360,7 +1360,7 @@
       const panelTimelineHtml =
         `<div data-fv-inner-panel="timeline" style="display:${tabAct === 'timeline' ? 'block' : 'none'};">` +
           '<div class="fv-info-block">' +
-            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">🌐 Timeline Unificado 360° (Hora Argentina)</h4></div>' +
+            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">Timeline Unificado 360° (Hora Argentina)</h4></div>' +
             '<div id="padronTimeline360Body">' +
               _renderizarTimeline360PadronHtml(rawTimeline360, sols, hist, firmasDni, 'todos') +
             '</div>' +
@@ -1370,7 +1370,7 @@
       global._padronTimeline360Cache = { rawTimeline360, sols, hist, firmasDni };
       detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelMutualPayHtml + panelDocumentacionHtml + panelValidacionesHtml + panelTimelineHtml;
     } catch (err) {
-      detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">⚠️ Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
+      detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
     }
   }
 
@@ -1458,7 +1458,7 @@
         '</div>' +
         '<div class="ds-field col-12 col-sm-2">' +
           '<label class="ds-label"><span>Teléfono</span></label>' +
-          `<div style="display:flex;gap:4px;"><input type="tel" class="ds-input fam-telefono tabular-nums" value="${sanitizeHTML(famObj.telefono || famObj.celular || '')}" placeholder="Sin 0 ni 15" /><button type="button" onclick="quitarFamiliarEditAsoc(this)" title="Quitar familiar" aria-label="Quitar familiar" style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:8px;padding:0 8px;cursor:pointer;">🗑️</button></div>` +
+          `<div style="display:flex;gap:4px;"><input type="tel" class="ds-input fam-telefono tabular-nums" value="${sanitizeHTML(famObj.telefono || famObj.celular || '')}" placeholder="Sin 0 ni 15" /><button type="button" onclick="quitarFamiliarEditAsoc(this)" title="Quitar familiar" aria-label="Quitar familiar" style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:8px;padding:0 8px;cursor:pointer;"></button></div>` +
         '</div>' +
       '</div>';
     list.appendChild(wrap);
@@ -1497,7 +1497,7 @@
       listFam.innerHTML = '';
       const fams = _obtenerGrupoFamiliarDeAsociado(asoc);
       if (fams.length === 0) {
-        listFam.innerHTML = '<div class="fv-fam-empty" style="font-size:0.76rem;color:#64748b;padding:0.5rem 0;">Sin familiares agregados. Hacé clic en «➕ Agregar Familiar».</div>';
+        listFam.innerHTML = '<div class="fv-fam-empty" style="font-size:0.76rem;color:#64748b;padding:0.5rem 0;">Sin familiares agregados. Hacé clic en «Agregar Familiar».</div>';
       } else {
         fams.forEach((f) => agregarFamiliarEditAsoc(f));
       }

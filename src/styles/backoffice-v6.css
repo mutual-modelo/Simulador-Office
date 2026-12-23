@@ -1139,3 +1139,130 @@ body.modal-scroll-locked {
     gap: 6px;
   }
 }
+
+/* --------------------------------------------------------------------------
+   13. PULIDO UX/UI SENIOR Y ANTI-AI SLOP (FOCUS, INPUTS, CARDS, ACORDEONES, DARK MODE)
+   -------------------------------------------------------------------------- */
+/* Anillo de foco accesible consistente (WCAG 2.1 AA) */
+.app-view button:focus-visible,
+.app-view a:focus-visible,
+.app-view summary:focus-visible,
+.app-view input:focus-visible,
+.app-view select:focus-visible,
+.app-view textarea:focus-visible {
+  outline: 2px solid var(--v6-blue) !important;
+  outline-offset: 2px !important;
+}
+
+/* Controles de formulario consistentes */
+.app-view input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.wa-phone-inline-input),
+.app-view select,
+.app-view textarea:not(.whatsapp-editor-textarea) {
+  border-color: var(--v6-border);
+  border-radius: 8px;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.app-view input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus,
+.app-view select:focus,
+.app-view textarea:focus {
+  border-color: var(--v6-blue) !important;
+  box-shadow: 0 0 0 3px rgba(19, 85, 150, 0.12) !important;
+}
+
+/* Tarjetas planas editoriales (sin sombras pesadas ni degradados lavados) */
+.app-view .panel,
+.app-view .audit20-card,
+.app-view .firmas-card,
+.app-view .firmas-section-box {
+  border-color: var(--v6-border-soft) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(15, 39, 68, 0.04) !important;
+}
+
+/* Eliminar degradados decorativos lavados dentro de secciones de trabajo */
+.app-view .firmas-section-box,
+.app-view #bannerModoEdicionPlantilla,
+.app-view #firmaEnlaceGeneradoBox {
+  background-image: none !important;
+}
+
+/* Acordeones sobrios y uniformes */
+.app-view details.ui-accordion {
+  border: 1px solid var(--v6-border-soft) !important;
+  border-radius: 10px !important;
+  background: var(--v6-surface) !important;
+  box-shadow: none !important;
+}
+
+.app-view details.ui-accordion > summary {
+  font-weight: 600 !important;
+  color: var(--v6-navy) !important;
+  background: var(--v6-paper) !important;
+  padding: 10px 14px !important;
+  cursor: pointer;
+}
+
+.app-view details.ui-accordion[open] > summary {
+  border-bottom: 1px solid var(--v6-divider) !important;
+}
+
+/* Cobertura Dark Mode para componentes v6 (preservando .firmas-signature-light-box clara) */
+[data-theme="dark"] .asoc360-sticky-bar,
+[data-theme="dark"] .asoc360-subpanel,
+[data-theme="dark"] .asoc360-recent-table,
+[data-theme="dark"] #view-metamap-hub .mm-hub-hero-v6 {
+  background: #1B2430 !important;
+  border-color: #2E3A4A !important;
+  color: #E2E8F0 !important;
+}
+
+[data-theme="dark"] .asoc360-ledger,
+[data-theme="dark"] .asoc360-module-card,
+[data-theme="dark"] .asoc360-recent-table th,
+[data-theme="dark"] .mm-pag-bar,
+[data-theme="dark"] .simulador-disclaimer-box--wide,
+[data-theme="dark"] #view-historial-teleprom .tlp-kpi-strip,
+[data-theme="dark"] #view-metamap-hub .mm-hub-kpi-ledger,
+[data-theme="dark"] .app-view details.ui-accordion > summary {
+  background: #141B24 !important;
+  border-color: #2E3A4A !important;
+  color: #CBD5E1 !important;
+}
+
+[data-theme="dark"] .asoc360-ledger-val,
+[data-theme="dark"] .asoc360-name,
+[data-theme="dark"] .asoc360-module-card h4,
+[data-theme="dark"] .asoc360-recent-table td,
+[data-theme="dark"] .mm-pag-info strong,
+[data-theme="dark"] .simulador-disclaimer-box--wide .simulador-disclaimer-head,
+[data-theme="dark"] #view-historial-teleprom .tlp-kpi-val,
+[data-theme="dark"] #view-metamap-hub .mm-hub-hero-v6 h2 {
+  color: #F1F5F9 !important;
+}
+
+[data-theme="dark"] .asoc360-ledger-item,
+[data-theme="dark"] #view-historial-teleprom .tlp-kpi-card,
+[data-theme="dark"] #view-metamap-hub .mm-hub-kpi-cell {
+  border-right-color: #2E3A4A !important;
+}
+
+[data-theme="dark"] .mm-pag-btn,
+[data-theme="dark"] .mm-pag-select {
+  background: #1B2430 !important;
+  border-color: #2E3A4A !important;
+  color: #E2E8F0 !important;
+}
+
+[data-theme="dark"] .asoc360-tab.active {
+  background: rgba(19, 85, 150, 0.25) !important;
+  border-color: #2B6CB0 !important;
+  color: #93C5FD !important;
+}
+
+/* Mantener recuadro de firma siempre claro en modo oscuro */
+[data-theme="dark"] .firmas-signature-light-box {
+  background: #FFFFFF !important;
+  color: #0F2744 !important;
+}

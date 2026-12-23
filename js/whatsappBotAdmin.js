@@ -861,8 +861,8 @@
           `</div>` +
         `</div>` +
         `<div style="display:flex;gap:6px;flex-wrap:wrap;">` +
-          `<button type="button" onclick="window.copiarWebhookUrlMetaWa('${_esc(webhookUrl)}')" style="padding:0.42rem 0.78rem;border-radius:8px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:0.73rem;font-weight:800;cursor:pointer;">📋 Copiar URL Webhook</button>` +
-          `<button type="button" onclick="document.getElementById('waMetaAddCard').style.display='block'" style="padding:0.42rem 0.78rem;border-radius:8px;border:none;background:#1d4ed8;color:#ffffff;font-size:0.73rem;font-weight:800;cursor:pointer;">➕ Línea Meta Extra</button>` +
+          `<button type="button" onclick="window.copiarWebhookUrlMetaWa('${_esc(webhookUrl)}')" style="padding:0.42rem 0.78rem;border-radius:8px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:0.73rem;font-weight:800;cursor:pointer;">Copiar URL Webhook</button>` +
+          `<button type="button" onclick="document.getElementById('waMetaAddCard').style.display='block'" style="padding:0.42rem 0.78rem;border-radius:8px;border:none;background:#1d4ed8;color:#ffffff;font-size:0.73rem;font-weight:800;cursor:pointer;">Línea Meta Extra</button>` +
         `</div>` +
       `</div>` +
       `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:0.65rem;">${chips}</div>` +
@@ -958,7 +958,7 @@
     if (sesiones.length === 0) {
       gridEl.innerHTML =
         '<div style="grid-column:1 / -1;padding:1.5rem;border-radius:12px;border:1px dashed #cbd5e1;background:#f8fafc;text-align:center;color:#64748b;font-size:0.84rem;">' +
-          'No hay líneas WhatsApp disponibles todavía. Usá <strong>“➕ Nueva Línea QR”</strong> o configurá <strong>API Oficial Meta</strong>.' +
+          'No hay líneas WhatsApp disponibles todavía. Usá <strong>“Nueva Línea QR”</strong> o configurá <strong>API Oficial Meta</strong>.' +
         '</div>';
     } else {
       gridEl.innerHTML = sesiones.map((s) => {
@@ -1011,7 +1011,7 @@
 
             `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px;border-top:1px solid #f1f5f9;">` +
               (isReady
-                ? `<button type="button" onclick="window.usarLineaEnMensajeriaWa('${safeSidJs}')" style="flex:1;min-width:140px;padding:0.46rem 0.75rem;border-radius:8px;border:none;background:${isMeta ? '#1d4ed8' : '#16a34a'};color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;"><span>💬 Escribir desde acá</span></button>`
+                ? `<button type="button" onclick="window.usarLineaEnMensajeriaWa('${safeSidJs}')" style="flex:1;min-width:140px;padding:0.46rem 0.75rem;border-radius:8px;border:none;background:${isMeta ? '#1d4ed8' : '#16a34a'};color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;"><span>Escribir desde acá</span></button>`
                 : '') +
               (!isMeta
                 ? (isClosed
@@ -1019,7 +1019,7 @@
                     : `<button type="button" onclick="window.cerrarSesionWhatsappBotAdmin('${safeSidJs}', 'cerrar')" style="padding:0.45rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.74rem;font-weight:700;cursor:pointer;">Cerrar</button>` +
                       `<button type="button" onclick="window.cerrarSesionWhatsappBotAdmin('${safeSidJs}', 'desvincular_nuevo_qr')" style="padding:0.45rem 0.7rem;border-radius:8px;border:1px solid #fecdd3;background:#fff1f2;color:#be123c;font-size:0.74rem;font-weight:700;cursor:pointer;">Nuevo QR</button>`
                   )
-                : `<button type="button" onclick="window.usarLineaEnMensajeriaWa('${safeSidJs}');window.toggleMetaTemplatesDrawerWa(true);window.cargarPlantillasMetaWa();" style="padding:0.45rem 0.7rem;border-radius:8px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:0.73rem;font-weight:700;cursor:pointer;">📋 Plantillas</button>`
+                : `<button type="button" onclick="window.usarLineaEnMensajeriaWa('${safeSidJs}');window.toggleMetaTemplatesDrawerWa(true);window.cargarPlantillasMetaWa();" style="padding:0.45rem 0.7rem;border-radius:8px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:0.73rem;font-weight:700;cursor:pointer;">Plantillas</button>`
               ) +
               ((!isMeta && !s.isDefault) || (isMeta && !s.isMetaDefault)
                 ? `<button type="button" onclick="window.${isMeta ? 'eliminarLineaMetaWhatsappAdmin' : 'eliminarSesionWhatsappBotAdmin'}('${safeSidJs}')" title="Eliminar línea adicional" style="padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #e2e8f0;background:#ffffff;color:#64748b;font-size:0.74rem;font-weight:700;cursor:pointer;">🗑️</button>`
@@ -1498,8 +1498,8 @@
       const isActive = activeContact && _normalizarTelefonoWa(activeContact.phone) === _normalizarTelefonoWa(c.phone);
       const stInfo = c.pipelineStage ? (stageMetaMap[c.pipelineStage] || { label: c.pipelineStage, cls: '' }) : null;
       const badgesHtml =
-        (c.needsHuman ? '<span class="wa-stage-pill danger">🙋 Asesor</span>' : '') +
-        (c.botPaused && !c.needsHuman ? '<span class="wa-stage-pill warn">⏸️ Pausado</span>' : '') +
+        (c.needsHuman ? '<span class="wa-stage-pill danger">Asesor</span>' : '') +
+        (c.botPaused && !c.needsHuman ? '<span class="wa-stage-pill warn">Pausado</span>' : '') +
         (stInfo ? `<span class="wa-stage-pill ${stInfo.cls || ''}">${_esc(stInfo.label)}</span>` : '');
       return (
         `<button type="button" class="wa-recent-item${isActive ? ' active' : ''}" data-wa-recent-idx="${idx}">` +
@@ -1639,7 +1639,7 @@
       threadEl.innerHTML =
         `<div style="margin:auto;text-align:center;max-width:390px;background:rgba(255,255,255,0.92);border:1px solid #e2e8f0;border-radius:14px;padding:1.1rem;">` +
           `<div style="font-size:0.84rem;font-weight:800;color:#0f2744;">Chat listo con ${_esc(activeContact.name)}</div>` +
-          `<div style="font-size:0.74rem;color:#475569;margin-top:4px;">Escribí tu mensaje abajo, usá una respuesta rápida ⚡, adjuntá una foto/PDF o grabá una nota de voz 🎙️.</div>` +
+          `<div style="font-size:0.74rem;color:#475569;margin-top:4px;">Escribí tu mensaje abajo, usá una respuesta rápida , adjuntá una foto/PDF o grabá una nota de voz .</div>` +
         `</div>`;
       return;
     }
@@ -1837,7 +1837,7 @@
         });
       });
     } catch (_) {
-      listEl.innerHTML = '<span style="font-size:0.74rem;color:#b91c1c;">⚠️ Error consultando plantillas Meta.</span>';
+      listEl.innerHTML = '<span style="font-size:0.74rem;color:#b91c1c;">Error consultando plantillas Meta.</span>';
     }
   }
 
@@ -2100,7 +2100,7 @@
     ).join('');
 
     const addBtn = builderOptions.length < 6
-      ? `<button type="button" onclick="window.agregarOpcionBotonWa()" style="padding:0.32rem 0.65rem;border-radius:8px;border:1px dashed #16a34a;background:#f0fdf4;color:#15803d;font-size:0.73rem;font-weight:800;cursor:pointer;">➕ Opción</button>`
+      ? `<button type="button" onclick="window.agregarOpcionBotonWa()" style="padding:0.32rem 0.65rem;border-radius:8px;border:1px dashed #16a34a;background:#f0fdf4;color:#15803d;font-size:0.73rem;font-weight:800;cursor:pointer;">Opción</button>`
       : '';
 
     container.innerHTML = optsHtml + addBtn;
@@ -2211,7 +2211,7 @@
 
     strip.innerHTML =
       previewHtml +
-      `<button type="button" onclick="window.quitarAdjuntoWa()" style="padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #fecdd3;background:#ffffff;color:#be123c;font-size:0.73rem;font-weight:800;cursor:pointer;">✕ Quitar</button>`;
+      `<button type="button" onclick="window.quitarAdjuntoWa()" style="padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #fecdd3;background:#ffffff;color:#be123c;font-size:0.73rem;font-weight:800;cursor:pointer;">Quitar</button>`;
     strip.classList.add('open');
   }
 

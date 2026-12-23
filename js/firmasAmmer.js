@@ -1937,7 +1937,7 @@
     if (tpls.length === 0) {
       if (modoBar) modoBar.style.display = 'none';
       actualizarBadgeCamposAcc('Elegí un documento arriba', '');
-      cont.innerHTML = '<div style="padding:1.4rem;text-align:center;color:#64748b;font-size:0.84rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;">Seleccioná una plantilla arriba (o desmarcá <strong>📄 Con documento PDF</strong> para solicitar solo identidad).</div>';
+      cont.innerHTML = '<div style="padding:1.4rem;text-align:center;color:#64748b;font-size:0.84rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;">Seleccioná una plantilla arriba (o desmarcá <strong>Con documento PDF</strong> para solicitar solo identidad).</div>';
       return;
     }
 
@@ -2040,11 +2040,11 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               ${alcance}
               <div style="display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#f8fafc;">
-                <button type="button" onclick="window.toggleAsignacionCampoGenerador('${escHtml(asigKey)}','analista')" style="border:none;padding:3px 9px;font-size:0.69rem;font-weight:800;cursor:pointer;background:${!esAsoc ? '#0f2744' : 'transparent'};color:${!esAsoc ? '#ffffff' : '#475569'};" title="Lo completa el analista antes de generar">👨‍💼 Analista</button>
+                <button type="button" onclick="window.toggleAsignacionCampoGenerador('${escHtml(asigKey)}','analista')" style="border:none;padding:3px 9px;font-size:0.69rem;font-weight:800;cursor:pointer;background:${!esAsoc ? '#0f2744' : 'transparent'};color:${!esAsoc ? '#ffffff' : '#475569'};" title="Lo completa el analista antes de generar">‍Analista</button>
                 <button type="button" onclick="window.toggleAsignacionCampoGenerador('${escHtml(asigKey)}','asociado')" style="border:none;border-left:1px solid #cbd5e1;padding:3px 9px;font-size:0.69rem;font-weight:800;cursor:pointer;background:${esAsoc ? '#0284c7' : 'transparent'};color:${esAsoc ? '#ffffff' : '#475569'};" title="Lo completa el asociado antes de leer y firmar">Asociado</button>
               </div>
             </div>
-            ${esAsoc ? '<div style="font-size:0.71rem;font-weight:700;color:#0369a1;">🧑 El asociado completará este campo al abrir el enlace</div>' : ''}
+            ${esAsoc ? '<div style="font-size:0.71rem;font-weight:700;color:#0369a1;">El asociado completará este campo al abrir el enlace</div>' : ''}
             <div style="display:flex;gap:6px;align-items:center;">
               <input type="text" class="firmas-input firmas-input--sm" ${attr} value="${escHtml(val)}" oninput="this.dataset.userEdited='1'" placeholder="${escHtml(ph)}" style="flex:1;min-width:0;height:36px;font-size:0.82rem;"/>
               <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-soft-blue" onclick="window.limpiarInputGenerarCampo(this)" title="Vaciar texto" style="height:36px;"></button>
@@ -2504,10 +2504,10 @@
           const emailAutoBadge = item.email_auto && item.email_auto.ok
             ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;font-size:0.68rem;font-weight:800;">Email (${escHtml(item.email_auto.provider || 'auto')}) → ${escHtml(item.email_enmascarado || '')}</span>`
             : (item.email_auto && item.email_auto.ok === false
-              ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;font-size:0.68rem;font-weight:800;" title="${escHtml(item.email_auto.error || 'Error enviando email')}">⚠️ Email falló</span>`
+              ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;font-size:0.68rem;font-weight:800;" title="${escHtml(item.email_auto.error || 'Error enviando email')}">Email falló</span>`
               : '');
           const emailErrorBox = (item.email_auto && item.email_auto.ok === false && item.email_auto.error)
-            ? `<div style="margin-bottom:0.55rem;padding:0.48rem 0.7rem;border-radius:9px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.74rem;line-height:1.35;"><strong>⚠️ Error al enviar correo automático:</strong> ${escHtml(item.email_auto.error)}</div>`
+            ? `<div style="margin-bottom:0.55rem;padding:0.48rem 0.7rem;border-radius:9px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.74rem;line-height:1.35;"><strong>Error al enviar correo automático:</strong> ${escHtml(item.email_auto.error)}</div>`
             : '';
           const waAutoBadge = item.whatsapp_auto && item.whatsapp_auto.ok
             ? '<span style="display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:9999px;background:#dcfce7;border:1px solid #86efac;color:#166534;font-size:0.68rem;font-weight:800;">Enviado por Bot WA</span>'
@@ -2540,7 +2540,7 @@
                   <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald js-firmas-wa-open" data-wa-tel="${escHtml(item.telefono || telWa)}" data-wa-input="txtMsgWaFirmante_${idx}" data-sol-id="${escHtml(sId)}" data-idx="${idx}">Enviar por WhatsApp</button>
                   <div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">
                     <input type="email" id="txtEmailFirmante_${idx}" class="firmas-input firmas-input--sm" value="${escHtml(emailVal)}" placeholder="email@asociado.com" style="width:185px;height:33px;font-size:0.76rem;"/>
-                    <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-email-open" data-email-input="txtEmailFirmante_${idx}" data-msg-input="txtMsgWaFirmante_${idx}" data-doc-nombre="${escHtml(nombreDocLabel)}" data-sol-id="${escHtml(sId)}" data-url-firma="${escHtml(item.url_firma || '')}" data-pin-otp="${escHtml(item.pin_otp || '')}" title="Enviar enlace y token de seguridad directamente por correo (DonWeb SMTP / Auto)">✉️ Enviar por Email</button>
+                    <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue js-firmas-email-open" data-email-input="txtEmailFirmante_${idx}" data-msg-input="txtMsgWaFirmante_${idx}" data-doc-nombre="${escHtml(nombreDocLabel)}" data-sol-id="${escHtml(sId)}" data-url-firma="${escHtml(item.url_firma || '')}" data-pin-otp="${escHtml(item.pin_otp || '')}" title="Enviar enlace y token de seguridad directamente por correo (DonWeb SMTP / Auto)">Enviar por Email</button>
                   </div>
                 </div>
               </div>
@@ -3118,7 +3118,7 @@
           else if (est === 'LEIDO') { bg = '#dbeafe'; col = '#1e40af'; bd = '#bfdbfe'; }
 
           const gpsHtml = (r.geo_latitud != null && r.geo_longitud != null)
-            ? `<a href="https://maps.google.com/?q=${r.geo_latitud},${r.geo_longitud}" target="_blank" rel="noopener" style="color:#135596;text-decoration:underline;font-weight:700;font-size:0.72rem;">📍 Ver GPS</a>`
+            ? `<a href="https://maps.google.com/?q=${r.geo_latitud},${r.geo_longitud}" target="_blank" rel="noopener" style="color:#135596;text-decoration:underline;font-weight:700;font-size:0.72rem;">Ver GPS</a>`
             : '<span style="color:#94a3b8;font-size:0.72rem;">Sin GPS</span>';
 
           const shaFull = r.hash_sha256_firmado || r.hash_sha256_original || '';
@@ -3480,7 +3480,7 @@
       return;
     }
 
-    cont.innerHTML = '<div style="padding:1.5rem;text-align:center;color:#475569;font-size:0.84rem;">⏳ Renderizando páginas del documento PDF...</div>';
+    cont.innerHTML = '<div style="padding:1.5rem;text-align:center;color:#475569;font-size:0.84rem;">Renderizando páginas del documento PDF...</div>';
     try {
       const pdfDoc = await cargarDocumentoPdfJs(base64ToUint8Array(fichaModalState.pdfB64));
       cont.innerHTML = '';
@@ -3670,10 +3670,10 @@
     ov.innerHTML = `
       <div class="firmas-ficha-dialog" style="max-width:1080px;">
         <div class="firmas-ficha-header" style="align-items:center;">
-          <div style="font-weight:800;font-size:1rem;">📋 Cargando Ficha Completa de Firma y Evidencia...</div>
-          <button type="button" class="wiki-btn-close" style="width:32px;height:32px;font-size:0.95rem;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'">✕</button>
+          <div style="font-weight:800;font-size:1rem;">Cargando Ficha Completa de Firma y Evidencia...</div>
+          <button type="button" class="wiki-btn-close" style="width:32px;height:32px;font-size:0.95rem;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'"></button>
         </div>
-        <div style="padding:2.5rem;text-align:center;color:#475569;font-size:0.9rem;">⏳ Recuperando PDF, capturas biométricas, validaciones e historial forense...</div>
+        <div style="padding:2.5rem;text-align:center;color:#475569;font-size:0.9rem;">Recuperando PDF, capturas biométricas, validaciones e historial forense...</div>
       </div>
     `;
     ov.style.display = 'flex';
@@ -3740,14 +3740,14 @@
       || est === 'FIRMADO'
     );
     const driveBtn = r.drive_file_url
-      ? `<a href="${escHtml(r.drive_file_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">☁️ Abrir PDF Drive</a>`
+      ? `<a href="${escHtml(r.drive_file_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">Abrir PDF Drive</a>`
       : (est === 'FIRMADO'
-        ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.respaldarSolicitudEnDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">☁️ Respaldar Drive</button>`
+        ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.respaldarSolicitudEnDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">Respaldar Drive</button>`
         : '');
     const driveCarpetaBtn = driveCarpetaUrl
-      ? `<a href="${escHtml(driveCarpetaUrl)}" target="_blank" rel="noopener" title="Abrir carpeta en Google Drive con fotos, PDF, video y archivos de validación" class="firmas-btn firmas-btn--sm" style="border-color:#15803d;background:#ecfdf5;color:#065f46;font-weight:800;">📁 Carpeta Drive</a>`
+      ? `<a href="${escHtml(driveCarpetaUrl)}" target="_blank" rel="noopener" title="Abrir carpeta en Google Drive con fotos, PDF, video y archivos de validación" class="firmas-btn firmas-btn--sm" style="border-color:#15803d;background:#ecfdf5;color:#065f46;font-weight:800;">Carpeta Drive</a>`
       : (tieneEvidenciasParaDrive
-        ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))" title="Subir / migrar fotos, PDF y video de prueba de vida a su carpeta en Google Drive" style="font-weight:800;">📁 Enviar a Carpeta Drive</button>`
+        ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))" title="Subir / migrar fotos, PDF y video de prueba de vida a su carpeta en Google Drive" style="font-weight:800;">Enviar a Carpeta Drive</button>`
         : '');
     const tsrBtn = r.tiene_tsr
       ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-indigo" onclick="window.descargarTsrSolicitudFirma('${escHtml(r.id)}')">Sello Hora (.tsr)</button>`
@@ -3850,7 +3850,7 @@
       `).join('');
 
     const verifyTechBtn = esAdminFirmas
-      ? `<a href="${verifyUrl}&modo=tecnico" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm firmas-btn-indigo">🛡️ Validación Técnica (Admin)</a>`
+      ? `<a href="${verifyUrl}&modo=tecnico" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm firmas-btn-indigo">Validación Técnica (Admin)</a>`
       : '';
 
     const brInfo = r.baja_registro || null;
@@ -3939,9 +3939,9 @@
     const valsR = r.validaciones_requeridas_json || {};
     const modularBannerHtml = (valsR.requiere_pdf === false || valsR.firma_olografa === false)
       ? `<div style="margin-bottom:0.85rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:0.6rem 0.9rem;font-size:0.77rem;color:#1e3a8a;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-          <strong>🎛️ Trámite modular:</strong>
+          <strong>Trámite modular:</strong>
           ${valsR.requiere_pdf === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">Constancia generada sin PDF previo</span>' : ''}
-          ${valsR.firma_olografa === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">🪪 Validación sin firma ológrafa requerida</span>' : ''}
+          ${valsR.firma_olografa === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">Validación sin firma ológrafa requerida</span>' : ''}
           ${valsR.declaracion_uif === false ? '<span style="background:#ffffff;border:1px solid #bfdbfe;padding:2px 8px;border-radius:999px;font-weight:700;">Sin DDJJ UIF</span>' : ''}
         </div>`
       : '';
@@ -3955,7 +3955,7 @@
       vozBoxHtml = `
         <div class="firmas-section-box" style="margin-bottom:0.85rem;background:#f0fdf4;border-color:#86efac;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
-            <strong style="font-size:0.83rem;color:#065f46;">🎙️ Validación Extra por Voz + Sincronización Labial (Lip-Sync)</strong>
+            <strong style="font-size:0.83rem;color:#065f46;">Validación Extra por Voz + Sincronización Labial (Lip-Sync)</strong>
             ${pctV != null ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:#ffffff;border:1px solid #86efac;color:${pctV >= 65 ? '#166534' : '#b91c1c'};">Coincidencia: ${pctV}%</span>` : ''}
           </div>
           <div style="font-size:0.77rem;color:#1e293b;display:flex;flex-direction:column;gap:0.35rem;">
@@ -4022,10 +4022,10 @@
     const dniExtraidoBoxHtml = (dniEx.dni || dniEx.nombre || dniEx.fecha_nacimiento || dniEx.ejemplar || dniEx.fecha_emision)
       ? `<div class="firmas-section-box" style="margin-bottom:0.85rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
-            <strong style="font-size:0.83rem;color:#0f2744;">🪪 Datos completos extraídos del DNI (Análisis conjunto Frente + Dorso)</strong>
+            <strong style="font-size:0.83rem;color:#0f2744;">Datos completos extraídos del DNI (Análisis conjunto Frente + Dorso)</strong>
             <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
               ${estDniBadge}
-              ${dniEx.discrepancia_ia_vs_reglas ? '<span style="font-size:0.69rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#7f1d1d;color:#ffffff;">⚠️ Revisión manual sugerida</span>' : ''}
+              ${dniEx.discrepancia_ia_vs_reglas ? '<span style="font-size:0.69rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#7f1d1d;color:#ffffff;">Revisión manual sugerida</span>' : ''}
               ${(ladosDniEx && ladosDniEx.swap_aplicado) ? '<span style="font-size:0.69rem;font-weight:800;padding:2px 8px;border-radius:9999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">Frente/Dorso auto-ordenados</span>' : ''}
               ${dniEx.formato_dni ? `<span style="font-size:0.69rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:#e0f2fe;color:#0369a1;">${escHtml(dniEx.formato_dni)}</span>` : ''}
             </div>
@@ -4053,16 +4053,16 @@
       if (!srcEnh) return fotoCard('🖼️ Foto Aislada del DNI', recorteFotoDni, 'image/jpeg', '');
       const condLuz = String(recorteFotoMeta.condicion_luz || '').toLowerCase();
       const luzTag = condLuz === 'oscura'
-        ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;">🌑 Oscura</span>'
-        : (condLuz === 'clara' ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;">☀️ Alta luz</span>' : '');
+        ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;">Oscura</span>'
+        : (condLuz === 'clara' ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;">Alta luz</span>' : '');
       return `
         <div class="firmas-foto-card" data-firmas-foto-card="1" data-src-orig="${escHtml(srcOrig)}" data-src-enh="${escHtml(srcEnh)}" style="background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px var(--shadow-color);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">🖼️ Foto Aislada del DNI</span>
+            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">Foto Aislada del DNI</span>
             <button type="button" class="firmas-btn firmas-btn--xs" data-firmas-zoom-btn="1" data-ampliar-foto="${escHtml(srcOrig)}" data-ampliar-titulo="🖼️ Foto Aislada del DNI (Original)">Ampliar</button>
           </div>
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-            <button type="button" data-firmas-foto-mode="original" onclick="window.alternarModoFotoDniFirmas(this,'original')" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;">📷 Original</button>
+            <button type="button" data-firmas-foto-mode="original" onclick="window.alternarModoFotoDniFirmas(this,'original')" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;">Original</button>
             <button type="button" data-firmas-foto-mode="mejorada" onclick="window.alternarModoFotoDniFirmas(this,'mejorada')" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;">Mejorada</button>
             ${luzTag}
           </div>
@@ -4081,12 +4081,12 @@
       return `
         <div class="firmas-foto-card" data-firmas-firma-card="1" data-src-orig="${escHtml(srcOrig)}" data-src-aislada="${escHtml(srcAisl)}" style="background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px var(--shadow-color);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">✒️ Firma del DNI</span>
+            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">Firma del DNI</span>
             <button type="button" class="firmas-btn firmas-btn--xs" data-firmas-zoom-btn="1" data-ampliar-foto="${escHtml(srcInit)}" data-ampliar-titulo="${escHtml(titInit)}">Ampliar</button>
           </div>
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-            ${srcOrig ? `<button type="button" data-firmas-firma-mode="original" onclick="window.alternarModoFirmaDniFirmas(this,'original')" style="padding:2px 8px;border-radius:7px;border:1px solid ${!defAisl ? '#0f2744' : '#cbd5e1'};background:${!defAisl ? '#0f2744' : '#f1f5f9'};color:${!defAisl ? '#ffffff' : '#334155'};font-size:10.5px;font-weight:700;cursor:pointer;">📷 Modo Original</button>` : ''}
-            ${srcAisl ? `<button type="button" data-firmas-firma-mode="aislada" onclick="window.alternarModoFirmaDniFirmas(this,'aislada')" style="padding:2px 8px;border-radius:7px;border:1px solid ${defAisl ? '#0f2744' : '#cbd5e1'};background:${defAisl ? '#0f2744' : '#f1f5f9'};color:${defAisl ? '#ffffff' : '#334155'};font-size:10.5px;font-weight:700;cursor:pointer;">✒️ Modo Firma Aislada</button>` : ''}
+            ${srcOrig ? `<button type="button" data-firmas-firma-mode="original" onclick="window.alternarModoFirmaDniFirmas(this,'original')" style="padding:2px 8px;border-radius:7px;border:1px solid ${!defAisl ? '#0f2744' : '#cbd5e1'};background:${!defAisl ? '#0f2744' : '#f1f5f9'};color:${!defAisl ? '#ffffff' : '#334155'};font-size:10.5px;font-weight:700;cursor:pointer;">Modo Original</button>` : ''}
+            ${srcAisl ? `<button type="button" data-firmas-firma-mode="aislada" onclick="window.alternarModoFirmaDniFirmas(this,'aislada')" style="padding:2px 8px;border-radius:7px;border:1px solid ${defAisl ? '#0f2744' : '#cbd5e1'};background:${defAisl ? '#0f2744' : '#f1f5f9'};color:${defAisl ? '#ffffff' : '#334155'};font-size:10.5px;font-weight:700;cursor:pointer;">Modo Firma Aislada</button>` : ''}
           </div>
           <img class="firmas-signature-light-img" data-firmas-firma-img="1" src="${escHtml(srcInit)}" alt="✒️ Firma del DNI" style="width:100%;height:175px;object-fit:contain;border-radius:9px;border:1px solid #cbd5e1;cursor:pointer;" data-ampliar-foto="${escHtml(srcInit)}" data-ampliar-titulo="${escHtml(titInit)}"/>
         </div>
@@ -4120,7 +4120,7 @@
       if (!vidB64 && !migradoDrive) {
         return `
           <div style="margin-top:0.9rem;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:0.85rem 1rem;">
-            <div style="font-size:0.82rem;font-weight:800;color:#334155;margin-bottom:0.2rem;">🎥 Prueba de Vida (Video en vivo)</div>
+            <div style="font-size:0.82rem;font-weight:800;color:#334155;margin-bottom:0.2rem;">Prueba de Vida (Video en vivo)</div>
             <div style="font-size:0.76rem;color:#64748b;">Sin video grabado adjunto (captura previa o dispositivo sin MediaRecorder).</div>
           </div>
         `;
@@ -4140,7 +4140,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:0.85rem;color:#0f2744;">🎥 Prueba de Vida (Video completo de validación facial)</strong>
+                <strong style="font-size:0.85rem;color:#0f2744;">Prueba de Vida (Video completo de validación facial)</strong>
                 ${badgeEstado}
               </div>
               <div style="font-size:0.72rem;color:#475569;margin-top:3px;">
@@ -4149,24 +4149,24 @@
             </div>
             <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
               ${vidMeta.drive_url ? `<a href="${escHtml(vidMeta.drive_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">▶️ Ver video en Drive</a>` : ''}
-              ${vidMeta.carpeta_url ? `<a href="${escHtml(vidMeta.carpeta_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#15803d;background:#ecfdf5;color:#065f46;">📁 Carpeta Drive</a>` : ''}
+              ${vidMeta.carpeta_url ? `<a href="${escHtml(vidMeta.carpeta_url)}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs" style="border-color:#15803d;background:#ecfdf5;color:#065f46;">Carpeta Drive</a>` : ''}
               ${vidSrc
-                ? `<a id="dlVid_${vidDomId}" href="${escHtml(vidSrc)}" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy">⬇️ Descargar video</a>`
-                : (driveFileId ? `<a id="dlVid_${vidDomId}" href="#" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy" style="display:none;">⬇️ Descargar video</a>` : '')}
-              ${!migradoDrive ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">📤 Migrar a Drive ahora</button>` : ''}
+                ? `<a id="dlVid_${vidDomId}" href="${escHtml(vidSrc)}" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy">Descargar video</a>`
+                : (driveFileId ? `<a id="dlVid_${vidDomId}" href="#" download="${escHtml(dlName)}" class="firmas-btn firmas-btn--xs firmas-btn-navy" style="display:none;">Descargar video</a>` : '')}
+              ${!migradoDrive ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.migrarVideoPruebaVidaDrive('${escHtml(r.id)}').then(()=>window.abrirFichaSolicitudFirma('${escHtml(r.id)}'))">Migrar a Drive ahora</button>` : ''}
             </div>
           </div>
           ${puedeReproducirNativo
             ? `<div id="wrap_${vidDomId}" style="position:relative;width:100%;max-width:480px;border-radius:12px;overflow:hidden;border:1.5px solid ${migradoDrive ? '#86efac' : '#cbd5e1'};background:#020617;box-shadow:0 4px 12px rgba(15,23,42,0.12);">
-                <div id="vidLoad_${vidDomId}" style="position:absolute;inset:0 0 42px 0;display:${!vidSrc ? 'flex' : 'none'};align-items:center;justify-content:center;background:rgba(2,6,23,0.88);color:#e2e8f0;font-size:0.8rem;font-weight:700;z-index:2;">⏳ Cargando video seguro desde Drive...</div>
+                <div id="vidLoad_${vidDomId}" style="position:absolute;inset:0 0 42px 0;display:${!vidSrc ? 'flex' : 'none'};align-items:center;justify-content:center;background:rgba(2,6,23,0.88);color:#e2e8f0;font-size:0.8rem;font-weight:700;z-index:2;">Cargando video seguro desde Drive...</div>
                 <video id="${vidDomId}" playsinline preload="metadata" ${vidSrc ? `src="${escHtml(vidSrc)}"` : ''} style="width:100%;height:260px;object-fit:contain;display:block;background:#020617;cursor:pointer;" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" onloadedmetadata="window.syncLivenessVideoMeta('${vidDomId}')" ontimeupdate="window.syncLivenessVideoTime('${vidDomId}')" onended="window.onLivenessVideoEnded('${vidDomId}')" onerror="window.mostrarErrorVideoLiveness_ && window.mostrarErrorVideoLiveness_('${vidDomId}', 'codec no soportado por el navegador', '${escHtml(vidMeta.drive_url || '')}')"></video>
                 <div style="background:#0f172a;border-top:1px solid #1e293b;padding:7px 10px;display:flex;align-items:center;gap:8px;color:#f8fafc;">
                   <button type="button" id="btnPlay_${vidDomId}" onclick="window.toggleLivenessVideoPlay('${vidDomId}')" title="Reproducir / Pausar" style="border:none;background:#135596;color:#ffffff;width:30px;height:28px;border-radius:7px;font-size:0.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">▶</button>
                   <input type="range" id="rng_${vidDomId}" min="0" max="1000" value="0" oninput="window.seekLivenessVideo('${vidDomId}', this.value)" style="flex:1;min-width:80px;accent-color:#38bdf8;cursor:pointer;height:5px;"/>
                   <span id="lblTime_${vidDomId}" style="font-size:0.71rem;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap;">00:00 / 00:00</span>
                   <button type="button" id="btnSpd_${vidDomId}" onclick="window.toggleLivenessVideoSpeed('${vidDomId}')" title="Cambiar velocidad (1x / 0.5x)" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">1x</button>
-                  <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">🔊</button>
-                  <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">⛶</button>
+                  <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;"></button>
+                  <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;"></button>
                 </div>
               </div>`
             : `<div style="padding:0.9rem;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.78rem;">Video resguardado de forma privada en Google Drive. Usá el botón <strong>Ver video en Drive</strong> superior para abrirlo con tu sesión autorizada.</div>`}
@@ -4177,7 +4177,7 @@
     const pdfPreviewToolbarHtml = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.7rem;">
         <div style="font-size:0.8rem;font-weight:700;color:#334155;">
-          📑 <strong style="color:#0f2744;">${pdfRes && pdfRes.tipo === 'firmado' ? 'PDF Firmado con Evidencia' : 'PDF Original de la Solicitud'}</strong>
+          <strong style="color:#0f2744;">${pdfRes && pdfRes.tipo === 'firmado' ? 'PDF Firmado con Evidencia' : 'PDF Original de la Solicitud'}</strong>
         </div>
         <div style="display:inline-flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:3px 6px;">
           <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="window.zoomFichaPdfModal(-0.2)">−</button>
@@ -4249,7 +4249,7 @@
           <!-- DERECHA: DATOS OCR + SCORE + DECISIÓN HÍBRIDA CON NOTA OBLIGATORIA -->
           <div style="display:flex;flex-direction:column;gap:0.75rem;">
             <div class="firmas-section-box" style="margin-bottom:0;font-size:0.77rem;">
-              <div style="font-weight:800;color:var(--color-primary);margin-bottom:0.45rem;">📋 Datos Declarados vs. Extraídos (OCR / PDF417)</div>
+              <div style="font-weight:800;color:var(--color-primary);margin-bottom:0.45rem;">Datos Declarados vs. Extraídos (OCR / PDF417)</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem 0.65rem;">
                 <div><strong>Titular:</strong> ${escHtml(r.nombre_solicitante || '-')}</div>
                 <div><strong>DNI Esperado:</strong> ${escHtml(r.dni_solicitante || '-')}</div>
@@ -4274,7 +4274,7 @@
               <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.6rem;">
                 <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
                 <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">Solicitar Reenvío</button>
-                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">⛔ Rechazar</button>
+                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">Rechazar</button>
               </div>
             </div>
           </div>
@@ -4284,13 +4284,13 @@
 
     const tabsHtml = soloAnalista
       ? `<div class="firmas-ficha-tabs">
-          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('review')">🪪 Identidad, Fotos, Review y PDF</button>
+          <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('review')">Identidad, Fotos, Review y PDF</button>
           <button type="button" id="btnFichaModalTab_tecnico" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('tecnico')">Detalle Técnico e Informático (${evs.length})</button>
         </div>`
       : `<div class="firmas-ficha-tabs">
           <button type="button" id="btnFichaModalTab_pdf" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.cambiarTabFichaSolicitudModal('pdf')">Previsualización PDF</button>
           <button type="button" id="btnFichaModalTab_review" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('review')">Review Mode (Dividido)</button>
-          <button type="button" id="btnFichaModalTab_ekyc" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('ekyc')">🪪 Identidad, Fotos y Cruces</button>
+          <button type="button" id="btnFichaModalTab_ekyc" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('ekyc')">Identidad, Fotos y Cruces</button>
           <button type="button" id="btnFichaModalTab_evidencia" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('evidencia')">Evidencia Técnica y Legal</button>
           <button type="button" id="btnFichaModalTab_eventos" class="firmas-btn firmas-btn--sm" onclick="window.cambiarTabFichaSolicitudModal('eventos')">Historial (${evs.length})</button>
         </div>`;
@@ -4326,10 +4326,10 @@
       return `
         <div class="firmas-section-box" style="margin-bottom:0.85rem;background:${mmBg};border:1.5px solid ${mmBd};">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.45rem;">
-            <strong style="font-size:0.84rem;color:${mmCol};">🛡️ Dictamen Complementario MetaMap (incrustado en PDF y ZIP AMMER)</strong>
+            <strong style="font-size:0.84rem;color:${mmCol};">Dictamen Complementario MetaMap (incrustado en PDF y ZIP AMMER)</strong>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
               <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.sincronizarMetamapSolicitudFirma('${solIdEsc}', '${escHtml(mmVid)}')">Sincronizar MetaMap y Actualizar PDF</button>
-              <button type="button" class="firmas-btn firmas-btn--xs" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">🛡️ Ver en Legajo Digital</button>
+              <button type="button" class="firmas-btn firmas-btn--xs" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Ver en Legajo Digital</button>
             </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.4rem;">${chips}</div>
@@ -4350,8 +4350,8 @@
             <div style="min-width:0;">
               <div class="firmas-ficha-sector-card">
                 <div class="firmas-ficha-sector-title">
-                  <span>🪪 Identidad, Cruces y Score</span>
-                  <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">🪪 Validar Ejemplar (RENAPER)</button>
+                  <span>Identidad, Cruces y Score</span>
+                  <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">Validar Ejemplar (RENAPER)</button>
                 </div>
                 ${ekycKpisGridHtml}
                 ${scoreRiesgoHtml}
@@ -4384,7 +4384,7 @@
               <span>Evidencia Técnica, Criptográfica y Red</span>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${tsrBtn}
-                <a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs">🔍 Validación Pública</a>
+                <a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--xs">Validación Pública</a>
               </div>
             </div>
             ${evidenciaTecnicaGridHtml}
@@ -4447,7 +4447,7 @@
               <span class="font-mono">DNI ${escHtml(r.dni_solicitante || '-')}</span> · Expediente: <strong>${escHtml(r.expediente_id || '-')}</strong> · Documento: <strong>${escHtml(r.plantilla_nombre || '-')}</strong>
             </div>
           </div>
-          <button type="button" class="wiki-btn-close" style="width:34px;height:34px;font-size:0.95rem;flex-shrink:0;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'">✕</button>
+          <button type="button" class="wiki-btn-close" style="width:34px;height:34px;font-size:0.95rem;flex-shrink:0;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'"></button>
         </div>
 
         ${bajaBannerHtml}
@@ -4458,8 +4458,8 @@
           ${!soloAnalista ? tsrBtn : ''}
           ${driveBtn}
           ${driveCarpetaBtn}
-          <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">🪪 Validar Ejemplar (RENAPER)</button>
-          ${!soloAnalista ? `<a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm">🔍 Validación Pública</a>` : ''}
+          <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">Validar Ejemplar (RENAPER)</button>
+          ${!soloAnalista ? `<a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm">Validación Pública</a>` : ''}
           ${verifyTechBtn}
           ${recordarWaBtn}
           ${regenerarPdfBtn}
@@ -4761,7 +4761,7 @@
         ? `<div style="display:inline-flex;align-items:center;gap:4px;">` +
             `<button type="button" class="firmas-btn" style="padding:0.2rem 0.45rem;font-size:0.72rem;" onclick="moverPartePdfEditor(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir en el orden">↑</button>` +
             `<button type="button" class="firmas-btn" style="padding:0.2rem 0.45rem;font-size:0.72rem;" onclick="moverPartePdfEditor(${idx}, 1)" ${idx === parts.length - 1 ? 'disabled' : ''} title="Bajar en el orden">↓</button>` +
-            `<button type="button" class="firmas-btn firmas-btn-danger" style="padding:0.2rem 0.48rem;font-size:0.72rem;" onclick="quitarPartePdfEditor(${idx})" title="Quitar este PDF">✕</button>` +
+            `<button type="button" class="firmas-btn firmas-btn-danger" style="padding:0.2rem 0.48rem;font-size:0.72rem;" onclick="quitarPartePdfEditor(${idx})" title="Quitar este PDF"></button>` +
           `</div>`
         : '';
       return (
@@ -4965,7 +4965,7 @@
       banner.innerHTML =
         `<div style="display:flex;align-items:center;gap:8px;">` +
           `<span style="font-size:0.74rem;font-weight:800;padding:3px 9px;border-radius:9999px;background:#0f2744;color:#ffffff;">🆕 NUEVA PLANTILLA</span>` +
-          `<span style="font-size:0.78rem;font-weight:600;color:#475569;">Configurá nombre, campos y presioná <strong>💾 Guardar Plantilla</strong>.</span>` +
+          `<span style="font-size:0.78rem;font-weight:600;color:#475569;">Configurá nombre, campos y presioná <strong>Guardar Plantilla</strong>.</span>` +
         `</div>`;
     }
   }
@@ -5694,9 +5694,9 @@
               <img data-thumb-old-page="${oldP}" src="${thumbCache[oldP] || ''}" alt="Vista previa hoja ${oldP}" />
             </div>
             <div style="display:flex;align-items:center;gap:4px;justify-content:space-between;">
-              <button type="button" class="firmas-btn firmas-btn--xs" data-act="prev" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Mover hoja a página anterior">⬅️</button>
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="prev" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Mover hoja a página anterior"></button>
               <select class="firmas-select firmas-select--sm" data-act="jump" data-idx="${idx}" aria-label="Cambiar número de página de la hoja ${oldP}" style="height:28px;padding:0 6px;font-size:0.73rem;font-weight:700;flex:1;min-width:0;">${pageOpts}</select>
-              <button type="button" class="firmas-btn firmas-btn--xs" data-act="next" data-idx="${idx}" ${idx === tot - 1 ? 'disabled' : ''} title="Mover hoja a página siguiente">➡️</button>
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="next" data-idx="${idx}" ${idx === tot - 1 ? 'disabled' : ''} title="Mover hoja a página siguiente"></button>
             </div>
           </div>
         `;
@@ -5706,10 +5706,10 @@
         <div class="firmas-ficha-dialog" style="max-width:980px;">
           <div class="firmas-ficha-header">
             <div>
-              <div style="font-size:1.02rem;font-weight:800;">📑 Ordenar Páginas y Cambiar Número de Hoja</div>
-              <div style="font-size:0.77rem;color:var(--text-muted);margin-top:3px;">Arrastrá las hojas, usá las flechas ⬅️ ➡️ o elegí el nuevo número de página. Los campos mapeados acompañan automáticamente a su hoja.</div>
+              <div style="font-size:1.02rem;font-weight:800;">Ordenar Páginas y Cambiar Número de Hoja</div>
+              <div style="font-size:0.77rem;color:var(--text-muted);margin-top:3px;">Arrastrá las hojas, usá las flechas o elegí el nuevo número de página. Los campos mapeados acompañan automáticamente a su hoja.</div>
             </div>
-            <button type="button" id="btnCerrarModalOrdenPaginas" class="wiki-btn-close" aria-label="Cerrar organizador de páginas" style="width:34px;height:34px;font-size:0.95rem;">✕</button>
+            <button type="button" id="btnCerrarModalOrdenPaginas" class="wiki-btn-close" aria-label="Cerrar organizador de páginas" style="width:34px;height:34px;font-size:0.95rem;"></button>
           </div>
           <div class="firmas-ficha-body">
             <div class="firmas-page-order-grid">${cardsHtml}</div>
@@ -7194,7 +7194,7 @@
             <div>
               <label class="firmas-check-pill firmas-check-pill--compact" style="margin-top:16px;justify-content:center;">
                 <input type="checkbox" ${edSel.cubrir_fondo !== false ? 'checked' : ''} onchange="window.actualizarPropEdicionPdfEditor('cubrir_fondo', this.checked)"/>
-                <span>⬜ Tapar fondo</span>
+                <span>Tapar fondo</span>
               </label>
             </div>
           </div>
@@ -7271,7 +7271,7 @@
       return;
     }
     if (!c) {
-      cont.innerHTML = '<div style="padding:1.1rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;font-size:0.81rem;color:#64748b;line-height:1.5;">Hacé clic sobre un cuadro en el PDF (o usá <strong>📝 Editar Texto</strong>, <strong>🖼️ Imagen</strong> o <strong>▭ Forma</strong> arriba) para editar completamente el documento. Podés usar las flechas del teclado para ajustar posición con precisión o <strong>Ctrl + rueda</strong> para hacer zoom.</div>';
+      cont.innerHTML = '<div style="padding:1.1rem;background:#f8fafc;border-radius:12px;border:1.5px dashed #cbd5e1;font-size:0.81rem;color:#64748b;line-height:1.5;">Hacé clic sobre un cuadro en el PDF (o usá <strong>Editar Texto</strong>, <strong>Imagen</strong> o <strong>▭ Forma</strong> arriba) para editar completamente el documento. Podés usar las flechas del teclado para ajustar posición con precisión o <strong>Ctrl + rueda</strong> para hacer zoom.</div>';
       return;
     }
 
@@ -7302,7 +7302,7 @@
 
     const fuenteBadge = c.fuente === 'ia_gemini'
       ? '<span style="font-size:0.66rem;padding:2px 7px;border-radius:9999px;background:#e0e7ff;color:#3730a3;font-weight:800;">IA</span>'
-      : (c.fuente === 'regla' ? '<span style="font-size:0.66rem;padding:2px 7px;border-radius:9999px;background:#fef3c7;color:#92400e;font-weight:800;">📐 Regla PDF</span>' : '');
+      : (c.fuente === 'regla' ? '<span style="font-size:0.66rem;padding:2px 7px;border-radius:9999px;background:#fef3c7;color:#92400e;font-weight:800;">Regla PDF</span>' : '');
 
     const textoPrevBox = c.texto_referencia
       ? `<div style="font-size:0.72rem;color:#64748b;background:#fffbeb;padding:0.45rem 0.65rem;border-radius:8px;border:1px solid #fde68a;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -7331,8 +7331,8 @@
           <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.alinearCampoEditor('izq')" title="Pegar al margen izquierdo (5%)">◧ Izq</button>
           <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.alinearCampoEditor('centro_h')" title="Centrar horizontalmente en la página">◫ Centro</button>
           <button type="button" class="firmas-btn firmas-btn--xs" onclick="window.alinearCampoEditor('der')" title="Pegar al margen derecho (95%)">◨ Der</button>
-          <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.alinearCampoEditor('ancho_std')" title="Ajustar ancho estándar (25%)">📏 Ancho 25%</button>
-          <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.alinearCampoEditor('alto_std')" title="Ajustar alto estándar según tipo de campo">📐 Alto est.</button>
+          <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.alinearCampoEditor('ancho_std')" title="Ajustar ancho estándar (25%)">Ancho 25%</button>
+          <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.alinearCampoEditor('alto_std')" title="Ajustar alto estándar según tipo de campo">Alto est.</button>
         </div>
         ${textoPrevBox}
         ${Number(state.editor.totalPages || 1) > 1 ? `
@@ -7357,7 +7357,7 @@
         ${extraFirmaHtml}
         ${esBorrador ? `
           <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:0.65rem 0.78rem;font-size:0.74rem;color:#0369a1;line-height:1.42;">
-            🧹 <strong>Modo Campo Vacío activo:</strong> al generar o firmar el PDF, todo texto precompleto (o campo previo) cubierto por este recuadro se borrará en blanco sin escribir nada encima. Podés convertirlo en rellenable en cualquier momento.
+            <strong>Modo Campo Vacío activo:</strong> al generar o firmar el PDF, todo texto precompleto (o campo previo) cubierto por este recuadro se borrará en blanco sin escribir nada encima. Podés convertirlo en rellenable en cualquier momento.
           </div>
         ` : `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:0.55rem;align-items:end;">
@@ -7386,27 +7386,27 @@
               : 'firmas-btn firmas-btn--xs';
             return `
           <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem 0.75rem;display:flex;flex-direction:column;gap:0.55rem;">
-            <div style="font-size:0.74rem;font-weight:800;color:#0f2744;">🧪 Vista previa y estilo del texto dentro del campo</div>
+            <div style="font-size:0.74rem;font-weight:800;color:#0f2744;">Vista previa y estilo del texto dentro del campo</div>
             <div>
               <label for="editCampoTextoEjemplo" class="firmas-label" style="margin-bottom:4px;">Texto de ejemplo (solo para probar cómo queda en el PDF)</label>
               <div style="display:flex;gap:4px;align-items:center;">
                 <input type="text" id="editCampoTextoEjemplo" class="firmas-input firmas-input--sm" value="${escHtml(c.texto_ejemplo || '')}" oninput="window.actualizarPropCampoEditor('texto_ejemplo', this.value)" placeholder="${escHtml(obtenerTextoEjemploCampo_(c))}"/>
                 <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.aplicarEjemploAutoCampoEditor && window.aplicarEjemploAutoCampoEditor()" title="Cargar texto de ejemplo realista según el tipo de campo">Auto</button>
-                ${c.texto_ejemplo ? `<button type="button" class="firmas-btn firmas-btn--xs" onclick="window.actualizarPropCampoEditor('texto_ejemplo', '');window.renderInspectorCamposEditor && window.renderInspectorCamposEditor();" title="Limpiar texto de ejemplo">✕</button>` : ''}
+                ${c.texto_ejemplo ? `<button type="button" class="firmas-btn firmas-btn--xs" onclick="window.actualizarPropCampoEditor('texto_ejemplo', '');window.renderInspectorCamposEditor && window.renderInspectorCamposEditor();" title="Limpiar texto de ejemplo"></button>` : ''}
               </div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
               <div style="display:flex;gap:3px;align-items:center;">
                 <span style="font-size:0.68rem;font-weight:700;color:#64748b;margin-right:2px;">Alineación:</span>
-                <button type="button" class="${mkBtn(curAlign === 'left')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','left')" title="Alinear texto a la izquierda">⬅ Izq</button>
+                <button type="button" class="${mkBtn(curAlign === 'left')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','left')" title="Alinear texto a la izquierda">Izq</button>
                 <button type="button" class="${mkBtn(curAlign === 'center')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','center')" title="Centrar texto horizontalmente">↔ Centro</button>
-                <button type="button" class="${mkBtn(curAlign === 'right')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','right')" title="Alinear texto a la derecha">➡ Der</button>
+                <button type="button" class="${mkBtn(curAlign === 'right')}" onclick="window.actualizarEstiloTextoCampoEditor('text_align','right')" title="Alinear texto a la derecha">Der</button>
               </div>
               <div style="display:flex;gap:3px;align-items:center;">
                 <span style="font-size:0.68rem;font-weight:700;color:#64748b;margin-right:2px;">Vert.:</span>
-                <button type="button" class="${mkBtn(curValign === 'top')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','top')" title="Alinear arriba">⬆</button>
+                <button type="button" class="${mkBtn(curValign === 'top')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','top')" title="Alinear arriba"></button>
                 <button type="button" class="${mkBtn(curValign === 'middle')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','middle')" title="Centrar verticalmente">↕</button>
-                <button type="button" class="${mkBtn(curValign === 'bottom')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','bottom')" title="Alinear abajo">⬇</button>
+                <button type="button" class="${mkBtn(curValign === 'bottom')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','bottom')" title="Alinear abajo"></button>
               </div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
@@ -7420,7 +7420,7 @@
           <div>
             <label for="editCampoCompletarPor" class="firmas-label" style="margin-bottom:4px;">Quién completa por defecto</label>
             <select id="editCampoCompletarPor" class="firmas-select firmas-select--sm" onchange="window.actualizarPropCampoEditor('completar_por', this.value)">
-              <option value="analista" ${String(c.completar_por || 'analista').toLowerCase() !== 'asociado' ? 'selected' : ''}>👨‍💼 Analista (al generar enlace)</option>
+              <option value="analista" ${String(c.completar_por || 'analista').toLowerCase() !== 'asociado' ? 'selected' : ''}>‍Analista (al generar enlace)</option>
               <option value="asociado" ${String(c.completar_por || 'analista').toLowerCase() === 'asociado' ? 'selected' : ''}>Asociado (en el Paso 1)</option>
             </select>
           </div>`;
@@ -8298,8 +8298,8 @@
       stBox.innerHTML = renaperAssistState.mode === 'extension'
         ? (renaperAssistState.extSplitUsed
           ? '🟢 <strong>Pestaña dividida Chrome activa</strong> a la derecha (autocompletado habilitado).'
-          : '🟢 <strong>Pestaña RENAPER abierta</strong> con asistente AMMER.')
-        : '🟢 <strong>Ventana RENAPER abierta a la derecha</strong>. Al finalizar, cerrala con un clic abajo.';
+          : '<strong>Pestaña RENAPER abierta</strong> con asistente AMMER.')
+        : '<strong>Ventana RENAPER abierta a la derecha</strong>. Al finalizar, cerrala con un clic abajo.';
       if (btnCerrar) btnCerrar.style.display = 'inline-flex';
       if (btnReabrir) btnReabrir.style.display = 'none';
     } else {
@@ -8676,8 +8676,8 @@
 
     modal.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.4rem;padding-bottom:0.35rem;border-bottom:1px solid #e2e8f0;">
-        <div style="font-size:0.82rem;font-weight:800;color:#0f2744;">🪪 Asistente RENAPER Mi Ejemplar</div>
-        <button type="button" class="firmas-btn firmas-btn--xs" style="width:24px;height:24px;padding:0;" onclick="document.getElementById('modalGuiaRenaperEjemplar').style.display='none'" title="Ocultar asistente">✕</button>
+        <div style="font-size:0.82rem;font-weight:800;color:#0f2744;">Asistente RENAPER Mi Ejemplar</div>
+        <button type="button" class="firmas-btn firmas-btn--xs" style="width:24px;height:24px;padding:0;" onclick="document.getElementById('modalGuiaRenaperEjemplar').style.display='none'" title="Ocultar asistente"></button>
       </div>
       <div id="boxEstadoVentanaRenaper" style="font-size:0.68rem;border:1px solid #86efac;border-radius:7px;padding:0.32rem 0.5rem;margin-bottom:0.38rem;line-height:1.3;"></div>
       <div style="font-size:0.71rem;color:#475569;margin-bottom:0.35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Titular: <strong style="color:#0f172a;">${escHtml(nombre)}</strong></div>
@@ -8690,7 +8690,7 @@
       </div>
 
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:0.45rem 0.55rem;margin-bottom:0.42rem;">
-        <div style="font-size:0.63rem;font-weight:800;color:#135596;text-transform:uppercase;margin-bottom:0.3rem;">🔎 Datos del DNI para comparar</div>
+        <div style="font-size:0.63rem;font-weight:800;color:#135596;text-transform:uppercase;margin-bottom:0.3rem;">Datos del DNI para comparar</div>
         <div class="renaper-assist-grid-2">
           <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:7px;padding:0.3rem 0.45rem;">
             <div style="font-size:0.58rem;font-weight:700;color:#64748b;text-transform:uppercase;">Ejemplar</div>
@@ -8704,7 +8704,7 @@
       </div>
 
       <div class="firmas-section-box" style="padding:0.5rem 0.58rem;margin-bottom:0.4rem;">
-        <div style="font-size:0.69rem;font-weight:800;color:#0f2744;margin-bottom:0.32rem;">⚖️ Validación Manual del Asesor</div>
+        <div style="font-size:0.69rem;font-weight:800;color:#0f2744;margin-bottom:0.32rem;">Validación Manual del Asesor</div>
         <div class="renaper-assist-grid-2" style="margin-bottom:0.32rem;">
           <div>
             <label class="firmas-label" style="font-size:0.61rem;margin-bottom:2px;">Ejemplar RENAPER</label>
@@ -8719,13 +8719,13 @@
         <div id="boxEstadoManualEjemplarModal" style="display:${estadoPrevDisplay};background:${estadoPrevBg};border:1px solid ${estadoPrevBd};color:${estadoPrevCol};border-radius:7px;padding:0.3rem 0.45rem;font-size:0.69rem;margin-bottom:0.35rem;">${estadoPrevTxt}</div>
         <div style="display:flex;gap:0.35rem;">
           <button type="button" id="btnRenaperManualValido" class="firmas-btn firmas-btn--xs firmas-btn-emerald" style="flex:1;height:30px;" onclick="window.guardarDecisionManualRenaperModal(true)">✅ Marcar Válido</button>
-          <button type="button" id="btnRenaperManualInvalido" class="firmas-btn firmas-btn--xs firmas-btn-danger-solid" style="flex:1;height:30px;" onclick="window.guardarDecisionManualRenaperModal(false)">⛔ No Válido</button>
+          <button type="button" id="btnRenaperManualInvalido" class="firmas-btn firmas-btn--xs firmas-btn-danger-solid" style="flex:1;height:30px;" onclick="window.guardarDecisionManualRenaperModal(false)">No Válido</button>
         </div>
       </div>
 
       <div style="display:flex;gap:0.35rem;margin-top:0.3rem;flex-wrap:wrap;">
         ${(info.solicitudId || dniClean) ? `<button type="button" id="btnValidarRenaperWorkerAuto" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="flex:1;height:28px;" onclick="window.validarEjemplarRenaperAuto('${escHtml(info.solicitudId || '')}')">Validar Auto</button>` : ''}
-        <button type="button" id="btnCerrarVentanaRenaperModal" class="firmas-btn firmas-btn--xs" style="flex:1;height:28px;" onclick="window.cerrarVentanaRenaperMiEjemplar()">✕ Cerrar RENAPER</button>
+        <button type="button" id="btnCerrarVentanaRenaperModal" class="firmas-btn firmas-btn--xs" style="flex:1;height:28px;" onclick="window.cerrarVentanaRenaperMiEjemplar()">Cerrar RENAPER</button>
         <button type="button" id="btnReabrirVentanaRenaperModal" class="firmas-btn firmas-btn--xs firmas-btn-primary" style="display:none;flex:1;height:28px;" onclick="window.abrirAsistenteRenaperMiEjemplar(window._ultimoPayloadRenaperModal)">↗️ Reabrir</button>
       </div>
       ${extHintHtml}
@@ -8789,7 +8789,7 @@
       <div style="background:#ffffff;border-radius:16px;max-width:660px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 24px 55px rgba(15,23,42,0.34);overflow:hidden;border:1px solid #cbd5e1;">
         <div style="padding:0.95rem 1.2rem;background:linear-gradient(135deg,#0c2340 0%,#135596 100%);color:#ffffff;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
           <div style="font-weight:800;font-size:0.96rem;">${titleHtml}</div>
-          <button type="button" onclick="document.getElementById('modalFase4FirmasOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;">✕</button>
+          <button type="button" onclick="document.getElementById('modalFase4FirmasOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;"></button>
         </div>
         <div style="padding:1.1rem 1.2rem;overflow-y:auto;">${bodyHtml}</div>
       </div>
@@ -8839,7 +8839,7 @@
         <div style="font-size:0.82rem;color:#166534;background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:0.65rem 0.85rem;margin-bottom:0.75rem;font-weight:700;">
           ✅ Enlace anterior invalidado. Ya podés compartir el nuevo link o mostrar el QR presencial.
         </div>
-        ${res.pin_otp ? `<div style="margin-bottom:0.65rem;padding:0.48rem 0.75rem;border-radius:9px;background:#f5f3ff;border:1px solid #ddd6fe;color:#5b21b6;font-weight:800;font-size:0.84rem;">🔐 Nuevo PIN 2FA: <span class="font-mono">${escHtml(res.pin_otp)}</span></div>` : ''}
+        ${res.pin_otp ? `<div style="margin-bottom:0.65rem;padding:0.48rem 0.75rem;border-radius:9px;background:#f5f3ff;border:1px solid #ddd6fe;color:#5b21b6;font-weight:800;font-size:0.84rem;">Nuevo PIN 2FA: <span class="font-mono">${escHtml(res.pin_otp)}</span></div>` : ''}
         <div class="firmas-qr-card" style="margin-bottom:0.65rem;">
           <div id="qrFirmaRenovadoBox" class="firmas-qr-svg" title="Clic para ampliar código QR">
             <span style="font-size:0.7rem;color:#64748b;">Generando QR...</span>
@@ -8849,7 +8849,7 @@
               <input type="text" id="txtEnlaceRenovadoModal" class="firmas-input firmas-input--sm font-mono" readonly value="${escHtml(res.url_firma)}" style="flex:1;min-width:180px;"/>
               <button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarInputPorId('txtEnlaceRenovadoModal', 'Nuevo enlace')" style="border-color:#059669;color:#047857;">Copiar</button>
             </div>
-            <div style="font-size:0.72rem;color:#475569;">📱 Hacé clic sobre el código QR para ampliarlo en pantalla si el asociado está presente.</div>
+            <div style="font-size:0.72rem;color:#475569;">Hacé clic sobre el código QR para ampliarlo en pantalla si el asociado está presente.</div>
           </div>
         </div>
         <textarea id="txtMsgWaRenovadoModal" class="firmas-textarea" rows="4" style="font-size:0.79rem;margin-bottom:0.65rem;">${escHtml(msg)}</textarea>
@@ -8911,8 +8911,8 @@
     ov.innerHTML = `
       <div style="background:#ffffff;border-radius:16px;max-width:490px;width:96vw;box-shadow:0 24px 60px rgba(15,23,42,0.38);border:1px solid #fecaca;overflow:hidden;">
         <div style="padding:0.95rem 1.25rem;background:linear-gradient(135deg,#7f1d1d 0%,#991b1b 100%);color:#ffffff;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-          <div style="font-weight:800;font-size:0.98rem;">🗑️ Cancelar / Desestimar / Borrar Ficha</div>
-          <button type="button" onclick="document.getElementById('modalBajaSolicitudFirmaOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.16);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;">✕</button>
+          <div style="font-weight:800;font-size:0.98rem;">Cancelar / Desestimar / Borrar Ficha</div>
+          <button type="button" onclick="document.getElementById('modalBajaSolicitudFirmaOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.16);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;"></button>
         </div>
         <div style="padding:1.2rem 1.3rem;">
           <div class="firmas-section-box" style="padding:0.75rem 0.9rem;margin-bottom:0.95rem;font-size:0.8rem;">
@@ -8949,7 +8949,7 @@
           <div id="bajaStep2Wrap" style="display:none;">
             <div id="bajaOtpInfoBanner" style="background:#ecfdf5;border:1px solid #86efac;color:#166534;border-radius:11px;padding:0.7rem 0.9rem;font-size:0.8rem;font-weight:700;margin-bottom:0.85rem;"></div>
             <div id="bajaWaFallbackWrap" style="display:none;margin-bottom:0.85rem;">
-              <a id="lnkBajaWaManual" href="#" target="_blank" rel="noopener" class="firmas-btn firmas-btn-emerald">💬 Abrir WhatsApp Web para enviar código</a>
+              <a id="lnkBajaWaManual" href="#" target="_blank" rel="noopener" class="firmas-btn firmas-btn-emerald">Abrir WhatsApp Web para enviar código</a>
             </div>
             <div style="margin-bottom:0.85rem;">
               <label for="inpBajaOtpCodigo" class="firmas-label">Ingresá el código de 6 dígitos enviado por WhatsApp *</label>
@@ -9742,7 +9742,7 @@
       if (meta) meta.textContent = 'Sin PDF';
       return;
     }
-    wrap.innerHTML = '<div style="padding:1rem;color:#475569;font-size:0.78rem;">⏳ Renderizando PDF...</div>';
+    wrap.innerHTML = '<div style="padding:1rem;color:#475569;font-size:0.78rem;">Renderizando PDF...</div>';
     try {
       const pdfDoc = await cargarDocumentoPdfJs(base64ToUint8Array(b64));
       wrap.innerHTML = '';

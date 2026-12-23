@@ -390,7 +390,7 @@
         const cantObsDocs = (s.adjuntos || []).filter(a => a && a.observado).length +
           (s.requerimientosDocumentales || []).filter(r => r && !r.resuelto).length;
         const alertaDocHtml = cantObsDocs > 0
-          ? '<div style="font-size:0.65rem;color:#b45309;font-weight:700;margin-top:2px;">⚠️ ' + cantObsDocs + ' alerta doc.</div>'
+          ? '<div style="font-size:0.65rem;color:#b45309;font-weight:700;margin-top:2px;">' + cantObsDocs + ' alerta doc.</div>'
           : '';
         const docsCount = (s.archivosAdjuntos ? s.archivosAdjuntos.length : (s.adjuntos ? s.adjuntos.length : 0));
         const driveLinkHtml = (s.carpetaDriveUrl && esUsuarioMutualConAccesoDrive())
@@ -406,9 +406,9 @@
         return '<tr ondragover="handleDragOverExpedienteRow(event, this)" ondragleave="handleDragLeaveExpedienteRow(this, event)" ondrop="handleDropEnExpedienteItem(event, this, \'' + sanitizeHTML(String(s.id || '')) + '\')">' +
           '<td>' + idBadge + '<div style="font-size:0.67rem;color:#64748b;margin-top:3px;white-space:nowrap;">' + fechaStr + '</div></td>' +
           '<td>' + canalTag + '</td>' +
-          '<td><div class="text-sm font-semibold text-slate-900">' + sanitizeHTML(s.solicitante?.nombre || '—') + '</div><div class="text-xs text-slate-500" style="margin-top:2px;"><span class="font-mono text-slate-600">DNI ' + sanitizeHTML(s.solicitante?.dni || '—') + '</span> · <span class="cell-domicilio-hist" style="max-width:145px;" title="' + domHistTxt + '">📍 ' + domHistTxt + '</span></div></td>' +
+          '<td><div class="text-sm font-semibold text-slate-900">' + sanitizeHTML(s.solicitante?.nombre || '—') + '</div><div class="text-xs text-slate-500" style="margin-top:2px;"><span class="font-mono text-slate-600">DNI ' + sanitizeHTML(s.solicitante?.dni || '—') + '</span> · <span class="cell-domicilio-hist" style="max-width:145px;" title="' + domHistTxt + '">' + domHistTxt + '</span></div></td>' +
           '<td><div class="text-xs font-mono font-bold text-slate-900" style="white-space:nowrap;">' + formatMoney(s.prestamo?.monto || 0) + ' <span class="font-semibold text-slate-500">(' + (s.prestamo?.cuotas || '—') + 'c)</span></div><div class="text-[11px] font-medium text-slate-500" style="margin-top:1px;">' + sanitizeHTML(s.prestamo?.lineaNombre || 'Ayuda') + ' · ' + sanitizeHTML(s.solicitante?.organismo || '—') + '</div></td>' +
-          '<td>' + propHtml + '<div style="font-size:0.68rem;color:#64748b;margin-top:2px;">👤 ' + sanitizeHTML(s.analistaAsignado || 'Sin Asignar') + '</div></td>' +
+          '<td>' + propHtml + '<div style="font-size:0.68rem;color:#64748b;margin-top:2px;">' + sanitizeHTML(s.analistaAsignado || 'Sin Asignar') + '</div></td>' +
           '<td><span class="badge-status badge-' + normalizarEstadoCanonico_(s.estado).replace(/\s/g, '') + '">' + sanitizeHTML(normalizarEstadoCanonico_(s.estado)) + '</span>' + alertaDocHtml + '</td>' +
           '<td style="text-align:center;"><div class="crm-actions-group">' +
             '<button type="button" class="btn-ver-expediente crm-btn-expediente" data-id="' + sanitizeHTML(String(s.id || '')) + '" data-id-provisorio="' + sanitizeHTML(String(s.id_provisorio || s.idProvisorio || s.id || '')) + '" title="Abrir Ficha del Expediente">' +
@@ -532,7 +532,7 @@
         const cantObsDocs = (s.adjuntos || []).filter(a => a && a.observado).length +
           (s.requerimientosDocumentales || []).filter(r => r && !r.resuelto).length;
         const alertaDocHtml = cantObsDocs > 0
-          ? '<div style="font-size:0.65rem;color:#b45309;font-weight:700;margin-top:2px;">⚠️ ' + cantObsDocs + ' alerta doc.</div>'
+          ? '<div style="font-size:0.65rem;color:#b45309;font-weight:700;margin-top:2px;">' + cantObsDocs + ' alerta doc.</div>'
           : '';
         const docsCount = (s.archivosAdjuntos ? s.archivosAdjuntos.length : (s.adjuntos ? s.adjuntos.length : 0));
         const driveLinkHtml = (s.carpetaDriveUrl && esUsuarioMutualConAccesoDrive())
@@ -548,9 +548,9 @@
         return '<tr ondragover="handleDragOverExpedienteRow(event, this)" ondragleave="handleDragLeaveExpedienteRow(this, event)" ondrop="handleDropEnExpedienteItem(event, this, \'' + sanitizeHTML(String(s.id || '')) + '\')">' +
           '<td>' + idBadge + '<div style="font-size:0.67rem;color:#64748b;margin-top:3px;white-space:nowrap;">' + fechaStr + '</div></td>' +
           '<td><div style="font-weight:700;color:#0f172a;font-size:0.74rem;">' + sanitizeHTML(s.comercializador || '—') + '</div><span class="badge-org-tag" style="display:inline-block;margin-top:2px;white-space:nowrap;">' + sanitizeHTML(s.nombre_organizacion || 'Paraná Centro') + '</span></td>' +
-          '<td><div class="text-sm font-semibold text-slate-900">' + sanitizeHTML(s.solicitante?.nombre || '—') + '</div><div class="text-xs text-slate-500" style="margin-top:2px;"><span class="font-mono text-slate-600">DNI ' + sanitizeHTML(s.solicitante?.dni || '—') + '</span> · <span class="cell-domicilio-hist" style="max-width:145px;" title="' + domHistTxt + '">📍 ' + domHistTxt + '</span></div></td>' +
+          '<td><div class="text-sm font-semibold text-slate-900">' + sanitizeHTML(s.solicitante?.nombre || '—') + '</div><div class="text-xs text-slate-500" style="margin-top:2px;"><span class="font-mono text-slate-600">DNI ' + sanitizeHTML(s.solicitante?.dni || '—') + '</span> · <span class="cell-domicilio-hist" style="max-width:145px;" title="' + domHistTxt + '">' + domHistTxt + '</span></div></td>' +
           '<td><div class="text-xs font-mono font-bold text-slate-900" style="white-space:nowrap;">' + formatMoney(s.prestamo?.monto || 0) + ' <span class="font-semibold text-slate-500">(' + (s.prestamo?.cuotas || '—') + 'c)</span></div><div class="text-[11px] font-medium text-slate-500" style="margin-top:1px;">' + sanitizeHTML(s.prestamo?.lineaNombre || 'Ayuda') + ' · ' + sanitizeHTML(s.solicitante?.organismo || '—') + '</div></td>' +
-          '<td>' + propHtml + '<div style="font-size:0.68rem;color:#64748b;margin-top:2px;">👤 ' + sanitizeHTML(s.analistaAsignado || 'Sin Asignar') + '</div></td>' +
+          '<td>' + propHtml + '<div style="font-size:0.68rem;color:#64748b;margin-top:2px;">' + sanitizeHTML(s.analistaAsignado || 'Sin Asignar') + '</div></td>' +
           '<td><span class="badge-status badge-' + normalizarEstadoCanonico_(s.estado).replace(/\s/g, '') + '">' + sanitizeHTML(normalizarEstadoCanonico_(s.estado)) + '</span>' + alertaDocHtml + '</td>' +
           '<td style="text-align:center;"><div class="crm-actions-group">' +
             '<button type="button" class="btn-ver-expediente crm-btn-expediente" data-id="' + sanitizeHTML(String(s.id || '')) + '" data-id-provisorio="' + sanitizeHTML(String(s.id_provisorio || s.idProvisorio || s.id || '')) + '" title="Abrir Ficha del Expediente">' +
@@ -703,8 +703,8 @@
             (s.requerimientosDocumentales || []).filter(r => r && !r.resuelto).length;
           const docsCount = (s.archivosAdjuntos ? s.archivosAdjuntos.length : (s.adjuntos ? s.adjuntos.length : 0));
           const driveBtn = (s.carpetaDriveUrl && esUsuarioMutualConAccesoDrive())
-            ? '<a href="' + (sanitizeSafeUrl(s.carpetaDriveUrl) || '#') + '" target="_blank" rel="noopener noreferrer" class="badge-drive-mini" data-boveda-id="' + sanitizeHTML(String(s.id)) + '" onclick="event.stopPropagation()">📂 Bóveda Digital (' + docsCount + ')</a>'
-            : '<span style="font-size:0.64rem;color:var(--text-muted);" data-boveda-id="' + sanitizeHTML(String(s.id)) + '">📎 ' + docsCount + ' docs</span>';
+            ? '<a href="' + (sanitizeSafeUrl(s.carpetaDriveUrl) || '#') + '" target="_blank" rel="noopener noreferrer" class="badge-drive-mini" data-boveda-id="' + sanitizeHTML(String(s.id)) + '" onclick="event.stopPropagation()">Bóveda Digital (' + docsCount + ')</a>'
+            : '<span style="font-size:0.64rem;color:var(--text-muted);" data-boveda-id="' + sanitizeHTML(String(s.id)) + '">' + docsCount + ' docs</span>';
 
           return '<div class="kanban-card" onclick="verFichaCompleta(\'' + sanitizeHTML(String(s.id || '')) + '\')" ondragover="handleDragOverExpedienteRow(event, this)" ondragleave="handleDragLeaveExpedienteRow(this, event)" ondrop="handleDropEnExpedienteItem(event, this, \'' + sanitizeHTML(String(s.id || '')) + '\')">' +
             '<div class="kanban-card-top">' +
@@ -713,15 +713,15 @@
             '</div>' +
             '<div class="kanban-card-title">' + sanitizeHTML(s.solicitante?.nombre || 'Sin nombre registrado') + ' <span style="font-size:0.65rem;font-weight:500;color:var(--text-muted);">DNI ' + sanitizeHTML(s.solicitante?.dni || '—') + '</span></div>' +
             '<div class="kanban-card-meta">' + sanitizeHTML(lineaNombre) + '</div>' +
-            '<div class="cell-domicilio-hist" style="max-width:100%;" title="' + domHistTxt + '">📍 ' + domHistTxt + '</div>' +
+            '<div class="cell-domicilio-hist" style="max-width:100%;" title="' + domHistTxt + '">' + domHistTxt + '</div>' +
             '<div style="font-size:0.65rem;color:var(--text-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + sanitizeHTML(asesorOrg) + '">' +
-              '👤 ' + sanitizeHTML(asesorOrg) +
+              '' + sanitizeHTML(asesorOrg) +
             '</div>' +
-            (cantObsDocs > 0 ? '<div style="font-size:0.64rem;color:#b45309;font-weight:700;margin-top:3px;">⚠️ ' + cantObsDocs + ' alerta documental</div>' : '') +
+            (cantObsDocs > 0 ? '<div style="font-size:0.64rem;color:#b45309;font-weight:700;margin-top:3px;">' + cantObsDocs + ' alerta documental</div>' : '') +
             '<div class="kanban-card-foot">' +
               '<span style="font-weight:700;color:var(--color-brand-blue);font-size:0.75rem;">' + formatMoney(s.prestamo?.monto || 0) + ' (' + (s.prestamo?.cuotas || '—') + 'c)</span>' +
               '<div style="display:flex;align-items:center;gap:0.35rem;">' +
-                '<button type="button" class="crm-btn-upload-lote" style="padding:2px 6px;font-size:0.65rem;" onclick="event.stopPropagation();abrirModalSubirLoteExpediente(\'' + sanitizeHTML(String(s.id || '')) + '\')" title="Subir documentación por lote o arrastrar archivos a la tarjeta">📤 Docs</button>' +
+                '<button type="button" class="crm-btn-upload-lote" style="padding:2px 6px;font-size:0.65rem;" onclick="event.stopPropagation();abrirModalSubirLoteExpediente(\'' + sanitizeHTML(String(s.id || '')) + '\')" title="Subir documentación por lote o arrastrar archivos a la tarjeta">Docs</button>' +
                 driveBtn +
               '</div>' +
             '</div>' +

@@ -285,7 +285,7 @@
             <span class="quick-guide-kicker">Guía rápida de esta pantalla</span>
             <h2 id="ammerQuickGuideTitle" class="quick-guide-title">${_esc(info.titulo)}</h2>
           </div>
-          <button type="button" class="btn-outline quick-guide-close" aria-label="Cerrar guía rápida" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open')">✕</button>
+          <button type="button" class="btn-outline quick-guide-close" aria-label="Cerrar guía rápida" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open')"></button>
         </div>
         <p class="quick-guide-desc">${_esc(info.objetivo)}</p>
         <ol class="quick-guide-steps">
@@ -301,7 +301,7 @@
           <span>${_esc(info.tip)}</span>
         </div>
         <div class="quick-guide-footer">
-          <button type="button" class="btn-outline" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open'); if(typeof abrirModalFaqWiki==='function') abrirModalFaqWiki();">📚 Abrir Centro de Ayuda completo</button>
+          <button type="button" class="btn-outline" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open'); if(typeof abrirModalFaqWiki==='function') abrirModalFaqWiki();">Abrir Centro de Ayuda completo</button>
           <button type="button" class="btn-action-primary" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open')">Entendido</button>
         </div>
       </div>

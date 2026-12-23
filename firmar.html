@@ -3016,57 +3016,22 @@
           return n === 'AbortError' || /failed to fetch|load failed|networkerror|network request failed|fetch|timeout|aborted/i.test(m);
         };
 
-        const dataUrlABlobVideo_ = (dataUrl) => {
-          const s = String(dataUrl || '');
-          const idx = s.indexOf(',');
-          if (idx === -1) return null;
-          const hdr = s.slice(0, idx);
-          const b64 = s.slice(idx + 1);
-          const m = hdr.match(/data:([^;]+)/i);
-          const mime = (m && m[1]) ? m[1].trim() : 'video/webm';
-          const bin = atob(b64);
-          const arr = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-          return new Blob([arr], { type: mime });
-        };
-
         const preSubirVideoBinario_ = async () => {
-          if (!appState.recordedVideoDataUrl) return null;
-          if (appState._uploadedVideoCache && appState._uploadedVideoCache.source === appState.recordedVideoDataUrl) {
+          const blob = appState.recordedVideoBlob || null;
+          if (!blob || blob.size < 100) return null;
+          if (appState._uploadedVideoCache && appState._uploadedVideoCache.blob === blob && appState._uploadedVideoCache.meta) {
             return appState._uploadedVideoCache.meta;
           }
-          try {
-            const blob = dataUrlABlobVideo_(appState.recordedVideoDataUrl);
-            if (!blob || blob.size < 100) return null;
-            const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
-            const fd = new FormData();
-            fd.append('file', blob, `prueba_vida.${ext}`);
-            const ctrlUp = typeof AbortController === 'function' ? new AbortController() : null;
-            const timerUp = ctrlUp ? setTimeout(() => ctrlUp.abort(), 60000) : null;
-            try {
-              const respUp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/subir-video`, {
-                method: 'POST',
-                body: fd,
-                signal: ctrlUp ? ctrlUp.signal : undefined,
-              });
-              if (!respUp.ok) return null;
-              const upJson = await respUp.json().catch(() => null);
-              if (upJson && upJson.ok && upJson.videoStoragePath) {
-                appState._uploadedVideoCache = { source: appState.recordedVideoDataUrl, meta: upJson };
-                return upJson;
-              }
-              return null;
-            } finally {
-              if (timerUp) clearTimeout(timerUp);
-            }
-          } catch (_eUp) {
-            return null;
+          if (appState._videoUploadPromise && appState._videoUploadBlob === blob) {
+            const metaBg = await appState._videoUploadPromise;
+            if (metaBg) return metaBg;
           }
+          return await iniciarPreSubidaVideoEnSegundoPlano_(blob);
         };
 
         const enviarValidacionHttp = async (tsTok, incluirVideo) => {
           let videoMeta = null;
-          if (incluirVideo && appState.recordedVideoDataUrl) {
+          if (incluirVideo && appState.recordedVideoBlob) {
             videoMeta = await preSubirVideoBinario_();
           }
           const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -4885,21 +4850,31 @@
             }
             try {
               detenerCamaraEkyc();
-              const videoConstraints = { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } };
+              const videoConstraints = {
+                facingMode: 'user',
+                width: { ideal: 480 },
+                height: { ideal: 360 },
+                frameRate: { ideal: 18, max: 24 },
+              };
               let stream = null;
-              try {
-                stream = await navigator.mediaDevices.getUserMedia({
-                  video: videoConstraints,
-                  audio: { echoCancellation: true, noiseSuppression: true },
-                });
-              } catch (_errMic) {
+              if (appState.requiereVoz) {
+                try {
+                  stream = await navigator.mediaDevices.getUserMedia({
+                    video: videoConstraints,
+                    audio: { echoCancellation: true, noiseSuppression: true },
+                  });
+                } catch (_errMic) {
+                  stream = await navigator.mediaDevices.getUserMedia({
+                    video: videoConstraints,
+                    audio: false,
+                  });
+                  mostrarErrorEnPaso('No pudimos activar el micrófono; igual grabaremos tu video facial para revisión.');
+                }
+              } else {
                 stream = await navigator.mediaDevices.getUserMedia({
                   video: videoConstraints,
                   audio: false,
                 });
-                if (appState.requiereVoz) {
-                  mostrarErrorEnPaso('No pudimos activar el micrófono; igual grabaremos tu video facial para revisión.');
-                }
               }
               const vTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
               const trackLbl = String((vTrack && vTrack.label) || '').toLowerCase();
@@ -4988,32 +4963,28 @@
                 const mimePref = mimeCands
                   .find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || '';
                 const recOpts = mimePref
-                  ? { mimeType: mimePref, videoBitsPerSecond: 140000 }
-                  : { videoBitsPerSecond: 140000 };
-                if (tieneAudio) recOpts.audioBitsPerSecond = 32000;
+                  ? { mimeType: mimePref, videoBitsPerSecond: 95000 }
+                  : { videoBitsPerSecond: 95000 };
+                if (tieneAudio) recOpts.audioBitsPerSecond = 24000;
                 const rec = new MediaRecorder(appState.ekycStream, recOpts);
                 appState.mediaRecorder = rec;
                 rec.ondataavailable = (ev) => {
                   if (ev.data && ev.data.size > 0) chunks.push(ev.data);
                 };
                 appState.recordedVideoDataUrl = '';
+                appState.recordedVideoBlob = null;
+                appState._uploadedVideoCache = null;
+                appState._videoUploadPromise = null;
                 recorderDonePromise = new Promise((resolve) => {
                   rec.onstop = () => {
                     try {
                       if (chunks.length) {
                         const blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
+                        appState.recordedVideoBlob = blob;
                         if (appState.recordedVideoUrl) URL.revokeObjectURL(appState.recordedVideoUrl);
                         appState.recordedVideoUrl = URL.createObjectURL(blob);
-                        if (blob.size > 0 && blob.size <= 2.5 * 1024 * 1024 && typeof FileReader === 'function') {
-                          const fr = new FileReader();
-                          fr.onload = () => {
-                            appState.recordedVideoDataUrl = typeof fr.result === 'string' ? fr.result : '';
-                            resolve(appState.recordedVideoUrl);
-                          };
-                          fr.onerror = () => resolve(appState.recordedVideoUrl);
-                          fr.readAsDataURL(blob);
-                          return;
-                        }
+                        // Pre-subida silenciosa inmediata a Supabase Storage mientras el asociado revisa el preview
+                        iniciarPreSubidaVideoEnSegundoPlano_(blob);
                         resolve(appState.recordedVideoUrl);
                         return;
                       }
@@ -5702,10 +5673,11 @@
         try {
           for (let intento = 1; intento <= maxIntentos; intento++) {
             mostrarProcesandoGlobal_(
-              intento === 1 ? 'Procesando todo…' : `Reintentando envío (${intento}/${maxIntentos})…`,
+              intento === 1 ? 'Registrando tu firma electrónica…' : `Reintentando envío (${intento}/${maxIntentos})…`,
               intento === 1
-                ? 'Estamos registrando tu firma electrónica, validando las evidencias y generando el documento final. Por favor esperá sin cerrar esta pantalla.'
-                : 'Detectamos una demora en la conexión. Estamos reenviando tu firma de forma segura, por favor no cierres esta pantalla.'
+                ? 'Estamos sellando tu documento y generando tu comprobante oficial.'
+                : 'Detectamos una demora en la conexión. Estamos reenviando tu firma de forma segura.',
+              true
             );
 
             const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -5769,6 +5741,7 @@
 
               if (resp.ok) {
                 data = parsed;
+                await finalizarProcesandoGlobalOk_('Firma registrada correctamente');
                 break;
               }
 
@@ -5889,17 +5862,136 @@
         }
       });
 
-      function mostrarProcesandoGlobal_(titulo, subtitulo) {
+      function iniciarPreSubidaVideoEnSegundoPlano_(blob) {
+        if (!blob || blob.size < 100) return Promise.resolve(null);
+        if (appState._uploadedVideoCache && appState._uploadedVideoCache.blob === blob && appState._uploadedVideoCache.meta) {
+          return Promise.resolve(appState._uploadedVideoCache.meta);
+        }
+        appState._videoUploadBlob = blob;
+        const p = (async () => {
+          try {
+            const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
+            const fd = new FormData();
+            fd.append('file', blob, `prueba_vida.${ext}`);
+            const ctrlUp = typeof AbortController === 'function' ? new AbortController() : null;
+            const timerUp = ctrlUp ? setTimeout(() => ctrlUp.abort(), 55000) : null;
+            try {
+              const respUp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/subir-video`, {
+                method: 'POST',
+                body: fd,
+                signal: ctrlUp ? ctrlUp.signal : undefined,
+              });
+              if (!respUp.ok) return null;
+              const upJson = await respUp.json().catch(() => null);
+              if (upJson && upJson.ok && upJson.videoStoragePath) {
+                appState._uploadedVideoCache = { blob, meta: upJson };
+                return upJson;
+              }
+              return null;
+            } finally {
+              if (timerUp) clearTimeout(timerUp);
+            }
+          } catch (_eUp) {
+            return null;
+          }
+        })();
+        appState._videoUploadPromise = p;
+        return p;
+      }
+
+      let _ammerProcState = { tick: null, slow1: null, slow2: null, pct: 0 };
+
+      function _actualizarOverlayEtapas_(pctVal, doneAll) {
+        const pct = Math.max(0, Math.min(100, Math.round(pctVal)));
+        _ammerProcState.pct = pct;
+        const bar = document.getElementById('ammerProcessingBarFill');
+        const pctEl = document.getElementById('ammerProcessingPct');
+        if (bar) {
+          bar.style.width = `${pct}%`;
+          bar.style.background = doneAll ? '#065F46' : '#135596';
+        }
+        if (pctEl) pctEl.textContent = `${pct}%`;
+
+        const activeStage = doneAll ? 5 : (pct >= 75 ? 4 : (pct >= 48 ? 3 : (pct >= 22 ? 2 : 1)));
+        for (let i = 1; i <= 4; i++) {
+          const row = document.getElementById(`ammerProcStep${i}`);
+          const dot = document.getElementById(`ammerProcDot${i}`);
+          if (!row) continue;
+          const isDone = i < activeStage;
+          const isCur = i === activeStage;
+          row.style.color = isDone ? '#065F46' : (isCur ? '#0F2744' : '#94A3B8');
+          row.style.fontWeight = (isDone || isCur) ? '700' : '500';
+          if (dot) {
+            dot.textContent = isDone ? '✓' : (isCur ? '●' : '○');
+            dot.style.color = isDone ? '#065F46' : (isCur ? '#135596' : '#CBD5E1');
+          }
+        }
+      }
+
+      function _limpiarTimersProcesando_() {
+        if (_ammerProcState.tick) { clearInterval(_ammerProcState.tick); _ammerProcState.tick = null; }
+        if (_ammerProcState.slow1) { clearTimeout(_ammerProcState.slow1); _ammerProcState.slow1 = null; }
+        if (_ammerProcState.slow2) { clearTimeout(_ammerProcState.slow2); _ammerProcState.slow2 = null; }
+      }
+
+      function mostrarProcesandoGlobal_(titulo, subtitulo, modoCierre) {
         const ov = document.getElementById('ammerProcessingOverlay');
         if (!ov) return;
+        _limpiarTimersProcesando_();
         const tEl = document.getElementById('ammerProcessingTitle');
         const sEl = document.getElementById('ammerProcessingSub');
-        if (tEl) tEl.textContent = titulo || 'Procesando todo…';
-        if (sEl) sEl.textContent = subtitulo || 'Por favor esperá un momento, no cierres esta pantalla.';
+        const hintEl = document.getElementById('ammerProcessingSlowHint');
+        const listEl = document.getElementById('ammerProcessingSteps');
+        const spinEl = document.getElementById('ammerProcessingSpinner');
+        if (tEl) tEl.textContent = titulo || 'Procesando tu gestión…';
+        if (sEl) sEl.textContent = subtitulo || 'Por favor esperá un momento sin cerrar esta pantalla.';
+        if (hintEl) { hintEl.style.display = 'none'; hintEl.textContent = ''; }
+        if (spinEl) { spinEl.style.borderTopColor = '#135596'; spinEl.style.animation = 'ammerSpinClock 0.9s linear infinite'; }
+        if (listEl) listEl.style.display = modoCierre ? 'flex' : 'none';
+        _actualizarOverlayEtapas_(12, false);
         ov.style.display = 'flex';
+
+        _ammerProcState.tick = setInterval(() => {
+          const cur = _ammerProcState.pct || 12;
+          if (cur < 92) {
+            const delta = cur < 45 ? 7 : (cur < 75 ? 4 : 1.5);
+            _actualizarOverlayEtapas_(Math.min(92, cur + delta), false);
+          }
+        }, 420);
+
+        _ammerProcState.slow1 = setTimeout(() => {
+          if (hintEl) {
+            hintEl.textContent = 'Tu conexión móvil está un poco lenta, seguimos procesando sin perder tus datos…';
+            hintEl.style.display = 'block';
+          }
+        }, 5500);
+
+        _ammerProcState.slow2 = setTimeout(() => {
+          if (hintEl) {
+            hintEl.textContent = 'Casi listo, estamos asegurando tu comprobante oficial. No cierres esta pantalla.';
+            hintEl.style.display = 'block';
+          }
+        }, 12500);
+      }
+
+      async function finalizarProcesandoGlobalOk_(mensajeFinal) {
+        const ov = document.getElementById('ammerProcessingOverlay');
+        if (!ov || ov.style.display === 'none') return;
+        _limpiarTimersProcesando_();
+        const tEl = document.getElementById('ammerProcessingTitle');
+        const sEl = document.getElementById('ammerProcessingSub');
+        const hintEl = document.getElementById('ammerProcessingSlowHint');
+        const spinEl = document.getElementById('ammerProcessingSpinner');
+        if (tEl) tEl.textContent = mensajeFinal || 'Firma registrada correctamente';
+        if (sEl) sEl.textContent = 'Preparando tu comprobante oficial…';
+        if (hintEl) hintEl.style.display = 'none';
+        if (spinEl) { spinEl.style.animation = 'none'; spinEl.style.borderColor = '#065F46'; }
+        _actualizarOverlayEtapas_(100, true);
+        await new Promise((r) => setTimeout(r, 420));
       }
 
       function ocultarProcesandoGlobal_() {
+        _limpiarTimersProcesando_();
         const ov = document.getElementById('ammerProcessingOverlay');
         if (ov) ov.style.display = 'none';
       }
@@ -5913,16 +6005,30 @@
   </script>
   <style>
     @keyframes ammerSpinClock { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    @keyframes ammerBarSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
   </style>
-  <div id="ammerProcessingOverlay" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:1.25rem;">
-    <div style="background:#ffffff;border-radius:18px;max-width:390px;width:100%;padding:1.6rem 1.4rem;text-align:center;box-shadow:0 24px 48px rgba(15,23,42,0.35);border:1px solid #e2e8f0;">
-      <div style="width:54px;height:54px;margin:0 auto 0.9rem;border-radius:50%;background:#eff6ff;border:3px solid #bfdbfe;border-top-color:#1d4ed8;animation:ammerSpinClock 1s linear infinite;display:flex;align-items:center;justify-content:center;font-size:1.35rem;">⏳</div>
-      <div id="ammerProcessingTitle" style="font-size:1.05rem;font-weight:800;color:#0f172a;margin-bottom:0.45rem;">Procesando todo…</div>
-      <div id="ammerProcessingSub" style="font-size:0.84rem;color:#475569;line-height:1.45;margin-bottom:1rem;">Estamos procesando tu solicitud, por favor no cierres esta pantalla.</div>
-      <div style="width:100%;height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
-        <div style="width:42%;height:100%;background:linear-gradient(90deg,#2563eb,#0ea5e9);border-radius:999px;animation:ammerBarSlide 1.35s ease-in-out infinite;"></div>
+  <div id="ammerProcessingOverlay" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,39,68,0.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:1.25rem;">
+    <div style="background:#FFFFFF;border-radius:16px;max-width:400px;width:100%;padding:1.5rem 1.4rem;text-align:left;box-shadow:0 24px 48px rgba(15,39,68,0.32);border:1px solid #DDD8CE;">
+      <div style="display:flex;align-items:center;gap:0.85rem;margin-bottom:0.85rem;">
+        <div id="ammerProcessingSpinner" style="width:40px;height:40px;flex-shrink:0;border-radius:50%;background:#FAF8F5;border:3px solid #DDD8CE;border-top-color:#135596;animation:ammerSpinClock 0.9s linear infinite;"></div>
+        <div style="min-width:0;flex:1;">
+          <div id="ammerProcessingTitle" style="font-size:1rem;font-weight:800;color:#0F2744;line-height:1.25;">Procesando tu gestión…</div>
+          <div id="ammerProcessingSub" style="font-size:0.8rem;color:#475569;line-height:1.4;margin-top:2px;">Por favor esperá un momento sin cerrar esta pantalla.</div>
+        </div>
+        <div id="ammerProcessingPct" style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;font-weight:800;color:#135596;font-variant-numeric:tabular-nums;">12%</div>
       </div>
+
+      <div style="width:100%;height:7px;background:#E5DFD3;border-radius:999px;overflow:hidden;margin-bottom:0.95rem;">
+        <div id="ammerProcessingBarFill" style="width:12%;height:100%;background:#135596;border-radius:999px;transition:width 0.35s ease, background 0.25s ease;"></div>
+      </div>
+
+      <div id="ammerProcessingSteps" style="display:flex;flex-direction:column;gap:0.42rem;background:#FAF8F5;border:1px solid #E5DFD3;border-radius:10px;padding:0.7rem 0.85rem;font-size:0.78rem;">
+        <div id="ammerProcStep1" style="display:flex;align-items:center;gap:8px;color:#0F2744;font-weight:700;"><span id="ammerProcDot1" style="font-weight:800;width:14px;text-align:center;">●</span><span>1. Verificando seguridad y datos</span></div>
+        <div id="ammerProcStep2" style="display:flex;align-items:center;gap:8px;color:#94A3B8;"><span id="ammerProcDot2" style="font-weight:800;width:14px;text-align:center;">○</span><span>2. Sellando tu firma electrónica</span></div>
+        <div id="ammerProcStep3" style="display:flex;align-items:center;gap:8px;color:#94A3B8;"><span id="ammerProcDot3" style="font-weight:800;width:14px;text-align:center;">○</span><span>3. Generando tu comprobante PDF</span></div>
+        <div id="ammerProcStep4" style="display:flex;align-items:center;gap:8px;color:#94A3B8;"><span id="ammerProcDot4" style="font-weight:800;width:14px;text-align:center;">○</span><span>4. Confirmando envío seguro</span></div>
+      </div>
+
+      <div id="ammerProcessingSlowHint" style="display:none;margin-top:0.75rem;padding:0.5rem 0.7rem;background:#E8F1FA;border:1px solid #C8DDF2;border-radius:8px;font-size:0.75rem;color:#0F2744;line-height:1.4;"></div>
     </div>
   </div>
 </body>

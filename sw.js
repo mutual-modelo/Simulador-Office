@@ -1,7 +1,7 @@
 // Service Worker institucional AMMER:
 // - Network-First para HTML, /js/ y /src/styles/ (siempre entrega la última versión publicada)
 // - Cache fallback solo si no hay red; nunca cachea llamadas de API ni sesión.
-const STATIC_CACHE = 'ammer-office-static-v14';
+const STATIC_CACHE = 'ammer-office-static-v15';
 const STATIC_ASSET_RE = /\/(js\/.+\.js|src\/styles\/.+\.css|[^/]+\.(?:png|svg|ico|webp|woff2?))(?:\?.*)?$/i;
 
 self.addEventListener('install', () => {

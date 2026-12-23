@@ -1415,6 +1415,22 @@ body.modal-scroll-locked {
   background: var(--v6-paper) !important;
 }
 
+#view-inicio .home-kpi-card,
+#view-inicio .home-kpi-card--lead,
+#view-inicio .home-kpi-card--suggest {
+  background: var(--v6-paper) !important;
+  border: 1px solid var(--v6-border-soft) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(15, 39, 68, 0.04) !important;
+}
+
+[data-theme="dark"] #view-inicio .home-kpi-card,
+[data-theme="dark"] #view-inicio .home-kpi-card--lead,
+[data-theme="dark"] #view-inicio .home-kpi-card--suggest {
+  background: #1B2430 !important;
+  border-color: #2E3A4A !important;
+}
+
 .home-customize-trigger {
   display: inline-flex !important;
   align-items: center;

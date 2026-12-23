@@ -1525,7 +1525,7 @@ body.modal-scroll-locked {
 }
 
 .home-widgets-grid.is-editorial {
-  grid-auto-rows: minmax(136px, auto);
+  grid-auto-rows: 168px;
   align-items: stretch;
   gap: 14px;
 }
@@ -1564,7 +1564,7 @@ body.modal-scroll-locked {
 .home-span-11 { grid-column: span 11; }
 .home-span-12 { grid-column: span 12; }
 
-/* Armonía Bento: cualquier widget puede ocupar 1, 2, 3 o 4 filas sin deformar las demás */
+/* Armonía Bento exacta: 1 fila = 168px, 2 filas = 350px, 3 filas = 532px, 4 filas = 714px */
 .home-widgets-grid.is-editorial .home-height-compact { grid-row: span 1; }
 .home-widgets-grid.is-editorial .home-height-normal { grid-row: span 1; }
 .home-widgets-grid.is-editorial .home-height-tall { grid-row: span 2; }
@@ -1574,23 +1574,13 @@ body.modal-scroll-locked {
 .home-widgets-grid.is-editorial .home-widget-slot > .home-widget-fill {
   display: flex;
   flex-direction: column;
+  height: 100%;
   max-height: 100%;
   overflow-y: auto;
 }
-.home-widgets-grid.is-editorial .home-height-compact > .home-widget-fill {
-  max-height: 168px;
-}
-.home-widgets-grid.is-editorial .home-height-normal > .home-widget-fill {
-  max-height: 240px;
-}
-.home-widgets-grid.is-editorial .home-height-tall > .home-widget-fill {
-  max-height: 494px;
-}
-.home-widgets-grid.is-editorial .home-height-row3 > .home-widget-fill {
-  max-height: 748px;
-}
-.home-widgets-grid.is-editorial .home-height-row4 > .home-widget-fill {
-  max-height: 1002px;
+.home-widgets-grid.is-editorial .home-widget-slot > .home-tool-widget {
+  justify-content: flex-start;
+  gap: 12px;
 }
 .home-widgets-grid.is-editorial .home-notif-panel {
   overflow: hidden;

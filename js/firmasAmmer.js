@@ -4454,7 +4454,10 @@
       const mmSen = mm.senales || {};
       const mmVid = String(mm.verification_id || '').trim();
       const mmDirectLink = String(mm.direct_link || '').trim();
-      const tieneFotos = Boolean(ek && ek.capturas && (ek.capturas.dni_frente_b64 || ek.capturas.selfie_b64));
+      const tieneFotos = Boolean(
+        (imgs && (imgs.dni_frente_b64 || imgs.dni_dorso_b64 || imgs.selfie_b64))
+        || (ek && ek.capturas && (ek.capturas.dni_frente_b64 || ek.capturas.selfie_b64))
+      );
       const mmSt = String(mm.estado || (mmVid ? 'EN_PROCESO' : (mmDirectLink ? 'ENLACE_GENERADO' : 'SIN_VALIDAR'))).toUpperCase();
       const mmModo = String(mm.modo || valsR.metamap_modo || 'HEADLESS_API');
       const mmChecks = Array.isArray(mm.checks_standalone) ? mm.checks_standalone : [];

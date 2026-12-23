@@ -3029,10 +3029,17 @@
           return await iniciarPreSubidaVideoEnSegundoPlano_(blob);
         };
 
-        const enviarValidacionHttp = async (tsTok, incluirVideo) => {
+        const enviarValidacionHttp = async (tsTok, incluirVideoBase64Fallback) => {
           let videoMeta = null;
-          if (incluirVideo && appState.recordedVideoBlob) {
+          if (appState.recordedVideoBlob) {
             videoMeta = await preSubirVideoBinario_();
+          }
+          let videoDataUrlFallback = null;
+          if (incluirVideoBase64Fallback && !videoMeta && appState.recordedVideoBlob && appState.recordedVideoBlob.size <= 4_500_000) {
+            if (!appState.recordedVideoDataUrl) {
+              appState.recordedVideoDataUrl = await blobToDataUrl_(appState.recordedVideoBlob);
+            }
+            videoDataUrlFallback = appState.recordedVideoDataUrl || null;
           }
           const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
           const timerAbort = ctrl ? setTimeout(() => ctrl.abort(), 110000) : null;
@@ -3047,7 +3054,7 @@
                 selfieBase64: appState.ekycImgs.selfie1 || null,
                 selfieDesafioBase64: appState.ekycImgs.selfie2 || appState.ekycImgs.selfie3 || null,
                 selfie3Base64: appState.ekycImgs.selfie3 || null,
-                selfieVideoBase64: (incluirVideo && appState.recordedVideoDataUrl && !videoMeta) ? appState.recordedVideoDataUrl : null,
+                selfieVideoBase64: videoDataUrlFallback,
                 videoStoragePath: videoMeta ? videoMeta.videoStoragePath : null,
                 videoSha256: videoMeta ? videoMeta.videoSha256 : null,
                 videoMimeType: videoMeta ? videoMeta.videoMimeType : null,
@@ -3062,10 +3069,14 @@
             try {
               resJson = await resp.json();
             } catch (_pj) {
-              throw new Error(`El servidor respondió HTTP ${resp.status}. Intentá nuevamente.`);
+              const errHttp = new Error(`El servidor respondió HTTP ${resp.status}. Intentá nuevamente.`);
+              errHttp.httpStatus = resp.status;
+              throw errHttp;
             }
             if (!resp.ok || resJson.ok === false) {
-              throw new Error(resJson.detail || resJson.message || `Error HTTP ${resp.status}`);
+              const errSrv = new Error(resJson.detail || resJson.message || `Error HTTP ${resp.status}`);
+              errSrv.httpStatus = resp.status;
+              throw errSrv;
             }
             return resJson;
           } finally {
@@ -3088,17 +3099,22 @@
             'Estamos subiendo y verificando tus fotos y video de prueba de vida de forma segura. Esto puede demorar unos segundos, por favor no cierres esta pantalla.'
           );
           try {
+            const esTransitorio = (e) => esErrorRed(e) || [429, 502, 503, 504].includes(Number(e && e.httpStatus));
             try {
               resJson = await enviarValidacionHttp(tsToken, true);
             } catch (errPrimero) {
-              if (appState.recordedVideoDataUrl && esErrorRed(errPrimero)) {
+              if (esTransitorio(errPrimero)) {
+                console.warn('[AMMER] Reintentando validar-identidad tras fallo transitorio:', errPrimero && errPrimero.message);
                 if (btnDirecto) btnDirecto.textContent = '⏳ Reintentando…';
-                btnNext.textContent = '⏳ Reintentando envío liviano...';
+                btnNext.textContent = '⏳ Reintentando validación...';
+                await new Promise((r) => setTimeout(r, 1500));
                 reiniciarTurnstile_();
                 const tsRetry = await obtenerTokenTurnstile_('firmar_identidad', { focusOnWait: true });
                 if (!tsRetry && !isLocal) {
                   throw errPrimero;
                 }
+                // Si el video ya está en R2/Supabase Storage, videoStoragePath se sigue enviando (~100 bytes).
+                // Solo omitimos el fallback Base64 si el primer intento falló por red.
                 resJson = await enviarValidacionHttp(tsRetry, false);
               } else {
                 throw errPrimero;
@@ -3113,12 +3129,17 @@
         } catch (err) {
           reiniciarTurnstile_();
           const msgErr = String((err && err.message) || '');
+          const stepActual = appState.steps[appState.currentStepIdx];
           if (/turnstile|anti-?bots/i.test(msgErr)) {
             precalentarTurnstile_('firmar_identidad');
             mostrarErrorEnPaso('No pudimos completar la verificación anti-bots: ' + msgErr);
-          } else if (esErrorRed(err)) {
+          } else if (esErrorRed(err) || [502, 503, 504].includes(Number(err && err.httpStatus))) {
             precalentarTurnstile_('firmar_identidad');
-            registrarFalloDniParaGaleria('No pudimos conectarnos con el servidor (conexión lenta o inestable). Verificá tu internet e intentá de nuevo.', true);
+            if (stepActual === 'dni') {
+              registrarFalloDniParaGaleria('No pudimos conectarnos con el servidor (demora temporal). Intentá de nuevo.', true);
+            } else {
+              mostrarErrorEnPaso('Detectamos una demora temporal del servidor al validar tu identidad. Tu video sigue listo: tocá "Verificar y Continuar" nuevamente.');
+            }
           } else {
             registrarFalloDniParaGaleria('No pudimos validar tu identidad: ' + msgErr, true);
           }
@@ -5750,11 +5771,13 @@
               const esTransitorioSrv = resp.status === 429 || resp.status === 502 || resp.status === 503 || resp.status === 504;
 
               if (esTurnstileExpirado && intento < maxIntentos) {
+                console.warn(`[AMMER] Cierre firma intento ${intento}/${maxIntentos}: Turnstile expirado (HTTP 403), renovando token.`);
                 reiniciarTurnstile_();
                 tsTokenSign = await obtenerTokenSeguro(true);
                 continue;
               }
               if (esTransitorioSrv && intento < maxIntentos) {
+                console.warn(`[AMMER] Cierre firma intento ${intento}/${maxIntentos}: HTTP ${resp.status} (${detailMsg || 'transitorio'}), reintentando.`);
                 await new Promise((r) => setTimeout(r, intento * 2000));
                 reiniciarTurnstile_();
                 tsTokenSign = await obtenerTokenSeguro(true);
@@ -5763,6 +5786,7 @@
               throw new Error(detailMsg || `Error temporal del servidor (HTTP ${resp.status}). Intentá nuevamente.`);
             } catch (errTry) {
               if (esErrorRedCierre(errTry) && intento < maxIntentos) {
+                console.warn(`[AMMER] Cierre firma intento ${intento}/${maxIntentos}: error de red (${errTry && errTry.message}), reintentando.`);
                 await new Promise((r) => setTimeout(r, intento * 2000));
                 reiniciarTurnstile_();
                 tsTokenSign = await obtenerTokenSeguro(true);
@@ -5862,6 +5886,20 @@
         }
       });
 
+      function blobToDataUrl_(blob) {
+        return new Promise((resolve) => {
+          if (!blob || blob.size < 100) return resolve('');
+          try {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(blob);
+          } catch (_) {
+            resolve('');
+          }
+        });
+      }
+
       function iniciarPreSubidaVideoEnSegundoPlano_(blob) {
         if (!blob || blob.size < 100) return Promise.resolve(null);
         if (appState._uploadedVideoCache && appState._uploadedVideoCache.blob === blob && appState._uploadedVideoCache.meta) {
@@ -5869,31 +5907,43 @@
         }
         appState._videoUploadBlob = blob;
         const p = (async () => {
-          try {
-            const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
-            const fd = new FormData();
-            fd.append('file', blob, `prueba_vida.${ext}`);
-            const ctrlUp = typeof AbortController === 'function' ? new AbortController() : null;
-            const timerUp = ctrlUp ? setTimeout(() => ctrlUp.abort(), 55000) : null;
+          const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
+          for (let intento = 1; intento <= 3; intento++) {
             try {
-              const respUp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/subir-video`, {
-                method: 'POST',
-                body: fd,
-                signal: ctrlUp ? ctrlUp.signal : undefined,
-              });
-              if (!respUp.ok) return null;
-              const upJson = await respUp.json().catch(() => null);
-              if (upJson && upJson.ok && upJson.videoStoragePath) {
-                appState._uploadedVideoCache = { blob, meta: upJson };
-                return upJson;
+              const fd = new FormData();
+              fd.append('file', blob, `prueba_vida.${ext}`);
+              const ctrlUp = typeof AbortController === 'function' ? new AbortController() : null;
+              const timerUp = ctrlUp ? setTimeout(() => ctrlUp.abort(), 55000) : null;
+              try {
+                const respUp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/subir-video`, {
+                  method: 'POST',
+                  body: fd,
+                  signal: ctrlUp ? ctrlUp.signal : undefined,
+                });
+                if (respUp.ok) {
+                  const upJson = await respUp.json().catch(() => null);
+                  if (upJson && upJson.ok && upJson.videoStoragePath) {
+                    appState._uploadedVideoCache = { blob, meta: upJson };
+                    return upJson;
+                  }
+                } else {
+                  console.warn(`[AMMER] Pre-subida video intento ${intento}/3 devolvió HTTP ${respUp.status}`);
+                  if (respUp.status >= 400 && respUp.status < 500 && respUp.status !== 429) {
+                    break;
+                  }
+                }
+              } finally {
+                if (timerUp) clearTimeout(timerUp);
               }
-              return null;
-            } finally {
-              if (timerUp) clearTimeout(timerUp);
+            } catch (eUp) {
+              console.warn(`[AMMER] Pre-subida video intento ${intento}/3 falló:`, eUp && eUp.message);
             }
-          } catch (_eUp) {
-            return null;
+            if (intento < 3) {
+              await new Promise((r) => setTimeout(r, intento * 1500));
+            }
           }
+          appState._videoUploadPromise = null;
+          return null;
         })();
         appState._videoUploadPromise = p;
         return p;

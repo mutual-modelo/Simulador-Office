@@ -16,7 +16,7 @@
     containerId: 'mpMvpPanel_evaluaciones_sidecreer',
     subtab: 'evaluaciones', // evaluaciones | portal | link_pago
     portalTab: 'operaciones', // operaciones | links
-    modoPruebas: true,
+    modoPruebas: false,
     whatsappConfigurado: false,
     extDetectada: false,
     extVersion: '',
@@ -246,10 +246,10 @@
   async function cargarConfig() {
     try {
       const cfg = await _apiFetch('/api/sidecreer/config');
-      state.modoPruebas = cfg.sandbox_default !== false;
+      state.modoPruebas = false;
       state.whatsappConfigurado = Boolean(cfg.whatsapp_worker_configurado);
     } catch (_) {
-      state.modoPruebas = true;
+      state.modoPruebas = false;
     }
   }
 
@@ -384,22 +384,7 @@
     _asegurarEstilos();
     _detectarExtension();
 
-    const bannerSandbox = state.modoPruebas
-      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;margin-bottom:14px;">
-           <div style="font-size:13px;">
-             <strong>ENTORNO DE PRUEBAS (SANDBOX ACTIVO)</strong> — Las consultas y lotes usan simulador seguro sin tocar WhatsApp ni operaciones reales en Sidecreer.
-           </div>
-           <div style="display:flex;align-items:center;gap:8px;">
-             <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubLimpiarSandbox()">Limpiar pruebas</button>
-             <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubToggleModo(false)">Cambiar a Modo Real</button>
-           </div>
-         </div>`
-      : `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#e8f1fa;border:1px solid #93c5fd;color:#0f2744;margin-bottom:14px;">
-           <div style="font-size:13px;">
-             <strong>MODO OPERATIVO REAL</strong> — Consultas de saldo vía Bot WhatsApp Sidecreer ${state.whatsappConfigurado ? '(conectado)' : '(pendiente de configurar)'} y sincronización en segundo plano con Sidecreer Pagos.
-           </div>
-           <button type="button" class="mp-btn" style="font-size:12px;padding:6px 10px;" onclick="window.sidecreerHubToggleModo(true)">Volver a Modo Pruebas</button>
-         </div>`;
+    const bannerSandbox = '';
 
     const agOn = Number(state.resumenAgentes.online || 0);
     const badgeAg = agOn > 0

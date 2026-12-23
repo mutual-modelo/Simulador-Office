@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -922,11 +922,293 @@ function datosSandboxPrueba() {
   };
 }
 
-async function ejecutarJob(cfg, job) {
+export function datosSandboxLinkPago(params = {}) {
+  const ref = String(params.referencia || 'AYUDA ECONÓMICA').trim();
+  const cod = String(params.codigo_producto || 'SIDECREER').trim();
+  const cuotas = String(params.nombre_producto || params.cantidad_cuotas || '12').trim();
+  const imp = Number(params.importe_numero || 0) || 183210;
+  const vig = String(params.fecha_vigencia || '24/12/2026').trim();
+  const email = String(params.email_comercial || 'comercial@ammer.com.ar').trim();
+  const token = Math.random().toString(36).slice(2, 10);
+  const url = `https://pagos.sidecreer.com.ar/sandbox-link/${token}`;
+  const hoy = new Date();
+  const fechaEmision = `${String(hoy.getDate()).padStart(2, '0')}/${String(hoy.getMonth() + 1).padStart(2, '0')}/${hoy.getFullYear()}`;
+  const linkObj = {
+    nro_referencia: ref,
+    producto: `${cod} ${cuotas} CUOTAS`,
+    importe: imp,
+    fecha_emision: fechaEmision,
+    fecha_vencimiento: vig,
+    mail_enviado: 'SI',
+    email_destino: email,
+    link_url: url,
+    asociado_dni: params.dni || null,
+    asociado_nombre: params.apellido_nombre || null,
+  };
+  return {
+    operaciones: [],
+    links: [],
+    link_generado: linkObj,
+    mensaje: `[SANDBOX] Link de pago generado automáticamente por ${os.hostname()}`,
+  };
+}
+
+async function _aceptarNotificacionesApex(page, maxPasos = 4) {
+  for (let i = 0; i < maxPasos; i++) {
+    let clicked = false;
+    for (const fr of page.frames()) {
+      const btn = fr
+        .locator(
+          '.ui-dialog:visible button:has-text("Aceptar"), .ui-dialog:visible button:has-text("Sí"), .ui-dialog:visible button:has-text("OK"), .ui-dialog:visible button:has-text("Confirmar"), .ui-dialog:visible button:has-text("Continuar"), .t-Alert button.t-Button--closeAlert'
+        )
+        .first();
+      if (await btn.count().catch(() => 0)) {
+        await btn.click().catch(() => {});
+        clicked = true;
+        await page.waitForTimeout(700);
+        break;
+      }
+    }
+    if (!clicked) break;
+  }
+}
+
+async function crearLinkPagoEnPortal(cfg, params = {}) {
+  if (!cfg.sidecreer_user || !cfg.sidecreer_password) {
+    const err = new Error('Faltan usuario/clave de Sidecreer Pagos en config.json local.');
+    err.esAuth = true;
+    throw err;
+  }
+
+  const { chromium } = await import('playwright-core');
+  let browser = null;
+  try {
+    try {
+      browser = await chromium.launch({ channel: 'chrome', headless: true });
+    } catch (_) {
+      try {
+        browser = await chromium.launch({ channel: 'msedge', headless: true });
+      } catch (__) {
+        browser = await chromium.launch({ headless: true });
+      }
+    }
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      locale: 'es-AR',
+      viewport: { width: 1440, height: 900 },
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(25000);
+    page.on('dialog', (d) => d.accept().catch(() => {}));
+
+    await page.goto(PORTAL_URL, { waitUntil: 'networkidle' });
+    const bodyText = await page.textContent('body').catch(() => '');
+    if (/zona no autorizada/i.test(bodyText || '')) {
+      throw new Error('Sidecreer Pagos respondió Zona no autorizada desde esta conexión.');
+    }
+
+    await hacerLoginApex(page, cfg);
+    await esperarHomeRenderizado(page, 15000);
+    const homeUrl = page.url();
+    await _aceptarNotificacionesApex(page, 3);
+
+    const abrio = await clickearMenuPorTexto(
+      page,
+      [/enviar\s+link\s+de\s+pago/i, /nuevo\s+link/i, /link\s+de\s+pago/i],
+      9000
+    );
+    if (!abrio) {
+      await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
+      throw new Error('No se encontró la opción "ENVIAR LINK DE PAGO" en el menú de Sidecreer Pagos.');
+    }
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    await _aceptarNotificacionesApex(page, 2);
+
+    // Completar los 6 campos del Instructivo dentro del frame del formulario
+    const campos = {
+      referencia: String(params.referencia || 'AYUDA ECONÓMICA').trim(),
+      codigo_producto: String(params.codigo_producto || 'SIDECREER').trim(),
+      nombre_producto: String(params.nombre_producto || params.cantidad_cuotas || '12').trim(),
+      importe_formateado: String(params.importe_formateado || params.importe_numero || '').trim(),
+      fecha_vigencia: String(params.fecha_vigencia || '').trim(),
+      email_comercial: String(params.email_comercial || '').trim(),
+    };
+
+    let formFrame = null;
+    let llenados = 0;
+    for (const fr of page.frames()) {
+      const resFill = await fr
+        .evaluate((c) => {
+          const norm = (s) =>
+            String(s || '')
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .toLowerCase();
+          const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]), textarea')).filter(
+            (el) => el.offsetParent !== null && !el.disabled && !el.readOnly
+          );
+          if (inputs.length < 3) return { count: 0, matched: [] };
+
+          const getLabel = (el) => {
+            const parts = [el.id, el.name, el.placeholder, el.getAttribute('aria-label')];
+            if (el.id) {
+              const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+              if (lbl) parts.push(lbl.textContent);
+            }
+            const wrap = el.closest('.t-Form-fieldContainer, .apex-item-wrapper, tr, .row');
+            if (wrap) {
+              const l = wrap.querySelector('label, .t-Form-label');
+              if (l) parts.push(l.textContent);
+            }
+            return norm(parts.join(' '));
+          };
+
+          const setVal = (el, val) => {
+            el.focus();
+            const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+            if (proto && proto.set && el.tagName === 'INPUT') proto.set.call(el, val);
+            else el.value = val;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            el.dispatchEvent(new Event('blur', { bubbles: true }));
+          };
+
+          const reglas = [
+            { key: 'referencia', val: c.referencia, rx: /referencia/ },
+            { key: 'codigo_producto', val: c.codigo_producto, rx: /codigo.*(producto|servicio)|cod.*prod/ },
+            { key: 'nombre_producto', val: c.nombre_producto, rx: /nombre.*(producto|servicio)|descripcion.*prod/ },
+            { key: 'importe_formateado', val: c.importe_formateado, rx: /importe|monto/ },
+            { key: 'fecha_vigencia', val: c.fecha_vigencia, rx: /vigencia|vencimiento|fecha/ },
+            { key: 'email_comercial', val: c.email_comercial, rx: /mail|correo/ },
+          ];
+          const usados = new Set();
+          const matched = [];
+          for (const r of reglas) {
+            if (!r.val) continue;
+            const target = inputs.find((el) => !usados.has(el) && r.rx.test(getLabel(el)));
+            if (target) {
+              setVal(target, r.val);
+              usados.add(target);
+              matched.push(r.key);
+            }
+          }
+          // Asegurar checkbox de envío por mail si existe
+          const chkMail = Array.from(document.querySelectorAll('input[type="checkbox"]')).find((el) =>
+            /mail|correo/i.test(getLabel(el))
+          );
+          if (chkMail && !chkMail.checked) chkMail.click();
+          return { count: matched.length, matched };
+        }, campos)
+        .catch(() => ({ count: 0, matched: [] }));
+
+      if (resFill.count >= 3) {
+        formFrame = fr;
+        llenados = resFill.count;
+        log(`Formulario Link de Pago completado (${resFill.count}/6): ${resFill.matched.join(', ')}`);
+        break;
+      }
+    }
+
+    if (!formFrame || llenados < 3) {
+      await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
+      throw new Error(`No se pudieron identificar los campos del formulario "Enviar Link de Pago" (coincidencias: ${llenados}).`);
+    }
+
+    // Enviar formulario (un solo clic)
+    const btnEnviar = formFrame
+      .locator(
+        'button:visible:has-text("Enviar"), button:visible:has-text("Generar"), button:visible:has-text("Crear"), button:visible:has-text("Aceptar"), input[type="submit"]:visible'
+      )
+      .first();
+    if (!(await btnEnviar.count().catch(() => 0))) {
+      await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
+      throw new Error('No se encontró el botón de envío en el modal "Enviar Link de Pago".');
+    }
+    await btnEnviar.click();
+    await page.waitForTimeout(1800);
+    await _aceptarNotificacionesApex(page, 4);
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+
+    // 1) Intentar leer URL directamente desde la página/modal de confirmación
+    let linkUrl = null;
+    for (const fr of page.frames()) {
+      const foundUrl = await fr
+        .evaluate(() => {
+          const a = Array.from(document.querySelectorAll('a[href]')).find((el) =>
+            /pagos\.sidecreer|sidecreer.*link|checkout|pay/i.test(el.href)
+          );
+          if (a && a.href) return a.href;
+          const m = (document.body.innerText || '').match(/https?:\/\/[^\s"'<>]+sidecreer[^\s"'<>]*/i);
+          return m ? m[0] : null;
+        })
+        .catch(() => null);
+      if (foundUrl) {
+        linkUrl = foundUrl;
+        break;
+      }
+    }
+
+    // 2) Ir a "Links Enviados" para capturar la fila real recién generada y sincronizar la tabla
+    let links = [];
+    if (page.url() !== homeUrl) {
+      await page.goto(homeUrl, { waitUntil: 'networkidle' }).catch(() => {});
+      await esperarHomeRenderizado(page, 10000);
+    }
+    const abrioLinks = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i], 6000);
+    if (abrioLinks) {
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+      await esperarTablaEnFrames(page, 'links', 12000);
+      const resLinks = await extraerTodasLasPaginas(page, 'links', 5, Date.now() + 45000, cfg);
+      links = resLinks.rows || [];
+    }
+
+    // Buscar el link recién creado en la tabla (por email comercial o importe)
+    let filaMatch = null;
+    if (links.length) {
+      const emailLow = campos.email_comercial.toLowerCase();
+      filaMatch =
+        links.find((r) => {
+          const str = JSON.stringify(r).toLowerCase();
+          return str.includes(emailLow) && (str.includes(campos.referencia.toLowerCase()) || str.includes('sidecreer'));
+        }) || links[0];
+      if (!linkUrl && filaMatch) {
+        const valLink = Object.entries(filaMatch).find(([k, v]) => /link|url/i.test(k) && /^https?:\/\//i.test(String(v || '')));
+        if (valLink) linkUrl = String(valLink[1]).trim();
+      }
+    }
+
+    const hoy = new Date();
+    const fechaEmision = `${String(hoy.getDate()).padStart(2, '0')}/${String(hoy.getMonth() + 1).padStart(2, '0')}/${hoy.getFullYear()}`;
+    return {
+      operaciones: [],
+      links,
+      link_generado: {
+        nro_referencia: campos.referencia,
+        producto: `${campos.codigo_producto} ${campos.nombre_producto} CUOTAS`,
+        importe: Number(params.importe_numero || 0),
+        fecha_emision: fechaEmision,
+        fecha_vencimiento: campos.fecha_vigencia,
+        mail_enviado: 'SI',
+        email_destino: campos.email_comercial,
+        link_url: linkUrl,
+        asociado_dni: params.dni || null,
+        asociado_nombre: params.apellido_nombre || null,
+      },
+      mensaje: linkUrl
+        ? `Link de Pago generado en Sidecreer por ${os.hostname()} (${linkUrl})`
+        : `Link enviado al correo comercial ${campos.email_comercial} desde ${os.hostname()} (URL pendiente en Links Enviados)`,
+    };
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
+export async function ejecutarJob(cfg, job, apiPostFn = apiPost) {
   log(`Tomado job ${job.id} (${job.tipo} · prueba=${Boolean(job.es_prueba)})`);
   try {
     if (job.tipo === 'PING_TEST') {
-      await apiPost(cfg, `/api/sidecreer/agent/jobs/${job.id}/completar`, {
+      await apiPostFn(cfg, `/api/sidecreer/agent/jobs/${job.id}/completar`, {
         operaciones: [],
         links: [],
         mensaje: `Pong OK desde ${os.hostname()} (v${VERSION})`,
@@ -935,12 +1217,22 @@ async function ejecutarJob(cfg, job) {
       return;
     }
 
+    if (job.tipo === 'CREAR_LINK_PAGO') {
+      const params = job.parametros_json || {};
+      const res = job.es_prueba
+        ? datosSandboxLinkPago(params)
+        : await crearLinkPagoEnPortal(cfg, params);
+      await apiPostFn(cfg, `/api/sidecreer/agent/jobs/${job.id}/completar`, res);
+      log(`Job CREAR_LINK_PAGO ${job.id} completado: ${res.mensaje}`);
+      return;
+    }
+
     const res = job.es_prueba ? datosSandboxPrueba() : await sincronizarPortalReal(cfg, job.tipo);
-    await apiPost(cfg, `/api/sidecreer/agent/jobs/${job.id}/completar`, res);
+    await apiPostFn(cfg, `/api/sidecreer/agent/jobs/${job.id}/completar`, res);
     log(`Job ${job.id} completado: ${res.mensaje}`);
   } catch (err) {
     log(`Error en job ${job.id}: ${err.message}`);
-    await apiPost(cfg, `/api/sidecreer/agent/jobs/${job.id}/fallar`, {
+    await apiPostFn(cfg, `/api/sidecreer/agent/jobs/${job.id}/fallar`, {
       error_mensaje: String(err.message || 'Error desconocido en agente'),
       es_error_auth: Boolean(err.esAuth),
     }).catch((e) => log(`No se pudo reportar fallo: ${e.message}`));

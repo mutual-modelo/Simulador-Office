@@ -117,10 +117,10 @@ test('extension-ammer v4.1 manifest, helper y portal mock están completos y vá
   assert.ok(hubSrc.includes('sidecreerHubExportarOpsCsv'));
 });
 
-test('Agente v1.4 y Helper v4.2 extraen Oracle APEX Interactive Grid (.a-GV con .a-GV-w-frozen vacío + .a-GV-w-scroll)', async () => {
+test('Agente v1.5 y Helper v4.2 extraen Oracle APEX Interactive Grid (.a-GV con .a-GV-w-frozen vacío + .a-GV-w-scroll)', async () => {
   process.env.AMMER_AGENT_NO_AUTOSTART = '1';
   const { extraerTablaSidecreerEnDocumento, VERSION } = await import('../sidecreer-sync-agent/agent.mjs');
-  assert.equal(VERSION, '1.4.0');
+  assert.equal(VERSION, '1.5.0');
 
   const mkCell = (text) => ({
     textContent: text,
@@ -253,3 +253,48 @@ test('Portal Sidecreer Pagos filtra por mes, búsqueda, resultado, cuotas y orde
   assert.equal(r2.filtradas.length, 1);
   assert.equal(r2.filtradas[0].nro_transaccion, '103');
 });
+
+test('Agente v1.5 ejecuta CREAR_LINK_PAGO en Sandbox y UI expone generador automático + Ficha 360°', async () => {
+  process.env.AMMER_AGENT_NO_AUTOSTART = '1';
+  const { ejecutarJob } = await import('../sidecreer-sync-agent/agent.mjs');
+  const calls = [];
+  const fakeApiPost = async (_cfg, route, body) => {
+    calls.push({ route, body });
+    return { ok: true };
+  };
+  await ejecutarJob(
+    { api_base: 'https://test.local', agent_token: 'ag_test' },
+    {
+      id: 'job-link-1',
+      tipo: 'CREAR_LINK_PAGO',
+      es_prueba: true,
+      parametros_json: {
+        referencia: 'AYUDA ECONÓMICA',
+        codigo_producto: 'SIDECREER',
+        nombre_producto: '12',
+        importe_numero: 183210,
+        fecha_vigencia: '24/12/2026',
+        email_comercial: 'comercial@ammer.com.ar',
+        dni: '30111222',
+        apellido_nombre: 'PEREZ JUAN',
+      },
+    },
+    fakeApiPost
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].route, '/api/sidecreer/agent/jobs/job-link-1/completar');
+  assert.ok(calls[0].body.link_generado);
+  assert.match(calls[0].body.link_generado.link_url, /^https:\/\/pagos\.sidecreer\.com\.ar\/sandbox-link\//);
+  assert.equal(calls[0].body.link_generado.asociado_dni, '30111222');
+
+  const hubSrc = fs.readFileSync(new URL('../js/evaluacionesSidecreer.js', import.meta.url), 'utf8');
+  assert.ok(hubSrc.includes('sidecreerHubGenerarLinkAuto'));
+  assert.ok(hubSrc.includes('sidecreerHubElegirSinAgente'));
+  assert.ok(hubSrc.includes('sidecreerHubAbrirVincular'));
+  assert.ok(hubSrc.includes('sidecreerHubAbrirFicha360'));
+
+  const f360Src = fs.readFileSync(new URL('../js/asociadoHub360.js', import.meta.url), 'utf8');
+  assert.ok(f360Src.includes('7. Historial SIDECREER'));
+  assert.ok(f360Src.includes('/api/sidecreer/asociado/'));
+});
+

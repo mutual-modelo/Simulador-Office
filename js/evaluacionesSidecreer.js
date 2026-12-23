@@ -45,6 +45,7 @@
     filtroOpsResultado: '',
     filtroOpsCuotas: '',
     filtroOpsSoloReales: false,
+    filtroOpsSoloSinVincular: false,
     ordenOps: 'fecha_desc',
     opsPage: 1,
     opsPageSize: 25,
@@ -60,8 +61,13 @@
     jobPollTimer: null,
     modalAgenteAbierto: false,
     nuevoAgenteCreado: null,
-    // Asistente Link de Pago
+    // Generador Automático de Link de Pago
     linkPreparado: null,
+    linkJobActivo: null,
+    linkJobPollTimer: null,
+    linkSinAgenteAviso: null,
+    // Modal Vincular Asociado -> Ficha 360°
+    modalVincular: null,
   };
 
   function _apiBase() {
@@ -420,7 +426,9 @@
     else if (state.subtab === 'portal') bodyHtml = _renderSubtabPortal();
     else bodyHtml = _renderSubtabLinkPago();
 
-    const modalHtml = state.modalAgenteAbierto ? _renderModalAgenteSilencioso() : '';
+    const modalHtml =
+      (state.modalAgenteAbierto ? _renderModalAgenteSilencioso() : '') +
+      (state.modalVincular ? _renderModalVincularAsociado() : '');
     root.innerHTML = `<div style="max-width:1280px;">${bannerSandbox}${tabsHtml}${bodyHtml}${modalHtml}</div>`;
   }
 
@@ -686,6 +694,7 @@
 
     const filtradas = ops.filter((op) => {
       if (state.filtroOpsSoloReales && op.es_prueba) return false;
+      if (state.filtroOpsSoloSinVincular && op.asociado_dni) return false;
       if (state.filtroOpsSoloAlertas && !(op.es_duplicado_sospechoso || op.resultado === 'RECHAZADO')) return false;
       if (resFil === 'DUPLICADOS' && !op.es_duplicado_sospechoso) return false;
       if ((resFil === 'AUTORIZADO' || resFil === 'RECHAZADO') && String(op.resultado || '').toUpperCase() !== resFil) return false;
@@ -834,13 +843,17 @@
       state.filtroOpsResultado ||
       state.filtroOpsCuotas ||
       state.filtroOpsSoloAlertas ||
-      state.filtroOpsSoloReales
+      state.filtroOpsSoloReales ||
+      state.filtroOpsSoloSinVincular
     );
 
     const agOn = Number(state.resumenAgentes.online || 0);
     const agBadge = agOn > 0
       ? `<span class="mpmvp-badge mpmvp-badge--ok tabular-nums">🟢 ${agOn} ${agOn === 1 ? 'PC en línea' : 'PCs en línea'} (Agente Silencioso)</span>`
       : `<span class="mpmvp-badge mpmvp-badge--warn">Ningún Agente Silencioso conectado — instalalo en 1 o más PCs de oficina</span>`;
+
+    const vinculadasCount = state.operaciones.filter((op) => Boolean(op.asociado_dni)).length;
+    const sinVincularCount = Math.max(0, state.operaciones.length - vinculadasCount);
 
     const ultimoJob = state.jobEnCurso || (state.jobsRecientes && state.jobsRecientes[0]) || null;
     const jobActivoHtml = state.jobEnCurso && ['PENDIENTE', 'PROCESANDO'].includes(state.jobEnCurso.estado)
@@ -865,7 +878,7 @@
       <div class="sc-hub-card" style="margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
-            <h4 style="margin:0 0 6px;font-size:15px;color:#0f2744;">Sincronización en Segundo Plano con pagos.sidecreer.com.ar</h4>
+            <h4 style="margin:0 0 6px;font-size:15px;color:#0f2744;">Sincronización y Seguimiento Completo · pagos.sidecreer.com.ar</h4>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${agBadge}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -877,22 +890,22 @@
           </div>
         </div>
         ${jobActivoHtml}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-top:14px;">
           <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
             <div style="font-size:11px;font-weight:700;color:#64748b;">MOVIMIENTOS ${hayFiltroOps ? '(FILTRADOS)' : '(TOTAL)'}</div>
             <div class="tabular-nums" style="font-size:20px;font-weight:800;color:#0f2744;">${r.total}${hayFiltroOps ? ` <span style="font-size:12px;font-weight:600;color:#64748b;">de ${state.operaciones.length}</span>` : ''}</div>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
-            <div style="font-size:11px;font-weight:700;color:#64748b;">AUTORIZADAS</div>
-            <div class="tabular-nums" style="font-size:20px;font-weight:800;color:#065f46;">${r.autorizadas} · ${_pesos(r.monto_autorizado)}</div>
+          <div style="padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;">
+            <div style="font-size:11px;font-weight:700;color:#166534;">AUTORIZADAS</div>
+            <div class="tabular-nums" style="font-size:18px;font-weight:800;color:#065f46;">${r.autorizadas} · ${_pesos(r.monto_autorizado)}</div>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
-            <div style="font-size:11px;font-weight:700;color:#64748b;">RECHAZADAS</div>
-            <div class="tabular-nums" style="font-size:20px;font-weight:800;color:${r.rechazadas > 0 ? '#b91c1c' : '#0f2744'};">${r.rechazadas}</div>
+          <div style="padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;">
+            <div style="font-size:11px;font-weight:700;color:#991b1b;">RECHAZADAS / DUPLICADOS</div>
+            <div class="tabular-nums" style="font-size:18px;font-weight:800;color:${(r.rechazadas + r.duplicados_sospechosos) > 0 ? '#b91c1c' : '#0f2744'};">${r.rechazadas} rech. · ${r.duplicados_sospechosos} dup.</div>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
-            <div style="font-size:11px;font-weight:700;color:#64748b;">POSIBLES DOBLES COBROS</div>
-            <div class="tabular-nums" style="font-size:20px;font-weight:800;color:${r.duplicados_sospechosos > 0 ? '#b45309' : '#0f2744'};">${r.duplicados_sospechosos}</div>
+          <div style="padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;">
+            <div style="font-size:11px;font-weight:700;color:#1e40af;">VINCULACIÓN FICHA 360°</div>
+            <div class="tabular-nums" style="font-size:18px;font-weight:800;color:#0f2744;">${vinculadasCount} vinc. <span style="font-size:12px;font-weight:600;color:${sinVincularCount > 0 ? '#b45309' : '#065f46'};">(${sinVincularCount} pendientes)</span></div>
           </div>
         </div>
       </div>
@@ -919,7 +932,7 @@
 
       const filtrosLinksHtml = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
-          <input id="scFiltroLinksQ" type="search" class="sc-hub-input" style="flex:1;min-width:200px;min-height:34px;font-size:12.5px;" placeholder="🔍 Buscar por referencia, producto, email, importe..." value="${_esc(state.filtroLinksQ)}" oninput="window.sidecreerHubSetFiltroLinks('filtroLinksQ', this.value)" />
+          <input id="scFiltroLinksQ" type="search" class="sc-hub-input" style="flex:1;min-width:200px;min-height:34px;font-size:12.5px;" placeholder="🔍 Buscar por referencia, producto, asociado, DNI, email, importe..." value="${_esc(state.filtroLinksQ)}" oninput="window.sidecreerHubSetFiltroLinks('filtroLinksQ', this.value)" />
           <select class="sc-hub-input" style="width:auto;min-width:160px;min-height:34px;font-size:12.5px;" onchange="window.sidecreerHubSetFiltroLinks('filtroLinksMes', this.value)">
             <option value="">Todos los meses</option>
             ${mesesLinks.map((ym) => `<option value="${_esc(ym)}" ${state.filtroLinksMes === ym ? 'selected' : ''}>${_esc(_nombreMes(ym))}</option>`).join('')}
@@ -932,23 +945,65 @@
       `;
 
       const lRows = lSlice
-        .map(
-          (l) => `
-          <tr>
-            <td>${_esc(l.nro_referencia || '—')} ${l.es_prueba ? '<span class="mpmvp-badge mpmvp-badge--warn">PRUEBA</span>' : ''}</td>
-            <td>${_esc(l.producto || '—')}</td>
-            <td class="tabular-nums"><strong>${_pesos(l.importe)}</strong></td>
-            <td class="tabular-nums">${_esc(l.fecha_emision || '—')} → ${_esc(l.fecha_vencimiento || '—')}</td>
-            <td>${_esc(l.email_destino || '—')}</td>
-            <td>${l.link_url ? `<button type="button" class="mp-btn" style="font-size:11px;padding:4px 8px;" onclick="navigator.clipboard && navigator.clipboard.writeText('${_esc(l.link_url)}'); window.showToast && window.showToast('📋 Link copiado')">Copiar Link</button>` : '—'}</td>
-          </tr>`
-        )
+        .map((l) => {
+          const est = String(l.estado_conciliado || 'PENDIENTE_PAGO').toUpperCase();
+          const estBadge =
+            est === 'AUTORIZADO'
+              ? `<span class="mpmvp-badge mpmvp-badge--ok">✅ Cobrado${l.operacion_tx ? ' · Tx #' + _esc(l.operacion_tx) : ''}</span>`
+              : est === 'RECHAZADO'
+              ? `<span class="mpmvp-badge mpmvp-badge--err">Rechazado${l.operacion_tx ? ' · Tx #' + _esc(l.operacion_tx) : ''}</span>`
+              : est === 'VENCIDO'
+              ? `<span class="mpmvp-badge">Vencido</span>`
+              : `<span class="mpmvp-badge mpmvp-badge--warn">Pendiente de pago</span>`;
+          const telCompleto = [l.cod_area, l.telefono].filter(Boolean).join(' ');
+          const asocHtml = l.asociado_dni
+            ? `<div style="font-weight:700;color:#0f2744;">${_esc(l.asociado_nombre || ('DNI ' + l.asociado_dni))}</div>
+               <div class="tabular-nums" style="font-size:11px;color:#475569;">DNI ${_esc(l.asociado_dni)}</div>
+               <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+                 <button type="button" class="mp-btn" style="font-size:11px;padding:2px 7px;" onclick="window.sidecreerHubAbrirFicha360('${_esc(l.asociado_dni)}')">🔎 Ficha 360°</button>
+                 <button type="button" class="mp-btn" style="font-size:11px;padding:2px 6px;" onclick="window.sidecreerHubAbrirVincular('link','${_esc(l.link_clave)}','','${_esc(l.importe)}',${l.es_prueba ? 'true' : 'false'})">Cambiar</button>
+               </div>`
+            : `<span style="font-size:11.5px;color:#b45309;font-weight:600;">Sin vincular</span>
+               <div style="margin-top:4px;"><button type="button" class="mp-btn" style="font-size:11px;padding:3px 8px;" onclick="window.sidecreerHubAbrirVincular('link','${_esc(l.link_clave)}','','${_esc(l.importe)}',${l.es_prueba ? 'true' : 'false'})">🔗 Vincular asociado</button></div>`;
+          const accionesUrl = l.link_url
+            ? `<div style="display:flex;flex-direction:column;gap:4px;">
+                 <a href="${_esc(l.link_url)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1d4ed8;word-break:break-all;max-width:210px;display:inline-block;">${_esc(l.link_url)}</a>
+                 <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                   <button type="button" class="mp-btn" style="font-size:11px;padding:3px 8px;" onclick="navigator.clipboard && navigator.clipboard.writeText('${_esc(l.link_url)}'); window.showToast && window.showToast('📋 Link copiado')">Copiar</button>
+                   <button type="button" class="mp-btn mp-btn-primary" style="font-size:11px;padding:3px 8px;" onclick="window.sidecreerHubEnviarLinkWhatsapp('${_esc(l.link_url)}','${_esc(l.asociado_nombre || '')}','${_esc(l.importe || '')}','${_esc(l.cantidad_cuotas || '')}')">WhatsApp</button>
+                 </div>
+               </div>`
+            : '<span style="font-size:11.5px;color:#64748b;">Enviado por mail (sin URL pública)</span>';
+
+          return `
+            <tr>
+              <td>
+                <div style="font-weight:700;color:#0f2744;">${_esc(l.nro_referencia || '—')}</div>
+                <div style="font-size:11.5px;color:#475569;">${_esc(l.producto || '—')}${l.cantidad_cuotas ? ' · ' + _esc(l.cantidad_cuotas) + ' cuotas' : ''}</div>
+                ${l.es_prueba ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-top:3px;">PRUEBA</span>' : ''}
+              </td>
+              <td class="tabular-nums">
+                <strong>${_pesos(l.importe)}</strong>
+                ${l.cuota_mensual ? `<div style="font-size:11px;color:#64748b;">Cuota: ${_pesos(l.cuota_mensual)}</div>` : ''}
+                <div style="font-size:11px;color:#64748b;margin-top:2px;">Emisión: ${_esc(l.fecha_emision || '—')}</div>
+                <div style="font-size:11px;color:#64748b;">Vence: ${_esc(l.fecha_vencimiento || '—')}</div>
+              </td>
+              <td>
+                <div style="font-size:12px;color:#0f2744;word-break:break-word;">${_esc(l.email_destino || '—')}</div>
+                ${telCompleto ? `<div class="tabular-nums" style="font-size:11px;color:#475569;">Tel: ${_esc(telCompleto)}</div>` : ''}
+                <div style="font-size:10.5px;color:#64748b;margin-top:3px;">Mail: ${_esc(l.mail_enviado || '—')} · SMS: ${_esc(l.sms_enviado || '—')} · ${_esc(l.fuente || 'PORTAL')}</div>
+              </td>
+              <td>${asocHtml}</td>
+              <td>${estBadge}${l.operacion_tarjeta ? `<div class="tabular-nums" style="font-size:11px;color:#64748b;margin-top:3px;">Tarjeta: ${_esc(l.operacion_tarjeta)}</div>` : ''}</td>
+              <td>${accionesUrl}</td>
+            </tr>`;
+        })
         .join('');
       return (
         topBar +
         `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${filtrosLinksHtml}${
           lSlice.length
-            ? `<div style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Referencia</th><th>Producto</th><th>Importe</th><th>Emisión / Venc.</th><th>Email</th><th>Link</th></tr></thead><tbody>${lRows}</tbody></table></div>${_renderPaginacionPortal('links', lPage, lSize, linksFiltrados.length)}`
+            ? `<div style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;font-size:12.5px;"><thead><tr><th>Referencia / Producto</th><th>Importe y Vigencia</th><th>Destino / Canal</th><th>Asociado (Ficha 360°)</th><th>Estado Conciliado</th><th>Link & Acciones</th></tr></thead><tbody>${lRows}</tbody></table></div>${_renderPaginacionPortal('links', lPage, lSize, linksFiltrados.length)}`
             : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.links.length ? 'No hay Links Enviados que coincidan con los filtros seleccionados.' : 'Aún no hay Links Enviados sincronizados. Tocá <strong>Sincronizar Portal Real (Fondo)</strong> para traerlos automáticamente.'}</div>`
         }</div>`
       );
@@ -995,6 +1050,9 @@
             <input type="checkbox" ${state.filtroOpsSoloAlertas ? 'checked' : ''} onchange="window.sidecreerHubSetFiltroOps('filtroOpsSoloAlertas', this.checked)" /> Solo rechazos y duplicados
           </label>
           <label style="display:inline-flex;align-items:center;gap:4px;">
+            <input type="checkbox" ${state.filtroOpsSoloSinVincular ? 'checked' : ''} onchange="window.sidecreerHubSetFiltroOps('filtroOpsSoloSinVincular', this.checked)" /> Solo sin vincular (${sinVincularCount})
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;">
             <input type="checkbox" ${state.filtroOpsSoloReales ? 'checked' : ''} onchange="window.sidecreerHubSetFiltroOps('filtroOpsSoloReales', this.checked)" /> Ocultar registros PRUEBA
           </label>
           ${hayFiltroOps ? `<button type="button" class="mp-btn" style="min-height:30px;padding:4px 10px;font-size:12px;margin-left:auto;" onclick="window.sidecreerHubLimpiarFiltrosPortal()">Limpiar filtros</button>` : ''}
@@ -1013,13 +1071,37 @@
         const alerta = op.es_duplicado_sospechoso
           ? '<div style="margin-top:3px;"><span class="mpmvp-badge mpmvp-badge--warn">Posible doble cobro</span></div>'
           : op.alerta_motivo
-          ? '<div style="font-size:11px;color:#b91c1c;margin-top:2px;">' + _esc(op.alerta_motivo) + '</div>'
+          ? '<div style="font-size:11px;color:#b91c1c;margin-top:3px;">' + _esc(op.alerta_motivo) + '</div>'
           : '';
+        const asocCell = op.asociado_dni
+          ? `<div style="font-weight:700;color:#0f2744;">${_esc(op.asociado_nombre || ('DNI ' + op.asociado_dni))}</div>
+             <div class="tabular-nums" style="font-size:11.5px;color:#475569;">DNI ${_esc(op.asociado_dni)}</div>
+             <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+               <button type="button" class="mp-btn" style="font-size:11px;padding:2px 7px;" onclick="window.sidecreerHubAbrirFicha360('${_esc(op.asociado_dni)}')">🔎 Ficha 360°</button>
+               <button type="button" class="mp-btn" style="font-size:11px;padding:2px 6px;" onclick="window.sidecreerHubAbrirVincular('operacion','${_esc(op.nro_transaccion)}','${_esc(op.tarjeta_enmascarada || '')}','${_esc(op.importe)}',${op.es_prueba ? 'true' : 'false'})">Cambiar</button>
+             </div>`
+          : `<div style="font-size:11.5px;color:#b45309;font-weight:600;">Sin vincular en ficha</div>
+             <div style="margin-top:4px;">
+               <button type="button" class="mp-btn" style="font-size:11px;padding:3px 8px;" onclick="window.sidecreerHubAbrirVincular('operacion','${_esc(op.nro_transaccion)}','${_esc(op.tarjeta_enmascarada || '')}','${_esc(op.importe)}',${op.es_prueba ? 'true' : 'false'})">🔗 Vincular asociado</button>
+             </div>`;
         return `
           <tr>
-            <td class="tabular-nums">${_esc(op.fecha_operacion || '—')}<div style="font-size:11px;color:#64748b;">Tx #${_esc(op.nro_transaccion)} · Aut: ${_esc(op.nro_autorizacion || '—')}</div></td>
-            <td class="tabular-nums"><strong>${_pesos(op.importe)}</strong><div style="font-size:11px;color:#64748b;">Plan ${_esc(op.codigo_plan || '—')} · ${_esc(op.cuotas || '—')} cuotas</div></td>
-            <td class="tabular-nums">${_esc(op.tarjeta_enmascarada || '—')}<div style="font-size:11px;color:#0f2744;">${op.asociado_nombre ? _esc(op.asociado_nombre) + ' (DNI ' + _esc(op.asociado_dni) + ')' : 'Sin vincular en ficha'}</div></td>
+            <td class="tabular-nums">
+              <div style="font-weight:700;color:#0f2744;">${_esc(op.fecha_operacion || '—')}</div>
+              <div style="font-size:11.5px;color:#475569;">Tx #${_esc(op.nro_transaccion)} · Aut: ${_esc(op.nro_autorizacion || '—')}</div>
+              <div style="font-size:10.5px;color:#64748b;">Sync: ${_fechaAr(op.sincronizado_en)}</div>
+            </td>
+            <td class="tabular-nums">
+              <div style="font-weight:800;font-size:13.5px;color:#0f2744;">${_pesos(op.importe)}</div>
+              <div style="font-size:11.5px;color:#475569;">Plan ${_esc(op.codigo_plan || '—')} · ${_esc(op.cuotas || '—')} cuotas</div>
+              <div style="font-size:11px;color:#64748b;">${_esc(op.origen_pago || 'Link de pago')}</div>
+            </td>
+            <td class="tabular-nums">
+              <div style="font-weight:700;color:#0f2744;">${_esc(op.tarjeta_enmascarada || '—')}</div>
+              <div style="font-size:11px;color:#475569;">${op.comercio_asociado ? 'Comercio: ' + _esc(op.comercio_asociado) : 'Comercio: Mutual Modelo'}</div>
+              <div style="font-size:10.5px;color:#64748b;">Fuente: ${_esc(op.fuente || 'PORTAL')}${op.sincronizado_por ? ' · ' + _esc(op.sincronizado_por) : ''}</div>
+            </td>
+            <td>${asocCell}</td>
             <td>${resBadge} ${op.es_prueba ? '<span class="mpmvp-badge mpmvp-badge--warn">PRUEBA</span>' : ''}${alerta}</td>
           </tr>
         `;
@@ -1030,7 +1112,7 @@
       topBar +
       `<div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;">${switcher}${filtrosOpsHtml}${
         oSlice.length
-          ? `<div class="mpmvp-table-wrap"><table class="mpmvp-table" style="width:100%;font-size:13px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan</th><th>Tarjeta / Asociado</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>${_renderPaginacionPortal('operaciones', oPage, oSize, opsFiltradas.length)}`
+          ? `<div class="mpmvp-table-wrap" style="overflow-x:auto;"><table class="mpmvp-table" style="width:100%;font-size:12.5px;"><thead><tr><th>Fecha / Transacción</th><th>Importe / Plan / Origen</th><th>Tarjeta / Comercio / Fuente</th><th>Asociado (Ficha 360°)</th><th>Resultado & Alertas</th></tr></thead><tbody>${opRows}</tbody></table></div>${_renderPaginacionPortal('operaciones', oPage, oSize, opsFiltradas.length)}`
           : `<div class="mpmvp-empty" style="padding:20px;text-align:center;color:#64748b;">${state.operaciones.length ? 'No hay operaciones que coincidan con los filtros actuales.' : 'Sin operaciones sincronizadas. Tocá <strong>Sincronizar Portal Real (Fondo)</strong> o importá el CSV de <strong>Archivo de Movimientos</strong>.'}</div>`
       }</div>`
     );
@@ -1038,10 +1120,79 @@
 
   function _renderSubtabLinkPago() {
     const prep = state.linkPreparado;
+    const jobL = state.linkJobActivo;
+    const avisoSinAg = state.linkSinAgenteAviso;
     const emailDef = _emailUsuarioActual();
+    const agOn = Number(state.resumenAgentes.online || 0);
+
+    let estadoAutoHtml = '';
+    if (avisoSinAg) {
+      estadoAutoHtml = `
+        <div style="margin-top:14px;padding:14px;border-radius:12px;border:1px solid #f59e0b;background:#fffbeb;">
+          <h5 style="margin:0 0 6px;font-size:14px;color:#92400e;">⚠️ Ninguna PC con Agente Silencioso está EN LÍNEA</h5>
+          <p style="margin:0 0 10px;font-size:12.5px;color:#78350f;">
+            Podés <strong>posponer el envío</strong> (dejarlo en cola para que se cree automáticamente apenas se encienda la PC de oficina) o <strong>usar el flujo manual asistido</strong> ahora mismo.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubElegirSinAgente('posponer')">⏳ Posponer en cola automática</button>
+            <button type="button" class="mp-btn" onclick="window.sidecreerHubElegirSinAgente('manual')">🛠️ Usar flujo manual asistido</button>
+          </div>
+        </div>
+      `;
+    } else if (jobL) {
+      const est = String(jobL.estado || 'PENDIENTE').toUpperCase();
+      const resJson = jobL.resultado_json || {};
+      const lg = resJson.link_generado || null;
+      const params = jobL.parametros_json || {};
+      if (est === 'PENDIENTE' || est === 'PROCESANDO') {
+        estadoAutoHtml = `
+          <div style="margin-top:14px;padding:14px;border-radius:12px;border:1px solid #93c5fd;background:#eff6ff;">
+            <div style="font-weight:800;font-size:14px;color:#0f2744;margin-bottom:4px;">
+              ${est === 'PENDIENTE' ? '⏳ En cola automática (aguardando PC agente...)' : '🤖 Creando Link de Pago en pagos.sidecreer.com.ar...'}
+            </div>
+            <div style="font-size:12px;color:#334155;">
+              ${jobL.agente_nombre ? 'Ejecutando en <strong>' + _esc(jobL.agente_nombre) + '</strong> · ' : ''}Importe: <strong class="tabular-nums">${_pesos(params.importe_numero)}</strong> · ${_esc(params.cantidad_cuotas || params.nombre_producto || '')} cuotas${params.apellido_nombre ? ' · ' + _esc(params.apellido_nombre) : ''}
+            </div>
+          </div>
+        `;
+      } else if (est === 'COMPLETADO') {
+        const url = (lg && lg.link_url) || '';
+        estadoAutoHtml = `
+          <div style="margin-top:14px;padding:14px;border-radius:12px;border:1px solid #34d399;background:#ecfdf5;">
+            <h5 style="margin:0 0 8px;font-size:15px;color:#065f46;">✅ Link de Pago generado automáticamente</h5>
+            <div style="font-size:12.5px;color:#064e3b;margin-bottom:8px;">${_esc(resJson.mensaje || 'Link generado correctamente en Sidecreer Pagos.')}</div>
+            ${url
+              ? `<div style="padding:10px;border-radius:8px;background:#fff;border:1px solid #a7f3d0;margin-bottom:10px;word-break:break-all;font-size:13px;">
+                   <a href="${_esc(url)}" target="_blank" rel="noopener noreferrer" style="color:#0f2744;font-weight:700;">${_esc(url)}</a>
+                 </div>`
+              : `<div style="font-size:12px;color:#065f46;margin-bottom:10px;">El link fue enviado al correo comercial <strong>${_esc(params.email_comercial || '')}</strong> y quedó registrado en <strong>Links Enviados</strong>.</div>`}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${url ? `<button type="button" class="mp-btn mp-btn-primary" onclick="navigator.clipboard && navigator.clipboard.writeText('${_esc(url)}'); window.showToast && window.showToast('📋 Link de Pago copiado')">📋 Copiar Link (1 clic)</button>` : ''}
+              ${url ? `<button type="button" class="mp-btn" style="background:#16a34a;color:#fff;border-color:#15803d;" onclick="window.sidecreerHubEnviarLinkWhatsapp('${_esc(url)}','${_esc(params.apellido_nombre || '')}','${_esc(params.importe_numero || '')}','${_esc(params.cantidad_cuotas || '')}')">💬 Enviar por WhatsApp (1 clic)</button>` : ''}
+              <button type="button" class="mp-btn" onclick="window.sidecreerHubPortalTab('links'); window.sidecreerHubSubtab('portal');">Ver en Links Enviados</button>
+            </div>
+            <p style="margin:8px 0 0;font-size:11px;color:#065f46;">
+              Recordatorio del Instructivo: en el checkout elegir siempre <strong>Plan 3</strong> y presionar <strong>un solo clic</strong> en Pagar. El sistema revisará automáticamente <em>Mis Operaciones</em> para actualizar el cobro.
+            </p>
+          </div>
+        `;
+      } else {
+        estadoAutoHtml = `
+          <div style="margin-top:14px;padding:14px;border-radius:12px;border:1px solid #f87171;background:#fef2f2;">
+            <h5 style="margin:0 0 6px;font-size:14px;color:#991b1b;">❌ No se pudo generar el Link automáticamente</h5>
+            <div style="font-size:12.5px;color:#7f1d1d;margin-bottom:10px;">${_esc(jobL.error_mensaje || 'Error ejecutando el job en el agente.')}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubGenerarLinkAuto(true)">Reintentar en segundo plano</button>
+              <button type="button" class="mp-btn" onclick="window.sidecreerHubPrepararLink()">🛠️ Usar flujo manual asistido</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
     const previewHtml = prep
       ? `<div style="margin-top:14px;padding:14px;border-radius:12px;border:1px solid ${prep.bloqueante ? '#f87171' : '#93c5fd'};background:${prep.bloqueante ? '#fef2f2' : '#f0f9ff'};">
-           <h5 style="margin:0 0 8px;font-size:14px;color:#0f2744;">${prep.bloqueante ? '⛔ Operación Bloqueada por Reglas del Convenio' : '✅ Paquete Listo para «Enviar Link de Pago»'}</h5>
+           <h5 style="margin:0 0 8px;font-size:14px;color:#0f2744;">${prep.bloqueante ? '⛔ Operación Bloqueada por Reglas del Convenio' : '🛠️ Flujo Manual Asistido · Paquete Listo'}</h5>
            ${(prep.alertas || []).length ? `<ul style="margin:0 0 10px;padding-left:18px;font-size:12px;color:#b45309;">${prep.alertas.map((a) => '<li>' + _esc(a) + '</li>').join('')}</ul>` : ''}
            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;font-size:12px;background:#fff;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">
              <div><strong>Referencia:</strong> ${_esc(prep.campos_portal.referencia)}</div>
@@ -1057,18 +1208,20 @@
                : ''}
              <button type="button" class="mp-btn" onclick="window.sidecreerHubCopiarResumenLink()">Copiar campos al portapapeles</button>
            </div>
-           <p style="margin:8px 0 0;font-size:11px;color:#475569;">
-             Recordatorio del Instructivo: elegir siempre <strong>Plan 3</strong> en el checkout y presionar <strong>un solo clic</strong> en Pagar (la extensión AMMER v4.1 bloquea dobles clics accidentales).
-           </p>
          </div>`
       : '';
 
     return `
-      <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;max-width:780px;">
-        <h4 style="margin:0 0 6px;font-size:15px;color:#0f2744;">Asistente Seguro de Link de Pago (Convenio Sidecreer)</h4>
-        <p style="margin:0 0 12px;font-size:12px;color:#475569;">
-          Valida reglas del instructivo y prepara los campos exactos para pre-llenar el modal <em>Enviar Link de Pago</em> vía extensión Chrome sin ejecutar cobros automáticos.
-        </p>
+      <div style="padding:16px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;max-width:820px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h4 style="margin:0 0 4px;font-size:15px;color:#0f2744;">Generador Automático de Link de Pago (Convenio Sidecreer)</h4>
+            <p style="margin:0;font-size:12px;color:#475569;">
+              Cargá los datos acá: el Agente Silencioso crea el link en <code>pagos.sidecreer.com.ar</code> en segundo plano y te devuelve el enlace listo para copiar o enviar por WhatsApp en 1 clic.
+            </p>
+          </div>
+          <div>${agOn > 0 ? `<span class="mpmvp-badge mpmvp-badge--ok">🟢 ${agOn} PC agente en línea</span>` : `<span class="mpmvp-badge mpmvp-badge--warn">⚠️ Sin PC agente en línea</span>`}</div>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <div>
             <label for="scLinkCuota" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Valor de Cuota ($)</label>
@@ -1094,22 +1247,67 @@
             <input id="scLinkDisp" type="number" step="0.01" placeholder="Ej: 45000" class="sc-hub-input tabular-nums" style="width:100%;" />
           </div>
           <div>
-            <label for="scLinkDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI Asociado (opcional)</label>
-            <input id="scLinkDni" type="text" class="sc-hub-input tabular-nums" style="width:100%;" />
+            <label for="scLinkDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI Asociado (para Ficha 360°)</label>
+            <input id="scLinkDni" type="text" placeholder="Ej: 30111222" class="sc-hub-input tabular-nums" style="width:100%;" />
           </div>
           <div>
-            <label for="scLinkNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Asociado (opcional)</label>
-            <input id="scLinkNombre" type="text" class="sc-hub-input" style="width:100%;" />
+            <label for="scLinkNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Apellido y Nombre Asociado</label>
+            <input id="scLinkNombre" type="text" placeholder="Ej: PEREZ JUAN CARLOS" class="sc-hub-input" style="width:100%;" />
           </div>
         </div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;font-size:12px;">
           <label><input id="scLinkSuplente" type="checkbox" /> Suplente de Salud (máx. 18 cuotas)</label>
           <label><input id="scLinkQuiebra" type="checkbox" /> Registra Quiebra</label>
         </div>
-        <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubPrepararLink()">
-          ✅ Validar y Preparar Link de Pago
-        </button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubGenerarLinkAuto(false)">
+            ⚡ Generar Link de Pago automáticamente
+          </button>
+          <button type="button" class="mp-btn" style="min-height:38px;" onclick="window.sidecreerHubPrepararLink()">
+            🛠️ Modo manual asistido (extensión / copiar)
+          </button>
+        </div>
+        ${estadoAutoHtml}
         ${previewHtml}
+      </div>
+    `;
+  }
+
+  function _renderModalVincularAsociado() {
+    const m = state.modalVincular;
+    if (!m) return '';
+    return `
+      <div role="dialog" aria-modal="true" aria-label="Vincular Asociado a Ficha 360°" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this) window.sidecreerHubCerrarVincular()">
+        <div class="sc-hub-card" style="width:100%;max-width:480px;box-shadow:0 20px 50px rgba(15,23,42,.3);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;font-size:16px;color:#0f2744;">🔗 Vincular a Ficha 360° del Asociado</h3>
+            <button type="button" class="mp-btn" aria-label="Cerrar" onclick="window.sidecreerHubCerrarVincular()">×</button>
+          </div>
+          <div style="padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12px;color:#334155;margin-bottom:12px;">
+            <div><strong>${m.tipo === 'operacion' ? 'Operación Tx #' : 'Link '}${_esc(m.clave)}</strong> · ${_pesos(m.importe)}</div>
+            ${m.tarjeta ? `<div class="tabular-nums">Tarjeta: <strong>${_esc(m.tarjeta)}</strong></div>` : ''}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label for="scVincDni" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">DNI del Asociado *</label>
+              <input id="scVincDni" type="text" placeholder="Ej: 30111222" class="sc-hub-input tabular-nums" style="width:100%;" />
+            </div>
+            <div>
+              <label for="scVincNombre" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Apellido y Nombre (opcional si ya existe en padrón)</label>
+              <input id="scVincNombre" type="text" placeholder="Ej: PEREZ JUAN CARLOS" class="sc-hub-input" style="width:100%;" />
+            </div>
+            ${m.tipo === 'operacion'
+              ? `<label style="font-size:12px;display:inline-flex;align-items:center;gap:6px;">
+                   <input id="scVincRecordar" type="checkbox" checked />
+                   Recordar esta tarjeta para vincular automáticamente operaciones pasadas y futuras
+                 </label>`
+              : ''}
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+            <button type="button" class="mp-btn" onclick="window.sidecreerHubCerrarVincular()">Cancelar</button>
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubConfirmarVincular()">Guardar vínculo</button>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -1543,7 +1741,11 @@
   };
 
   global.sidecreerHubSetFiltroOps = function (campo, valor) {
-    if (campo === 'filtroOpsSoloAlertas' || campo === 'filtroOpsSoloReales') {
+    if (
+      campo === 'filtroOpsSoloAlertas' ||
+      campo === 'filtroOpsSoloReales' ||
+      campo === 'filtroOpsSoloSinVincular'
+    ) {
       state[campo] = Boolean(valor);
     } else {
       state[campo] = String(valor == null ? '' : valor);
@@ -1591,6 +1793,7 @@
     state.filtroOpsCuotas = '';
     state.filtroOpsSoloAlertas = false;
     state.filtroOpsSoloReales = false;
+    state.filtroOpsSoloSinVincular = false;
     state.ordenOps = 'fecha_desc';
     state.opsPage = 1;
     state.filtroLinksQ = '';
@@ -1607,7 +1810,7 @@
     }
     const headers = [
       'Fecha', 'Nro Transaccion', 'Nro Autorizacion', 'Importe', 'Plan', 'Cuotas',
-      'Tarjeta', 'Asociado', 'DNI', 'Origen', 'Resultado', 'Posible Doble Cobro', 'Es Prueba',
+      'Tarjeta', 'Asociado', 'DNI', 'Origen', 'Comercio', 'Resultado', 'Posible Doble Cobro', 'Es Prueba',
     ];
     const escCsv = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const lines = [headers.join(';')];
@@ -1624,6 +1827,7 @@
           op.asociado_nombre || '',
           op.asociado_dni || '',
           op.origen_pago || '',
+          op.comercio_asociado || '',
           op.resultado || '',
           op.es_duplicado_sospechoso ? 'SI' : 'NO',
           op.es_prueba ? 'SI' : 'NO',
@@ -1647,7 +1851,7 @@
     render();
   };
 
-  global.sidecreerHubPrepararLink = async function () {
+  function _leerFormLinkPago() {
     const cuota = Number((document.getElementById('scLinkCuota') || {}).value || 0);
     const cuotas = Number((document.getElementById('scLinkCuotas') || {}).value || 12);
     const email = ((document.getElementById('scLinkEmail') || {}).value || '').trim();
@@ -1656,19 +1860,186 @@
     const nombre = ((document.getElementById('scLinkNombre') || {}).value || '').trim();
     const suplente = Boolean((document.getElementById('scLinkSuplente') || {}).checked);
     const quiebra = Boolean((document.getElementById('scLinkQuiebra') || {}).checked);
+    return {
+      cuota_mensual: cuota,
+      cantidad_cuotas: cuotas,
+      email_comercial: email,
+      disponible_cuotas: dispRaw !== '' ? Number(dispRaw) : null,
+      dni: dni || null,
+      apellido_nombre: nombre || null,
+      suplente_salud: suplente,
+      alerta_quiebra: quiebra,
+      es_prueba: Boolean(state.modoPruebas),
+    };
+  }
+
+  function _detenerPollingLinkJob() {
+    if (state.linkJobPollTimer) {
+      clearInterval(state.linkJobPollTimer);
+      state.linkJobPollTimer = null;
+    }
+  }
+
+  function _iniciarPollingLinkJob(jobId) {
+    _detenerPollingLinkJob();
+    state.linkJobPollTimer = setInterval(async () => {
+      try {
+        const res = await _apiFetch('/api/sidecreer/portal/jobs/' + encodeURIComponent(jobId));
+        if (res && res.job) {
+          state.linkJobActivo = res.job;
+          if (!['PENDIENTE', 'PROCESANDO'].includes(res.job.estado)) {
+            _detenerPollingLinkJob();
+            await cargarPortalData();
+            if (res.job.estado === 'COMPLETADO') {
+              _toast('✅ Link de Pago generado automáticamente y listo para enviar.');
+            } else {
+              _toast('⚠️ ' + (res.job.error_mensaje || 'Error generando Link de Pago.'));
+            }
+          }
+          render();
+        }
+      } catch (_) {}
+    }, 2500);
+  }
+
+  global.sidecreerHubGenerarLinkAuto = async function (forzarSinAgente) {
+    const payload = _leerFormLinkPago();
+    state.linkPreparado = null;
+    state.linkSinAgenteAviso = null;
+    const agOn = Number(state.resumenAgentes.online || 0);
+    if (!forzarSinAgente && agOn === 0) {
+      state.linkSinAgenteAviso = payload;
+      render();
+      return;
+    }
+    try {
+      const res = await _apiFetch('/api/sidecreer/link-pago/generar', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      state.linkJobActivo = res.job || null;
+      if (res.idempotente_reutilizado) {
+        _toast('ℹ️ Ya existía una solicitud idéntica reciente; mostrando su estado.');
+      } else {
+        _toast('⚡ Solicitud enviada al Agente Silencioso. Generando link en segundo plano...');
+      }
+      if (state.linkJobActivo && ['PENDIENTE', 'PROCESANDO'].includes(state.linkJobActivo.estado)) {
+        _iniciarPollingLinkJob(state.linkJobActivo.id);
+      }
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubElegirSinAgente = async function (decision) {
+    const saved = state.linkSinAgenteAviso;
+    state.linkSinAgenteAviso = null;
+    if (decision === 'manual') {
+      await global.sidecreerHubPrepararLink();
+      return;
+    }
+    if (!saved) return;
+    try {
+      const res = await _apiFetch('/api/sidecreer/link-pago/generar', {
+        method: 'POST',
+        body: JSON.stringify(saved),
+      });
+      state.linkJobActivo = res.job || null;
+      _toast('⏳ Link pospuesto en cola automática: se generará apenas se encienda una PC agente.');
+      if (state.linkJobActivo && ['PENDIENTE', 'PROCESANDO'].includes(state.linkJobActivo.estado)) {
+        _iniciarPollingLinkJob(state.linkJobActivo.id);
+      }
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubEnviarLinkWhatsapp = function (url, nombre, importe, cuotas) {
+    if (!url) return;
+    const saludo = nombre ? `Hola ${nombre}` : 'Hola';
+    const detalle = importe
+      ? ` por ${_pesos(importe)}${cuotas ? ' en ' + cuotas + ' cuotas (Plan 3)' : ''}`
+      : '';
+    const msg = `${saludo}, te compartimos el Link de Pago de tu Ayuda Económica Mutual Modelo (Convenio Sidecreer)${detalle}:\n\n${url}\n\nRecordá seleccionar siempre *Plan 3* y presionar una sola vez en Pagar.`;
+    global.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+  };
+
+  global.sidecreerHubAbrirVincular = function (tipo, clave, tarjeta, importe, esPrueba) {
+    state.modalVincular = {
+      tipo: tipo === 'link' ? 'link' : 'operacion',
+      clave: String(clave || ''),
+      tarjeta: String(tarjeta || ''),
+      importe: Number(importe || 0),
+      es_prueba: Boolean(esPrueba),
+    };
+    render();
+    setTimeout(() => {
+      const el = document.getElementById('scVincDni');
+      if (el) el.focus();
+    }, 30);
+  };
+
+  global.sidecreerHubCerrarVincular = function () {
+    state.modalVincular = null;
+    render();
+  };
+
+  global.sidecreerHubConfirmarVincular = async function () {
+    const m = state.modalVincular;
+    if (!m) return;
+    const dni = ((document.getElementById('scVincDni') || {}).value || '').replace(/\D+/g, '');
+    const nombre = ((document.getElementById('scVincNombre') || {}).value || '').trim();
+    const recordar = Boolean((document.getElementById('scVincRecordar') || { checked: true }).checked);
+    if (dni.length < 6) {
+      _toast('⚠️ Ingresá un DNI válido (mínimo 6 dígitos).');
+      return;
+    }
+    try {
+      const path =
+        m.tipo === 'link'
+          ? '/api/sidecreer/portal/links/' + encodeURIComponent(m.clave) + '/vincular'
+          : '/api/sidecreer/portal/operaciones/' + encodeURIComponent(m.clave) + '/vincular';
+      const res = await _apiFetch(path, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          dni,
+          apellido_nombre: nombre || null,
+          es_prueba: m.es_prueba,
+          recordar_tarjeta: recordar,
+        }),
+      });
+      state.modalVincular = null;
+      await cargarPortalData();
+      const extra =
+        res && res.operaciones_actualizadas > 1
+          ? ` (${res.operaciones_actualizadas} operaciones de esta tarjeta vinculadas)`
+          : '';
+      _toast(`✅ Vinculado a ${(res && res.asociado_nombre) || ('DNI ' + dni)}${extra}.`);
+      render();
+    } catch (err) {
+      _toast('⚠️ ' + err.message);
+    }
+  };
+
+  global.sidecreerHubAbrirFicha360 = function (dni) {
+    const d = String(dni || '').replace(/\D+/g, '');
+    if (!d) return;
+    if (global.asociadoHub360 && typeof global.asociadoHub360.abrir === 'function') {
+      global.asociadoHub360.abrir(d);
+    } else if (typeof global.cambiarVistaPrincipal === 'function') {
+      global.cambiarVistaPrincipal('ficha-asociado');
+    }
+  };
+
+  global.sidecreerHubPrepararLink = async function () {
+    const payload = _leerFormLinkPago();
+    state.linkSinAgenteAviso = null;
     try {
       state.linkPreparado = await _apiFetch('/api/sidecreer/link-pago/preparar', {
         method: 'POST',
-        body: JSON.stringify({
-          cuota_mensual: cuota,
-          cantidad_cuotas: cuotas,
-          email_comercial: email,
-          disponible_cuotas: dispRaw !== '' ? Number(dispRaw) : null,
-          dni: dni || null,
-          apellido_nombre: nombre || null,
-          suplente_salud: suplente,
-          alerta_quiebra: quiebra,
-        }),
+        body: JSON.stringify(payload),
       });
       render();
     } catch (err) {

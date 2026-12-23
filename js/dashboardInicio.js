@@ -633,7 +633,7 @@
       });
     }
 
-    // Catálogo de widgets personalizables por usuario
+    // Catálogo de widgets personalizables por usuario (cualquier herramienta de la web app)
     const DEFAULT_WIDGETS = [
       { id: 'kpi_accion', title: 'KPI · Esperando tu acción', visible: true, span: 4 },
       { id: 'kpi_expedientes', title: 'KPI · Expedientes sincronizados', visible: true, span: 4 },
@@ -642,6 +642,22 @@
       { id: 'cola_pendientes', title: 'Cola · Esperando tu acción', visible: true, span: 8 },
       { id: 'notificaciones', title: 'Notificaciones', visible: true, span: 4 },
       { id: 'dominios', title: 'Áreas de trabajo', visible: false, span: 12 },
+      { id: 'widget_buscador_dni', title: 'Buscador rápido de Asociado', visible: false, span: 6 },
+      { id: 'widget_simulador_rapido', title: 'Simulador rápido', visible: false, span: 6 },
+      { id: 'widget_mis_gestiones', title: 'Resumen · Mis Gestiones', visible: false, span: 6 },
+      ...(rolLow !== 'comercializador' ? [{ id: 'widget_red_comercial', title: 'Resumen · Red Comercial', visible: false, span: 6 }] : []),
+      ...(puedePadron ? [
+        { id: 'widget_firmas', title: 'Firmas AMMER', visible: false, span: 6 },
+        { id: 'widget_auditoria_ia', title: 'Auditoría IA', visible: false, span: 6 },
+      ] : []),
+      ...(puedeApp ? [
+        { id: 'widget_evaluaciones', title: 'Evaluaciones (CUAD · FEDEM · Sidecreer)', visible: false, span: 6 },
+        { id: 'widget_legajo_digital', title: 'Legajo Digital (MetaMap)', visible: false, span: 6 },
+        { id: 'widget_whatsapp', title: 'Canales WhatsApp y Teleprom', visible: false, span: 6 },
+        { id: 'widget_mutual_app', title: 'Mutual Modelo APP', visible: false, span: 6 },
+        { id: 'widget_puntos_mutual', title: 'Puntos Mutual', visible: false, span: 6 },
+      ] : []),
+      { id: 'widget_recursos', title: 'Herramientas y Soporte', visible: false, span: 6 },
     ];
 
     const userKey = String(sess.email || sess.usuario || sess.username || sess.id || 'default')
@@ -800,12 +816,228 @@
               .join('')}
           </div>
         </section>`,
+      widget_buscador_dni: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Buscador rápido de asociado">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('user', 15)} Buscar Asociado</h3>
+              <p class="home-panel-sub">Abrí directamente la Ficha 360° por DNI o apellido.</p>
+            </div>
+          </div>
+          <div class="home-widget-form-row">
+            <input type="text" id="hwInpDniAsociado" class="home-widget-input" placeholder="Ingresá DNI o apellido" onkeydown="if(event.key==='Enter'){event.preventDefault();window.homeWidgetsApi.buscarAsociado();}" />
+            <button type="button" class="btn-primary home-btn-sm" onclick="window.homeWidgetsApi.buscarAsociado()">Abrir Ficha</button>
+          </div>
+        </section>`,
+      widget_simulador_rapido: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Simulador rápido">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('calculator', 15)} Simulador rápido</h3>
+              <p class="home-panel-sub">Ingresá un monto y cuotas para abrir el cotizador precargado.</p>
+            </div>
+          </div>
+          <div class="home-widget-form-row">
+            <input type="number" id="hwInpSimMonto" class="home-widget-input tabular-nums" placeholder="Monto a entregar" min="10000" step="10000" />
+            <select id="hwSelSimCuotas" class="home-widget-select" aria-label="Cantidad de cuotas">
+              <option value="6">6 cuotas</option>
+              <option value="12" selected>12 cuotas</option>
+              <option value="18">18 cuotas</option>
+              <option value="24">24 cuotas</option>
+              <option value="36">36 cuotas</option>
+              <option value="48">48 cuotas</option>
+            </select>
+            <button type="button" class="btn-primary home-btn-sm" onclick="window.homeWidgetsApi.simularRapido()">Simular</button>
+          </div>
+        </section>`,
+      widget_mis_gestiones: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Resumen Mis Gestiones">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('file', 15)} Mis Gestiones</h3>
+              <p class="home-panel-sub">Estado resumido de tus expedientes sincronizados.</p>
+            </div>
+            <button type="button" class="v6-btn-normal home-btn-xs" onclick="cambiarPestana('view-mutual-propias')">Abrir</button>
+          </div>
+          <div class="home-mini-kpis">
+            <div><span>En gestión</span><strong>${m.pendientesCrm}</strong></div>
+            <div><span>Observados</span><strong>${m.observadas}</strong></div>
+            <div><span>Aprobados</span><strong>${m.aprobadas}</strong></div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarPestana('view-simulador')">+ Nueva Solicitud</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarPestana('view-mutual-propias')">Ver Tablero</button>
+          </div>
+        </section>`,
+      widget_red_comercial: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Red Comercial">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('users', 15)} Red Comercial</h3>
+              <p class="home-panel-sub">Auditoría, tablero y calendario de comercializadores.</p>
+            </div>
+          </div>
+          <div class="home-mini-kpis">
+            <div><span>Total</span><strong>${m.totalExpedientes}</strong></div>
+            <div><span>Observados</span><strong>${m.observadas}</strong></div>
+            <div><span>Por revisar</span><strong>${m.totalAccion}</strong></div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarPestana('view-mutual')">Abrir Red Comercial</button>
+          </div>
+        </section>`,
+      widget_firmas: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Firmas AMMER">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('pen', 15)} Firmas AMMER</h3>
+              <p class="home-panel-sub">Acciones directas de firma electrónica y plantillas PDF.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarSubVistaFichasValidaciones('firmas')">Bandeja de Firmas</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarSubVistaFichasValidaciones('firmas');setTimeout(()=>{if(typeof window.cambiarTabFirmas==='function')window.cambiarTabFirmas('generar');},260);">Generar Enlace</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarSubVistaFichasValidaciones('firmas');setTimeout(()=>{if(typeof window.cambiarTabFirmas==='function')window.cambiarTabFirmas('editor');},260);">Editor PDF</button>
+          </div>
+        </section>`,
+      widget_auditoria_ia: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Auditoría IA">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('shield', 15)} Auditoría IA</h3>
+              <p class="home-panel-sub">Recibos de haberes, DNI, domicilio, CajaJPER y dictamen final.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarSubVistaFichasValidaciones('auditoria')">Abrir Auditoría IA</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarVistaPrincipal('ficha-asociado')">Ver Asociados 360°</button>
+          </div>
+        </section>`,
+      widget_evaluaciones: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Evaluaciones y Carteras">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('sliders', 15)} Evaluaciones y Carteras</h3>
+              <p class="home-panel-sub">Acceso directo a los motores de calificación crediticia.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarSubVistaEvaluacionesHub('cuad')">CUAD</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarSubVistaEvaluacionesHub('fedem')">FEDEM</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarSubVistaEvaluacionesHub('sidecreer')">SIDECREER</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarSubVistaEvaluacionesHub('carteras')">Carteras</button>
+          </div>
+        </section>`,
+      widget_legajo_digital: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Legajo Digital MetaMap">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('folder', 15)} Legajo Digital</h3>
+              <p class="home-panel-sub">Validaciones biométricas MetaMap, OCR y checks AML.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarVistaPrincipal('metamap-hub')">Abrir Bandeja KYC</button>
+          </div>
+        </section>`,
+      widget_whatsapp: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Canales WhatsApp y Teleprom">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('message', 15)} Canales WhatsApp</h3>
+              <p class="home-panel-sub">Bot multi-línea en vivo y archivo histórico Teleprom.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarPestana('view-whatsapp-bot')">WhatsApp Bot</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="cambiarPestana('view-historial-teleprom')">Historial Teleprom</button>
+          </div>
+        </section>`,
+      widget_mutual_app: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Mutual Modelo APP">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('wallet', 15)} Mutual Modelo APP</h3>
+              <p class="home-panel-sub">Gestión de asociados digitales, comercios QR y reservas.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarVistaPrincipal('mutual-pay')">Abrir Mutual APP</button>
+          </div>
+        </section>`,
+      widget_puntos_mutual: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Puntos Mutual">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('star', 15)} Puntos Mutual</h3>
+              <p class="home-panel-sub">Catálogo de beneficios, canjes y radar de retención.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="btn-primary home-btn-sm" onclick="cambiarVistaPrincipal('puntos-mutual')">Abrir Puntos Mutual</button>
+          </div>
+        </section>`,
+      widget_recursos: `
+        <section class="home-panel home-tool-widget home-widget-fill" aria-label="Herramientas y Soporte">
+          <div class="home-panel-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="home-panel-title">${_ico('sliders', 15)} Herramientas y Soporte</h3>
+              <p class="home-panel-sub">Utilidades rápidas del sistema y documentación interna.</p>
+            </div>
+          </div>
+          <div class="home-widget-btn-row">
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="if(typeof abrirCommandMenuAmmer==='function')abrirCommandMenuAmmer()">Buscar (Ctrl+K)</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="if(typeof abrir3en1Drive==='function')abrir3en1Drive()">3en1 Drive</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="if(typeof abrirModalFaqWiki==='function')abrirModalFaqWiki()">FAQ</button>
+            <button type="button" class="v6-btn-normal home-btn-sm" onclick="if(typeof window.abrirModalInstalarExtensionAmmer==='function')window.abrirModalInstalarExtensionAmmer()">Extensión</button>
+          </div>
+        </section>`,
     };
 
     const visibleWidgets = layout.widgets.filter((w) => w.visible && widgetContent[w.id]);
 
     // Exponer API global del personalizador
     global.homeWidgetsApi = {
+      buscarAsociado: function () {
+        const inp = document.getElementById('hwInpDniAsociado');
+        const q = inp ? String(inp.value || '').trim() : '';
+        if (typeof global.cambiarVistaPrincipal === 'function') {
+          global.cambiarVistaPrincipal('ficha-asociado');
+        }
+        if (q) {
+          setTimeout(function () {
+            const target = document.getElementById('inputBuscarFichaPadron');
+            if (target) {
+              target.value = q;
+              target.focus();
+              if (typeof global.buscarPadronFichasAsociados === 'function') {
+                global.buscarPadronFichasAsociados();
+              }
+            }
+          }, 260);
+        }
+      },
+      simularRapido: function () {
+        const montoEl = document.getElementById('hwInpSimMonto');
+        const cuotasEl = document.getElementById('hwSelSimCuotas');
+        const monto = montoEl ? String(montoEl.value || '').replace(/\D+/g, '') : '';
+        const cuotas = cuotasEl ? Number(cuotasEl.value) : 12;
+        if (typeof global.cambiarPestana === 'function') {
+          global.cambiarPestana('view-simulador');
+        }
+        setTimeout(function () {
+          if (monto) {
+            const inpMonto = document.getElementById('inpMonto');
+            if (inpMonto) {
+              inpMonto.value = monto;
+              inpMonto.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }
+          if (typeof global.seleccionarPlazo === 'function' && cuotas) {
+            try { global.seleccionarPlazo(cuotas); } catch (_) {}
+          }
+        }, 200);
+      },
       toggleEdit: function () {
         if (_homeState.editMode) {
           _homeState.editMode = false;

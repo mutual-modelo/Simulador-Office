@@ -1639,3 +1639,102 @@ body.modal-scroll-locked {
   background: rgba(19, 85, 150, 0.14);
   border-color: #3B82F6;
 }
+
+/* --------------------------------------------------------------------------
+   16. MINI-WIDGETS DE HERRAMIENTAS EN INICIO
+   -------------------------------------------------------------------------- */
+.home-tool-widget {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-widget-form-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-widget-input,
+.home-widget-select {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--v6-border);
+  background: var(--v6-surface);
+  color: var(--v6-navy);
+  font-size: 0.82rem;
+}
+
+.home-widget-input {
+  flex: 1 1 150px;
+  min-width: 120px;
+}
+
+.home-widget-select {
+  flex: 0 0 auto;
+}
+
+.home-widget-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-mini-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--v6-paper);
+  border: 1px solid var(--v6-border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.home-mini-kpis > div {
+  padding: 8px 10px;
+  border-right: 1px solid var(--v6-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-mini-kpis > div:last-child {
+  border-right: none;
+}
+
+.home-mini-kpis span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  color: var(--v6-muted);
+}
+
+.home-mini-kpis strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--v6-navy);
+}
+
+[data-theme="dark"] .home-widget-input,
+[data-theme="dark"] .home-widget-select {
+  background: #141B24 !important;
+  border-color: #2E3A4A !important;
+  color: #F1F5F9 !important;
+}
+
+[data-theme="dark"] .home-mini-kpis {
+  background: #141B24 !important;
+  border-color: #2E3A4A !important;
+}
+
+[data-theme="dark"] .home-mini-kpis > div {
+  border-right-color: #2E3A4A !important;
+}
+
+[data-theme="dark"] .home-mini-kpis strong {
+  color: #F1F5F9 !important;
+}

@@ -1284,3 +1284,105 @@ body.modal-scroll-locked {
   border: 1px solid var(--v6-border) !important;
   border-radius: 6px !important;
 }
+
+/* --------------------------------------------------------------------------
+   14. INICIO: GRILLA DE ACCESOS RÁPIDOS DIARIOS
+   -------------------------------------------------------------------------- */
+.home-shortcuts-panel {
+  margin-bottom: 16px;
+}
+
+.home-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.home-shortcut-tile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--v6-border);
+  background: var(--v6-surface);
+  color: var(--v6-navy);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.home-shortcut-tile:hover {
+  background: var(--v6-navy) !important;
+  border-color: var(--v6-navy) !important;
+  color: #FFFFFF !important;
+}
+
+.home-shortcut-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--v6-blue-soft);
+  color: var(--v6-blue);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.home-shortcut-tile:hover .home-shortcut-icon {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.home-shortcut-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.home-shortcut-body strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-shortcut-body span {
+  font-size: 0.72rem;
+  color: var(--v6-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-shortcut-tile:hover .home-shortcut-body span {
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .home-shortcut-tile {
+  background: #1B2430 !important;
+  border-color: #2E3A4A !important;
+  color: #F1F5F9 !important;
+}
+
+[data-theme="dark"] .home-shortcut-tile:hover {
+  background: #135596 !important;
+  border-color: #135596 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="dark"] .home-shortcut-icon {
+  background: rgba(19, 85, 150, 0.25);
+  color: #93C5FD;
+}
+
+[data-theme="dark"] .home-shortcut-body span {
+  color: #94A3B8;
+}

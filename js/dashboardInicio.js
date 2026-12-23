@@ -552,12 +552,34 @@
       { icon: _ico('file', 15), label: 'Mis Gestiones', onclick: "cambiarPestana('view-mutual-propias')" },
     ];
     if (puedePadron) {
-      quickChips.push({ icon: _ico('user', 15), label: 'Fichas y Firmas', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
-    }
-    if (puedeApp) {
+      quickChips.push({ icon: _ico('pen', 15), label: 'Bandeja de Firmas', onclick: "cambiarSubVistaFichasValidaciones('firmas')" });
+      quickChips.push({ icon: _ico('user', 15), label: 'Ficha 360°', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
+    } else if (puedeApp) {
       quickChips.push({ icon: _ico('wallet', 15), label: 'Evaluaciones Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-sidecreer')" });
     } else {
       quickChips.push({ icon: _ico('upload', 15), label: '3en1 Drive', onclick: 'abrir3en1Drive()' });
+    }
+
+    // Accesos rápidos diarios (grilla compacta y clara por rol)
+    const accesosDiarios = [
+      { icon: _ico('calculator', 16), label: 'Simulador', desc: 'Cotizar ayuda económica', onclick: "cambiarPestana('view-simulador')" },
+      { icon: _ico('file', 16), label: 'Mis Gestiones', desc: 'Seguimiento de trámites', onclick: "cambiarPestana('view-mutual-propias')" },
+    ];
+    if (rolLow !== 'comercializador') {
+      accesosDiarios.push({ icon: _ico('users', 16), label: 'Red Comercial', desc: 'Tablero y auditoría', onclick: "cambiarPestana('view-mutual')" });
+    }
+    if (puedePadron) {
+      accesosDiarios.push({ icon: _ico('pen', 16), label: 'Bandeja de Firmas', desc: 'Firmas AMMER y evidencia', onclick: "cambiarSubVistaFichasValidaciones('firmas')" });
+      accesosDiarios.push({ icon: _ico('user', 16), label: 'Asociados 360°', desc: 'Ficha unificada por DNI', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
+      accesosDiarios.push({ icon: _ico('shield', 16), label: 'Auditoría IA', desc: 'Recibos y dictamen', onclick: "cambiarSubVistaFichasValidaciones('auditoria')" });
+    }
+    if (puedeApp) {
+      accesosDiarios.push({ icon: _ico('sliders', 16), label: 'Evaluaciones', desc: 'CUAD, FEDEM y Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-hub')" });
+      accesosDiarios.push({ icon: _ico('folder', 16), label: 'Legajo Digital', desc: 'Validaciones MetaMap', onclick: "cambiarVistaPrincipal('metamap-hub')" });
+      accesosDiarios.push({ icon: _ico('message', 16), label: 'Canales WhatsApp', desc: 'Inbox y seguimiento', onclick: "cambiarPestana('view-whatsapp-bot')" });
+      accesosDiarios.push({ icon: _ico('wallet', 16), label: 'Mutual Modelo APP', desc: 'Comercios y operación', onclick: "cambiarVistaPrincipal('mutual-pay')" });
+    } else {
+      accesosDiarios.push({ icon: _ico('upload', 16), label: '3en1 Drive', desc: 'Repositorio documental', onclick: 'abrir3en1Drive()' });
     }
 
     // Bloque de acompañamiento / próximo paso sugerido (estilo Larder / Mandate)
@@ -654,6 +676,30 @@
           </article>
         </section>
 
+        <!-- Accesos rápidos para gestión diaria -->
+        <section class="home-panel home-shortcuts-panel" aria-label="Accesos rápidos de gestión diaria">
+          <div class="home-panel-head" style="margin-bottom:10px;">
+            <div>
+              <h3 class="home-panel-title">Accesos rápidos</h3>
+              <p class="home-panel-sub">Herramientas de uso frecuente para la gestión diaria.</p>
+            </div>
+          </div>
+          <div class="home-shortcuts-grid">
+            ${accesosDiarios
+              .map(
+                (a) => `
+              <button type="button" class="home-shortcut-tile" onclick="${a.onclick}">
+                <span class="home-shortcut-icon" aria-hidden="true">${a.icon}</span>
+                <span class="home-shortcut-body">
+                  <strong>${_esc(a.label)}</strong>
+                  <span>${_esc(a.desc)}</span>
+                </span>
+              </button>`
+              )
+              .join('')}
+          </div>
+        </section>
+
         <div class="home-hub-grid">
           <!-- Cola Human-in-the-loop (estilo Mandate) -->
           <section class="home-panel" aria-label="Cola de pendientes prioritarios">
@@ -684,8 +730,8 @@
                       .join('')}
                   </div>`
                 : `<div class="home-empty-state">
-                    <div class="home-empty-icon" aria-hidden="true">✅</div>
-                    <strong>¡Bandeja despejada!</strong>
+                    <div class="home-empty-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#135596" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+                    <strong>Bandeja despejada</strong>
                     <p>No tenés trámites urgentes pendientes en este momento. Podés iniciar una simulación o sincronizar desde la nube.</p>
                     <button type="button" class="btn-action-primary" onclick="cambiarPestana('view-simulador')">+ Nueva Simulación</button>
                   </div>`

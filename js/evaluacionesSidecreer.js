@@ -1341,11 +1341,11 @@
       : '';
 
     return `
-      <div role="dialog" aria-modal="true" aria-label="Agente Silencioso Multi-PC" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this) window.sidecreerHubCerrarModalAgente()">
+      <div role="dialog" aria-modal="true" aria-label="Agente Silencioso Sidecreer" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this) window.sidecreerHubCerrarModalAgente()">
         <div class="sc-hub-card" style="width:100%;max-width:780px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 50px rgba(15,23,42,.3);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
             <div>
-              <h3 style="margin:0;font-size:17px;color:#0f2744;">Agente Silencioso Sidecreer (Multi-PC · \$0/mes)</h3>
+              <h3 style="margin:0;font-size:17px;color:#0f2744;">Agente Silencioso Sidecreer</h3>
               <p style="margin:4px 0 0;font-size:12px;color:#475569;">Podés instalarlo en 2, 3 o más PCs de oficina con Google Chrome. Solo 1 PC sincroniza a la vez; si se apaga, otra toma el relevo automáticamente.</p>
             </div>
             <button type="button" class="mp-btn" aria-label="Cerrar" onclick="window.sidecreerHubCerrarModalAgente()">×</button>
@@ -1359,7 +1359,7 @@
                 <input id="scNuevoAgenteNombre" type="text" class="sc-hub-input" placeholder="PC-OFICINA-1" />
               </div>
               <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">Generar y Bajar Config</button>
-              <a href="downloads/ammer-sidecreer-agent.zip?v=7" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">2. Bajar Instalador (.zip v1.4)</a>
+              <a href="downloads/ammer-sidecreer-agent.zip?v=8" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">2. Bajar Instalador (.zip v1.5)</a>
             </div>
             <div style="font-size:11.5px;color:#475569;margin-top:8px;">
               <strong>3.</strong> Descomprimí el <code>.zip</code> en la PC Windows y hacé doble clic en <code>INSTALAR_AGENTE.bat</code>. Instala automáticamente todo lo necesario (incluyendo Node.js si falta, sin permisos de administrador), te pide usuario/clave de Sidecreer Pagos una sola vez y queda corriendo oculto al iniciar Windows.

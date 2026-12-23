@@ -1,5 +1,5 @@
 /**
- * AMMER — Agente Silencioso Multi-PC para Sidecreer Pagos (v1.4.0)
+ * AMMER — Agente Silencioso Sidecreer Pagos (v1.5.0)
  *
  * Corre oculto en segundo plano en una o varias PCs de la oficina (IP Argentina).
  * - Envía heartbeat y consulta cola de trabajos cada 10 s (HTTPS saliente, sin abrir puertos).

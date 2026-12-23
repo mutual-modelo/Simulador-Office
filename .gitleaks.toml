@@ -14,4 +14,6 @@ regexes = [
   '''0x4AAAAAAGN1Qv0d_p9gTX5i''',
   '''AMMER_SOLICITUDES_PROD_V1''',
   '''AMMER_NOTIFICACIONES_LEIDAS_V1''',
+  '''mm_asoc360_recents_v1''',
+  '''AMMER_FEDEM_LANZADOR_FAVS_V1''',
 ]

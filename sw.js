@@ -1,7 +1,7 @@
 // Service Worker institucional AMMER:
-// - Stale-While-Revalidate real para assets estáticos versionados (/js/, /src/styles/, íconos)
-// - Network-First para HTML y sin cachear nunca llamadas de API ni sesión.
-const STATIC_CACHE = 'ammer-office-static-v8';
+// - Network-First para HTML, /js/ y /src/styles/ (siempre entrega la última versión publicada)
+// - Cache fallback solo si no hay red; nunca cachea llamadas de API ni sesión.
+const STATIC_CACHE = 'ammer-office-static-v9';
 const STATIC_ASSET_RE = /\/(js\/.+\.js|src\/styles\/.+\.css|[^/]+\.(?:png|svg|ico|webp|woff2?))(?:\?.*)?$/i;
 
 self.addEventListener('install', () => {
@@ -26,19 +26,15 @@ self.addEventListener('fetch', (event) => {
 
   if (STATIC_ASSET_RE.test(parsed.pathname)) {
     event.respondWith(
-      caches.open(STATIC_CACHE).then((cache) =>
-        cache.match(event.request).then((cached) => {
-          const networkFetch = fetch(event.request)
-            .then((resp) => {
-              if (resp && resp.ok && resp.type === 'basic') {
-                cache.put(event.request, resp.clone());
-              }
-              return resp;
-            })
-            .catch(() => cached || Response.error());
-          return cached || networkFetch;
+      fetch(event.request)
+        .then((resp) => {
+          if (resp && resp.ok && resp.type === 'basic') {
+            const copy = resp.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(event.request, copy));
+          }
+          return resp;
         })
-      )
+        .catch(() => caches.match(event.request).then((m) => m || Response.error()))
     );
     return;
   }

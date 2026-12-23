@@ -28,7 +28,7 @@
   <script src="js/uiPagination.js?v=1"></script>
   <link rel="stylesheet" href="src/styles/simulador.css?v=21"/>
   <link rel="stylesheet" href="src/styles/backoffice-editorial.css?v=1"/>
-  <link rel="stylesheet" href="src/styles/backoffice-v6.css?v=3"/>
+  <link rel="stylesheet" href="src/styles/backoffice-v6.css?v=4"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -1738,7 +1738,7 @@
               <div class="audit20-actions" style="flex:2 1 480px;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:0.55rem;">
                 <div class="fv-search-wrap" id="padronAutocompleteWrap" style="flex:1 1 280px;max-width:440px;">
                   <input id="inputBuscarFichaPadron" type="text" autocomplete="off" placeholder="Buscar asociado por DNI, CUIL o Apellido/Nombre..." oninput="buscarSugerenciasPadron(this.value)" onfocus="abrirSugerenciasPadron()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarPadronFichasAsociados();}else if(event.key==='Escape'){cerrarSugerenciasPadron();}" class="audit20-input" style="width:100%;padding-right:2.1rem;" aria-label="Buscar asociado por DNI o Apellido/Nombre" aria-autocomplete="list" aria-controls="padronSugerenciasDropdown" />
-                  <button type="button" id="btnLimpiarBusquedaPadron" class="fv-search-clear" style="display:none;" onclick="limpiarBusquedaPadron()" title="Limpiar búsqueda" aria-label="Limpiar búsqueda"></button>
+                  <button type="button" id="btnLimpiarBusquedaPadron" class="fv-search-clear" style="display:none;" onclick="limpiarBusquedaPadron()" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">×</button>
                   <div id="padronSugerenciasDropdown" class="fv-suggestions-dropdown" style="display:none;" role="listbox" aria-label="Sugerencias de asociados"></div>
                 </div>
                 <select id="selectFiltroEstadoFichaPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:auto;min-width:155px;" aria-label="Filtrar estado en padrón">
@@ -1983,7 +1983,7 @@
                   <div id="wrapBuscadorExpFirma" style="position:relative;margin-bottom:0.42rem;">
                     <div style="display:flex;align-items:center;gap:5px;">
                       <input type="search" id="inpBuscarExpedienteFirma" class="firmas-input firmas-input--sm" autocomplete="off" placeholder="🔎 Buscar por Nombre, DNI o N° exp..." oninput="filtrarExpedientesGenerador(this.value)" onfocus="filtrarExpedientesGenerador(this.value, true)" onkeydown="onKeyDownBuscarExpedienteFirma(event)" style="flex:1;height:34px;font-size:0.79rem;"/>
-                      <button type="button" id="btnLimpiarBuscarExpFirma" class="firmas-btn firmas-btn--xs" style="display:none;height:34px;padding:0 9px;" onclick="limpiarBusquedaExpedienteFirma()" title="Limpiar búsqueda"></button>
+                      <button type="button" id="btnLimpiarBuscarExpFirma" class="firmas-btn firmas-btn--xs" style="display:none;height:34px;padding:0 9px;" onclick="limpiarBusquedaExpedienteFirma()" title="Limpiar búsqueda">×</button>
                     </div>
                     <div id="listaSugerenciasExpFirma" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#ffffff;border:1.5px solid #93c5fd;border-radius:10px;box-shadow:0 12px 28px rgba(15,23,42,0.16);max-height:240px;overflow-y:auto;"></div>
                   </div>
@@ -2363,15 +2363,15 @@
                         <span id="lblEditorPaginaActual" style="font-size:0.73rem;font-weight:800;color:#0f172a;padding:0 3px;">Página 1 de 1</span>
                         <button type="button" class="firmas-btn firmas-btn--xs" style="width:26px;padding:0;height:25px;" onclick="cambiarPaginaEditor(1)" title="Página siguiente">▶</button>
                         <span style="width:1px;height:16px;background:#cbd5e1;margin:0 2px;"></span>
-                        <button type="button" id="btnMoverHojaIzqEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(-1)" title="Mover esta hoja una página hacia atrás" disabled></button>
+                        <button type="button" id="btnMoverHojaIzqEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(-1)" title="Mover esta hoja una página hacia atrás" disabled>←</button>
                         <select id="selEditorCambiarNumHoja" class="firmas-select firmas-select--sm" style="height:25px;padding:0 6px;font-size:0.72rem;font-weight:700;width:auto;min-width:108px;" onchange="window.moverHojaActualAPaginaEditorPdf && window.moverHojaActualAPaginaEditorPdf(this.value)" aria-label="Cambiar de número de página la hoja actual" title="Cambiar de número de página la hoja actual" disabled>
                           <option value="1">Hoja → Pág. 1</option>
                         </select>
-                        <button type="button" id="btnMoverHojaDerEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(1)" title="Mover esta hoja una página hacia adelante" disabled></button>
+                        <button type="button" id="btnMoverHojaDerEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 6px;" onclick="window.moverHojaActualDeltaEditorPdf && window.moverHojaActualDeltaEditorPdf(1)" title="Mover esta hoja una página hacia adelante" disabled>→</button>
                         <button type="button" id="btnOrdenarPaginasEditor" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="window.abrirModalOrdenarPaginasEditorPdf && window.abrirModalOrdenarPaginasEditorPdf()" title="Ver todas las páginas y modificar su orden" disabled>Ordenar</button>
                         <span style="width:1px;height:16px;background:#cbd5e1;margin:0 2px;"></span>
                         <button type="button" id="btnRotarHojaEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 7px;" onclick="window.rotarHojaActualEditorPdf && window.rotarHojaActualEditorPdf(90)" title="Rotar la hoja actual 90° en sentido horario" disabled>↻ 90°</button>
-                        <button type="button" id="btnDuplicarHojaEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 7px;" onclick="window.duplicarHojaActualEditorPdf && window.duplicarHojaActualEditorPdf()" title="Duplicar la página actual después de esta hoja" disabled></button>
+                        <button type="button" id="btnDuplicarHojaEditor" class="firmas-btn firmas-btn--xs" style="height:25px;padding:0 7px;" onclick="window.duplicarHojaActualEditorPdf && window.duplicarHojaActualEditorPdf()" title="Duplicar la página actual después de esta hoja" disabled>Duplicar</button>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="window.agregarHojaBlancoEditorPdf && window.agregarHojaBlancoEditorPdf()" title="Añadir una hoja A4 en blanco después de la página actual">Hoja</button>
                         <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:25px;padding:0 7px;" onclick="document.getElementById('inpInsertarPdfEditor')?.click()" title="Insertar hojas desde otro archivo PDF después de la página actual">PDF</button>
                         <input type="file" id="inpInsertarPdfEditor" accept="application/pdf" style="display:none;" onchange="window.insertarHojasDesdePdfEditor && window.insertarHojasDesdePdfEditor(this)"/>
@@ -3003,7 +3003,7 @@
                 <div class="wa-360-header">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                     <span style="font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#0f2744;">Ficha 360°</span>
-                    <button type="button" onclick="window.togglePanel360Wa(false)" class="wa-360-close-btn" title="Ocultar Panel 360°" aria-label="Ocultar Panel 360°"></button>
+                    <button type="button" onclick="window.togglePanel360Wa(false)" class="wa-360-close-btn" title="Ocultar Panel 360°" aria-label="Ocultar Panel 360°">×</button>
                   </div>
                 </div>
                 <div id="waContext360Body" class="wa-360-body">
@@ -5201,7 +5201,7 @@
             <input type="password" id="inputClaveLimpiarPruebas" autocomplete="new-password" placeholder="Ingresá la clave de seguridad"
               style="flex:1;padding:0.55rem 0.75rem;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;color:#0f172a;background:#ffffff;outline:none;"/>
             <button type="button" id="btnToggleClaveLimpiar" onclick="toggleVisibilidadClaveLimpiarPruebas()" title="Mostrar u ocultar clave"
-              style="padding:0.52rem 0.7rem;border:1.5px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-size:0.9rem;"></button>
+              style="padding:0.52rem 0.7rem;border:1.5px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-size:0.9rem;">×</button>
           </div>
         </form>
         <div id="limpiarPruebasErrorBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:0.6rem 0.75rem;font-size:0.78rem;font-weight:600;line-height:1.4;"></div>
@@ -8657,7 +8657,7 @@
           '<div class="ui-drawer-panel">' +
             '<div class="ui-drawer-header">' +
               '<strong id="crmDrawerTitle" style="font-size:0.95rem;color:var(--text-main);">Vista Rápida 360°</strong>' +
-              '<button type="button" class="btn-outline" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\')" aria-label="Cerrar panel lateral"></button>' +
+              '<button type="button" class="btn-outline" onclick="document.getElementById(\'crmQuickPreviewDrawer\').classList.remove(\'open\')" aria-label="Cerrar panel lateral">×</button>' +
             '</div>' +
             '<div id="crmDrawerBody" class="ui-drawer-body"></div>' +
           '</div>';
@@ -13602,7 +13602,7 @@
           '<div class="cmd-k-dialog" style="padding:1.1rem 1.25rem;max-width:530px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">' +
               '<strong style="font-size:0.98rem;color:#0f2744;">' + tituloModal + '</strong>' +
-              '<button type="button" onclick="document.getElementById(\'ammerInstallExtModal\').classList.remove(\'is-open\')" style="border:none;background:transparent;font-size:1rem;cursor:pointer;color:#64748b;"></button>' +
+              '<button type="button" onclick="document.getElementById(\'ammerInstallExtModal\').classList.remove(\'is-open\')" style="border:none;background:transparent;font-size:1rem;cursor:pointer;color:#64748b;">×</button>' +
             '</div>' +
             '<p style="font-size:0.8rem;color:#334155;margin:0 0 0.8rem 0;">' + descModal + '</p>' +
             '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.9rem;">' +

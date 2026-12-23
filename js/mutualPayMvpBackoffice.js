@@ -1966,7 +1966,7 @@
         <input type="text" class="mpmvp-fam-nom" value="${esc(f.nombre || '')}" placeholder="Apellido y Nombre" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
         <input type="text" class="mpmvp-fam-dni" value="${esc(f.dni || '')}" placeholder="DNI" maxlength="10" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
         <input type="date" class="mpmvp-fam-fnac" value="${esc(f.fecha_nacimiento || '')}" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.76rem;" />
-        <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar"></button>
+        <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar">Eliminar</button>
       </div>
     `;
 
@@ -2782,7 +2782,7 @@
       <input type="text" class="mpmvp-fam-nom" value="${esc(f.nombre || '')}" placeholder="Apellido y Nombre" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
       <input type="text" class="mpmvp-fam-dni" value="${esc(f.dni || '')}" placeholder="DNI" maxlength="10" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.6rem;font-size:0.78rem;" />
       <input type="date" class="mpmvp-fam-fnac" value="${esc(f.fecha_nacimiento || '')}" style="height:36px;border-radius:8px;border:1px solid #cbd5e1;padding:0 0.5rem;font-size:0.76rem;" />
-      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar"></button>
+      <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarFamiliarAsocMpMvp(this)" title="Quitar familiar">Eliminar</button>
     `;
     cont.appendChild(div);
   }
@@ -5835,7 +5835,7 @@
                 <span class="mpmvp-badge mpmvp-badge--neutral">${esc(c.url_destino || '/')}</span>
               </div>
             </div>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()" aria-label="Cerrar"></button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarDetalleCampanaPushMpMvp()" aria-label="Cerrar">×</button>
           </div>
           <div class="mpmvp-modal-body">
             <p style="margin:0 0 0.9rem;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.65rem 0.85rem;">
@@ -6405,7 +6405,7 @@
                     <button type="button" class="mpmvp-btn-sm ${enHome ? 'mpmvp-btn-sm--warn' : 'mpmvp-btn-sm--info'}" onclick="window.toggleCampanaHomeMpMvp('${esc(c.id)}', ${enHome ? 'false' : 'true'})" title="${enHome ? 'Ocultar tarjeta del Inicio' : 'Mostrar tarjeta en Inicio'}">${enHome ? '🏠 Quitar' : '🏠 Inicio'}</button>
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirDetalleCampanaPushMpMvp('${esc(c.id)}')" title="Ver entregas por asociado">Detalle</button>
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.duplicarCampanaPushMpMvp('${esc(c.id)}')" title="Duplicar y relanzar">Duplicar</button>
-                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarCampanaPushMpMvp('${esc(c.id)}')" title="Eliminar campaña"></button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarCampanaPushMpMvp('${esc(c.id)}')" title="Eliminar campaña">Eliminar</button>
                   </div>
                 </td>
               </tr>
@@ -6489,7 +6489,7 @@
                 <div class="mpmvp-action-group">
                   ${s.activo ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.enviarPushPruebaSuscriptoMpMvp('${esc(s.id)}', '${esc(s.asociado_nombre)}')" title="Enviar notificación push de prueba ahora mismo">Probar Push</button>` : ''}
                   ${s.asociado_dni ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.prepararCampanaParaDniMpMvp('${esc(s.asociado_dni)}')" title="Enviar campaña puntual a este asociado">Enviar</button>` : ''}
-                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarSuscripcionPushMpMvp('${esc(s.id)}')" title="Quitar dispositivo"></button>
+                  <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarSuscripcionPushMpMvp('${esc(s.id)}')" title="Quitar dispositivo">Eliminar</button>
                 </div>
               </td>
             </tr>
@@ -8583,7 +8583,7 @@
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarPromoMpMvp('${esc(p.id)}')" title="Editar promoción">Editar</button>
                     <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--muted" onclick="window.verLetraChicaPromoMpMvp('${esc(p.id)}')" title="Ver Términos y Condiciones">T&C</button>
                     <button type="button" class="mpmvp-btn-sm ${p.activa ? 'mpmvp-btn-sm--warn' : 'mpmvp-btn-sm--ok'}" onclick="window.toggleActivaPromoMpMvp('${esc(p.id)}', ${p.activa ? 'false' : 'true'})" title="${p.activa ? 'Pausar' : 'Activar'}">${p.activa ? '⏸️ Pausar' : '▶️ Activar'}</button>
-                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarPromoMpMvp('${esc(p.id)}')" title="Eliminar promoción"></button>
+                    <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarPromoMpMvp('${esc(p.id)}')" title="Eliminar promoción">Eliminar</button>
                   </div>
                 </td>
               </tr>
@@ -8614,7 +8614,7 @@
                 ${p.vigencia_texto ? `<span class="mpmvp-badge mpmvp-badge--neutral">${esc(p.vigencia_texto)}</span>` : ''}
               </div>
             </div>
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()" aria-label="Cerrar modal"></button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.cerrarLetraChicaPromoMpMvp()" aria-label="Cerrar modal">×</button>
           </div>
           <div class="mpmvp-modal-body">
             <div class="mpmvp-modal-legal">${esc(textoLegal)}</div>
@@ -9184,7 +9184,7 @@
               <input type="number" data-tr="hasta" min="0" step="500" value="${tr.cuad_hasta != null ? esc(tr.cuad_hasta) : ''}" placeholder="Sin límite (resto)" oninput="window.actualizarPreviewReglasOcMpMvp(false)" style="width:140px;" />
               <label style="font-size:0.76rem;color:#475569;">→ Disponible Máx $:</label>
               <input type="number" data-tr="tope" min="0" step="1000" value="${esc(tr.tope ?? 0)}" oninput="window.actualizarPreviewReglasOcMpMvp(false)" style="width:140px;" />
-              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarTramoReglaOcMpMvp(${idx})" title="Quitar tramo"></button>
+              <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarTramoReglaOcMpMvp(${idx})" title="Quitar tramo">Eliminar</button>
             </div>
           `).join('')}
         </div>
@@ -9348,7 +9348,7 @@
                 <label class="mpmvp-check-pill" style="height:36px;white-space:nowrap;">
                   <input type="checkbox" data-field="obligatorio" ${c.obligatorio !== false ? 'checked' : ''} /> Oblig.
                 </label>
-                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarCampoLineaMpMvp(${idx})" title="Quitar campo"></button>
+                <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.quitarCampoLineaMpMvp(${idx})" title="Quitar campo">Eliminar</button>
               </div>
               <div class="mpmvp-linea-campo-sub">
                 <input type="text" data-field="ayuda" value="${esc(c.ayuda || '')}" placeholder="Texto de ayuda u orientación para el asociado (opcional)" />
@@ -9563,7 +9563,7 @@
                       <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--primary" onclick="window.abrirEditarLineaAyudaMpMvp('${esc(l.id)}')">Editar</button>
                       ${l.es_linea_base ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.abrirEditarLineaAyudaMpMvp('${esc(l.id)}', true)" title="Personalizar reglas de análisis de disponible">Reglas</button>` : ''}
                       <button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--info" onclick="window.irALoteDeLineaMpMvp('${esc(l.id)}')">Lote</button>
-                      ${!l.es_linea_base ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarLineaAyudaMpMvp('${esc(l.id)}', '${esc(l.nombre)}')"></button>` : ''}
+                      ${!l.es_linea_base ? `<button type="button" class="mpmvp-btn-sm mpmvp-btn-sm--danger" onclick="window.eliminarLineaAyudaMpMvp('${esc(l.id)}', '${esc(l.nombre)}')">Eliminar</button>` : ''}
                     ` : '<span class="mpmvp-cell-sub">Solo consulta</span>'}
                   </div>
                 </td>

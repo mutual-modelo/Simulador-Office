@@ -1266,3 +1266,21 @@ body.modal-scroll-locked {
   background: #FFFFFF !important;
   color: #0F2744 !important;
 }
+
+/* Asegurar que botones restaurados con texto nunca queden recortados en cuadrado fijo */
+.app-view .firmas-btn-icon,
+.app-view .firmas-pin-copy-btn {
+  width: auto !important;
+  min-width: 32px !important;
+  padding: 0 9px !important;
+  white-space: nowrap !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+}
+
+.app-view .firmas-pin-pill {
+  background: var(--v6-paper) !important;
+  color: var(--v6-navy) !important;
+  border: 1px solid var(--v6-border) !important;
+  border-radius: 6px !important;
+}

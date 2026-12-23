@@ -525,7 +525,7 @@
               ${v.verification_id
                 ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">Re-consultar API</button>`
                 : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:#94a3b8;border:none;font-size:0.76rem;font-weight:700;cursor:not-allowed;">Sin VID aún</button>`}
-              <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;"></button>
+              <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;">×</button>
             </div>
           </div>
 
@@ -692,7 +692,7 @@
         <div style="background:#fff;border-radius:18px;max-width:520px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
           <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
             <strong>Enviar Validación MetaMap (Auto-Flujo Red Unisol + WhatsApp)</strong>
-            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;"></button>
+            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">→</button>
           </div>
           <form onsubmit="window.mmHubEnviarLinkSubmit(event)" style="padding:18px;display:grid;gap:12px;">
             <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
@@ -750,7 +750,7 @@
         <div style="background:#fff;border-radius:18px;max-width:480px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
           <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
             <strong>Importar Verificación desde MetaMap Dashboard</strong>
-            <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;"></button>
+            <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">→</button>
           </div>
           <form onsubmit="window.mmHubImportarSubmit(event)" style="padding:18px;display:grid;gap:12px;">
             <p style="font-size:0.78rem;color:#475569;margin:0;">Pegá un <strong>Verification ID</strong> del panel de MetaMap para descargar el OCR, evidencia y calcular el Score Híbrido AMMER × MetaMap sin esperar webhook.</p>
@@ -891,7 +891,7 @@
                       <td class="tabular-nums" style="padding:10px 12px;font-size:0.74rem;color:#475569;">${_fmtFecha(v.updated_at)}</td>
                       <td style="padding:10px 12px;text-align:right;white-space:nowrap;">
                         <button type="button" onclick="window.mmHubAbrirInspector('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:none;background:#0f2744;color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">Inspeccionar 360°</button>
-                        ${v.verification_id ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" title="Sincronizar con MetaMap API" style="padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:0.74rem;cursor:pointer;margin-left:4px;"></button>` : ''}
+                        ${v.verification_id ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" title="Sincronizar con MetaMap API" style="padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:0.74rem;cursor:pointer;margin-left:4px;">→</button>` : ''}
                       </td>
                     </tr>
                   `).join('')}
@@ -1006,7 +1006,7 @@
               <div style="font-size:0.78rem;display:grid;gap:5px;color:#334155;">
                 <div><strong>API Base:</strong> <code>${_esc(creds.api_base || 'https://api.prod.metamap.com')}</code></div>
                 <div><strong>Client ID:</strong> <code>${_esc(creds.client_id_preview || 'No configurado')}</code></div>
-                <div><strong>Webhook URL:</strong> <code>${_esc(creds.webhook_url_sugerida || '')}</code> <button type="button" onclick="window.mmHubCopiar('${_esc(creds.webhook_url_sugerida || '')}', 'Webhook URL')" style="margin-left:4px;padding:2px 6px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:0.7rem;"></button></div>
+                <div><strong>Webhook URL:</strong> <code>${_esc(creds.webhook_url_sugerida || '')}</code> <button type="button" onclick="window.mmHubCopiar('${_esc(creds.webhook_url_sugerida || '')}', 'Webhook URL')" style="margin-left:4px;padding:2px 6px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:0.7rem;">Copiar</button></div>
                 <div><strong>PDF Callback URL:</strong> <code>${_esc(creds.pdf_callback_url_sugerida || '')}</code></div>
               </div>
               ${state.oauthDiag ? `

@@ -577,7 +577,7 @@
                   ? `<button type="button" class="mp-btn mp-btn-primary" style="font-size:11px;padding:5px 8px;" onclick="window.sidecreerHubSimularCuota(${cuotaSug}, ${ev.max_cuotas_permitidas || 48})">Simular</button>`
                   : ''}
                 <button type="button" class="mp-btn" style="font-size:11px;padding:5px 8px;" onclick="window.sidecreerHubIrLinkPago('${_esc(ev.dni || '')}', '${_esc(ev.apellido_nombre || '')}', ${cuotaSug}, ${ev.suplente_salud ? 'true' : 'false'}, ${ev.alerta_quiebra ? 'true' : 'false'})">Link</button>
-                <button type="button" class="mp-btn" aria-label="Eliminar evaluación" style="font-size:11px;padding:5px 8px;" onclick="window.sidecreerHubEliminarEval('${_esc(ev.tarjeta_clave)}')"></button>
+                <button type="button" class="mp-btn" aria-label="Eliminar evaluación" style="font-size:11px;padding:5px 8px;" onclick="window.sidecreerHubEliminarEval('${_esc(ev.tarjeta_clave)}')">Eliminar</button>
               </div>
             </td>
           </tr>
@@ -813,7 +813,7 @@
               ${[25, 50, 100, 250, 999999].map((n) => `<option value="${n}" ${size === n ? 'selected' : ''}>${n >= 999999 ? 'Todas' : n}</option>`).join('')}
             </select>
           </label>
-          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(1)"></button>
+          <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(1)">←</button>
           <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur <= 1 ? 'disabled' : ''} onclick="window.${fnPage}(${cur - 1})">◀ Anterior</button>
           <span class="tabular-nums" style="padding:0 6px;font-weight:700;color:#0f2744;">Pág. ${cur} / ${totalPages}</span>
           <button type="button" class="mp-btn" style="min-height:30px;padding:4px 8px;font-size:12px;" ${cur >= totalPages ? 'disabled' : ''} onclick="window.${fnPage}(${cur + 1})">Siguiente ▶</button>
@@ -1150,7 +1150,7 @@
               <h3 style="margin:0;font-size:17px;color:#0f2744;">Agente Silencioso Sidecreer (Multi-PC · \$0/mes)</h3>
               <p style="margin:4px 0 0;font-size:12px;color:#475569;">Podés instalarlo en 2, 3 o más PCs de oficina con Google Chrome. Solo 1 PC sincroniza a la vez; si se apaga, otra toma el relevo automáticamente.</p>
             </div>
-            <button type="button" class="mp-btn" aria-label="Cerrar" onclick="window.sidecreerHubCerrarModalAgente()"></button>
+            <button type="button" class="mp-btn" aria-label="Cerrar" onclick="window.sidecreerHubCerrarModalAgente()">×</button>
           </div>
 
           <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px;">

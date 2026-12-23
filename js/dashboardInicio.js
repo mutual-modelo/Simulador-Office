@@ -285,7 +285,7 @@
             <span class="quick-guide-kicker">Guía rápida de esta pantalla</span>
             <h2 id="ammerQuickGuideTitle" class="quick-guide-title">${_esc(info.titulo)}</h2>
           </div>
-          <button type="button" class="btn-outline quick-guide-close" aria-label="Cerrar guía rápida" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open')"></button>
+          <button type="button" class="btn-outline quick-guide-close" aria-label="Cerrar guía rápida" onclick="document.getElementById('ammerQuickGuideModal').classList.remove('is-open')">×</button>
         </div>
         <p class="quick-guide-desc">${_esc(info.objetivo)}</p>
         <ol class="quick-guide-steps">

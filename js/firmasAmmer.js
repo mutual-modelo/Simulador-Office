@@ -1640,7 +1640,7 @@
           ${state.firmantesGenerar.length > 1 ? `
             <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon" onclick="window.moverOrdenFirmanteGenerador(${idx}, -1)" title="Subir orden">▲</button>
             <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon" onclick="window.moverOrdenFirmanteGenerador(${idx}, 1)" title="Bajar orden">▼</button>
-            <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-danger" onclick="window.eliminarFirmanteGenerador(${idx})" title="Quitar firmante"></button>
+            <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-danger" onclick="window.eliminarFirmanteGenerador(${idx})" title="Quitar firmante">Eliminar</button>
           ` : '<span style="display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 10px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:0.74rem;font-weight:800;color:#475569;">#1</span>'}
         </div>
       </div>
@@ -2047,7 +2047,7 @@
             ${esAsoc ? '<div style="font-size:0.71rem;font-weight:700;color:#0369a1;">El asociado completará este campo al abrir el enlace</div>' : ''}
             <div style="display:flex;gap:6px;align-items:center;">
               <input type="text" class="firmas-input firmas-input--sm" ${attr} value="${escHtml(val)}" oninput="this.dataset.userEdited='1'" placeholder="${escHtml(ph)}" style="flex:1;min-width:0;height:36px;font-size:0.82rem;"/>
-              <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-soft-blue" onclick="window.limpiarInputGenerarCampo(this)" title="Vaciar texto" style="height:36px;"></button>
+              <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-soft-blue" onclick="window.limpiarInputGenerarCampo(this)" title="Vaciar texto" style="height:36px;">×</button>
             </div>
           </div>
         `;
@@ -3183,25 +3183,25 @@
               const cjBg = cjAlto ? '#fee2e2' : (cjTram > 0 ? '#fef3c7' : '#ecfdf5');
               const cjCol = cjAlto ? '#b91c1c' : (cjTram > 0 ? '#92400e' : '#047857');
               const cjBd = cjAlto ? '#fecaca' : (cjTram > 0 ? '#fde68a' : '#a7f3d0');
-              badgesHtml += chipBadge(cjTram > 0 ? `🏛️ CajaJPER (${cjTram} exp.)` : '🏛️ CajaJPER OK', cjBg, cjCol, cjBd);
+              badgesHtml += chipBadge(cjTram > 0 ? `CajaJPER (${cjTram} exp.)` : 'CajaJPER OK', cjBg, cjCol, cjBd);
             }
           }
           if (r.pin_otp_verificado) {
-            badgesHtml += chipBadge('🔐 PIN 2FA OK', '#f5f3ff', '#5b21b6', '#ddd6fe');
+            badgesHtml += chipBadge('PIN 2FA OK', '#FAF8F5', '#0F2744', '#DDD8CE');
           }
           const tsa = r.tsa_resumen || null;
           if (tsa && tsa.ok) {
-            badgesHtml += chipBadge('⏱️ TSA RFC 3161', '#eff6ff', '#1d4ed8', '#bfdbfe');
+            badgesHtml += chipBadge('TSA RFC 3161', '#E8F1FA', '#135596', '#C8DDF2');
           }
           const pades = r.pades_resumen || null;
           if (pades && pades.ok) {
-            badgesHtml += chipBadge('🔏 PAdES (.p12)', '#eef2ff', '#3730a3', '#c7d2fe');
+            badgesHtml += chipBadge('PAdES (.p12)', '#FAF8F5', '#0F2744', '#DDD8CE');
           }
 
           const fechaCreadaTxt = formatearFechaHoraAr(r.created_at);
           const fechaFirmadaTxt = r.firmado_en ? formatearFechaHoraAr(r.firmado_en) : '';
           const quickRecordarBtn = (est !== 'FIRMADO' && r.telefono_whatsapp)
-            ? `<button type="button" class="firmas-btn firmas-btn--sm" onclick="window.notificarWhatsappSolicitud('${escHtml(r.id)}', 'recordatorio')" title="Enviar recordatorio directo por WhatsApp" style="border-color:#86efac;background:#f0fdf4;color:#15803d;">Recordar</button>`
+            ? `<button type="button" class="firmas-btn firmas-btn--sm v6-btn-normal" onclick="window.notificarWhatsappSolicitud('${escHtml(r.id)}', 'recordatorio')" title="Enviar recordatorio directo por WhatsApp">Recordar</button>`
             : '';
           const quickLinkBtn = (est !== 'FIRMADO')
             ? `<button type="button" class="firmas-btn firmas-btn--sm" onclick="window.copiarORenovarEnlaceFila('${escHtml(r.id)}')" title="Copiar enlace activo de firma (o generar uno nuevo si no está en caché)">Enlace</button>`
@@ -3227,9 +3227,9 @@
           if (pinCodigoRow) {
             pinSecondRowHtml = `
               <div class="firmas-td-actions-pin-row" title="PIN / Token 2FA enviado por ${escHtml(canalPinLbl)}">
-                <span class="firmas-pin-pill">PIN 2FA (${escHtml(canalPinLbl)}): <strong class="font-mono firmas-pin-code">${escHtml(pinCodigoRow)}</strong>
+                <span class="firmas-pin-pill" style="background:#FAF8F5;color:#0F2744;border:1px solid #DDD8CE;">PIN 2FA (${escHtml(canalPinLbl)}): <strong class="font-mono firmas-pin-code">${escHtml(pinCodigoRow)}</strong>
                 </span>
-                <button type="button" class="firmas-btn firmas-btn--xs firmas-pin-copy-btn" onclick="window.copiarTextoSeguro('${escHtml(pinCodigoRow)}', 'PIN 2FA')" title="Copiar PIN / Token 2FA"></button>
+                <button type="button" class="firmas-btn firmas-btn--xs firmas-pin-copy-btn" onclick="window.copiarTextoSeguro('${escHtml(pinCodigoRow)}', 'PIN 2FA')" title="Copiar PIN / Token 2FA">Copiar</button>
               </div>
             `;
           }
@@ -3244,11 +3244,11 @@
               </td>
               <td data-label="Documento" style="padding:0.85rem 0.78rem;font-size:0.81rem;color:#1e293b;max-width:270px;line-height:1.38;font-weight:600;">${escHtml(r.plantilla_nombre || '-')}</td>
               <td data-label="Estado" style="padding:0.85rem 0.78rem;text-align:center;">
-                <span style="display:inline-flex;align-items:center;padding:3px 11px;border-radius:9999px;font-size:0.7rem;font-weight:800;background:${bg};color:${col};border:1px solid ${bd};white-space:nowrap;">${escHtml(est)}</span>
+                <span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:700;background:${bg};color:${col};border:1px solid ${bd};white-space:nowrap;">${escHtml(est)}</span>
               </td>
               <td data-label="Fechas (AR)" style="padding:0.85rem 0.78rem;font-size:0.73rem;color:#475569;white-space:nowrap;line-height:1.55;">
                 <div>Creada: <strong class="font-mono">${escHtml(fechaCreadaTxt)}</strong></div>
-                ${fechaFirmadaTxt ? `<div style="color:#166534;font-weight:700;">Firmada: <span class="font-mono">${escHtml(fechaFirmadaTxt)}</span></div>` : ''}
+                ${fechaFirmadaTxt ? `<div style="color:#065F46;font-weight:700;">Firmada: <span class="font-mono">${escHtml(fechaFirmadaTxt)}</span></div>` : ''}
               </td>
               ${tdEvidenciaHtml}
               <td class="firmas-td-actions" style="padding:0.85rem 0.78rem;">
@@ -3259,7 +3259,7 @@
                   </button>
                   <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="window.descargarPdfSolicitudFirma('${escHtml(r.id)}', '${tipoDescarga}')" title="${escHtml(labelDescarga)}">Descargar PDF
                   </button>
-                  ${esAdminOAnalistaFirma() ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-icon firmas-btn-danger" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')" title="Cancelar, desestimar o eliminar ficha con código de validación por WhatsApp"></button>` : ''}
+                  ${esAdminOAnalistaFirma() ? `<button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" onclick="window.abrirModalBajaSolicitudFirma('${escHtml(r.id)}')" title="Cancelar, desestimar o eliminar ficha con código de validación por WhatsApp">Eliminar</button>` : ''}
                 </div>
                 ${pinSecondRowHtml}
               </td>
@@ -3671,7 +3671,7 @@
       <div class="firmas-ficha-dialog" style="max-width:1080px;">
         <div class="firmas-ficha-header" style="align-items:center;">
           <div style="font-weight:800;font-size:1rem;">Cargando Ficha Completa de Firma y Evidencia...</div>
-          <button type="button" class="wiki-btn-close" style="width:32px;height:32px;font-size:0.95rem;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'"></button>
+          <button type="button" class="wiki-btn-close" style="width:32px;height:32px;font-size:0.95rem;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'">×</button>
         </div>
         <div style="padding:2.5rem;text-align:center;color:#475569;font-size:0.9rem;">Recuperando PDF, capturas biométricas, validaciones e historial forense...</div>
       </div>
@@ -4165,8 +4165,8 @@
                   <input type="range" id="rng_${vidDomId}" min="0" max="1000" value="0" oninput="window.seekLivenessVideo('${vidDomId}', this.value)" style="flex:1;min-width:80px;accent-color:#38bdf8;cursor:pointer;height:5px;"/>
                   <span id="lblTime_${vidDomId}" style="font-size:0.71rem;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap;">00:00 / 00:00</span>
                   <button type="button" id="btnSpd_${vidDomId}" onclick="window.toggleLivenessVideoSpeed('${vidDomId}')" title="Cambiar velocidad (1x / 0.5x)" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">1x</button>
-                  <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;"></button>
-                  <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;"></button>
+                  <button type="button" id="btnMute_${vidDomId}" onclick="window.toggleLivenessVideoMute('${vidDomId}')" title="Silenciar / Activar audio" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">→</button>
+                  <button type="button" onclick="window.fullscreenLivenessVideo('wrap_${vidDomId}')" title="Pantalla completa" style="border:1px solid #334155;background:#1e293b;color:#e2e8f0;padding:3px 7px;border-radius:6px;font-size:0.75rem;cursor:pointer;flex-shrink:0;">→</button>
                 </div>
               </div>`
             : `<div style="padding:0.9rem;border-radius:10px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-size:0.78rem;">Video resguardado de forma privada en Google Drive. Usá el botón <strong>Ver video en Drive</strong> superior para abrirlo con tu sesión autorizada.</div>`}
@@ -4447,7 +4447,7 @@
               <span class="font-mono">DNI ${escHtml(r.dni_solicitante || '-')}</span> · Expediente: <strong>${escHtml(r.expediente_id || '-')}</strong> · Documento: <strong>${escHtml(r.plantilla_nombre || '-')}</strong>
             </div>
           </div>
-          <button type="button" class="wiki-btn-close" style="width:34px;height:34px;font-size:0.95rem;flex-shrink:0;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'"></button>
+          <button type="button" class="wiki-btn-close" style="width:34px;height:34px;font-size:0.95rem;flex-shrink:0;" onclick="document.getElementById('modalFichaSolicitudFirmaOverlay').style.display='none'">×</button>
         </div>
 
         ${bajaBannerHtml}
@@ -4761,7 +4761,7 @@
         ? `<div style="display:inline-flex;align-items:center;gap:4px;">` +
             `<button type="button" class="firmas-btn" style="padding:0.2rem 0.45rem;font-size:0.72rem;" onclick="moverPartePdfEditor(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir en el orden">↑</button>` +
             `<button type="button" class="firmas-btn" style="padding:0.2rem 0.45rem;font-size:0.72rem;" onclick="moverPartePdfEditor(${idx}, 1)" ${idx === parts.length - 1 ? 'disabled' : ''} title="Bajar en el orden">↓</button>` +
-            `<button type="button" class="firmas-btn firmas-btn-danger" style="padding:0.2rem 0.48rem;font-size:0.72rem;" onclick="quitarPartePdfEditor(${idx})" title="Quitar este PDF"></button>` +
+            `<button type="button" class="firmas-btn firmas-btn-danger" style="padding:0.2rem 0.48rem;font-size:0.72rem;" onclick="quitarPartePdfEditor(${idx})" title="Quitar este PDF">Eliminar</button>` +
           `</div>`
         : '';
       return (
@@ -5694,9 +5694,9 @@
               <img data-thumb-old-page="${oldP}" src="${thumbCache[oldP] || ''}" alt="Vista previa hoja ${oldP}" />
             </div>
             <div style="display:flex;align-items:center;gap:4px;justify-content:space-between;">
-              <button type="button" class="firmas-btn firmas-btn--xs" data-act="prev" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Mover hoja a página anterior"></button>
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="prev" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Mover hoja a página anterior">←</button>
               <select class="firmas-select firmas-select--sm" data-act="jump" data-idx="${idx}" aria-label="Cambiar número de página de la hoja ${oldP}" style="height:28px;padding:0 6px;font-size:0.73rem;font-weight:700;flex:1;min-width:0;">${pageOpts}</select>
-              <button type="button" class="firmas-btn firmas-btn--xs" data-act="next" data-idx="${idx}" ${idx === tot - 1 ? 'disabled' : ''} title="Mover hoja a página siguiente"></button>
+              <button type="button" class="firmas-btn firmas-btn--xs" data-act="next" data-idx="${idx}" ${idx === tot - 1 ? 'disabled' : ''} title="Mover hoja a página siguiente">→</button>
             </div>
           </div>
         `;
@@ -5709,7 +5709,7 @@
               <div style="font-size:1.02rem;font-weight:800;">Ordenar Páginas y Cambiar Número de Hoja</div>
               <div style="font-size:0.77rem;color:var(--text-muted);margin-top:3px;">Arrastrá las hojas, usá las flechas o elegí el nuevo número de página. Los campos mapeados acompañan automáticamente a su hoja.</div>
             </div>
-            <button type="button" id="btnCerrarModalOrdenPaginas" class="wiki-btn-close" aria-label="Cerrar organizador de páginas" style="width:34px;height:34px;font-size:0.95rem;"></button>
+            <button type="button" id="btnCerrarModalOrdenPaginas" class="wiki-btn-close" aria-label="Cerrar organizador de páginas" style="width:34px;height:34px;font-size:0.95rem;">×</button>
           </div>
           <div class="firmas-ficha-body">
             <div class="firmas-page-order-grid">${cardsHtml}</div>
@@ -7392,7 +7392,7 @@
               <div style="display:flex;gap:4px;align-items:center;">
                 <input type="text" id="editCampoTextoEjemplo" class="firmas-input firmas-input--sm" value="${escHtml(c.texto_ejemplo || '')}" oninput="window.actualizarPropCampoEditor('texto_ejemplo', this.value)" placeholder="${escHtml(obtenerTextoEjemploCampo_(c))}"/>
                 <button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" onclick="window.aplicarEjemploAutoCampoEditor && window.aplicarEjemploAutoCampoEditor()" title="Cargar texto de ejemplo realista según el tipo de campo">Auto</button>
-                ${c.texto_ejemplo ? `<button type="button" class="firmas-btn firmas-btn--xs" onclick="window.actualizarPropCampoEditor('texto_ejemplo', '');window.renderInspectorCamposEditor && window.renderInspectorCamposEditor();" title="Limpiar texto de ejemplo"></button>` : ''}
+                ${c.texto_ejemplo ? `<button type="button" class="firmas-btn firmas-btn--xs" onclick="window.actualizarPropCampoEditor('texto_ejemplo', '');window.renderInspectorCamposEditor && window.renderInspectorCamposEditor();" title="Limpiar texto de ejemplo">×</button>` : ''}
               </div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
@@ -7404,9 +7404,9 @@
               </div>
               <div style="display:flex;gap:3px;align-items:center;">
                 <span style="font-size:0.68rem;font-weight:700;color:#64748b;margin-right:2px;">Vert.:</span>
-                <button type="button" class="${mkBtn(curValign === 'top')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','top')" title="Alinear arriba"></button>
+                <button type="button" class="${mkBtn(curValign === 'top')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','top')" title="Alinear arriba">↑</button>
                 <button type="button" class="${mkBtn(curValign === 'middle')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','middle')" title="Centrar verticalmente">↕</button>
-                <button type="button" class="${mkBtn(curValign === 'bottom')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','bottom')" title="Alinear abajo"></button>
+                <button type="button" class="${mkBtn(curValign === 'bottom')}" onclick="window.actualizarEstiloTextoCampoEditor('valign','bottom')" title="Alinear abajo">↓</button>
               </div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
@@ -8647,7 +8647,7 @@
           <div class="renaper-assist-lbl">${escHtml(lbl)}</div>
           <div class="renaper-assist-val">${escHtml(val || 'No informado')}${copiedAuto ? ' <span style="font-size:0.62rem;color:#059669;">✓</span>' : ''}</div>
         </div>
-        ${copyId && val ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:24px;padding:0 0.42rem;font-size:0.66rem;flex-shrink:0;" data-copy-renaper="${escHtml(val)}"></button>` : ''}
+        ${copyId && val ? `<button type="button" class="firmas-btn firmas-btn--xs firmas-btn-soft-blue" style="height:24px;padding:0 0.42rem;font-size:0.66rem;flex-shrink:0;" data-copy-renaper="${escHtml(val)}">Copiar</button>` : ''}
       </div>
     `;
 
@@ -8677,7 +8677,7 @@
     modal.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.4rem;padding-bottom:0.35rem;border-bottom:1px solid #e2e8f0;">
         <div style="font-size:0.82rem;font-weight:800;color:#0f2744;">Asistente RENAPER Mi Ejemplar</div>
-        <button type="button" class="firmas-btn firmas-btn--xs" style="width:24px;height:24px;padding:0;" onclick="document.getElementById('modalGuiaRenaperEjemplar').style.display='none'" title="Ocultar asistente"></button>
+        <button type="button" class="firmas-btn firmas-btn--xs" style="width:24px;height:24px;padding:0;" onclick="document.getElementById('modalGuiaRenaperEjemplar').style.display='none'" title="Ocultar asistente">×</button>
       </div>
       <div id="boxEstadoVentanaRenaper" style="font-size:0.68rem;border:1px solid #86efac;border-radius:7px;padding:0.32rem 0.5rem;margin-bottom:0.38rem;line-height:1.3;"></div>
       <div style="font-size:0.71rem;color:#475569;margin-bottom:0.35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Titular: <strong style="color:#0f172a;">${escHtml(nombre)}</strong></div>
@@ -8789,7 +8789,7 @@
       <div style="background:#ffffff;border-radius:16px;max-width:660px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 24px 55px rgba(15,23,42,0.34);overflow:hidden;border:1px solid #cbd5e1;">
         <div style="padding:0.95rem 1.2rem;background:linear-gradient(135deg,#0c2340 0%,#135596 100%);color:#ffffff;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
           <div style="font-weight:800;font-size:0.96rem;">${titleHtml}</div>
-          <button type="button" onclick="document.getElementById('modalFase4FirmasOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;"></button>
+          <button type="button" onclick="document.getElementById('modalFase4FirmasOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.14);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;">×</button>
         </div>
         <div style="padding:1.1rem 1.2rem;overflow-y:auto;">${bodyHtml}</div>
       </div>
@@ -8912,7 +8912,7 @@
       <div style="background:#ffffff;border-radius:16px;max-width:490px;width:96vw;box-shadow:0 24px 60px rgba(15,23,42,0.38);border:1px solid #fecaca;overflow:hidden;">
         <div style="padding:0.95rem 1.25rem;background:linear-gradient(135deg,#7f1d1d 0%,#991b1b 100%);color:#ffffff;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
           <div style="font-weight:800;font-size:0.98rem;">Cancelar / Desestimar / Borrar Ficha</div>
-          <button type="button" onclick="document.getElementById('modalBajaSolicitudFirmaOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.16);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;"></button>
+          <button type="button" onclick="document.getElementById('modalBajaSolicitudFirmaOverlay').style.display='none'" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.16);color:#ffffff;border-radius:8px;width:30px;height:30px;font-weight:800;cursor:pointer;">×</button>
         </div>
         <div style="padding:1.2rem 1.3rem;">
           <div class="firmas-section-box" style="padding:0.75rem 0.9rem;margin-bottom:0.95rem;font-size:0.8rem;">

@@ -183,7 +183,7 @@
         : 'Estos carteles son normales en FEDEM: la gestión continúa y podés seguir operando o reprocesar.'
     );
     const dismissBtn = opts.onDismiss
-      ? `<button type="button" onclick="${opts.onDismiss}" style="min-height:26px;padding:0.1rem 0.5rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.71rem;font-weight:700;cursor:pointer;"></button>`
+      ? `<button type="button" onclick="${opts.onDismiss}" style="min-height:26px;padding:0.1rem 0.5rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.71rem;font-weight:700;cursor:pointer;">×</button>`
       : '';
     return `
       <div${idAttr} style="margin-bottom:10px;padding:10px 13px;border-radius:10px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.79rem;">
@@ -1771,7 +1771,7 @@
       <div style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid #135596;background:var(--bg-subtle,#f8fafc);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
           <strong style="font-size:0.83rem;">🔁 Cambiar Estado del Convenio #${_esc(chg.idConvenio)} en FEDEM</strong>
-          <button type="button" onclick="window.cerrarCambioEstadoConvenioFedem && window.cerrarCambioEstadoConvenioFedem()" style="min-height:28px;padding:0.15rem 0.5rem;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);font-size:0.72rem;cursor:pointer;"></button>
+          <button type="button" onclick="window.cerrarCambioEstadoConvenioFedem && window.cerrarCambioEstadoConvenioFedem()" style="min-height:28px;padding:0.15rem 0.5rem;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);font-size:0.72rem;cursor:pointer;">×</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
           <div style="flex:1;min-width:200px;">
@@ -2419,7 +2419,7 @@
       <div style="padding:10px 12px;border-radius:10px;border:1px solid ${borderCol};background:${bgCol};color:${txtCol};font-size:0.79rem;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
           <div><strong>${pref}</strong> ${_esc(r.mensaje || 'Respuesta recibida de FEDEM.')}</div>
-          <button type="button" onclick="window.descartarResultadoProcesarDocsFedem && window.descartarResultadoProcesarDocsFedem()" style="min-height:24px;padding:0.1rem 0.45rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.7rem;font-weight:700;cursor:pointer;"></button>
+          <button type="button" onclick="window.descartarResultadoProcesarDocsFedem && window.descartarResultadoProcesarDocsFedem()" style="min-height:24px;padding:0.1rem 0.45rem;border-radius:6px;border:1px solid ${borderCol};background:#ffffff;color:${txtCol};font-size:0.7rem;font-weight:700;cursor:pointer;">×</button>
         </div>
         ${alertasHtml}
       </div>
@@ -4207,7 +4207,7 @@
           return `
             <span style="display:inline-flex;align-items:center;border-radius:999px;border:1px solid ${act ? '#135596' : '#fcd34d'};background:${act ? '#135596' : '#ffffff'};overflow:hidden;">
               <button type="button" onclick="window.seleccionarConsultaLanzadorFedem && window.seleccionarConsultaLanzadorFedem('${_esc(c.codigo_consulta)}')" style="border:none;background:transparent;color:${act ? '#ffffff' : '#78350f'};padding:4px 9px;font-size:0.75rem;font-weight:700;cursor:pointer;line-height:1.2;" title="Abrir ${_esc(c.descripcion)}">${_esc(c.descripcion)}</button>
-              <button type="button" onclick="window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(c.codigo_consulta)}')" aria-label="Quitar ${_esc(c.descripcion)} de favoritos" title="Quitar de favoritos" style="border:none;border-left:1px solid ${act ? 'rgba(255,255,255,0.25)' : '#fde68a'};background:transparent;color:${act ? '#fde68a' : '#b45309'};padding:4px 7px;font-size:0.7rem;font-weight:800;cursor:pointer;line-height:1.2;"></button>
+              <button type="button" onclick="window.toggleFavoritoLanzadorFedem && window.toggleFavoritoLanzadorFedem('${_esc(c.codigo_consulta)}')" aria-label="Quitar ${_esc(c.descripcion)} de favoritos" title="Quitar de favoritos" style="border:none;border-left:1px solid ${act ? 'rgba(255,255,255,0.25)' : '#fde68a'};background:transparent;color:${act ? '#fde68a' : '#b45309'};padding:4px 7px;font-size:0.7rem;font-weight:800;cursor:pointer;line-height:1.2;">Eliminar</button>
             </span>
           `;
         }).join('')}

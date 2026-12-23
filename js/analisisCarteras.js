@@ -117,7 +117,7 @@
         (f, idx) =>
           `<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;background:#f8fafc;">
             <span style="font-size:0.82rem;font-weight:600;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(f.nombre)}</span>
-            <button type="button" onclick="window.quitarArchivoCartera(${idx})" style="border:none;background:transparent;color:#ef4444;cursor:pointer;font-weight:700;font-size:0.85rem;"></button>
+            <button type="button" onclick="window.quitarArchivoCartera(${idx})" style="border:none;background:transparent;color:#ef4444;cursor:pointer;font-weight:700;font-size:0.85rem;">Eliminar</button>
           </div>`
       )
       .join('');

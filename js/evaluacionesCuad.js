@@ -1646,7 +1646,7 @@
             <h3 id="cuadModalTitle" style="margin:0;font-size:1.05rem;font-weight:800;color:var(--text-main,#0f172a);">${_esc(titulo)}</h3>
             ${subtitulo ? `<p style="margin:4px 0 0;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(subtitulo)}</p>` : ''}
           </div>
-          <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" aria-label="Cerrar ventana" style="min-height:36px;min-width:36px;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:1rem;font-weight:700;cursor:pointer;"></button>
+          <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" aria-label="Cerrar ventana" style="min-height:36px;min-width:36px;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:1rem;font-weight:700;cursor:pointer;">×</button>
         </div>
         <div id="cuadModalBody" style="padding:18px 20px;overflow-y:auto;flex:1;">
           ${bodyHtml}

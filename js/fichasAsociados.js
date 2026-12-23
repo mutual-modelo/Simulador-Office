@@ -815,7 +815,7 @@
                   '<span style="padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:#e0e7ff;color:#1e3a8a;">Legajo Único 360°</span>' +
                 '</div>' +
                 '<div style="font-size:0.8rem;color:#334155;margin-top:6px;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">' +
-                  '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong> <button type="button" class="drawer-360-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + sanitizeHTML(dniClean) + '\');if(typeof showToast===\'function\')showToast(\'📋 DNI copiado\')" title="Copiar DNI"></button></span>' +
+                  '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong> <button type="button" class="drawer-360-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + sanitizeHTML(dniClean) + '\');if(typeof showToast===\'function\')showToast(\'📋 DNI copiado\')" title="Copiar DNI">Copiar</button></span>' +
                   (cuilLimpio ? ('<span>CUIL: <strong class="tabular-nums">' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
                   '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
                   '<span>Domicilio: <strong>' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</strong></span>' +
@@ -1458,7 +1458,7 @@
         '</div>' +
         '<div class="ds-field col-12 col-sm-2">' +
           '<label class="ds-label"><span>Teléfono</span></label>' +
-          `<div style="display:flex;gap:4px;"><input type="tel" class="ds-input fam-telefono tabular-nums" value="${sanitizeHTML(famObj.telefono || famObj.celular || '')}" placeholder="Sin 0 ni 15" /><button type="button" onclick="quitarFamiliarEditAsoc(this)" title="Quitar familiar" aria-label="Quitar familiar" style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:8px;padding:0 8px;cursor:pointer;"></button></div>` +
+          `<div style="display:flex;gap:4px;"><input type="tel" class="ds-input fam-telefono tabular-nums" value="${sanitizeHTML(famObj.telefono || famObj.celular || '')}" placeholder="Sin 0 ni 15" /><button type="button" onclick="quitarFamiliarEditAsoc(this)" title="Quitar familiar" aria-label="Quitar familiar" style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:8px;padding:0 8px;cursor:pointer;">Eliminar</button></div>` +
         '</div>' +
       '</div>';
     list.appendChild(wrap);

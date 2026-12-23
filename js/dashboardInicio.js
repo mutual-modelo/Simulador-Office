@@ -599,7 +599,6 @@
     if (rolLow !== 'comercializador') {
       accesosDiariosAll.push({ id: 'extension_chrome', icon: _ico('sliders', 16), label: 'Extensión Chrome', desc: 'Instalador y versión', onclick: "if(typeof window.abrirModalInstalarExtensionAmmer==='function')window.abrirModalInstalarExtensionAmmer()", defaultHidden: true });
     }
-    accesosDiariosAll.push({ id: 'cambiar_tema', icon: _ico('sun', 16), label: 'Modo Claro / Oscuro', desc: 'Cambiar apariencia', onclick: "if(typeof window.toggleTemaEditorialAdmin==='function')window.toggleTemaEditorialAdmin()", defaultHidden: true });
 
     // Bloque de acompañamiento / próximo paso sugerido
     let nextStepTitle = 'Todo en orden para operar';

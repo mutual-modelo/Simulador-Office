@@ -1414,8 +1414,8 @@
         .join('');
       const hBtns = [
         { v: 'compact', l: 'Compacto' },
-        { v: 'normal', l: 'Normal' },
-        { v: 'tall', l: 'Alto' },
+        { v: 'normal', l: 'Normal (1 fila)' },
+        { v: 'tall', l: 'Alto (2 filas)' },
       ]
         .map(
           (h) =>

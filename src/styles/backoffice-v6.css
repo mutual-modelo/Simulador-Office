@@ -1565,6 +1565,24 @@ body.modal-scroll-locked {
 .home-widgets-grid.is-editorial .home-height-compact { grid-row: span 1; }
 .home-widgets-grid.is-editorial .home-height-normal { grid-row: span 1; }
 .home-widgets-grid.is-editorial .home-height-tall { grid-row: span 2; }
+.home-widgets-grid.is-editorial .home-notif-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  overflow: hidden;
+}
+.home-widgets-grid.is-editorial .home-height-normal .home-notif-panel {
+  max-height: 220px;
+}
+.home-widgets-grid.is-editorial .home-height-tall .home-notif-panel {
+  max-height: 454px;
+}
+.home-widgets-grid.is-editorial .home-notif-panel .home-notif-list,
+.home-widgets-grid.is-editorial .home-notif-panel > div:last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 
 /* Tablet: 2 columnas armónicas */
 @media (max-width: 980px) {

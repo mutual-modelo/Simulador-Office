@@ -405,7 +405,7 @@
     const bg = apto24 ? '#eef2ff' : '#f0f9ff';
     const fg = apto24 ? '#3730a3' : '#0369a1';
     const bd = apto24 ? '#c7d2fe' : '#bae6fd';
-    return `<span title="${_esc(motivo)}" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${bg};color:${fg};border:1px solid ${bd};">📅 ${_esc(lbl)}</span>`;
+    return `<span title="${_esc(motivo)}" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${bg};color:${fg};border:1px solid ${bd};">${_esc(lbl)}</span>`;
   }
 
   function _renderKpis() {
@@ -592,10 +592,10 @@
           <td class="tabular-nums" style="padding:0.7rem 0.75rem;font-size:0.8rem;color:var(--text-muted,#475569);">${_esc(_formatFechaAr(r.ultima_consulta_en))}</td>
           <td style="padding:0.7rem 0.75rem;text-align:right;">
             <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-              ${puedeOp ? `<button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNomAttr}'})" title="Dar de Alta Ayuda Económica / Orden de Compra en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;">➕ Alta CUAD</button>` : ''}
-              ${puedeOp ? `<button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${safeDni}','${safeNomAttr}')" title="Ver órdenes MODELO por Clave y cancelar cuotas en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">🧾 Órdenes</button>` : ''}
+              ${puedeOp ? `<button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNomAttr}'})" title="Dar de Alta Ayuda Económica / Orden de Compra en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;">Alta CUAD</button>` : ''}
+              ${puedeOp ? `<button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${safeDni}','${safeNomAttr}')" title="Ver órdenes MODELO por Clave y cancelar cuotas en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #cbd5e1;background:var(--bg-subtle,#f8fafc);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">Órdenes</button>` : ''}
               <button type="button" onclick="window.reconsultarAsociadoCuad('${safeDni}','${safeNomAttr}')" title="Volver a consultar en CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">↻ Reconsultar</button>
-              ${puedeOp ? `<button type="button" onclick="window.eliminarAsociadoEvaluadoCuad && window.eliminarAsociadoEvaluadoCuad('${safeDni}','${safeNomAttr}')" title="Eliminar asociado de la Base de Evaluados CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:0.76rem;font-weight:700;cursor:pointer;">🗑️ Eliminar</button>` : ''}
+              ${puedeOp ? `<button type="button" onclick="window.eliminarAsociadoEvaluadoCuad && window.eliminarAsociadoEvaluadoCuad('${safeDni}','${safeNomAttr}')" title="Eliminar asociado de la Base de Evaluados CUAD" style="min-height:34px;padding:0.35rem 0.7rem;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:0.76rem;font-weight:700;cursor:pointer;">Eliminar</button>` : ''}
             </div>
           </td>
         </tr>
@@ -675,8 +675,8 @@
           ${r.elegibilidad_motivo ? `<div style="font-size:0.74rem;color:#3730a3;font-weight:600;margin-top:4px;">📅 ${_esc(r.elegibilidad_motivo)}</div>` : ''}
           ${puedeOp ? `
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-              <button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNom}'})" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">➕ Alta CUAD</button>
-              <button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${safeDni}','${safeNom}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">🧾 Ver Órdenes / Cancelar</button>
+              <button type="button" onclick="window.abrirModalAltaCuad && window.abrirModalAltaCuad({dni:'${safeDni}',apellidoNombre:'${safeNom}'})" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;">Alta CUAD</button>
+              <button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${safeDni}','${safeNom}')" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">Ver Órdenes / Cancelar</button>
             </div>
           ` : ''}
         </div>
@@ -1207,11 +1207,11 @@
           <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted,#475569);">Padrón y disponible pre-cierre (día 18), gestión de pendientes de alta durante el cierre (19–31) y altas masivas por planilla Excel con informe de cobranza.</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" id="btnDescargarPlantillaXlsxCuad" onclick="window.descargarPlantillaXlsxCuad && window.descargarPlantillaXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📥 Plantilla Padrón (.xlsx)</button>
-          <button type="button" id="btnDescargarPlantillaCuad" onclick="window.descargarPlantillaCsvCuad && window.descargarPlantillaCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📄 Plantilla CSV</button>
-          <button type="button" id="btnExportarXlsxCuad" onclick="window.exportarResultadosXlsxCuad && window.exportarResultadosXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📊 Exportar Excel</button>
-          <button type="button" id="btnExportarCsvCuad" onclick="window.exportarResultadosCsvCuad && window.exportarResultadosCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📤 Exportar CSV</button>
-          <button type="button" id="btnRefrescarCuad" onclick="window.cargarEvaluacionesCuad && window.cargarEvaluacionesCuad(false); window.cargarResumenPreCierreCuad && window.cargarResumenPreCierreCuad(true);" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🔄 Actualizar</button>
+          <button type="button" id="btnDescargarPlantillaXlsxCuad" onclick="window.descargarPlantillaXlsxCuad && window.descargarPlantillaXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Plantilla Padrón (.xlsx)</button>
+          <button type="button" id="btnDescargarPlantillaCuad" onclick="window.descargarPlantillaCsvCuad && window.descargarPlantillaCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Plantilla CSV</button>
+          <button type="button" id="btnExportarXlsxCuad" onclick="window.exportarResultadosXlsxCuad && window.exportarResultadosXlsxCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Exportar Excel</button>
+          <button type="button" id="btnExportarCsvCuad" onclick="window.exportarResultadosCsvCuad && window.exportarResultadosCsvCuad()" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Exportar CSV</button>
+          <button type="button" id="btnRefrescarCuad" onclick="window.cargarEvaluacionesCuad && window.cargarEvaluacionesCuad(false); window.cargarResumenPreCierreCuad && window.cargarResumenPreCierreCuad(true);" style="min-height:36px;padding:0.45rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Actualizar</button>
         </div>
       </div>
 
@@ -1220,9 +1220,9 @@
 
       <!-- Sub-pestañas Evaluaciones CUAD -->
       <div id="cuadSubTabsNav" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:6px;background:var(--bg-subtle,#f1f5f9);border-radius:12px;border:1px solid var(--border-color,#cbd5e1);">
-        <button type="button" id="btnCuadSubTab_padron" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('padron')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">📊 Padrón y Pre-Cierre (Día 18)</button>
-        <button type="button" id="btnCuadSubTab_pendientes" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('pendientes')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:transparent;color:var(--text-main,#334155);font-size:0.82rem;font-weight:700;cursor:pointer;">⏳ Pendientes de Alta (19–31) <span id="cuadBadgePendientesCount" style="display:none;margin-left:6px;padding:1px 7px;border-radius:999px;background:#d97706;color:#ffffff;font-size:0.72rem;font-weight:800;">0</span></button>
-        <button type="button" id="btnCuadSubTab_excel" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('excel')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:transparent;color:var(--text-main,#334155);font-size:0.82rem;font-weight:700;cursor:pointer;">📥 Altas Masivas por Excel</button>
+        <button type="button" id="btnCuadSubTab_padron" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('padron')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">Padrón y Pre-Cierre (Día 18)</button>
+        <button type="button" id="btnCuadSubTab_pendientes" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('pendientes')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:transparent;color:var(--text-main,#334155);font-size:0.82rem;font-weight:700;cursor:pointer;">Pendientes de Alta (19–31) <span id="cuadBadgePendientesCount" style="display:none;margin-left:6px;padding:1px 7px;border-radius:999px;background:#d97706;color:#ffffff;font-size:0.72rem;font-weight:800;">0</span></button>
+        <button type="button" id="btnCuadSubTab_excel" onclick="window.cambiarSubTabCuad && window.cambiarSubTabCuad('excel')" style="flex:1;min-width:190px;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:none;background:transparent;color:var(--text-main,#334155);font-size:0.82rem;font-weight:700;cursor:pointer;">Altas Masivas por Excel</button>
       </div>
 
       <!-- ==================== SUB-TAB 1: PADRÓN Y PRE-CIERRE (DÍA 18) ==================== -->
@@ -1232,7 +1232,7 @@
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span style="font-size:0.92rem;font-weight:800;color:#1e3a8a;">🗓️ Barrido Masivo Pre-Cierre (Día 18 · 19:00 hs ARG)</span>
+                <span style="font-size:0.92rem;font-weight:800;color:#1e3a8a;">Barrido Masivo Pre-Cierre (Día 18 · 19:00 hs ARG)</span>
                 <span id="cuadVentanaCierreBadge" style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dbeafe;color:#1e40af;">Cargando estado...</span>
               </div>
               <div id="cuadPreCierreMeta" style="margin-top:5px;font-size:0.78rem;color:#334155;">Consultando último snapshot pre-cierre guardado...</div>
@@ -1292,8 +1292,8 @@
                 <div id="cuadCsvPreviewInfo" style="margin-top:6px;font-size:0.76rem;color:var(--text-muted,#64748b);">Ningún archivo seleccionado. Podés descargar la plantilla Excel o CSV arriba.</div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button type="button" id="btnEjecutarLoteCuad" onclick="window.ejecutarEvaluacionLoteCuad && window.ejecutarEvaluacionLoteCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">⚡ Evaluar Lote en CUAD</button>
-                <button type="button" id="btnDetenerLoteCuad" onclick="window.detenerEvaluacionLoteCuad && window.detenerEvaluacionLoteCuad()" style="display:none;min-height:38px;padding:0.5rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⏹️ Detener</button>
+                <button type="button" id="btnEjecutarLoteCuad" onclick="window.ejecutarEvaluacionLoteCuad && window.ejecutarEvaluacionLoteCuad()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">Evaluar Lote en CUAD</button>
+                <button type="button" id="btnDetenerLoteCuad" onclick="window.detenerEvaluacionLoteCuad && window.detenerEvaluacionLoteCuad()" style="display:none;min-height:38px;padding:0.5rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">Detener</button>
               </div>
               <div id="cuadLoteProgressWrap" style="display:none;">
                 <div style="height:8px;width:100%;background:#e2e8f0;border-radius:999px;overflow:hidden;">
@@ -1361,14 +1361,14 @@
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h4 style="margin:0;font-size:0.96rem;font-weight:800;color:var(--text-main,#0f172a);">🔔 Control Día 29 y Programación de Apertura CUAD (30 / 31)</h4>
+                <h4 style="margin:0;font-size:0.96rem;font-weight:800;color:var(--text-main,#0f172a);">Control Día 29 y Programación de Apertura CUAD (30 / 31)</h4>
                 <span id="cuadProgEstadoBadge" style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#f1f5f9;color:#475569;">Cargando...</span>
               </div>
               <div id="cuadProgDetalleMeta" style="margin-top:6px;font-size:0.8rem;color:var(--text-muted,#475569);">Verificá la cola de pendientes, simulá en CUAD sin cobrar y aprobá la ejecución automática para el último día del mes (30 o 31).</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <button type="button" onclick="window.cargarPendientesAltaCuad && window.cargarPendientesAltaCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">🔄 Actualizar Cola</button>
-              <button type="button" onclick="window.abrirModalNuevoPendienteCuad && window.abrirModalNuevoPendienteCuad()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:9px;border:none;background:#0f766e;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">➕ Nuevo Consumo Pendiente</button>
+              <button type="button" onclick="window.cargarPendientesAltaCuad && window.cargarPendientesAltaCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">Actualizar Cola</button>
+              <button type="button" onclick="window.abrirModalNuevoPendienteCuad && window.abrirModalNuevoPendienteCuad()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Nuevo Consumo Pendiente</button>
             </div>
           </div>
 
@@ -1393,9 +1393,9 @@
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;">
             <button type="button" id="btnCuadPendSimular" onclick="window.procesarPendientesAltaCuad && window.procesarPendientesAltaCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">🔎 Simular en CUAD (sin cobrar)</button>
-            <button type="button" id="btnCuadProgAprobar" onclick="window.pasoConfirmarAprobacionAutoCuad && window.pasoConfirmarAprobacionAutoCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#059669;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">✅ Confirmar Control y Aprobar Auto-Ejecución (30/31)</button>
+            <button type="button" id="btnCuadProgAprobar" onclick="window.pasoConfirmarAprobacionAutoCuad && window.pasoConfirmarAprobacionAutoCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">✅ Confirmar Control y Aprobar Auto-Ejecución (30/31)</button>
             <button type="button" id="btnCuadProgRevocar" onclick="window.revocarAprobacionAutoCuad && window.revocarAprobacionAutoCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⛔ Revocar Aprobación</button>
-            <button type="button" id="btnCuadPendEjecutarAhora" onclick="window.pasoConfirmarEjecucionPendientesCuad && window.pasoConfirmarEjecucionPendientesCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">⚡ Ejecutar Alta Masiva Ahora (Manual)</button>
+            <button type="button" id="btnCuadPendEjecutarAhora" onclick="window.pasoConfirmarEjecucionPendientesCuad && window.pasoConfirmarEjecucionPendientesCuad()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">Ejecutar Alta Masiva Ahora (Manual)</button>
           </div>
           <div id="cuadPendConfirmBox" style="display:none;margin-top:12px;padding:12px 14px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
         </div>
@@ -1473,12 +1473,12 @@
         <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;margin-bottom:16px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
             <div>
-              <h4 style="margin:0;font-size:0.96rem;font-weight:800;color:var(--text-main,#0f172a);">📥 Herramienta de Altas Masivas por Planilla Excel (.xlsx / .csv)</h4>
+              <h4 style="margin:0;font-size:0.96rem;font-weight:800;color:var(--text-main,#0f172a);">Herramienta de Altas Masivas por Planilla Excel (.xlsx / .csv)</h4>
               <p style="margin:4px 0 0;font-size:0.8rem;color:var(--text-muted,#475569);">Subí tu planilla con los consumos/cuotas a dar de alta en CUAD, elegí cobro completo o parcial por disponible menor y descargá el informe de cobranza completo.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" onclick="window.descargarPlantillaAltasMasivasXlsxCuad && window.descargarPlantillaAltasMasivasXlsxCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid #93c5fd;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:700;cursor:pointer;">📥 Plantilla Altas Masivas (.xlsx)</button>
-              <button type="button" onclick="window.descargarPlantillaAltasMasivasCsvCuad && window.descargarPlantillaAltasMasivasCsvCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:#ffffff;color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">📄 Plantilla CSV</button>
+              <button type="button" onclick="window.descargarPlantillaAltasMasivasXlsxCuad && window.descargarPlantillaAltasMasivasXlsxCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid #93c5fd;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:700;cursor:pointer;">Plantilla Altas Masivas (.xlsx)</button>
+              <button type="button" onclick="window.descargarPlantillaAltasMasivasCsvCuad && window.descargarPlantillaAltasMasivasCsvCuad()" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:#ffffff;color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Plantilla CSV</button>
             </div>
           </div>
 
@@ -1506,7 +1506,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="button" id="btnCuadExcelSimular" onclick="window.ejecutarLoteAltasExcelCuad && window.ejecutarLoteAltasExcelCuad('SIMULACION')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.8rem;font-weight:800;cursor:pointer;">🔎 Simular Planilla en CUAD (sin cobrar)</button>
             <button type="button" id="btnCuadExcelConfirmarPaso" onclick="window.pasoConfirmarAltasExcelCuad && window.pasoConfirmarAltasExcelCuad()" style="min-height:38px;padding:0.45rem 1.05rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">🚀 Ejecutar Altas Masivas en CUAD →</button>
-            <button type="button" id="btnCuadAltasDetener" onclick="window.detenerLoteAltasMasivasCuad && window.detenerLoteAltasMasivasCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">⏹️ Detener Lote</button>
+            <button type="button" id="btnCuadAltasDetener" onclick="window.detenerLoteAltasMasivasCuad && window.detenerLoteAltasMasivasCuad()" style="display:none;min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #ef4444;background:#fef2f2;color:#b91c1c;font-size:0.8rem;font-weight:700;cursor:pointer;">Detener Lote</button>
           </div>
 
           <div id="cuadExcelConfirmBox" style="display:none;margin-top:12px;padding:12px 14px;border-radius:10px;border:2px solid #f59e0b;background:#fffbeb;color:#78350f;"></div>
@@ -1519,8 +1519,8 @@
 
         <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-            <h4 style="margin:0;font-size:0.92rem;font-weight:800;color:var(--text-main,#0f172a);">📑 Historial de Lotes de Altas Masivas e Informes de Cobranza</h4>
-            <button type="button" onclick="window.cargarHistorialLotesAltasCuad && window.cargarHistorialLotesAltasCuad()" style="min-height:32px;padding:0.3rem 0.75rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Actualizar Historial</button>
+            <h4 style="margin:0;font-size:0.92rem;font-weight:800;color:var(--text-main,#0f172a);">Historial de Lotes de Altas Masivas e Informes de Cobranza</h4>
+            <button type="button" onclick="window.cargarHistorialLotesAltasCuad && window.cargarHistorialLotesAltasCuad()" style="min-height:32px;padding:0.3rem 0.75rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;">Actualizar Historial</button>
           </div>
           <div id="cuadHistorialLotesAltasWrap" style="font-size:0.82rem;color:var(--text-muted,#64748b);">Todavía no hay lotes de altas masivas registrados.</div>
         </div>
@@ -1783,7 +1783,7 @@
               <label for="inpCuadAltaBuscarDni" style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-muted,#475569);margin-bottom:4px;">DNI del Asociado</label>
               <input type="text" id="inpCuadAltaBuscarDni" class="tabular-nums" inputmode="numeric" value="${_esc(_soloDigitos(pre.dni))}" placeholder="Ingresá DNI sin puntos" style="width:100%;min-height:38px;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.86rem;"/>
             </div>
-            <button type="button" onclick="window.cuadAltaPrepararPorDni && window.cuadAltaPrepararPorDni()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">🔍 Cargar Formulario CUAD</button>
+            <button type="button" onclick="window.cuadAltaPrepararPorDni && window.cuadAltaPrepararPorDni()" style="min-height:38px;padding:0.5rem 1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">Cargar Formulario CUAD</button>
           </div>
           <div id="cuadAltaEstadoCarga" style="margin-top:12px;font-size:0.82rem;color:var(--text-muted,#475569);"></div>
         `
@@ -1809,7 +1809,7 @@
             ${r.auditoria && r.auditoria.tabla_pendiente ? '<div style="margin-top:8px;font-size:0.76rem;color:#92400e;">ℹ️ Ejecutá <code>supabase_cuad_operaciones.sql</code> en Supabase para guardar el historial permanente de operaciones CUAD.</div>' : ''}
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-            <button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${_esc(empAct.documento || empAct.dni_consultado || pre.dni)}','${_esc(empAct.apellido_nombre || '')}')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;font-weight:700;cursor:pointer;">🧾 Ver Órdenes MODELO</button>
+            <button type="button" onclick="window.abrirModalOrdenesCuad && window.abrirModalOrdenesCuad('${_esc(empAct.documento || empAct.dni_consultado || pre.dni)}','${_esc(empAct.apellido_nombre || '')}')" style="min-height:38px;padding:0.45rem 0.95rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.82rem;font-weight:700;cursor:pointer;">Ver Órdenes MODELO</button>
             <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" style="min-height:38px;padding:0.45rem 1.1rem;border-radius:9px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;">Listo</button>
           </div>
         `
@@ -1941,8 +1941,8 @@
 
         <div id="cuadAltaFooterActions" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--border-color,#e2e8f0);">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="btnCuadAltaControlar" onclick="window.cuadAltaControlarCupo && window.cuadAltaControlarCupo()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">🛡️ Controlar Cupo en CUAD</button>
-            <button type="button" id="btnCuadAltaGuardarPendiente" onclick="window.cuadAltaGuardarComoPendiente && window.cuadAltaGuardarComoPendiente()" title="Guardar este consumo en la cola Pendientes de Alta para cargarlo al abrir CUAD" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-size:0.8rem;font-weight:700;cursor:pointer;">⏳ Guardar como Pendiente (19–31)</button>
+            <button type="button" id="btnCuadAltaControlar" onclick="window.cuadAltaControlarCupo && window.cuadAltaControlarCupo()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Controlar Cupo en CUAD</button>
+            <button type="button" id="btnCuadAltaGuardarPendiente" onclick="window.cuadAltaGuardarComoPendiente && window.cuadAltaGuardarComoPendiente()" title="Guardar este consumo en la cola Pendientes de Alta para cargarlo al abrir CUAD" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-size:0.8rem;font-weight:700;cursor:pointer;">Guardar como Pendiente (19–31)</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" style="min-height:38px;padding:0.45rem 0.9rem;border-radius:9px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
@@ -2094,7 +2094,7 @@
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
         <button type="button" onclick="document.getElementById('cuadAltaConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #d97706;background:#ffffff;color:#78350f;font-size:0.8rem;font-weight:700;cursor:pointer;">← Volver a editar</button>
-        <button type="button" id="btnCuadAltaConfirmarFinal" onclick="window.cuadAltaConfirmarEnvio && window.cuadAltaConfirmarEnvio()" style="min-height:36px;padding:0.4rem 1.05rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">✅ Confirmar y Registrar Alta en CUAD</button>
+        <button type="button" id="btnCuadAltaConfirmarFinal" onclick="window.cuadAltaConfirmarEnvio && window.cuadAltaConfirmarEnvio()" style="min-height:36px;padding:0.4rem 1.05rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">✅ Confirmar y Registrar Alta en CUAD</button>
       </div>
     `;
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2266,7 +2266,7 @@
                 <div class="tabular-nums" style="font-size:0.76rem;color:var(--text-muted,#475569);">Cuotas seleccionadas: <strong>${cuotasSelObjs.length}</strong></div>
                 <div class="tabular-nums" style="font-size:1.05rem;font-weight:800;color:#b91c1c;">Total a Cancelar: ${_esc(_formatPesosAr(totalSel))}</div>
               </div>
-              <button type="button" id="btnCuadSolicitarCancel" ${cuotasSelObjs.length === 0 ? 'disabled' : ''} onclick="window.cuadOrdenesPasoConfirmarCancel && window.cuadOrdenesPasoConfirmarCancel()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;${cuotasSelObjs.length === 0 ? 'opacity:0.45;cursor:not-allowed;' : ''}">🗑️ Solicitar Cancelación →</button>
+              <button type="button" id="btnCuadSolicitarCancel" ${cuotasSelObjs.length === 0 ? 'disabled' : ''} onclick="window.cuadOrdenesPasoConfirmarCancel && window.cuadOrdenesPasoConfirmarCancel()" style="min-height:38px;padding:0.45rem 1rem;border-radius:9px;border:none;background:#b91c1c;color:#ffffff;font-size:0.82rem;font-weight:700;cursor:pointer;${cuotasSelObjs.length === 0 ? 'opacity:0.45;cursor:not-allowed;' : ''}">Solicitar Cancelación →</button>
             </div>
 
             <div id="cuadCancelConfirmBox" style="display:none;margin-top:12px;padding:14px;border-radius:10px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d;"></div>
@@ -2315,7 +2315,7 @@
             <input type="checkbox" ${st.verTodos ? 'checked' : ''} onchange="window.cuadOrdenesToggleVerTodos && window.cuadOrdenesToggleVerTodos(this.checked)"/>
             Ver todos los consumos
           </label>
-          <button type="button" onclick="window.cuadOrdenesCargar && window.cuadOrdenesCargar()" style="min-height:36px;margin-top:18px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">🔄 Recargar</button>
+          <button type="button" onclick="window.cuadOrdenesCargar && window.cuadOrdenesCargar()" style="min-height:36px;margin-top:18px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.78rem;font-weight:700;cursor:pointer;">Recargar</button>
         </div>
 
         <div style="overflow-x:auto;max-height:230px;overflow-y:auto;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;">
@@ -3201,7 +3201,7 @@
         </label>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
           <button type="button" onclick="window.cerrarModalCuad && window.cerrarModalCuad()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-weight:700;cursor:pointer;">Cancelar</button>
-          <button type="button" onclick="window.guardarNuevoPendienteCuad && window.guardarNuevoPendienteCuad()" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#0f766e;color:#ffffff;font-weight:800;cursor:pointer;">Guardar Pendiente</button>
+          <button type="button" onclick="window.guardarNuevoPendienteCuad && window.guardarNuevoPendienteCuad()" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-weight:800;cursor:pointer;">Guardar Pendiente</button>
         </div>
       `
     );
@@ -3275,7 +3275,7 @@
       <div style="font-weight:800;font-size:0.86rem;">⚠️ Confirmación de Control Día 29 — Ejecución Automática el ${_esc(fechaObj)}</div>
       <p style="margin:6px 0 10px;font-size:0.8rem;">Confirmás que revisaste los <strong>${k.elegibles_cobro || 0} consumos pendientes</strong> por <strong>${_esc(_formatPesosAr(k.monto_pendiente_total || 0))}</strong> y autorizás al sistema a registrar los descuentos reales en CUAD automáticamente el <strong>${_esc(fechaObj)}</strong> apenas abra CUAD (Cobro parcial: <strong>${parcial ? `SÍ, mín. ${_esc(_formatPesosAr(minP))}` : 'NO'}</strong>).</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" onclick="window.confirmarAprobacionAutoCuad && window.confirmarAprobacionAutoCuad()" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">✅ Sí, Aprobar Auto-Ejecución</button>
+        <button type="button" onclick="window.confirmarAprobacionAutoCuad && window.confirmarAprobacionAutoCuad()" style="min-height:36px;padding:0.4rem 1rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.8rem;font-weight:800;cursor:pointer;">✅ Sí, Aprobar Auto-Ejecución</button>
         <button type="button" onclick="document.getElementById('cuadPendConfirmBox').style.display='none'" style="min-height:36px;padding:0.4rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;font-size:0.8rem;font-weight:700;cursor:pointer;">Cancelar</button>
       </div>
     `;
@@ -3619,8 +3619,8 @@
             <div style="font-size:0.76rem;color:#64748b;margin-top:2px;">${_esc(l.archivo_nombre || l.origen_lote)} · Finalizado: ${_esc(_formatFechaAr(l.finalizado_en || l.actualizado_en))} · Operador: ${_esc(l.creado_por || '')}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" onclick="window.exportarInformeCobranzaXlsxCuad && window.exportarInformeCobranzaXlsxCuad()" style="min-height:34px;padding:0.35rem 0.85rem;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:pointer;">📊 Descargar Informe Excel (.xlsx)</button>
-            <button type="button" onclick="window.exportarInformeCobranzaCsvCuad && window.exportarInformeCobranzaCsvCuad()" style="min-height:34px;padding:0.35rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.78rem;font-weight:700;cursor:pointer;">📤 Exportar CSV</button>
+            <button type="button" onclick="window.exportarInformeCobranzaXlsxCuad && window.exportarInformeCobranzaXlsxCuad()" style="min-height:34px;padding:0.35rem 0.85rem;border-radius:8px;border:none;background:#135596;color:#ffffff;font-size:0.78rem;font-weight:800;cursor:pointer;">Descargar Informe Excel (.xlsx)</button>
+            <button type="button" onclick="window.exportarInformeCobranzaCsvCuad && window.exportarInformeCobranzaCsvCuad()" style="min-height:34px;padding:0.35rem 0.85rem;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.78rem;font-weight:700;cursor:pointer;">Exportar CSV</button>
           </div>
         </div>
 
@@ -3764,7 +3764,7 @@
             <td style="padding:6px 8px;">${_esc(l.archivo_nombre || '—')}</td>
             <td class="tabular-nums" style="padding:6px 8px;">Tot: <strong>${l.cobrados_total}</strong> · Parc: <strong>${l.cobrados_parcial}</strong> · NoCob: <strong>${l.no_cobrados}</strong></td>
             <td class="tabular-nums" style="padding:6px 8px;"><span style="color:#059669;font-weight:700;">${_esc(_formatPesosAr(l.monto_cobrado_total))}</span> / <span style="color:#b91c1c;">${_esc(_formatPesosAr(l.saldo_pendiente_total))}</span></td>
-            <td style="padding:6px 8px;text-align:right;"><button type="button" onclick="window.verInformeLoteAltasCuad && window.verInformeLoteAltasCuad('${_esc(l.id)}')" style="padding:3px 9px;border-radius:7px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.74rem;font-weight:700;cursor:pointer;">📊 Ver Informe</button></td>
+            <td style="padding:6px 8px;text-align:right;"><button type="button" onclick="window.verInformeLoteAltasCuad && window.verInformeLoteAltasCuad('${_esc(l.id)}')" style="padding:3px 9px;border-radius:7px;border:1px solid #135596;background:#eff6ff;color:#1e3a8a;font-size:0.74rem;font-weight:700;cursor:pointer;">Ver Informe</button></td>
           </tr>
         `).join('')}</tbody>
       </table></div>`;

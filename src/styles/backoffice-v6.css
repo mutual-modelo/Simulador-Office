@@ -33,24 +33,42 @@
 }
 
 /* --------------------------------------------------------------------------
-   1. LAYOUT RAÍZ, CONTENEDOR 1440PX Y FIX GLOBAL DE CORTES INFERIORES
+   1. LAYOUT RAÍZ, CONTENEDOR 1440PX Y FIX GLOBAL DE SCROLL VERTICAL
    -------------------------------------------------------------------------- */
 html,
 body {
   height: auto !important;
   min-height: 100% !important;
-  overflow-x: clip;
+  overflow-x: clip !important;
   overflow-y: auto !important;
+}
+
+html.modal-scroll-locked,
+body.modal-scroll-locked {
+  overflow-y: hidden !important;
 }
 
 #appLayout,
 .app-layout {
   min-height: 100dvh !important;
   height: auto !important;
+  max-height: none !important;
   display: flex;
   flex-direction: column;
-  overflow-x: clip;
+  overflow-x: clip !important;
   overflow-y: visible !important;
+}
+
+#mainContentArea,
+.main-content-area {
+  flex: 1 0 auto !important;
+  height: auto !important;
+  min-height: 100dvh !important;
+  max-height: none !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
 #mainWorkspaceContent,
@@ -58,7 +76,8 @@ body {
   flex: 1 0 auto !important;
   height: auto !important;
   max-height: none !important;
-  overflow: visible !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
   padding-bottom: 24px !important;
 }
 
@@ -68,13 +87,14 @@ body {
   margin: 0 auto !important;
   padding: 18px 24px 28px !important;
   box-sizing: border-box;
+  overflow: visible !important;
 }
 
 .app-view.active {
   overflow: visible !important;
   height: auto !important;
   max-height: none !important;
-  padding-bottom: 20px !important;
+  padding-bottom: 24px !important;
 }
 
 .institutional-colophon {
@@ -129,10 +149,18 @@ body {
    3. UNIFICACIÓN ESTRICTA DE BOTONES (AZUL / BLANCO / HOVER NAVY / ACTIVO GRIS AZULADO)
    -------------------------------------------------------------------------- */
 .app-view button.btn-primary,
+.app-view button.btn-whatsapp-send,
+.app-view button.btn-save-custom,
+.app-view button.wa-hub-btn-primary,
+.app-view button.audit20-btn--primary,
+.app-view button.audit20-btn--emerald,
+.app-view button.audit20-btn--navy,
 .app-view button.firmas-btn-primary,
 .app-view button.firmas-btn-navy,
 .app-view button.firmas-btn-emerald,
 .app-view button.mp-btn-primary,
+.app-view button.mp-btn-success,
+.app-view button.mp-btn-indigo,
 .app-view button.ac-btn-primary,
 #view-evaluaciones-cuad button#btnEjecutarPreCierreCuad,
 #view-evaluaciones-cuad button.cuad-btn-primary,
@@ -140,8 +168,35 @@ body {
 #view-evaluaciones-sidecreer button.sc-btn-primary,
 #view-metamap-hub button.mm-hub-btn-primary,
 #view-whatsapp-bot button.wa-btn-primary,
-#vistaAnalisisCarteras button.ac-btn-cyan {
+#vistaAnalisisCarteras button.ac-btn-cyan,
+.app-view button[style*="background:#059669"],
+.app-view button[style*="background: #059669"],
+.app-view button[style*="background:#047857"],
+.app-view button[style*="background: #047857"],
+.app-view button[style*="background:#16a34a"],
+.app-view button[style*="background: #16a34a"],
+.app-view button[style*="background:#15803d"],
+.app-view button[style*="background: #15803d"],
+.app-view button[style*="background:#10b981"],
+.app-view button[style*="background: #10b981"],
+.app-view button[style*="background:#22c55e"],
+.app-view button[style*="background: #22c55e"],
+.app-view button[style*="background:#0f766e"],
+.app-view button[style*="background: #0f766e"],
+.app-view button[style*="background:#25d366"],
+.app-view button[style*="background: #25d366"],
+.app-view button[style*="background:#0284c7"],
+.app-view button[style*="background: #0284c7"],
+.app-view button[style*="background:#1d4ed8"],
+.app-view button[style*="background: #1d4ed8"],
+.app-view button[style*="background:#2563eb"],
+.app-view button[style*="background: #2563eb"],
+.app-view button[style*="background:#7c3aed"],
+.app-view button[style*="background: #7c3aed"],
+.app-view button[style*="background:#f59e0b"],
+.app-view button[style*="background: #f59e0b"] {
   background: var(--v6-blue) !important;
+  background-color: var(--v6-blue) !important;
   background-image: none !important;
   color: #FFFFFF !important;
   border: 1px solid var(--v6-blue) !important;
@@ -153,26 +208,57 @@ body {
 }
 
 .app-view button.btn-primary:hover:not(:disabled),
+.app-view button.btn-whatsapp-send:hover:not(:disabled),
+.app-view button.btn-save-custom:hover:not(:disabled),
+.app-view button.wa-hub-btn-primary:hover:not(:disabled),
+.app-view button.audit20-btn--primary:hover:not(:disabled),
+.app-view button.audit20-btn--emerald:hover:not(:disabled),
+.app-view button.audit20-btn--navy:hover:not(:disabled),
 .app-view button.firmas-btn-primary:hover:not(:disabled),
 .app-view button.firmas-btn-navy:hover:not(:disabled),
 .app-view button.firmas-btn-emerald:hover:not(:disabled),
 .app-view button.mp-btn-primary:hover:not(:disabled),
+.app-view button.mp-btn-success:hover:not(:disabled),
+.app-view button.mp-btn-indigo:hover:not(:disabled),
 .app-view button.ac-btn-primary:hover:not(:disabled),
 #view-evaluaciones-cuad button#btnEjecutarPreCierreCuad:hover:not(:disabled),
 #view-metamap-hub button.mm-hub-btn-primary:hover:not(:disabled),
 #view-whatsapp-bot button.wa-btn-primary:hover:not(:disabled),
-#vistaAnalisisCarteras button.ac-btn-cyan:hover:not(:disabled) {
+#vistaAnalisisCarteras button.ac-btn-cyan:hover:not(:disabled),
+.app-view button[style*="background:#059669"]:hover:not(:disabled),
+.app-view button[style*="background:#047857"]:hover:not(:disabled),
+.app-view button[style*="background:#16a34a"]:hover:not(:disabled),
+.app-view button[style*="background:#15803d"]:hover:not(:disabled),
+.app-view button[style*="background:#10b981"]:hover:not(:disabled),
+.app-view button[style*="background:#22c55e"]:hover:not(:disabled),
+.app-view button[style*="background:#0f766e"]:hover:not(:disabled),
+.app-view button[style*="background:#0284c7"]:hover:not(:disabled),
+.app-view button[style*="background:#1d4ed8"]:hover:not(:disabled),
+.app-view button[style*="background:#2563eb"]:hover:not(:disabled),
+.app-view button[style*="background:#7c3aed"]:hover:not(:disabled),
+.app-view button[style*="background:#f59e0b"]:hover:not(:disabled) {
   background: var(--v6-navy) !important;
+  background-color: var(--v6-navy) !important;
   border-color: var(--v6-navy) !important;
   color: #FFFFFF !important;
 }
 
 .app-view button.btn-secondary,
+.app-view button.btn-copy,
+.app-view button.wa-hub-btn-ghost,
+.app-view button.audit20-btn--secondary,
+.app-view button.audit20-btn--indigo,
 .app-view button.firmas-btn-soft-blue,
 .app-view button.firmas-btn-outline,
 .app-view button.mp-btn-secondary,
-.app-view button.v6-btn-normal {
+.app-view button.v6-btn-normal,
+.app-view button[style*="color:#047857"],
+.app-view button[style*="color:#15803d"],
+.app-view button[style*="color:#166534"],
+.app-view button[style*="color:#0f766e"],
+.app-view button[style*="color:#6d28d9"] {
   background: var(--v6-surface) !important;
+  background-color: var(--v6-surface) !important;
   background-image: none !important;
   color: var(--v6-navy) !important;
   border: 1px solid var(--v6-border) !important;
@@ -183,11 +269,21 @@ body {
 }
 
 .app-view button.btn-secondary:hover:not(:disabled),
+.app-view button.btn-copy:hover:not(:disabled),
+.app-view button.wa-hub-btn-ghost:hover:not(:disabled),
+.app-view button.audit20-btn--secondary:hover:not(:disabled),
+.app-view button.audit20-btn--indigo:hover:not(:disabled),
 .app-view button.firmas-btn-soft-blue:hover:not(:disabled),
 .app-view button.firmas-btn-outline:hover:not(:disabled),
 .app-view button.mp-btn-secondary:hover:not(:disabled),
-.app-view button.v6-btn-normal:hover:not(:disabled) {
+.app-view button.v6-btn-normal:hover:not(:disabled),
+.app-view button[style*="color:#047857"]:hover:not(:disabled),
+.app-view button[style*="color:#15803d"]:hover:not(:disabled),
+.app-view button[style*="color:#166534"]:hover:not(:disabled),
+.app-view button[style*="color:#0f766e"]:hover:not(:disabled),
+.app-view button[style*="color:#6d28d9"]:hover:not(:disabled) {
   background: var(--v6-navy) !important;
+  background-color: var(--v6-navy) !important;
   border-color: var(--v6-navy) !important;
   color: #FFFFFF !important;
 }

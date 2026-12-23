@@ -385,7 +385,7 @@
                         <td class="tabular-nums">${_fmtNum(r.total_operaciones)}</td>
                         <td class="tabular-nums">${r.dias_sin_operar === null ? '—' : (r.dias_sin_operar === 0 ? 'Hoy' : `Hace ${r.dias_sin_operar} días`)}</td>
                         <td style="text-align:right;">
-                          <button type="button" class="btn-action-primary home-btn-sm" onclick="window.pmPrellenarAsignacion('${_esc(r.dni)}')">🎯 Activar puntos</button>
+                          <button type="button" class="btn-action-primary home-btn-sm" onclick="window.pmPrellenarAsignacion('${_esc(r.dni)}')">Activar puntos</button>
                         </td>
                       </tr>`
                       )
@@ -397,7 +397,7 @@
                 <div class="home-empty-icon">⭐</div>
                 <strong>Aún no hay asociados en este segmento</strong>
                 <p>Cuando se aprueben Órdenes de Compra QR, Ayudas Económicas o acreditaciones manuales aparecerán automáticamente aquí.</p>
-                <button type="button" class="btn-action-primary" onclick="window.pmCambiarTab('asignar')">🎯 Activar primeros puntos</button>
+                <button type="button" class="btn-action-primary" onclick="window.pmCambiarTab('asignar')">Activar primeros puntos</button>
               </div>`
         }
       </div>
@@ -617,7 +617,7 @@
       <div class="home-panel" style="max-width:780px;">
         <div class="home-panel-head">
           <div>
-            <h3 class="home-panel-title">🎯 Enviar o Activar Puntos / Cortesías a Asociados Específicos</h3>
+            <h3 class="home-panel-title">Enviar o Activar Puntos / Cortesías a Asociados Específicos</h3>
             <p class="home-panel-sub">Acreditá puntos manuales o activá un beneficio «Raspa y Gana» a 1 asociado o a un lote de DNIs con motivo trazable.</p>
           </div>
         </div>
@@ -636,11 +636,11 @@
               <option value="CUOTA_AL_DIA">✅ Cuota Social al día</option>
               <option value="CUMPLEANOS">🎂 Cumpleaños del Asociado</option>
               <option value="ANTIGUEDAD">🏅 Reconocimiento por Antigüedad</option>
-              <option value="REFERIDO">🤝 Asociado Referido</option>
-              <option value="CAMPANA_ESPECIAL">✨ Campaña Especial Mutual</option>
-              <option value="BIENVENIDA">👋 Bienvenida</option>
-              <option value="COMPENSACION">🛡️ Compensación / Atención</option>
-              <option value="OTRO">📝 Otro motivo</option>
+              <option value="REFERIDO">Asociado Referido</option>
+              <option value="CAMPANA_ESPECIAL">Campaña Especial Mutual</option>
+              <option value="BIENVENIDA">Bienvenida</option>
+              <option value="COMPENSACION">Compensación / Atención</option>
+              <option value="OTRO">Otro motivo</option>
             </select>
           </div>
           <div style="grid-column:1 / -1;">
@@ -672,7 +672,7 @@
       <div class="home-panel" style="margin-bottom:16px;">
         <div class="home-panel-head">
           <div>
-            <h3 class="home-panel-title">📦 Canjes Pendientes de Entrega (${pend.length})</h3>
+            <h3 class="home-panel-title">Canjes Pendientes de Entrega (${pend.length})</h3>
             <p class="home-panel-sub">Validá el código PMM-XXXX y confirmá la entrega en Sede Social o controlá los retiros en Comercios Adheridos.</p>
           </div>
         </div>
@@ -713,7 +713,7 @@
           </div>
           <div style="display:flex;gap:8px;">
             <input id="pmMovFiltroDni" type="text" class="form-control tabular-nums" style="max-width:180px;" placeholder="Filtrar por DNI..." value="${_esc(state.filtroMovDni)}" />
-            <button type="button" class="btn-outline home-btn-sm" onclick="window.pmBuscarMovimientos()">🔍 Buscar</button>
+            <button type="button" class="btn-outline home-btn-sm" onclick="window.pmBuscarMovimientos()">Buscar</button>
           </div>
         </div>
         <div style="overflow-x:auto;">
@@ -779,7 +779,7 @@
               .join('')}
           </div>
           <div class="mpmvp-eval-focus-actions">
-            <button type="button" class="mpmvp-btn-ghost" onclick="window.pmRecargar()">🔄 Actualizar</button>
+            <button type="button" class="mpmvp-btn-ghost" onclick="window.pmRecargar()">Actualizar</button>
           </div>
         </div>
         ${body}

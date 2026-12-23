@@ -119,7 +119,7 @@
     if (e === 'EN_REVISION') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fef3c7;color:#92400e;">🔎 En Revisión</span>';
     if (e === 'RECHAZADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fee2e2;color:#991b1b;">❌ Rechazado</span>';
     if (e === 'EXPIRADO' || e === 'CANCELADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#e2e8f0;color:#475569;">⌛ ' + _esc(e) + '</span>';
-    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dbeafe;color:#1e40af;">⏳ ' + _esc(e.replace(/_/g, ' ')) + '</span>';
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dbeafe;color:#1e40af;">' + _esc(e.replace(/_/g, ' ')) + '</span>';
   }
 
   function _badgeScore(score, nivel) {
@@ -523,8 +523,8 @@
             <div style="display:flex;gap:8px;align-items:center;">
               ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;text-decoration:none;font-size:0.76rem;font-weight:700;">MetaMap ↗</a>` : ''}
               ${v.verification_id
-                ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">🔄 Re-consultar API</button>`
-                : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:#94a3b8;border:none;font-size:0.76rem;font-weight:700;cursor:not-allowed;">🔄 Sin VID aún</button>`}
+                ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">Re-consultar API</button>`
+                : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:#94a3b8;border:none;font-size:0.76rem;font-weight:700;cursor:not-allowed;">Sin VID aún</button>`}
               <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;">✕</button>
             </div>
           </div>
@@ -539,7 +539,7 @@
                 </div>
                 <form onsubmit="window.mmHubVincularYSincronizar(event, '${_esc(v.id)}')" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <input id="mmHubVincularVidInput" type="text" required placeholder="Ej: 6791b4f2a8c3d1001e9f0123" style="flex:1;min-width:220px;padding:7px 10px;border-radius:9px;border:1px solid #d97706;background:#fff;font-size:0.8rem;" />
-                  <button type="submit" style="padding:7px 13px;border-radius:9px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;">🔗 Vincular VID y Sincronizar 360°</button>
+                  <button type="submit" style="padding:7px 13px;border-radius:9px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;">Vincular VID y Sincronizar 360°</button>
                 </form>
               </div>
             ` : ''}
@@ -564,7 +564,7 @@
               <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                   <strong style="color:#0f2744;font-size:0.88rem;">🪪 Cotejo OCR MetaMap ↔ Ficha AMMER</strong>
-                  <button type="button" onclick="window.mmHubAplicarOcr('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0284c7;background:#e0f2fe;color:#0369a1;font-size:0.72rem;font-weight:800;cursor:pointer;">✨ Aplicar OCR a Ficha</button>
+                  <button type="button" onclick="window.mmHubAplicarOcr('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0284c7;background:#e0f2fe;color:#0369a1;font-size:0.72rem;font-weight:800;cursor:pointer;">Aplicar OCR a Ficha</button>
                 </div>
                 ${disc.length > 0 ? `
                   <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:0.76rem;color:#991b1b;">
@@ -636,8 +636,8 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                   <strong style="color:#0f2744;font-size:0.88rem;">📸 Evidencia Multimedia y PDF Certificado</strong>
                   ${v.verification_id
-                    ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">📄 Archivar PDF MetaMap</button>`
-                    : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:4px 9px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">📄 PDF (requiere VID)</button>`}
+                    ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">Archivar PDF MetaMap</button>`
+                    : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:4px 9px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">PDF (requiere VID)</button>`}
                 </div>
                 ${v.pdf_storage_path ? `<div style="font-size:0.74rem;color:#166534;margin-bottom:8px;font-weight:700;">✅ PDF archivado en Legajo: ${_esc(v.pdf_storage_path)}</div>` : ''}
                 ${media.length === 0
@@ -674,7 +674,7 @@
                 <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="mmHubChkHabApp" checked /> Habilitar Onboarding en Mutual Modelo APP al aprobar</label>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#16a34a;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">✅ Aprobar (Verified)</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">✅ Aprobar (Verified)</button>
                 <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="padding:8px 14px;border-radius:10px;border:none;background:#d97706;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">🔎 Dejar en Revisión</button>
                 <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">❌ Rechazar (Rejected)</button>
               </div>
@@ -702,7 +702,7 @@
             <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
               <span>Flujo MetaMap (Red Unisol)</span>
               <select id="mmSendFlow" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
-                <option value="">✨ Automático según perfil (General / Municipales / Sidecreer)</option>
+                <option value="">Automático según perfil (General / Municipales / Sidecreer)</option>
                 ${state.flujos.map((f) => `<option value="${_esc(f.clave)}">${_esc(f.nombre)} (${_esc(f.flow_id.slice(0, 8))}…)</option>`).join('')}
               </select>
             </label>
@@ -730,7 +730,7 @@
               <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:8px 10px;font-size:0.74rem;word-break:break-all;">
                 <strong>Último Direct Link generado:</strong>
                 <div style="margin-top:4px;">${_esc(state.ultimoLinkGenerado)}</div>
-                <button type="button" onclick="window.mmHubCopiar('${_esc(state.ultimoLinkGenerado)}', 'Direct Link')" style="margin-top:6px;padding:4px 8px;border-radius:6px;border:1px solid #16a34a;background:#fff;color:#166534;font-weight:700;cursor:pointer;">📋 Copiar Link</button>
+                <button type="button" onclick="window.mmHubCopiar('${_esc(state.ultimoLinkGenerado)}', 'Direct Link')" style="margin-top:6px;padding:4px 8px;border-radius:6px;border:1px solid #16a34a;background:#fff;color:#166534;font-weight:700;cursor:pointer;">Copiar Link</button>
               </div>
             ` : ''}
             <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;">
@@ -773,7 +773,7 @@
             </label>
             <div style="display:flex;justify-content:flex-end;gap:8px;">
               <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Cancelar</button>
-              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;cursor:pointer;">📥 Importar ahora</button>
+              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;cursor:pointer;">Importar ahora</button>
             </div>
           </form>
         </div>
@@ -891,7 +891,7 @@
                       <td class="tabular-nums" style="padding:10px 12px;font-size:0.74rem;color:#475569;">${_fmtFecha(v.updated_at)}</td>
                       <td style="padding:10px 12px;text-align:right;white-space:nowrap;">
                         <button type="button" onclick="window.mmHubAbrirInspector('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:none;background:#0f2744;color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">🔎 Inspeccionar 360°</button>
-                        ${v.verification_id ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" title="Sincronizar con MetaMap API" style="padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:0.74rem;cursor:pointer;margin-left:4px;">🔄</button>` : ''}
+                        ${v.verification_id ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" title="Sincronizar con MetaMap API" style="padding:5px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:0.74rem;cursor:pointer;margin-left:4px;"></button>` : ''}
                       </td>
                     </tr>
                   `).join('')}
@@ -946,7 +946,7 @@
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;">
                 <input id="mmStMonitor" type="checkbox" /> Activar monitoreo continuo AML (alerta por webhook si aparece en listas)
               </label>
-              <button type="submit" style="padding:9px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">⚡ Ejecutar Check en MetaMap</button>
+              <button type="submit" style="padding:9px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">Ejecutar Check en MetaMap</button>
             </form>
 
             <!-- Custom Watchlist AMMER -> MetaMap -->
@@ -963,7 +963,7 @@
                 <span>DNIs adicionales (separados por coma o espacio)</span>
                 <input id="mmWlExtras" type="text" placeholder="Ingresá DNIs separados por coma" style="padding:7px 9px;border:1px solid #DDD8CE;border-radius:9px;" />
               </label>
-              <button type="submit" ${_esAdmin() ? '' : 'disabled'} style="padding:9px 14px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;${_esAdmin() ? '' : 'opacity:0.5;'}">📤 Subir Watchlist CSV a MetaMap</button>
+              <button type="submit" ${_esAdmin() ? '' : 'disabled'} style="padding:9px 14px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;${_esAdmin() ? '' : 'opacity:0.5;'}">Subir Watchlist CSV a MetaMap</button>
             </form>
           </div>
 
@@ -1001,12 +1001,12 @@
             <div style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <strong style="color:#0f2744;font-size:0.95rem;">🩺 Diagnóstico de Conexión MetaMap API</strong>
-                <button type="button" onclick="window.mmHubProbarOAuth()" style="padding:6px 12px;border-radius:9px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;">⚡ Probar OAuth2</button>
+                <button type="button" onclick="window.mmHubProbarOAuth()" style="padding:6px 12px;border-radius:9px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;">Probar OAuth2</button>
               </div>
               <div style="font-size:0.78rem;display:grid;gap:5px;color:#334155;">
                 <div><strong>API Base:</strong> <code>${_esc(creds.api_base || 'https://api.prod.metamap.com')}</code></div>
                 <div><strong>Client ID:</strong> <code>${_esc(creds.client_id_preview || 'No configurado')}</code></div>
-                <div><strong>Webhook URL:</strong> <code>${_esc(creds.webhook_url_sugerida || '')}</code> <button type="button" onclick="window.mmHubCopiar('${_esc(creds.webhook_url_sugerida || '')}', 'Webhook URL')" style="margin-left:4px;padding:2px 6px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:0.7rem;">📋</button></div>
+                <div><strong>Webhook URL:</strong> <code>${_esc(creds.webhook_url_sugerida || '')}</code> <button type="button" onclick="window.mmHubCopiar('${_esc(creds.webhook_url_sugerida || '')}', 'Webhook URL')" style="margin-left:4px;padding:2px 6px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:0.7rem;"></button></div>
                 <div><strong>PDF Callback URL:</strong> <code>${_esc(creds.pdf_callback_url_sugerida || '')}</code></div>
               </div>
               ${state.oauthDiag ? `
@@ -1053,7 +1053,7 @@
                 </label>
               </div>
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:7px 10px;font-size:0.73rem;">
-                <span style="font-weight:800;color:#475569;">⚡ Autocompletar Flow ID Red Unisol:</span>
+                <span style="font-weight:800;color:#475569;">Autocompletar Flow ID Red Unisol:</span>
                 <button type="button" onclick="window.mmHubAplicarPresetFlowId('6453f810e71757001c75789f','LEGAJO_DIGITAL_AMMER','Legajo Digital Ammer','GENERAL')" style="padding:3px 9px;border-radius:999px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:700;cursor:pointer;font-size:0.72rem;">General (AMMER)</button>
                 <button type="button" onclick="window.mmHubAplicarPresetFlowId('673253e361b875001c2ddfa5','LEGAJO_MUNICIPALES','Legajo AMMER Municipales','MUNICIPALES')" style="padding:3px 9px;border-radius:999px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-weight:700;cursor:pointer;font-size:0.72rem;">Municipales / CUAD</button>
                 <button type="button" onclick="window.mmHubAplicarPresetFlowId('6790425a9a7359001ce54fc9','LEGAJO_SIDECREER','Legajo AMMER Sidecreer','SIDECREER')" style="padding:3px 9px;border-radius:999px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:700;cursor:pointer;font-size:0.72rem;">Sidecreer</button>
@@ -1085,7 +1085,7 @@
                   }).join('')}
                 </div>
               </div>
-              <button type="submit" ${_esAdmin() ? '' : 'disabled'} style="padding:9px 14px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;${_esAdmin() ? '' : 'opacity:0.5;'}">💾 Guardar Flujo</button>
+              <button type="submit" ${_esAdmin() ? '' : 'disabled'} style="padding:9px 14px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;${_esAdmin() ? '' : 'opacity:0.5;'}">Guardar Flujo</button>
             </form>
           </div>
 
@@ -1108,7 +1108,7 @@
                     <td style="padding:9px 12px;"><code>${_esc(f.flow_id)}</code></td>
                     <td style="padding:9px 12px;font-weight:700;">${_esc(f.segmento)}</td>
                     <td style="padding:9px 12px;">${_esc(f.modo_lanzamiento)}</td>
-                    <td style="padding:9px 12px;text-align:right;"><button type="button" onclick="window.mmHubEditarFlujo('${_esc(f.clave)}')" style="padding:4px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;font-size:0.74rem;">✏️ Editar / Merits</button></td>
+                    <td style="padding:9px 12px;text-align:right;"><button type="button" onclick="window.mmHubEditarFlujo('${_esc(f.clave)}')" style="padding:4px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;font-size:0.74rem;">Editar / Merits</button></td>
                   </tr>
                 `).join('')}
               </tbody>

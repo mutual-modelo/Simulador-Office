@@ -297,7 +297,7 @@
           `).join('')}
         </ol>
         <div class="quick-guide-tip">
-          <span aria-hidden="true">💡</span>
+          <span aria-hidden="true"></span>
           <span>${_esc(info.tip)}</span>
         </div>
         <div class="quick-guide-footer">
@@ -662,7 +662,7 @@
                 <h3 class="home-panel-title">Esperando tu acción</h3>
                 <p class="home-panel-sub">Trámites prioritarios que requieren revisión o seguimiento directo.</p>
               </div>
-              <button type="button" class="btn-outline home-btn-sm" onclick="window.refrescarDashboardInicio()">🔄 Actualizar</button>
+              <button type="button" class="btn-outline home-btn-sm" onclick="window.refrescarDashboardInicio()">Actualizar</button>
             </div>
             ${
               m.cola.length

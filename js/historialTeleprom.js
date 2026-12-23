@@ -132,14 +132,14 @@
     const selOp = document.getElementById('tlpFilterOperator');
     if (selOp) {
       const ops = Array.isArray(m.operators) ? m.operators : [];
-      selOp.innerHTML = '<option value="">Todos los operadores</option><option value="__BOT__">🤖 Sin operador (Bot / Plantilla)</option>' +
-        ops.map((op) => '<option value="' + escHtml(op) + '">👤 ' + escHtml(op) + '</option>').join('');
+      selOp.innerHTML = '<option value="">Todos los operadores</option><option value="__BOT__">Sin operador (Bot / Plantilla)</option>' +
+        ops.map((op) => '<option value="' + escHtml(op) + '">' + escHtml(op) + '</option>').join('');
     }
     const selCamp = document.getElementById('tlpFilterCampaign');
     if (selCamp) {
       const camps = Array.isArray(m.campaigns) ? m.campaigns : [];
       selCamp.innerHTML = '<option value="">Todas las campañas</option>' +
-        camps.map((c) => '<option value="' + escHtml(c) + '">📢 ' + escHtml(c) + '</option>').join('');
+        camps.map((c) => '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>').join('');
     }
   }
 

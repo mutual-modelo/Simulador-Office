@@ -702,7 +702,7 @@
           const rawSpan = Number(pw.span);
           const scaled = isLegacy12 && rawSpan >= 1 && rawSpan <= 12 ? rawSpan * 2 : rawSpan;
           const span = (scaled >= 4 && scaled <= 24) ? scaled : (def.span * 2);
-          const height = ['compact', 'normal', 'tall', 'row3', 'row4'].includes(pw.height) ? pw.height : (def.height || 'normal');
+          const height = ['compact', 'normal', 'mid', 'tall', 'row3', 'row4'].includes(pw.height) ? pw.height : (def.height || 'normal');
           const offset = ['auto', 'up', 'none', 'down', 'deep'].includes(pw.offset) ? pw.offset : (def.offset || 'auto');
           const options = (pw.options && typeof pw.options === 'object') ? { ...pw.options } : {};
           merged.push({
@@ -1195,7 +1195,7 @@
       setHeight: function (id, h) {
         if (!_homeState.draftLayout) return;
         const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
-        if (w && ['compact', 'normal', 'tall', 'row3', 'row4'].includes(h)) w.height = h;
+        if (w && ['compact', 'normal', 'mid', 'tall', 'row3', 'row4'].includes(h)) w.height = h;
         renderDashboardInicio();
       },
       setOffset: function (id, offset) {
@@ -1353,9 +1353,9 @@
         if (!slot || !w) return;
 
         const startY = ev.clientY;
-        const order = ['compact', 'normal', 'tall', 'row3', 'row4'];
-        const labels = { compact: 'Compacto', normal: '1 fila', tall: '2 filas', row3: '3 filas', row4: '4 filas' };
-        const startIdx = Math.max(0, order.indexOf(w.height || 'normal'));
+        const order = ['normal', 'mid', 'tall', 'row3', 'row4'];
+        const labels = { compact: 'Chico (2u)', normal: 'Chico (2u)', mid: 'Medio (3u)', tall: 'Alto (4u)', row3: 'Extra (5u)', row4: 'Máx (6u)' };
+        const startIdx = Math.max(0, order.indexOf(w.height === 'compact' ? 'normal' : (w.height || 'normal')));
 
         const badge = document.createElement('div');
         badge.className = 'home-resize-badge';
@@ -1366,7 +1366,7 @@
         const onMove = (moveEv) => {
           moveEv.preventDefault();
           const dy = moveEv.clientY - startY;
-          const step = Math.round(dy / 70);
+          const step = Math.round(dy / 56);
           const nextH = order[Math.max(0, Math.min(order.length - 1, startIdx + step))];
           if (w.height !== nextH) {
             slot.classList.remove(`home-height-${w.height || 'normal'}`);
@@ -1403,11 +1403,11 @@
         )
         .join('');
       const hBtns = [
-        { v: 'compact', l: 'Compacto' },
-        { v: 'normal', l: '1 fila' },
-        { v: 'tall', l: '2 filas' },
-        { v: 'row3', l: '3 filas' },
-        { v: 'row4', l: '4 filas' },
+        { v: 'normal', l: 'Chico (2u)' },
+        { v: 'mid', l: 'Medio (3u)' },
+        { v: 'tall', l: 'Alto (4u)' },
+        { v: 'row3', l: 'Extra (5u)' },
+        { v: 'row4', l: 'Máx (6u)' },
       ]
         .map(
           (h) =>

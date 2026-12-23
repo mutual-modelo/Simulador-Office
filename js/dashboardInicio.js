@@ -699,30 +699,40 @@
           if (!pw || !byId.has(pw.id) || seen.has(pw.id)) return;
           const def = byId.get(pw.id);
           const span = [4, 6, 8, 12].includes(Number(pw.span)) ? Number(pw.span) : def.span;
+          const height = ['compact', 'normal', 'tall'].includes(pw.height) ? pw.height : (def.height || 'normal');
+          const options = (pw.options && typeof pw.options === 'object') ? { ...pw.options } : {};
           merged.push({
             id: def.id,
             title: def.title,
             visible: pw.visible !== false,
             span,
+            height,
+            options,
           });
           seen.add(def.id);
         });
         DEFAULT_WIDGETS.forEach((def) => {
-          if (!seen.has(def.id)) merged.push({ ...def });
+          if (!seen.has(def.id)) merged.push({ ...def, height: def.height || 'normal', options: {} });
         });
         const hiddenShortcuts = Array.isArray(parsed.hiddenShortcuts)
           ? parsed.hiddenShortcuts.map(String)
           : [...defaultHiddenShortcuts];
         return { widgets: merged, hiddenShortcuts };
       } catch (_) {
-        return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
+        return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, height: w.height || 'normal', options: {} })), hiddenShortcuts: [...defaultHiddenShortcuts] };
       }
     }
 
     const editMode = !!_homeState.editMode;
     const layout = (editMode && _homeState.draftLayout) ? _homeState.draftLayout : _loadLayout();
+    const layoutById = new Map(layout.widgets.map((w) => [w.id, w]));
+    const _wOpt = (id) => (layoutById.get(id) && layoutById.get(id).options) || {};
     const hiddenShortcutSet = new Set(layout.hiddenShortcuts || []);
     const accesosVisibles = accesosDiariosAll.filter((a) => !hiddenShortcutSet.has(a.id));
+    const accesosOpt = _wOpt('accesos_rapidos');
+    const colaOpt = _wOpt('cola_pendientes');
+    const colaMax = [3, 5, 8].includes(Number(colaOpt.maxItems)) ? Number(colaOpt.maxItems) : 5;
+    const colaItems = m.cola.slice(0, colaMax);
 
     const widgetContent = {
       kpi_accion: `
@@ -745,11 +755,11 @@
           <button type="button" class="btn-action-primary home-btn-sm" onclick="${nextStepCta.onclick}">${_esc(nextStepCta.label)}</button>
         </article>`,
       accesos_rapidos: `
-        <section class="home-panel home-shortcuts-panel home-widget-fill" aria-label="Accesos rápidos de gestión diaria">
+        <section class="home-panel home-shortcuts-panel home-widget-fill${accesosOpt.compactChips ? ' is-compact-shortcuts' : ''}" aria-label="Accesos rápidos de gestión diaria">
           <div class="home-panel-head" style="margin-bottom:10px;">
             <div>
               <h3 class="home-panel-title">Accesos rápidos</h3>
-              <p class="home-panel-sub">Herramientas de uso frecuente para la gestión diaria.</p>
+              ${accesosOpt.showSubtitle === false ? '' : '<p class="home-panel-sub">Herramientas de uso frecuente para la gestión diaria.</p>'}
             </div>
           </div>
           ${accesosVisibles.length
@@ -761,13 +771,13 @@
                     <span class="home-shortcut-icon" aria-hidden="true">${a.icon}</span>
                     <span class="home-shortcut-body">
                       <strong>${_esc(a.label)}</strong>
-                      <span>${_esc(a.desc)}</span>
+                      ${accesosOpt.compactChips ? '' : `<span>${_esc(a.desc)}</span>`}
                     </span>
                   </button>`
                   )
                   .join('')}
               </div>`
-            : `<div style="font-size:.82rem;color:#64748B;padding:8px 0;">No hay accesos seleccionados. Activálos desde «Personalizar».</div>`
+            : `<div style="font-size:.82rem;color:#64748B;padding:8px 0;">No hay accesos seleccionados. Tocá ⚙️ en modo Personalizar para elegirlos.</div>`
           }
         </section>`,
       cola_pendientes: `
@@ -775,14 +785,14 @@
           <div class="home-panel-head">
             <div>
               <h3 class="home-panel-title">Esperando tu acción</h3>
-              <p class="home-panel-sub">Trámites prioritarios que requieren revisión o seguimiento directo.</p>
+              ${colaOpt.showSubtitle === false ? '' : '<p class="home-panel-sub">Trámites prioritarios que requieren revisión o seguimiento directo.</p>'}
             </div>
             <button type="button" class="btn-outline home-btn-sm" onclick="window.refrescarDashboardInicio()">Actualizar</button>
           </div>
           ${
-            m.cola.length
+            colaItems.length
               ? `<div class="home-queue-list">
-                  ${m.cola
+                  ${colaItems
                     .map(
                       (item) => `
                     <div class="home-queue-row">
@@ -1063,17 +1073,31 @@
         if (_homeState.editMode) {
           _homeState.editMode = false;
           _homeState.draftLayout = null;
+          _homeState.pickerOpen = false;
+          _homeState.openOptionsId = null;
         } else {
           _homeState.editMode = true;
           _homeState.draftLayout = _loadLayout();
+          _homeState.pickerOpen = false;
+          _homeState.openOptionsId = null;
         }
+        renderDashboardInicio();
+      },
+      togglePicker: function () {
+        _homeState.pickerOpen = !_homeState.pickerOpen;
+        _homeState.openOptionsId = null;
+        renderDashboardInicio();
+      },
+      toggleOptions: function (id, ev) {
+        if (ev) ev.stopPropagation();
+        _homeState.openOptionsId = (_homeState.openOptionsId === id) ? null : id;
         renderDashboardInicio();
       },
       save: function () {
         if (_homeState.draftLayout) {
           try {
             localStorage.setItem(storageKey, JSON.stringify({
-              version: 1,
+              version: 2,
               widgets: _homeState.draftLayout.widgets,
               hiddenShortcuts: _homeState.draftLayout.hiddenShortcuts,
             }));
@@ -1081,6 +1105,8 @@
         }
         _homeState.editMode = false;
         _homeState.draftLayout = null;
+        _homeState.pickerOpen = false;
+        _homeState.openOptionsId = null;
         if (typeof global.showToast === 'function') {
           global.showToast('Diseño de Inicio guardado para tu usuario.');
         }
@@ -1089,11 +1115,17 @@
       cancel: function () {
         _homeState.editMode = false;
         _homeState.draftLayout = null;
+        _homeState.pickerOpen = false;
+        _homeState.openOptionsId = null;
         renderDashboardInicio();
       },
       reset: function () {
         try { localStorage.removeItem(storageKey); } catch (_) {}
-        _homeState.draftLayout = { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
+        _homeState.draftLayout = {
+          widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, height: w.height || 'normal', options: {} })),
+          hiddenShortcuts: [...defaultHiddenShortcuts],
+        };
+        _homeState.openOptionsId = null;
         renderDashboardInicio();
       },
       showAllShortcuts: function () {
@@ -1110,6 +1142,7 @@
         if (!_homeState.draftLayout) return;
         const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
         if (w) w.visible = !!visible;
+        if (!visible && _homeState.openOptionsId === id) _homeState.openOptionsId = null;
         renderDashboardInicio();
       },
       setSpan: function (id, span) {
@@ -1118,15 +1151,18 @@
         if (w && [4, 6, 8, 12].includes(Number(span))) w.span = Number(span);
         renderDashboardInicio();
       },
-      move: function (id, delta) {
+      setHeight: function (id, h) {
         if (!_homeState.draftLayout) return;
-        const arr = _homeState.draftLayout.widgets;
-        const idx = arr.findIndex((x) => x.id === id);
-        if (idx < 0) return;
-        const target = idx + delta;
-        if (target < 0 || target >= arr.length) return;
-        const [item] = arr.splice(idx, 1);
-        arr.splice(target, 0, item);
+        const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
+        if (w && ['compact', 'normal', 'tall'].includes(h)) w.height = h;
+        renderDashboardInicio();
+      },
+      setOption: function (id, key, val) {
+        if (!_homeState.draftLayout) return;
+        const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
+        if (!w) return;
+        if (!w.options || typeof w.options !== 'object') w.options = {};
+        w.options[key] = val;
         renderDashboardInicio();
       },
       toggleShortcut: function (shortcutId, show) {
@@ -1137,94 +1173,310 @@
         _homeState.draftLayout.hiddenShortcuts = Array.from(set);
         renderDashboardInicio();
       },
-      dragStart: function (ev, id) {
-        _homeState._dragWidgetId = id;
-        if (ev && ev.dataTransfer) {
-          ev.dataTransfer.effectAllowed = 'move';
-          try { ev.dataTransfer.setData('text/plain', id); } catch (_) {}
-        }
-        if (ev && ev.currentTarget) ev.currentTarget.classList.add('is-dragging');
-      },
-      dragEnd: function (ev) {
-        _homeState._dragWidgetId = null;
-        if (ev && ev.currentTarget) ev.currentTarget.classList.remove('is-dragging');
-        document.querySelectorAll('.home-widget-slot.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'));
-      },
-      dragOver: function (ev) {
+      startDrag: function (ev, id) {
+        if (!editMode || !_homeState.draftLayout) return;
+        if (ev.button != null && ev.button !== 0) return;
+        if (ev.target && ev.target.closest('button, input, select, label, .home-widget-options-popover, .home-resize-handle-x, .home-resize-handle-y')) return;
         ev.preventDefault();
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-        ev.currentTarget.classList.add('is-drag-over');
+        const slot = ev.currentTarget.closest('.home-widget-slot');
+        const grid = document.querySelector('.home-widgets-grid');
+        if (!slot || !grid) return;
+
+        const rect = slot.getBoundingClientRect();
+        const offsetX = ev.clientX - rect.left;
+        const offsetY = ev.clientY - rect.top;
+
+        const ghost = slot.cloneNode(true);
+        ghost.className = 'home-widget-drag-ghost';
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.height = `${Math.min(rect.height, 260)}px`;
+        ghost.style.left = `${rect.left}px`;
+        ghost.style.top = `${rect.top}px`;
+        document.body.appendChild(ghost);
+        slot.classList.add('is-placeholder');
+        document.body.classList.add('home-is-dragging-widget');
+
+        let currentDragId = id;
+
+        const onMove = (moveEv) => {
+          moveEv.preventDefault();
+          ghost.style.left = `${moveEv.clientX - offsetX}px`;
+          ghost.style.top = `${moveEv.clientY - offsetY}px`;
+
+          const slots = Array.from(grid.querySelectorAll('.home-widget-slot'));
+          for (const s of slots) {
+            const targetId = s.getAttribute('data-widget-id');
+            if (!targetId || targetId === currentDragId) continue;
+            const r = s.getBoundingClientRect();
+            if (
+              moveEv.clientX >= r.left &&
+              moveEv.clientX <= r.right &&
+              moveEv.clientY >= r.top &&
+              moveEv.clientY <= r.bottom
+            ) {
+              const arr = _homeState.draftLayout.widgets;
+              const from = arr.findIndex((x) => x.id === currentDragId);
+              const to = arr.findIndex((x) => x.id === targetId);
+              if (from >= 0 && to >= 0 && from !== to) {
+                const [moved] = arr.splice(from, 1);
+                arr.splice(to, 0, moved);
+                // Reordenar nodos DOM en vivo sin perder el gesto
+                const activeNode = grid.querySelector(`.home-widget-slot[data-widget-id="${currentDragId}"]`);
+                if (activeNode && s.parentNode === grid) {
+                  if (from < to) grid.insertBefore(activeNode, s.nextSibling);
+                  else grid.insertBefore(activeNode, s);
+                }
+              }
+              break;
+            }
+          }
+        };
+
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          document.body.classList.remove('home-is-dragging-widget');
+          renderDashboardInicio();
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       },
-      dragLeave: function (ev) {
-        ev.currentTarget.classList.remove('is-drag-over');
-      },
-      drop: function (ev, targetId) {
+      startResizeX: function (ev, id) {
+        if (!editMode || !_homeState.draftLayout) return;
         ev.preventDefault();
-        ev.currentTarget.classList.remove('is-drag-over');
-        const dragId = _homeState._dragWidgetId || (ev.dataTransfer && ev.dataTransfer.getData('text/plain'));
-        if (!dragId || dragId === targetId || !_homeState.draftLayout) return;
-        const arr = _homeState.draftLayout.widgets;
-        const from = arr.findIndex((x) => x.id === dragId);
-        const to = arr.findIndex((x) => x.id === targetId);
-        if (from < 0 || to < 0) return;
-        const [moved] = arr.splice(from, 1);
-        arr.splice(to, 0, moved);
-        _homeState._dragWidgetId = null;
-        renderDashboardInicio();
+        ev.stopPropagation();
+        const slot = ev.currentTarget.closest('.home-widget-slot');
+        const grid = document.querySelector('.home-widgets-grid');
+        const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
+        if (!slot || !grid || !w) return;
+
+        const gridRect = grid.getBoundingClientRect();
+        const slotRect = slot.getBoundingClientRect();
+        const startX = ev.clientX;
+        const startWidth = slotRect.width;
+        const spanLabels = { 4: '1/3', 6: '1/2', 8: '2/3', 12: 'Completo' };
+
+        const badge = document.createElement('div');
+        badge.className = 'home-resize-badge';
+        badge.textContent = `Ancho: ${spanLabels[w.span] || w.span}`;
+        slot.appendChild(badge);
+        slot.classList.add('is-resizing');
+
+        const onMove = (moveEv) => {
+          moveEv.preventDefault();
+          const newW = Math.max(120, startWidth + (moveEv.clientX - startX));
+          const ratio = newW / Math.max(1, gridRect.width);
+          let nextSpan = 12;
+          if (ratio <= 0.41) nextSpan = 4;
+          else if (ratio <= 0.58) nextSpan = 6;
+          else if (ratio <= 0.80) nextSpan = 8;
+          else nextSpan = 12;
+          if (w.span !== nextSpan) {
+            slot.classList.remove(`home-span-${w.span}`);
+            w.span = nextSpan;
+            slot.classList.add(`home-span-${nextSpan}`);
+            badge.textContent = `Ancho: ${spanLabels[nextSpan]}`;
+          }
+        };
+
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+          slot.classList.remove('is-resizing');
+          renderDashboardInicio();
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       },
+      startResizeY: function (ev, id) {
+        if (!editMode || !_homeState.draftLayout) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const slot = ev.currentTarget.closest('.home-widget-slot');
+        const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
+        if (!slot || !w) return;
+
+        const startY = ev.clientY;
+        const order = ['compact', 'normal', 'tall'];
+        const labels = { compact: 'Compacto', normal: 'Normal', tall: 'Alto' };
+        const startIdx = Math.max(0, order.indexOf(w.height || 'normal'));
+
+        const badge = document.createElement('div');
+        badge.className = 'home-resize-badge';
+        badge.textContent = `Alto: ${labels[w.height || 'normal']}`;
+        slot.appendChild(badge);
+        slot.classList.add('is-resizing');
+
+        const onMove = (moveEv) => {
+          moveEv.preventDefault();
+          const dy = moveEv.clientY - startY;
+          const step = dy > 45 ? 1 : (dy < -45 ? -1 : 0);
+          const nextH = order[Math.max(0, Math.min(order.length - 1, startIdx + step))];
+          if (w.height !== nextH) {
+            slot.classList.remove(`home-height-${w.height || 'normal'}`);
+            w.height = nextH;
+            slot.classList.add(`home-height-${nextH}`);
+            badge.textContent = `Alto: ${labels[nextH]}`;
+          }
+        };
+
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+          slot.classList.remove('is-resizing');
+          renderDashboardInicio();
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      },
+    };
+
+    const hiddenWidgets = layout.widgets.filter((w) => !w.visible && widgetContent[w.id]);
+
+    const _renderWidgetOptionsPopover = (w) => {
+      if (!editMode || _homeState.openOptionsId !== w.id) return '';
+      const opt = w.options || {};
+      const spanBtns = [
+        { v: 4, l: '1/3' },
+        { v: 6, l: '1/2' },
+        { v: 8, l: '2/3' },
+        { v: 12, l: 'Completo' },
+      ]
+        .map(
+          (s) =>
+            `<button type="button" class="home-opt-pill${w.span === s.v ? ' is-active' : ''}" onclick="window.homeWidgetsApi.setSpan('${w.id}', ${s.v})">${s.l}</button>`
+        )
+        .join('');
+      const hBtns = [
+        { v: 'compact', l: 'Compacto' },
+        { v: 'normal', l: 'Normal' },
+        { v: 'tall', l: 'Alto' },
+      ]
+        .map(
+          (h) =>
+            `<button type="button" class="home-opt-pill${(w.height || 'normal') === h.v ? ' is-active' : ''}" onclick="window.homeWidgetsApi.setHeight('${w.id}', '${h.v}')">${h.l}</button>`
+        )
+        .join('');
+
+      let extraHtml = '';
+      if (w.id === 'accesos_rapidos') {
+        extraHtml = `
+          <div class="home-opt-section">
+            <div class="home-opt-label" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span>Accesos visibles (${accesosVisibles.length}/${accesosDiariosAll.length})</span>
+              <span style="display:inline-flex;gap:4px;">
+                <button type="button" class="home-opt-pill" onclick="window.homeWidgetsApi.showAllShortcuts()">Todos</button>
+                <button type="button" class="home-opt-pill" onclick="window.homeWidgetsApi.showDefaultShortcuts()">Principales</button>
+              </span>
+            </div>
+            <div class="home-opt-chips">
+              ${accesosDiariosAll
+                .map(
+                  (a) =>
+                    `<button type="button" class="home-opt-chip${!hiddenShortcutSet.has(a.id) ? ' is-on' : ''}" onclick="window.homeWidgetsApi.toggleShortcut('${a.id}', ${hiddenShortcutSet.has(a.id) ? 'true' : 'false'})">${_esc(a.label)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+          <label class="home-opt-toggle">
+            <input type="checkbox" ${opt.compactChips ? 'checked' : ''} onchange="window.homeWidgetsApi.setOption('${w.id}', 'compactChips', this.checked)" />
+            <span>Vista compacta (solo título e ícono)</span>
+          </label>
+          <label class="home-opt-toggle">
+            <input type="checkbox" ${opt.showSubtitle !== false ? 'checked' : ''} onchange="window.homeWidgetsApi.setOption('${w.id}', 'showSubtitle', this.checked)" />
+            <span>Mostrar subtítulo descriptivo</span>
+          </label>`;
+      } else if (w.id === 'cola_pendientes') {
+        const curMax = [3, 5, 8].includes(Number(opt.maxItems)) ? Number(opt.maxItems) : 5;
+        extraHtml = `
+          <div class="home-opt-section">
+            <div class="home-opt-label">Cantidad de trámites visibles</div>
+            <div class="home-opt-pills">
+              ${[3, 5, 8]
+                .map(
+                  (n) =>
+                    `<button type="button" class="home-opt-pill${curMax === n ? ' is-active' : ''}" onclick="window.homeWidgetsApi.setOption('${w.id}', 'maxItems', ${n})">${n} ítems</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+          <label class="home-opt-toggle">
+            <input type="checkbox" ${opt.showSubtitle !== false ? 'checked' : ''} onchange="window.homeWidgetsApi.setOption('${w.id}', 'showSubtitle', this.checked)" />
+            <span>Mostrar subtítulo descriptivo</span>
+          </label>`;
+      }
+
+      return `
+        <div class="home-widget-options-popover" onclick="event.stopPropagation()">
+          <div class="home-opt-head">
+            <strong>Opciones · ${_esc(w.title)}</strong>
+            <button type="button" class="home-widget-mini-btn" onclick="window.homeWidgetsApi.toggleOptions('${w.id}', event)" aria-label="Cerrar opciones">×</button>
+          </div>
+          <div class="home-opt-section">
+            <div class="home-opt-label">Ancho en pantalla</div>
+            <div class="home-opt-pills">${spanBtns}</div>
+          </div>
+          <div class="home-opt-section">
+            <div class="home-opt-label">Alto del widget</div>
+            <div class="home-opt-pills">${hBtns}</div>
+          </div>
+          ${extraHtml}
+        </div>`;
     };
 
     const editDrawerHtml = editMode
       ? `
-        <section class="home-customize-drawer" aria-label="Configuración de widgets del inicio">
-          <div class="home-customize-head">
-            <div>
-              <strong>Personalizar Inicio</strong>
-              <span>Arrastrá los widgets para reordenarlos, cambiá su ancho o elegí qué mostrar. El diseño se guarda solo para tu usuario.</span>
-            </div>
-            <div class="home-customize-actions">
-              <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.reset()">Restablecer</button>
-              <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.cancel()">Cancelar</button>
-              <button type="button" class="btn-primary" style="padding:6px 14px;font-size:.78rem;" onclick="window.homeWidgetsApi.save()">Guardar diseño</button>
-            </div>
+        <section class="home-android-edit-bar" aria-label="Barra de edición visual de widgets">
+          <div class="home-android-edit-info">
+            <strong>Modo edición visual</strong>
+            <span>Arrastrá cualquier widget para moverlo, tirá de los bordes azules para cambiar tamaño o tocá ⚙️ para configurar sus opciones.</span>
           </div>
-          <div class="home-customize-groups">
-            <div>
-              <div class="home-customize-label">Widgets visibles</div>
-              <div class="home-customize-checks">
-                ${layout.widgets
-                  .map(
-                    (w) => `
-                  <label class="home-customize-check">
-                    <input type="checkbox" ${w.visible ? 'checked' : ''} onchange="window.homeWidgetsApi.toggleWidget('${w.id}', this.checked)" />
-                    <span>${_esc(w.title)}</span>
-                  </label>`
-                  )
-                  .join('')}
-              </div>
-            </div>
-            <div>
-              <div class="home-customize-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <span>Accesos rápidos visibles (${accesosVisibles.length}/${accesosDiariosAll.length})</span>
-                <span style="display:inline-flex;gap:6px;">
-                  <button type="button" class="v6-btn-normal" style="padding:2px 8px;font-size:.68rem;min-height:24px;" onclick="window.homeWidgetsApi.showAllShortcuts()">Todos</button>
-                  <button type="button" class="v6-btn-normal" style="padding:2px 8px;font-size:.68rem;min-height:24px;" onclick="window.homeWidgetsApi.showDefaultShortcuts()">Principales</button>
-                </span>
-              </div>
-              <div class="home-customize-checks">
-                ${accesosDiariosAll
-                  .map(
-                    (a) => `
-                  <label class="home-customize-check">
-                    <input type="checkbox" ${!hiddenShortcutSet.has(a.id) ? 'checked' : ''} onchange="window.homeWidgetsApi.toggleShortcut('${a.id}', this.checked)" />
-                    <span>${_esc(a.label)}</span>
-                  </label>`
-                  )
-                  .join('')}
-              </div>
-            </div>
+          <div class="home-customize-actions">
+            <button type="button" class="v6-btn-normal home-add-widget-btn" onclick="window.homeWidgetsApi.togglePicker()">
+              + Agregar widget ${hiddenWidgets.length ? `(${hiddenWidgets.length})` : ''}
+            </button>
+            <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.reset()">Restablecer</button>
+            <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.cancel()">Cancelar</button>
+            <button type="button" class="btn-primary" style="padding:6px 14px;font-size:.78rem;" onclick="window.homeWidgetsApi.save()">Guardar diseño</button>
           </div>
-        </section>`
+        </section>
+        ${
+          _homeState.pickerOpen
+            ? `<section class="home-widget-picker" aria-label="Catálogo de widgets disponibles">
+                <div class="home-widget-picker-head">
+                  <strong>Agregar widgets a tu Inicio</strong>
+                  <button type="button" class="home-widget-mini-btn" onclick="window.homeWidgetsApi.togglePicker()" aria-label="Cerrar catálogo">×</button>
+                </div>
+                ${
+                  hiddenWidgets.length
+                    ? `<div class="home-widget-picker-grid">
+                        ${hiddenWidgets
+                          .map(
+                            (hw) => `
+                          <button type="button" class="home-widget-picker-card" onclick="window.homeWidgetsApi.toggleWidget('${hw.id}', true)">
+                            <span class="home-widget-picker-plus">+</span>
+                            <span class="home-widget-picker-title">${_esc(hw.title)}</span>
+                          </button>`
+                          )
+                          .join('')}
+                      </div>`
+                    : `<div style="font-size:.8rem;color:#64748B;padding:6px 2px;">Todos los widgets disponibles ya están visibles en tu tablero.</div>`
+                }
+              </section>`
+            : ''
+        }`
       : '';
 
     root.innerHTML = `
@@ -1251,27 +1503,25 @@
           ${visibleWidgets.length
             ? visibleWidgets
                 .map((w) => {
+                  const spanLbl = { 4: '1/3', 6: '1/2', 8: '2/3', 12: 'Completo' }[w.span] || `${w.span}/12`;
                   const toolbar = editMode
                     ? `<div class="home-widget-toolbar">
-                        <span class="home-widget-drag-handle" title="Arrastrar para reordenar" aria-hidden="true">⋮⋮</span>
+                        <span class="home-widget-drag-handle" title="Arrastrá para mover" aria-hidden="true">⋮⋮</span>
                         <span class="home-widget-toolbar-title">${_esc(w.title)}</span>
+                        <span class="home-widget-size-pill">${spanLbl}</span>
                         <div class="home-widget-toolbar-controls">
-                          <select class="home-widget-span-select" aria-label="Ancho de ${_esc(w.title)}" onchange="window.homeWidgetsApi.setSpan('${w.id}', Number(this.value))">
-                            <option value="4"${w.span === 4 ? ' selected' : ''}>1/3</option>
-                            <option value="6"${w.span === 6 ? ' selected' : ''}>1/2</option>
-                            <option value="8"${w.span === 8 ? ' selected' : ''}>2/3</option>
-                            <option value="12"${w.span === 12 ? ' selected' : ''}>Completo</option>
-                          </select>
-                          <button type="button" class="home-widget-mini-btn" title="Subir widget" aria-label="Subir ${_esc(w.title)}" onclick="window.homeWidgetsApi.move('${w.id}', -1)">↑</button>
-                          <button type="button" class="home-widget-mini-btn" title="Bajar widget" aria-label="Bajar ${_esc(w.title)}" onclick="window.homeWidgetsApi.move('${w.id}', 1)">↓</button>
-                          <button type="button" class="home-widget-mini-btn" title="Ocultar widget" aria-label="Ocultar ${_esc(w.title)}" onclick="window.homeWidgetsApi.toggleWidget('${w.id}', false)">×</button>
+                          <button type="button" class="home-widget-mini-btn${_homeState.openOptionsId === w.id ? ' is-active' : ''}" title="Opciones del widget" aria-label="Opciones de ${_esc(w.title)}" onclick="window.homeWidgetsApi.toggleOptions('${w.id}', event)">⚙</button>
+                          <button type="button" class="home-widget-mini-btn" title="Quitar widget" aria-label="Quitar ${_esc(w.title)}" onclick="window.homeWidgetsApi.toggleWidget('${w.id}', false)">×</button>
                         </div>
                       </div>`
                     : '';
-                  const dragAttrs = editMode
-                    ? ` draggable="true" ondragstart="window.homeWidgetsApi.dragStart(event,'${w.id}')" ondragend="window.homeWidgetsApi.dragEnd(event)" ondragover="window.homeWidgetsApi.dragOver(event)" ondragleave="window.homeWidgetsApi.dragLeave(event)" ondrop="window.homeWidgetsApi.drop(event,'${w.id}')"`
+                  const handles = editMode
+                    ? `<div class="home-resize-handle-x" title="Arrastrá horizontalmente para ajustar el ancho" onpointerdown="window.homeWidgetsApi.startResizeX(event,'${w.id}')"></div>
+                       <div class="home-resize-handle-y" title="Arrastrá verticalmente para ajustar el alto" onpointerdown="window.homeWidgetsApi.startResizeY(event,'${w.id}')"></div>`
                     : '';
-                  return `<div class="home-widget-slot home-span-${w.span}" data-widget-id="${w.id}"${dragAttrs}>${toolbar}${widgetContent[w.id]}</div>`;
+                  const dragAttr = editMode ? ` onpointerdown="window.homeWidgetsApi.startDrag(event,'${w.id}')"` : '';
+                  const hCls = `home-height-${w.height || 'normal'}`;
+                  return `<div class="home-widget-slot home-span-${w.span} ${hCls}" data-widget-id="${w.id}"${dragAttr}>${toolbar}${_renderWidgetOptionsPopover(w)}${widgetContent[w.id]}${handles}</div>`;
                 })
                 .join('')
             : `<div class="home-panel home-span-12" style="text-align:center;padding:28px;">

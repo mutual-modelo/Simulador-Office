@@ -1656,6 +1656,338 @@ body.modal-scroll-locked {
   border-color: #3B82F6;
 }
 
+/* Android-style Visual Widget Editor */
+.home-android-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #EFF6FF;
+  border: 1.5px solid #93C5FD;
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+  box-shadow: 0 6px 20px rgba(15, 39, 68, 0.08);
+}
+
+.home-android-edit-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-android-edit-info strong {
+  font-size: 0.86rem;
+  color: #0F2744;
+}
+
+.home-android-edit-info span {
+  font-size: 0.74rem;
+  color: #475569;
+}
+
+.home-add-widget-btn {
+  padding: 6px 12px !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  border-color: #135596 !important;
+  color: #135596 !important;
+  background: #FFFFFF !important;
+}
+
+.home-widget-picker {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  box-shadow: 0 8px 24px rgba(15, 39, 68, 0.07);
+}
+
+.home-widget-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
+  color: #0F2744;
+}
+
+.home-widget-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.home-widget-picker-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px dashed #94A3B8;
+  background: #F8FAFC;
+  color: #0F2744;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.home-widget-picker-card:hover {
+  background: #EFF6FF;
+  border-color: #135596;
+  transform: translateY(-1px);
+}
+
+.home-widget-picker-plus {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #135596;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.home-widgets-grid.is-editing {
+  padding: 10px;
+  border-radius: 14px;
+  background-image: linear-gradient(to right, rgba(19, 85, 150, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(19, 85, 150, 0.05) 1px, transparent 1px);
+  background-size: calc(100% / 12) 48px;
+}
+
+.home-widgets-grid.is-editing .home-widget-slot {
+  position: relative;
+  border: 2px solid #3B82F6;
+  border-radius: 14px;
+  padding: 6px 10px 10px 6px;
+  background: rgba(239, 246, 255, 0.55);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.home-widgets-grid.is-editing .home-widget-slot.is-placeholder {
+  opacity: 0.35;
+  border: 2px dashed #135596 !important;
+  background: rgba(19, 85, 150, 0.08) !important;
+}
+
+.home-widgets-grid.is-editing .home-widget-slot.is-resizing {
+  border-color: #0F2744 !important;
+  box-shadow: 0 0 0 3px rgba(19, 85, 150, 0.2);
+}
+
+.home-widget-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.92;
+  transform: scale(1.02) rotate(0.6deg);
+  box-shadow: 0 18px 42px rgba(15, 39, 68, 0.25);
+  border: 2px solid #135596;
+  border-radius: 14px;
+  background: #FFFFFF;
+  overflow: hidden;
+}
+
+body.home-is-dragging-widget {
+  user-select: none;
+  cursor: grabbing !important;
+}
+
+.home-widget-size-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #DBEAFE;
+  color: #1E40AF;
+  white-space: nowrap;
+}
+
+.home-widget-mini-btn.is-active {
+  background: #135596 !important;
+  border-color: #135596 !important;
+  color: #FFFFFF !important;
+}
+
+/* Manijas de redimensionado estilo Android */
+.home-resize-handle-x {
+  position: absolute;
+  top: 50%;
+  right: -7px;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 36px;
+  border-radius: 999px;
+  background: #135596;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(15, 39, 68, 0.28);
+  cursor: ew-resize;
+  z-index: 15;
+  touch-action: none;
+}
+
+.home-resize-handle-y {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 14px;
+  border-radius: 999px;
+  background: #135596;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(15, 39, 68, 0.28);
+  cursor: ns-resize;
+  z-index: 15;
+  touch-action: none;
+}
+
+.home-resize-handle-x:hover,
+.home-resize-handle-y:hover {
+  background: #0F2744;
+  transform-origin: center;
+}
+
+.home-resize-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 39, 68, 0.92);
+  color: #FFFFFF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+/* Alturas de widget */
+.home-height-compact .home-panel,
+.home-height-compact .home-kpi-card {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+.home-height-tall .home-widget-fill {
+  min-height: 320px;
+}
+
+.home-shortcuts-panel.is-compact-shortcuts .home-shortcut-tile {
+  padding: 8px 10px !important;
+}
+
+/* Popover de opciones inline por widget */
+.home-widget-options-popover {
+  position: relative;
+  z-index: 25;
+  margin: 2px 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1.5px solid #93C5FD;
+  box-shadow: 0 10px 26px rgba(15, 39, 68, 0.14);
+  cursor: default;
+}
+
+.home-opt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.76rem;
+  color: #0F2744;
+}
+
+.home-opt-section {
+  margin-bottom: 8px;
+}
+
+.home-opt-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748B;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.home-opt-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.home-opt-pill {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-opt-pill.is-active {
+  background: #135596;
+  border-color: #135596;
+  color: #FFFFFF;
+}
+
+.home-opt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.home-opt-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-opt-chip.is-on {
+  background: #EFF6FF;
+  border-color: #135596;
+  color: #0F2744;
+}
+
+.home-opt-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.74rem;
+  color: #334155;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
 /* --------------------------------------------------------------------------
    16. MINI-WIDGETS DE HERRAMIENTAS EN INICIO
    -------------------------------------------------------------------------- */

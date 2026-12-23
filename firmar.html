@@ -3135,10 +3135,11 @@
             mostrarErrorEnPaso('No pudimos completar la verificación anti-bots: ' + msgErr);
           } else if (esErrorRed(err) || [502, 503, 504].includes(Number(err && err.httpStatus))) {
             precalentarTurnstile_('firmar_identidad');
+            const diagTag = (err && err.httpStatus) ? `HTTP ${err.httpStatus}` : ((err && err.name === 'AbortError') ? 'Timeout' : 'Red');
             if (stepActual === 'dni') {
-              registrarFalloDniParaGaleria('No pudimos conectarnos con el servidor (demora temporal). Intentá de nuevo.', true);
+              registrarFalloDniParaGaleria(`No pudimos conectarnos con el servidor (demora temporal [${diagTag}]). Intentá de nuevo.`, true);
             } else {
-              mostrarErrorEnPaso('Detectamos una demora temporal del servidor al validar tu identidad. Tu video sigue listo: tocá "Verificar y Continuar" nuevamente.');
+              mostrarErrorEnPaso(`Detectamos una demora temporal del servidor al validar tu identidad [${diagTag}]. Tu video sigue listo: tocá "Verificar y Continuar" nuevamente.`);
             }
           } else {
             registrarFalloDniParaGaleria('No pudimos validar tu identidad: ' + msgErr, true);
@@ -5702,7 +5703,7 @@
             );
 
             const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-            const timerAbort = ctrl ? setTimeout(() => ctrl.abort(), 95000) : null;
+            const timerAbort = ctrl ? setTimeout(() => ctrl.abort(), 50000) : null;
             let resp = null;
             try {
               resp = await fetch(`${API_BASE}/api/firmas/public/${encodeURIComponent(token)}/firmar`, {

@@ -387,20 +387,6 @@
       <!-- ÁREA DE TRABAJO CON SCROLL INDEPENDIENTE -->
       <main class="main-workspace-content" id="mainWorkspaceContent">
         <div class="workspace-inner-container">
-          <!-- BARRA SUPERIOR UNIFICADA: FICHAS Y VALIDACIONES -->
-          <div id="fichasValidacionesTopBar" class="fv-topbar-shell" style="display:none;">
-            <div class="fv-topbar-title">
-              <svg class="ui-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-              <span>Fichas y Validaciones</span>
-              <span id="fvRoleBadge" style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--mm-blue-soft,#E8F1FA);color:var(--mm-blue,#135596);"></span>
-            </div>
-            <div class="fv-tabs-bar" role="tablist" aria-label="Subvistas de Fichas y Validaciones">
-              <button type="button" id="btnFvSubTab_asociados" role="tab" aria-selected="true" class="fv-tab-btn active" onclick="cambiarSubVistaFichasValidaciones('asociados')"><svg class="ui-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Asociados (Principal)</span></button>
-              <button type="button" id="btnFvSubTab_auditoria" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaFichasValidaciones('auditoria')"><svg class="ui-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Auditoría IA</span></button>
-              <button type="button" id="btnFvSubTab_firmas" role="tab" aria-selected="false" class="fv-tab-btn" onclick="cambiarSubVistaFichasValidaciones('firmas')"><svg class="ui-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg><span>Bandeja y Plantillas de Firmas</span></button>
-            </div>
-          </div>
-
           <!-- BARRA SUPERIOR UNIFICADA: EVALUACIONES Y CARTERAS (INDEPENDIENTE DE MUTUAL APP) -->
           <div id="evaluacionesHubTopBar" class="fv-topbar-shell" style="display:none;">
             <div class="fv-topbar-title">
@@ -1298,7 +1284,7 @@
 
       <!-- VISTA PRINCIPAL INDEPENDIENTE: AUDITORÍA IA 2.0 (DUAL-CONTROL MULTIDOCUMENTO) -->
       <section id="vistaAuditoriaIA" class="app-view">
-        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <span>Fichas y Validaciones</span> <span>/</span> <strong>Auditoría IA</strong></div>
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <strong>Auditoría IA</strong></div>
         <div id="wrapperMutualAuditoria">
           <div class="ai-audit-hub">
             <div class="audit20-hero">
@@ -1767,7 +1753,7 @@
 
       <!-- VISTA: FIRMAS AMMER (PLANTILLAS PDF, ENLACE MÓVIL Y TRAZABILIDAD) -->
       <section id="vistaFirmasAMMER" class="app-view">
-        <div id="firmasBreadcrumb" class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <span>Fichas y Validaciones</span> <span>/</span> <strong>Firmas AMMER</strong></div>
+        <div id="firmasBreadcrumb" class="ui-breadcrumb" aria-label="Ruta actual"><span>Operaciones</span> <span>/</span> <strong>Bandeja de Firmas</strong></div>
         <div class="main-panel firmas-shell">
           <!-- HERO INSTITUCIONAL -->
           <div id="firmasHeroBanner" class="firmas-hero">
@@ -3376,12 +3362,15 @@
 
       <!-- VISTAS INDEPENDIENTES: HUB EVALUACIONES Y CARTERAS (CUAD / FEDEM / SIDECREER) -->
       <section id="view-evaluaciones-cuad" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <span>Evaluaciones y Carteras</span> <span>/</span> <strong>CUAD</strong></div>
         <div id="evalHubPanel_cuad"></div>
       </section>
       <section id="view-evaluaciones-fedem" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <span>Evaluaciones y Carteras</span> <span>/</span> <strong>FEDEM</strong></div>
         <div id="evalHubPanel_fedem"></div>
       </section>
       <section id="view-evaluaciones-sidecreer" class="app-view">
+        <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <span>Evaluaciones y Carteras</span> <span>/</span> <strong>SIDECREER</strong></div>
         <div id="evalHubPanel_sidecreer"></div>
       </section>
 
@@ -3465,13 +3454,15 @@
               items: [
                 { label: 'Simulador', fn: function () { cambiarPestana('view-simulador'); } },
                 { label: 'Mis Gestiones', fn: function () { var s = typeof getSession === 'function' ? getSession() : null; cambiarPestana((s && ['Admin','Analista','Asesor Mutual'].includes(s.rol)) ? 'view-mutual-propias' : 'view-comercializador'); } },
-                { label: 'Red Comercial', fn: function () { cambiarPestana('view-mutual'); } }
+                { label: 'Red Comercial', fn: function () { cambiarPestana('view-mutual'); } },
+                { label: 'Bandeja de Firmas', fn: function () { cambiarSubVistaFichasValidaciones('firmas'); } }
               ]
             },
             asociados: {
               title: 'Asociados',
               items: [
-                { label: 'Fichas y Validaciones', fn: function () { cambiarVistaPrincipal('ficha-asociado'); } },
+                { label: 'Ficha 360° de Asociados', fn: function () { cambiarVistaPrincipal('ficha-asociado'); } },
+                { label: 'Auditoría IA', fn: function () { cambiarSubVistaFichasValidaciones('auditoria'); } },
                 { label: 'Evaluaciones y Carteras', fn: function () { cambiarVistaPrincipal('evaluaciones-hub'); } },
                 { label: '3en1 Drive', href: 'https://drive.google.com/drive/folders/1jGnj7xiI76Ck9YQN5cWLSLJt9Tes1LL9' }
               ]
@@ -3493,6 +3484,41 @@
                 { label: 'Cerrar sesión', fn: function () { handleLogout(); } }
               ]
             }
+          };
+
+          var VIEW_TO_TOP_GROUP = {
+            'view-inicio': 'inicio',
+            'view-simulador': 'operaciones',
+            'view-comercializador': 'operaciones',
+            'view-mutual-propias': 'operaciones',
+            'view-mutual': 'operaciones',
+            'vistaFirmasAMMER': 'operaciones',
+            'view-ficha-asociado': 'asociados',
+            'vistaAuditoriaIA': 'asociados',
+            'view-evaluaciones-cuad': 'asociados',
+            'view-evaluaciones-fedem': 'asociados',
+            'view-evaluaciones-sidecreer': 'asociados',
+            'vistaAnalisisCarteras': 'asociados',
+            'view-mutual-pay': 'ecosistema',
+            'view-puntos-mutual': 'ecosistema',
+            'view-metamap-hub': 'ecosistema',
+            'view-whatsapp-bot': 'ecosistema',
+            'view-historial-teleprom': 'ecosistema'
+          };
+
+          window.mmSyncTopNavActive = function (viewId) {
+            var grp = VIEW_TO_TOP_GROUP[viewId] || '';
+            var navInicio = document.querySelector('#mmTopbarNav .mm-topnav-btn[data-mm-nav="inicio"]');
+            if (navInicio) navInicio.classList.toggle('is-active', grp === 'inicio');
+            document.querySelectorAll('#mmTopbarNav .mm-topnav-group').forEach(function (g) {
+              var gKey = g.getAttribute('data-mm-group') || '';
+              var btn = g.querySelector('.mm-topnav-btn');
+              if (btn) btn.classList.toggle('is-active', gKey === grp);
+            });
+            document.querySelectorAll('#mmMobileBottomBar [data-mm-mobile-nav]').forEach(function (b) {
+              var mKey = b.getAttribute('data-mm-mobile-nav') || '';
+              b.classList.toggle('is-active', mKey === grp);
+            });
           };
 
           window.mmCloseMobileSheet = function () {
@@ -8181,27 +8207,8 @@
         b.classList.toggle('active', matchDirecto || matchUnificado || matchEvalHub || matchWaCanales);
       });
 
-      const fvTopBar = document.getElementById('fichasValidacionesTopBar');
-      if (fvTopBar) {
-        fvTopBar.style.display = (sess && esVistaUnificada) ? 'flex' : 'none';
-        if (sess && esVistaUnificada) {
-          const roleBadge = document.getElementById('fvRoleBadge');
-          if (roleBadge) {
-            const esAdminFv = esAdminFirmasAmmer(sess);
-            roleBadge.textContent = esAdminFv ? 'Admin · Control Total' : 'Analista';
-            roleBadge.style.background = esAdminFv ? '#ede9fe' : '#e0f2fe';
-            roleBadge.style.color = esAdminFv ? '#5b21b6' : '#0369a1';
-          }
-          const activeSub = (viewId === 'vistaAuditoriaIA') ? 'auditoria' : (viewId === 'vistaFirmasAMMER' ? 'firmas' : 'asociados');
-          ['asociados', 'auditoria', 'firmas'].forEach((kTab) => {
-            const btnTab = document.getElementById('btnFvSubTab_' + kTab);
-            if (btnTab) {
-              const isSel = kTab === activeSub;
-              btnTab.classList.toggle('active', isSel);
-              btnTab.setAttribute('aria-selected', isSel ? 'true' : 'false');
-            }
-          });
-        }
+      if (typeof window.mmSyncTopNavActive === 'function') {
+        window.mmSyncTopNavActive(viewId);
       }
 
       const evalTopBar = document.getElementById('evaluacionesHubTopBar');
@@ -8261,20 +8268,20 @@
       const subEl = document.getElementById('headerPageSubtitle');
       if (titleEl && subEl) {
         if (viewId === 'view-inicio') {
-          titleEl.textContent = 'Inicio · Centro de Mando';
+          titleEl.textContent = 'Inicio';
           subEl.textContent = 'Resumen operativo diario, pendientes prioritarios y salud de integraciones';
         } else if (viewId === 'view-simulador') {
           titleEl.textContent = 'Simulador Oficial';
           subEl.textContent = 'Calculador de Ayudas Económicas · Asociación Mutual Modelo de Entre Ríos';
         } else if (viewId === 'vistaAuditoriaIA') {
-          titleEl.textContent = 'Fichas y Validaciones';
-          subEl.textContent = 'Auditoría IA · Control documental, cruzado y crediticio de asociados';
+          titleEl.textContent = 'Auditoría IA';
+          subEl.textContent = 'Control documental, cruzado y crediticio de asociados';
         } else if (viewId === 'vistaFirmasAMMER') {
-          titleEl.textContent = 'Fichas y Validaciones';
-          subEl.textContent = 'Firmas AMMER · Plantillas PDF, eKYC, firma electrónica SHA-256 y legajo ZIP';
+          titleEl.textContent = 'Bandeja de Firmas';
+          subEl.textContent = 'Firmas AMMER · Plantillas PDF, eKYC, MetaMap, firma electrónica SHA-256 y legajo ZIP';
         } else if (viewId === 'view-ficha-asociado') {
-          titleEl.textContent = 'Fichas y Validaciones';
-          subEl.textContent = 'Ficha 360° de Asociados · Datos, familia, Sidecreer, documentación y validaciones';
+          titleEl.textContent = 'Ficha 360° de Asociados';
+          subEl.textContent = 'Datos, familia, Sidecreer, documentación y validaciones del padrón';
         } else if (viewId === 'view-evaluaciones-cuad') {
           titleEl.textContent = 'Evaluaciones CUAD';
           subEl.textContent = 'Consulta puntual y masiva (CSV) de Disponible CUAD · Municipalidad de Paraná';
@@ -13369,33 +13376,39 @@
         const esAdminOAnalista = sess && (String(sess.rol || '').toLowerCase().includes('admin') || String(sess.rol || '').trim().toLowerCase() === 'analista');
         const base = [];
         if (esInterno) {
-          base.push({ label: '🏠 Ir a Inicio · Centro de Mando', meta: 'Inicio', run: () => cambiarPestana('view-inicio') });
+          base.push({ label: 'Inicio', meta: 'Inicio', run: () => cambiarPestana('view-inicio') });
         }
         base.push(
-          { label: '🧮 Ir a Simulador', meta: 'Operaciones', run: () => cambiarPestana('view-simulador') },
-          { label: '📋 Ir a Mis Gestiones', meta: 'Operaciones', run: () => cambiarPestana(esInterno ? 'view-mutual-propias' : 'view-comercializador') },
-          { label: '🏛️ Ir a Red Comercial', meta: 'Operaciones', run: () => cambiarPestana('view-mutual') },
-          { label: '🔄 Sincronizar gestiones ahora', meta: 'Acción', run: () => { if (typeof cargarSolicitudesDesdeNube === 'function') cargarSolicitudesDesdeNube(false); } },
-          { label: '❓ Abrir guía rápida de esta pantalla', meta: 'Ayuda', run: () => { if (typeof window.abrirGuiaRapidaContextual === 'function') window.abrirGuiaRapidaContextual(); } }
+          { label: 'Simulador', meta: 'Operaciones', run: () => cambiarPestana('view-simulador') },
+          { label: 'Mis Gestiones', meta: 'Operaciones', run: () => cambiarPestana(esInterno ? 'view-mutual-propias' : 'view-comercializador') },
+          { label: 'Red Comercial', meta: 'Operaciones', run: () => cambiarPestana('view-mutual') }
         );
         if (puedeVerFichas) {
-          base.push({ label: '🗂️ Ir a Fichas y Validaciones', meta: 'Asociados', run: () => cambiarVistaPrincipal('ficha-asociado') });
-          base.push({ label: '🤖 Fichas y Validaciones → Auditoría IA', meta: 'Asociados', run: () => cambiarVistaPrincipal('auditoria-ia') });
-          base.push({ label: '✍️ Fichas y Validaciones → Firmas AMMER', meta: 'Asociados', run: () => cambiarVistaPrincipal('firmas-ammer') });
+          base.push(
+            { label: 'Bandeja de Firmas', meta: 'Operaciones', run: () => cambiarVistaPrincipal('firmas-ammer') },
+            { label: 'Ficha 360° de Asociados', meta: 'Asociados', run: () => cambiarVistaPrincipal('ficha-asociado') },
+            { label: 'Auditoría IA', meta: 'Asociados', run: () => cambiarVistaPrincipal('auditoria-ia') }
+          );
         }
         if (esAdminOAnalista) {
-          base.push({ label: '📊 Evaluaciones CUAD', meta: 'Evaluaciones', run: () => cambiarVistaPrincipal('evaluaciones-cuad') });
-          base.push({ label: '🏛️ Evaluaciones FEDEM', meta: 'Evaluaciones', run: () => cambiarVistaPrincipal('evaluaciones-fedem') });
-          base.push({ label: '💳 Evaluaciones SIDECREER', meta: 'Evaluaciones', run: () => cambiarVistaPrincipal('evaluaciones-sidecreer') });
-          base.push({ label: '📂 Análisis de Carteras', meta: 'Evaluaciones', run: () => { cambiarPestana('vistaAnalisisCarteras'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras(); } });
-          base.push({ label: '💳 Mutual Modelo APP · Backoffice', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('mutual-pay') });
-          base.push({ label: '⭐ Puntos Mutual Modelo (Panel Exclusivo)', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('puntos-mutual') });
-          base.push({ label: '🛡️ Legajo Digital Mutual Modelo (Panel Exclusivo)', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('metamap-hub') });
-          base.push({ label: '💬 Historial Teleprom', meta: 'Canales', run: () => cambiarPestana('view-historial-teleprom') });
+          base.push(
+            { label: 'Evaluaciones y Carteras · CUAD', meta: 'Asociados', run: () => cambiarVistaPrincipal('evaluaciones-cuad') },
+            { label: 'Evaluaciones y Carteras · FEDEM', meta: 'Asociados', run: () => cambiarVistaPrincipal('evaluaciones-fedem') },
+            { label: 'Evaluaciones y Carteras · SIDECREER', meta: 'Asociados', run: () => cambiarVistaPrincipal('evaluaciones-sidecreer') },
+            { label: 'Evaluaciones y Carteras · Análisis de Carteras', meta: 'Asociados', run: () => { cambiarPestana('vistaAnalisisCarteras'); if (window.cargarAuditoriasCarteras) window.cargarAuditoriasCarteras(); } },
+            { label: 'Mutual Modelo APP', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('mutual-pay') },
+            { label: 'Puntos Mutual', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('puntos-mutual') },
+            { label: 'Legajo Digital', meta: 'Ecosistema', run: () => cambiarVistaPrincipal('metamap-hub') },
+            { label: 'Canales WhatsApp · Historial Teleprom', meta: 'Ecosistema', run: () => cambiarPestana('view-historial-teleprom') }
+          );
         }
         if (sess && String(sess.rol || '').toLowerCase().includes('admin')) {
-          base.push({ label: '🤖 Whatsapp Bot', meta: 'Admin', run: () => cambiarPestana('view-whatsapp-bot') });
+          base.push({ label: 'Canales WhatsApp · Bot Multi-Línea', meta: 'Ecosistema', run: () => cambiarPestana('view-whatsapp-bot') });
         }
+        base.push(
+          { label: 'Centro de Ayuda (FAQ)', meta: 'Soporte', run: () => { if (typeof abrirModalFaqWiki === 'function') abrirModalFaqWiki(); } },
+          { label: 'Sincronizar gestiones ahora', meta: 'Acción', run: () => { if (typeof cargarSolicitudesDesdeNube === 'function') cargarSolicitudesDesdeNube(false); } }
+        );
         return base;
       }
 

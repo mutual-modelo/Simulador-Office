@@ -965,13 +965,20 @@
                </div>`
             : `<span style="font-size:11.5px;color:#b45309;font-weight:600;">Sin vincular</span>
                <div style="margin-top:4px;"><button type="button" class="mp-btn" style="font-size:11px;padding:3px 8px;" onclick="window.sidecreerHubAbrirVincular('link','${_esc(l.link_clave)}','','${_esc(l.importe)}',${l.es_prueba ? 'true' : 'false'})">🔗 Vincular asociado</button></div>`;
+          const prodStr = String(l.producto || '').trim();
+          const cuotasStr = l.cantidad_cuotas ? String(l.cantidad_cuotas) : '';
+          const prodEtiqueta = !prodStr
+            ? (cuotasStr ? `${cuotasStr} cuotas` : '—')
+            : (cuotasStr && prodStr === cuotasStr)
+            ? `${cuotasStr} cuotas`
+            : (cuotasStr && !new RegExp(`\\b${cuotasStr}\\b`).test(prodStr))
+            ? `${prodStr} · ${cuotasStr} cuotas`
+            : prodStr;
           const accionesUrl = l.link_url
-            ? `<div style="display:flex;flex-direction:column;gap:4px;">
-                 <a href="${_esc(l.link_url)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1d4ed8;word-break:break-all;max-width:210px;display:inline-block;">${_esc(l.link_url)}</a>
-                 <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                   <button type="button" class="mp-btn" style="font-size:11px;padding:3px 8px;" onclick="navigator.clipboard && navigator.clipboard.writeText('${_esc(l.link_url)}'); window.showToast && window.showToast('📋 Link copiado')">Copiar</button>
-                   <button type="button" class="mp-btn mp-btn-primary" style="font-size:11px;padding:3px 8px;" onclick="window.sidecreerHubEnviarLinkWhatsapp('${_esc(l.link_url)}','${_esc(l.asociado_nombre || '')}','${_esc(l.importe || '')}','${_esc(l.cantidad_cuotas || '')}')">WhatsApp</button>
-                 </div>
+            ? `<div style="display:flex;gap:4px;flex-wrap:nowrap;align-items:center;">
+                 <a href="${_esc(l.link_url)}" target="_blank" rel="noopener noreferrer" class="mp-btn" style="font-size:11px;padding:4px 9px;text-decoration:none;white-space:nowrap;">Link</a>
+                 <button type="button" class="mp-btn" style="font-size:11px;padding:4px 9px;white-space:nowrap;" onclick="navigator.clipboard && navigator.clipboard.writeText('${_esc(l.link_url)}'); window.showToast && window.showToast('📋 Link copiado')">Copiar</button>
+                 <button type="button" class="mp-btn mp-btn-primary" style="font-size:11px;padding:4px 9px;white-space:nowrap;" onclick="window.sidecreerHubAbrirEnviarLink('${_esc(l.link_url)}','${_esc(l.asociado_nombre || '')}','${_esc(l.importe || '')}','${_esc(l.cantidad_cuotas || '')}','${_esc(l.email_destino || '')}')">Enviar</button>
                </div>`
             : '<span style="font-size:11.5px;color:#64748b;">Enviado por mail (sin URL pública)</span>';
 
@@ -979,7 +986,7 @@
             <tr>
               <td>
                 <div style="font-weight:700;color:#0f2744;">${_esc(l.nro_referencia || '—')}</div>
-                <div style="font-size:11.5px;color:#475569;">${_esc(l.producto || '—')}${l.cantidad_cuotas ? ' · ' + _esc(l.cantidad_cuotas) + ' cuotas' : ''}</div>
+                <div style="font-size:11.5px;color:#475569;">${_esc(prodEtiqueta)}</div>
                 ${l.es_prueba ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-top:3px;">PRUEBA</span>' : ''}
               </td>
               <td class="tabular-nums">
@@ -1097,7 +1104,7 @@
               <div style="font-size:11px;color:#64748b;">${_esc(op.origen_pago || 'Link de pago')}</div>
             </td>
             <td class="tabular-nums">
-              <div style="font-weight:700;color:#0f2744;">${_esc(op.tarjeta_enmascarada || '—')}</div>
+              <div style="font-weight:700;color:#0f2744;">${_esc(op.numero_tarjeta || op.tarjeta_completa || op.tarjeta_enmascarada || '—')}</div>
               <div style="font-size:11px;color:#475569;">${op.comercio_asociado ? 'Comercio: ' + _esc(op.comercio_asociado) : 'Comercio: Mutual Modelo'}</div>
               <div style="font-size:10.5px;color:#64748b;">Fuente: ${_esc(op.fuente || 'PORTAL')}${op.sincronizado_por ? ' · ' + _esc(op.sincronizado_por) : ''}</div>
             </td>
@@ -1964,6 +1971,30 @@
       : '';
     const msg = `${saludo}, te compartimos el Link de Pago de tu Ayuda Económica Mutual Modelo (Convenio Sidecreer)${detalle}:\n\n${url}\n\nRecordá seleccionar siempre *Plan 3* y presionar una sola vez en Pagar.`;
     global.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+  };
+
+  global.sidecreerHubEnviarLinkEmail = function (url, nombre, importe, cuotas, emailDestino) {
+    if (!url) return;
+    const saludo = nombre ? `Hola ${nombre}` : 'Hola';
+    const detalle = importe
+      ? ` por ${_pesos(importe)}${cuotas ? ' en ' + cuotas + ' cuotas (Plan 3)' : ''}`
+      : '';
+    const asunto = `Link de Pago Ayuda Económica · Mutual Modelo (Sidecreer)`;
+    const cuerpo = `${saludo},\n\nTe compartimos el Link de Pago de tu Ayuda Económica Mutual Modelo (Convenio Sidecreer)${detalle}:\n\n${url}\n\nRecordá seleccionar siempre Plan 3 y presionar una sola vez en Pagar.\n\nMutual Modelo`;
+    const mailto = `mailto:${encodeURIComponent(emailDestino || '')}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+    global.open(mailto, '_blank', 'noopener,noreferrer');
+  };
+
+  global.sidecreerHubAbrirEnviarLink = function (url, nombre, importe, cuotas, emailDestino) {
+    if (!url) return;
+    const elegirWa = typeof global.confirm === 'function'
+      ? global.confirm('¿Enviar el Link de Pago por WhatsApp?\n\nAceptar = WhatsApp\nCancelar = Email')
+      : true;
+    if (elegirWa) {
+      global.sidecreerHubEnviarLinkWhatsapp(url, nombre, importe, cuotas);
+    } else {
+      global.sidecreerHubEnviarLinkEmail(url, nombre, importe, cuotas, emailDestino);
+    }
   };
 
   global.sidecreerHubAbrirVincular = function (tipo, clave, tarjeta, importe, esPrueba) {

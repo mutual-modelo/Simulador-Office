@@ -699,7 +699,7 @@
           if (!pw || !byId.has(pw.id) || seen.has(pw.id)) return;
           const def = byId.get(pw.id);
           const span = (Number(pw.span) >= 2 && Number(pw.span) <= 12) ? Number(pw.span) : def.span;
-          const height = ['compact', 'normal', 'tall'].includes(pw.height) ? pw.height : (def.height || 'normal');
+          const height = ['compact', 'normal', 'tall', 'row3', 'row4'].includes(pw.height) ? pw.height : (def.height || 'normal');
           const offset = ['auto', 'up', 'none', 'down', 'deep'].includes(pw.offset) ? pw.offset : (def.offset || 'auto');
           const options = (pw.options && typeof pw.options === 'object') ? { ...pw.options } : {};
           merged.push({
@@ -1192,7 +1192,7 @@
       setHeight: function (id, h) {
         if (!_homeState.draftLayout) return;
         const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
-        if (w && ['compact', 'normal', 'tall'].includes(h)) w.height = h;
+        if (w && ['compact', 'normal', 'tall', 'row3', 'row4'].includes(h)) w.height = h;
         renderDashboardInicio();
       },
       setOffset: function (id, offset) {
@@ -1417,8 +1417,10 @@
         .join('');
       const hBtns = [
         { v: 'compact', l: 'Compacto' },
-        { v: 'normal', l: 'Normal (1 fila)' },
-        { v: 'tall', l: 'Alto (2 filas)' },
+        { v: 'normal', l: '1 fila' },
+        { v: 'tall', l: '2 filas' },
+        { v: 'row3', l: '3 filas' },
+        { v: 'row4', l: '4 filas' },
       ]
         .map(
           (h) =>

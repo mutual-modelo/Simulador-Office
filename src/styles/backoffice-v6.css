@@ -1564,21 +1564,36 @@ body.modal-scroll-locked {
 .home-span-11 { grid-column: span 11; }
 .home-span-12 { grid-column: span 12; }
 
-/* Armonía Bento: los widgets altos ocupan exactamente 2 filas (igual que 2 apilados) */
+/* Armonía Bento: cualquier widget puede ocupar 1, 2, 3 o 4 filas sin deformar las demás */
 .home-widgets-grid.is-editorial .home-height-compact { grid-row: span 1; }
 .home-widgets-grid.is-editorial .home-height-normal { grid-row: span 1; }
 .home-widgets-grid.is-editorial .home-height-tall { grid-row: span 2; }
-.home-widgets-grid.is-editorial .home-notif-panel {
+.home-widgets-grid.is-editorial .home-height-row3 { grid-row: span 3; }
+.home-widgets-grid.is-editorial .home-height-row4 { grid-row: span 4; }
+
+.home-widgets-grid.is-editorial .home-widget-slot > .home-widget-fill {
   display: flex;
   flex-direction: column;
   max-height: 100%;
+  overflow-y: auto;
+}
+.home-widgets-grid.is-editorial .home-height-compact > .home-widget-fill {
+  max-height: 168px;
+}
+.home-widgets-grid.is-editorial .home-height-normal > .home-widget-fill {
+  max-height: 240px;
+}
+.home-widgets-grid.is-editorial .home-height-tall > .home-widget-fill {
+  max-height: 494px;
+}
+.home-widgets-grid.is-editorial .home-height-row3 > .home-widget-fill {
+  max-height: 748px;
+}
+.home-widgets-grid.is-editorial .home-height-row4 > .home-widget-fill {
+  max-height: 1002px;
+}
+.home-widgets-grid.is-editorial .home-notif-panel {
   overflow: hidden;
-}
-.home-widgets-grid.is-editorial .home-height-normal .home-notif-panel {
-  max-height: 220px;
-}
-.home-widgets-grid.is-editorial .home-height-tall .home-notif-panel {
-  max-height: 454px;
 }
 .home-widgets-grid.is-editorial .home-notif-panel .home-notif-list,
 .home-widgets-grid.is-editorial .home-notif-panel > div:last-child {
@@ -1605,7 +1620,12 @@ body.modal-scroll-locked {
   .home-span-10,
   .home-span-11,
   .home-span-12 { grid-column: span 2; }
-  .home-widgets-grid.is-editorial .home-height-tall { grid-row: span 1; }
+  .home-widgets-grid.is-editorial .home-height-tall,
+  .home-widgets-grid.is-editorial .home-height-row3,
+  .home-widgets-grid.is-editorial .home-height-row4 { grid-row: span 1; }
+  .home-widgets-grid.is-editorial .home-widget-slot > .home-widget-fill {
+    max-height: none;
+  }
 }
 
 /* Mobile: 1 columna manteniendo el orden HTML */

@@ -1552,6 +1552,7 @@ body.modal-scroll-locked {
   margin-bottom: 0 !important;
 }
 
+.home-span-2 { grid-column: span 2; }
 .home-span-3 { grid-column: span 3; }
 .home-span-4 { grid-column: span 4; }
 .home-span-5 { grid-column: span 5; }
@@ -1559,6 +1560,8 @@ body.modal-scroll-locked {
 .home-span-7 { grid-column: span 7; }
 .home-span-8 { grid-column: span 8; }
 .home-span-9 { grid-column: span 9; }
+.home-span-10 { grid-column: span 10; }
+.home-span-11 { grid-column: span 11; }
 .home-span-12 { grid-column: span 12; }
 
 /* Armonía Bento: los widgets altos ocupan exactamente 2 filas (igual que 2 apilados) */
@@ -1591,6 +1594,7 @@ body.modal-scroll-locked {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: auto;
   }
+  .home-span-2,
   .home-span-3,
   .home-span-4,
   .home-span-5,
@@ -1598,6 +1602,8 @@ body.modal-scroll-locked {
   .home-span-7,
   .home-span-8,
   .home-span-9,
+  .home-span-10,
+  .home-span-11,
   .home-span-12 { grid-column: span 2; }
   .home-widgets-grid.is-editorial .home-height-tall { grid-row: span 1; }
 }
@@ -1608,6 +1614,7 @@ body.modal-scroll-locked {
   .home-widgets-grid.is-editorial {
     grid-template-columns: 1fr;
   }
+  .home-span-2,
   .home-span-3,
   .home-span-4,
   .home-span-5,
@@ -1615,6 +1622,8 @@ body.modal-scroll-locked {
   .home-span-7,
   .home-span-8,
   .home-span-9,
+  .home-span-10,
+  .home-span-11,
   .home-span-12 { grid-column: span 1; }
 }
 

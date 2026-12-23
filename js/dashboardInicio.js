@@ -960,7 +960,7 @@
 
     root.innerHTML = `
       <div class="home-hub-shell">
-        <section class="home-hub-hero" aria-label="Bienvenida y accesos rápidos">
+        <section class="home-hub-hero" aria-label="Bienvenida y personalización">
           <div class="home-hub-hero-main">
             <div class="home-hub-avatar-wrap">${renderAvatarInkfolkSvg(sess.nombre || 'Usuario', 48)}</div>
             <div>
@@ -968,17 +968,7 @@
               <h2 class="home-hub-greeting">${_esc(_saludoHorario())}, ${_esc(primerNombre)}</h2>
             </div>
           </div>
-          <div class="home-hub-quickbar" role="group" aria-label="Acciones rápidas">
-            ${quickChips
-              .slice(0, 4)
-              .map(
-                (c) => `
-              <button type="button" class="home-quick-chip ${c.primary ? 'home-quick-chip--primary' : ''}" onclick="${c.onclick}">
-                <span aria-hidden="true">${c.icon}</span>
-                <span>${_esc(c.label)}</span>
-              </button>`
-              )
-              .join('')}
+          <div class="home-hero-actions">
             <button type="button" class="v6-btn-normal home-customize-trigger" onclick="window.homeWidgetsApi.toggleEdit()" title="Personalizar widgets, orden y tamaño de tu Inicio">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
               <span>${editMode ? 'Listo' : 'Personalizar'}</span>

@@ -1390,13 +1390,38 @@ body.modal-scroll-locked {
 /* --------------------------------------------------------------------------
    15. INICIO: GRILLA PERSONALIZABLE DE WIDGETS (12 COLUMNAS + DRAG & DROP)
    -------------------------------------------------------------------------- */
+.home-hero-actions {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+#view-inicio .home-hub-hero {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#view-inicio .home-queue-row {
+  background: var(--v6-surface) !important;
+  border: 1px solid var(--v6-divider) !important;
+}
+
+#view-inicio .home-queue-row:hover {
+  background: var(--v6-paper) !important;
+}
+
 .home-customize-trigger {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
   gap: 6px;
-  padding: 0 12px !important;
+  padding: 0 14px !important;
   height: 36px;
-  font-size: 0.78rem !important;
+  font-size: 0.8rem !important;
   white-space: nowrap;
 }
 

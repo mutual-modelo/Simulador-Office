@@ -560,28 +560,46 @@
       quickChips.push({ icon: _ico('upload', 15), label: '3en1 Drive', onclick: 'abrir3en1Drive()' });
     }
 
-    // Accesos rápidos diarios (con ID estable para que cada usuario elija cuáles ver)
+    // Accesos rápidos diarios (catálogo completo de herramientas y sub-vistas por rol)
     const accesosDiariosAll = [
       { id: 'simulador', icon: _ico('calculator', 16), label: 'Simulador', desc: 'Cotizar ayuda económica', onclick: "cambiarPestana('view-simulador')" },
       { id: 'mis_gestiones', icon: _ico('file', 16), label: 'Mis Gestiones', desc: 'Seguimiento de trámites', onclick: "cambiarPestana('view-mutual-propias')" },
+      { id: 'nueva_solicitud', icon: _ico('plus', 16), label: 'Nueva Solicitud', desc: 'Cargar ayuda económica', onclick: "cambiarPestana('view-simulador');setTimeout(()=>{if(typeof abrirNuevaSolicitudDesdeSimulador==='function')abrirNuevaSolicitudDesdeSimulador();},180);", defaultHidden: true },
     ];
     if (rolLow !== 'comercializador') {
       accesosDiariosAll.push({ id: 'red_comercial', icon: _ico('users', 16), label: 'Red Comercial', desc: 'Tablero y auditoría', onclick: "cambiarPestana('view-mutual')" });
+      accesosDiariosAll.push({ id: 'calendario_gestiones', icon: _ico('calendar', 16), label: 'Calendario', desc: 'Agenda de gestiones', onclick: "cambiarPestana('view-mutual-propias');setTimeout(()=>{if(typeof cambiarVistaTablero==='function')cambiarVistaTablero('propias','calendario');},200);", defaultHidden: true });
     }
     if (puedePadron) {
       accesosDiariosAll.push({ id: 'bandeja_firmas', icon: _ico('pen', 16), label: 'Bandeja de Firmas', desc: 'Firmas AMMER y evidencia', onclick: "cambiarSubVistaFichasValidaciones('firmas')" });
+      accesosDiariosAll.push({ id: 'generar_firma', icon: _ico('send', 16), label: 'Generar Firma', desc: 'Crear y enviar enlace PDF', onclick: "cambiarSubVistaFichasValidaciones('firmas');setTimeout(()=>{if(typeof window.cambiarTabFirmas==='function')window.cambiarTabFirmas('generar');},260);", defaultHidden: true });
+      accesosDiariosAll.push({ id: 'editor_plantillas_pdf', icon: _ico('file', 16), label: 'Editor Plantillas PDF', desc: 'Diseñar modelos de firma', onclick: "cambiarSubVistaFichasValidaciones('firmas');setTimeout(()=>{if(typeof window.cambiarTabFirmas==='function')window.cambiarTabFirmas('editor');},260);", defaultHidden: true });
+      accesosDiariosAll.push({ id: 'firmas_eliminadas', icon: _ico('trash', 16), label: 'Firmas Eliminadas', desc: 'Cancelados e historial', onclick: "cambiarSubVistaFichasValidaciones('firmas');setTimeout(()=>{if(typeof window.cambiarTabFirmas==='function')window.cambiarTabFirmas('eliminados');},260);", defaultHidden: true });
       accesosDiariosAll.push({ id: 'asociados_360', icon: _ico('user', 16), label: 'Asociados 360°', desc: 'Ficha unificada por DNI', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
+      accesosDiariosAll.push({ id: 'nuevo_asociado', icon: _ico('user', 16), label: 'Nuevo Asociado', desc: 'Alta en padrón general', onclick: "cambiarVistaPrincipal('ficha-asociado');setTimeout(()=>{if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado();},220);", defaultHidden: true });
       accesosDiariosAll.push({ id: 'auditoria_ia', icon: _ico('shield', 16), label: 'Auditoría IA', desc: 'Recibos y dictamen', onclick: "cambiarSubVistaFichasValidaciones('auditoria')" });
     }
     if (puedeApp) {
       accesosDiariosAll.push({ id: 'evaluaciones', icon: _ico('sliders', 16), label: 'Evaluaciones', desc: 'CUAD, FEDEM y Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-hub')" });
+      accesosDiariosAll.push({ id: 'eval_cuad', icon: _ico('chart', 16), label: 'CUAD Municipales', desc: 'Pre-cierre y alta CUAD', onclick: "cambiarSubVistaEvaluacionesHub('cuad')", defaultHidden: true });
+      accesosDiariosAll.push({ id: 'eval_fedem', icon: _ico('building', 16), label: 'FEDEM Provincial', desc: 'Consulta y calculador', onclick: "cambiarSubVistaEvaluacionesHub('fedem')", defaultHidden: true });
+      accesosDiariosAll.push({ id: 'eval_sidecreer', icon: _ico('wallet', 16), label: 'SIDECREER', desc: 'Disponible y link de pago', onclick: "cambiarSubVistaEvaluacionesHub('sidecreer')", defaultHidden: true });
+      accesosDiariosAll.push({ id: 'analisis_carteras', icon: _ico('folder', 16), label: 'Análisis de Carteras', desc: 'Auditoría de legajos', onclick: "cambiarSubVistaEvaluacionesHub('carteras')", defaultHidden: true });
       accesosDiariosAll.push({ id: 'legajo_digital', icon: _ico('folder', 16), label: 'Legajo Digital', desc: 'Validaciones MetaMap', onclick: "cambiarVistaPrincipal('metamap-hub')" });
+      accesosDiariosAll.push({ id: 'checks_aml', icon: _ico('shield', 16), label: 'Checks AML / Riesgo', desc: 'Watchlist y verificaciones', onclick: "cambiarVistaPrincipal('metamap-hub');setTimeout(()=>{if(typeof window.mmHubSetTab==='function')window.mmHubSetTab('standalone');},260);", defaultHidden: true });
       accesosDiariosAll.push({ id: 'whatsapp_bot', icon: _ico('message', 16), label: 'Canales WhatsApp', desc: 'Inbox y seguimiento', onclick: "cambiarPestana('view-whatsapp-bot')" });
+      accesosDiariosAll.push({ id: 'historial_teleprom', icon: _ico('clock', 16), label: 'Historial Teleprom', desc: 'Archivo histórico WA', onclick: "cambiarPestana('view-historial-teleprom')", defaultHidden: true });
       accesosDiariosAll.push({ id: 'mutual_app', icon: _ico('wallet', 16), label: 'Mutual Modelo APP', desc: 'Comercios y operación', onclick: "cambiarVistaPrincipal('mutual-pay')" });
       accesosDiariosAll.push({ id: 'puntos_mutual', icon: _ico('star', 16), label: 'Puntos Mutual', desc: 'Catálogo y canjes', onclick: "cambiarVistaPrincipal('puntos-mutual')" });
-    } else {
-      accesosDiariosAll.push({ id: 'drive_3en1', icon: _ico('upload', 16), label: '3en1 Drive', desc: 'Repositorio documental', onclick: 'abrir3en1Drive()' });
     }
+    // Utilidades y soporte (todos los roles)
+    accesosDiariosAll.push({ id: 'drive_3en1', icon: _ico('upload', 16), label: '3en1 Drive', desc: 'Repositorio documental', onclick: 'abrir3en1Drive()', defaultHidden: puedeApp });
+    accesosDiariosAll.push({ id: 'buscar_ctrlk', icon: _ico('search', 16), label: 'Buscar (Ctrl+K)', desc: 'Buscador global rápido', onclick: "if(typeof abrirCommandMenuAmmer==='function')abrirCommandMenuAmmer()", defaultHidden: true });
+    accesosDiariosAll.push({ id: 'soporte_faq', icon: _ico('help', 16), label: 'Centro de Ayuda', desc: 'Preguntas frecuentes (FAQ)', onclick: "if(typeof abrirModalFaqWiki==='function')abrirModalFaqWiki()", defaultHidden: true });
+    if (rolLow !== 'comercializador') {
+      accesosDiariosAll.push({ id: 'extension_chrome', icon: _ico('sliders', 16), label: 'Extensión Chrome', desc: 'Instalador y versión', onclick: "if(typeof window.abrirModalInstalarExtensionAmmer==='function')window.abrirModalInstalarExtensionAmmer()", defaultHidden: true });
+    }
+    accesosDiariosAll.push({ id: 'cambiar_tema', icon: _ico('sun', 16), label: 'Modo Claro / Oscuro', desc: 'Cambiar apariencia', onclick: "if(typeof window.toggleTemaEditorialAdmin==='function')window.toggleTemaEditorialAdmin()", defaultHidden: true });
 
     // Bloque de acompañamiento / próximo paso sugerido
     let nextStepTitle = 'Todo en orden para operar';
@@ -665,13 +683,15 @@
       .replace(/[^a-z0-9_-]/g, '_');
     const storageKey = 'AMMER_HOME_LAYOUT_V1_' + userKey;
 
+    const defaultHiddenShortcuts = accesosDiariosAll.filter((a) => a.defaultHidden).map((a) => a.id);
+
     function _loadLayout() {
       try {
         const raw = localStorage.getItem(storageKey);
-        if (!raw) return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+        if (!raw) return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
         const parsed = JSON.parse(raw);
         if (!parsed || !Array.isArray(parsed.widgets)) {
-          return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+          return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
         }
         const byId = new Map(DEFAULT_WIDGETS.map((w) => [w.id, w]));
         const seen = new Set();
@@ -691,10 +711,12 @@
         DEFAULT_WIDGETS.forEach((def) => {
           if (!seen.has(def.id)) merged.push({ ...def });
         });
-        const hiddenShortcuts = Array.isArray(parsed.hiddenShortcuts) ? parsed.hiddenShortcuts.map(String) : [];
+        const hiddenShortcuts = Array.isArray(parsed.hiddenShortcuts)
+          ? parsed.hiddenShortcuts.map(String)
+          : [...defaultHiddenShortcuts];
         return { widgets: merged, hiddenShortcuts };
       } catch (_) {
-        return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+        return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
       }
     }
 
@@ -1072,7 +1094,17 @@
       },
       reset: function () {
         try { localStorage.removeItem(storageKey); } catch (_) {}
-        _homeState.draftLayout = { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+        _homeState.draftLayout = { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
+        renderDashboardInicio();
+      },
+      showAllShortcuts: function () {
+        if (!_homeState.draftLayout) return;
+        _homeState.draftLayout.hiddenShortcuts = [];
+        renderDashboardInicio();
+      },
+      showDefaultShortcuts: function () {
+        if (!_homeState.draftLayout) return;
+        _homeState.draftLayout.hiddenShortcuts = [...defaultHiddenShortcuts];
         renderDashboardInicio();
       },
       toggleWidget: function (id, visible) {
@@ -1173,7 +1205,13 @@
               </div>
             </div>
             <div>
-              <div class="home-customize-label">Accesos rápidos visibles</div>
+              <div class="home-customize-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <span>Accesos rápidos visibles (${accesosVisibles.length}/${accesosDiariosAll.length})</span>
+                <span style="display:inline-flex;gap:6px;">
+                  <button type="button" class="v6-btn-normal" style="padding:2px 8px;font-size:.68rem;min-height:24px;" onclick="window.homeWidgetsApi.showAllShortcuts()">Todos</button>
+                  <button type="button" class="v6-btn-normal" style="padding:2px 8px;font-size:.68rem;min-height:24px;" onclick="window.homeWidgetsApi.showDefaultShortcuts()">Principales</button>
+                </span>
+              </div>
               <div class="home-customize-checks">
                 ${accesosDiariosAll
                   .map(

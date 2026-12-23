@@ -687,10 +687,10 @@
     function _loadLayout() {
       try {
         const raw = localStorage.getItem(storageKey);
-        if (!raw) return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
+        if (!raw) return { editorial: true, widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, offset: w.offset || 'auto' })), hiddenShortcuts: [...defaultHiddenShortcuts] };
         const parsed = JSON.parse(raw);
         if (!parsed || !Array.isArray(parsed.widgets)) {
-          return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [...defaultHiddenShortcuts] };
+          return { editorial: true, widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, offset: w.offset || 'auto' })), hiddenShortcuts: [...defaultHiddenShortcuts] };
         }
         const byId = new Map(DEFAULT_WIDGETS.map((w) => [w.id, w]));
         const seen = new Set();
@@ -698,8 +698,9 @@
         parsed.widgets.forEach((pw) => {
           if (!pw || !byId.has(pw.id) || seen.has(pw.id)) return;
           const def = byId.get(pw.id);
-          const span = [4, 6, 8, 12].includes(Number(pw.span)) ? Number(pw.span) : def.span;
+          const span = [3, 4, 5, 6, 7, 8, 9, 12].includes(Number(pw.span)) ? Number(pw.span) : def.span;
           const height = ['compact', 'normal', 'tall'].includes(pw.height) ? pw.height : (def.height || 'normal');
+          const offset = ['auto', 'up', 'none', 'down', 'deep'].includes(pw.offset) ? pw.offset : (def.offset || 'auto');
           const options = (pw.options && typeof pw.options === 'object') ? { ...pw.options } : {};
           merged.push({
             id: def.id,
@@ -707,20 +708,47 @@
             visible: pw.visible !== false,
             span,
             height,
+            offset,
             options,
           });
           seen.add(def.id);
         });
         DEFAULT_WIDGETS.forEach((def) => {
-          if (!seen.has(def.id)) merged.push({ ...def, height: def.height || 'normal', options: {} });
+          if (!seen.has(def.id)) merged.push({ ...def, height: def.height || 'normal', offset: def.offset || 'auto', options: {} });
         });
         const hiddenShortcuts = Array.isArray(parsed.hiddenShortcuts)
           ? parsed.hiddenShortcuts.map(String)
           : [...defaultHiddenShortcuts];
-        return { widgets: merged, hiddenShortcuts };
+        return { editorial: parsed.editorial !== false, widgets: merged, hiddenShortcuts };
       } catch (_) {
-        return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, height: w.height || 'normal', options: {} })), hiddenShortcuts: [...defaultHiddenShortcuts] };
+        return { editorial: true, widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, height: w.height || 'normal', offset: w.offset || 'auto', options: {} })), hiddenShortcuts: [...defaultHiddenShortcuts] };
       }
+    }
+
+    function _syncLayoutCloud(method, layoutObj) {
+      const apiBase = (typeof global.RENDER_API_URL === 'string' && global.RENDER_API_URL)
+        ? global.RENDER_API_URL.replace(/\/+$/, '')
+        : 'https://ammer-auditor-api.onrender.com';
+      const headers = (typeof global.getAmmerAuthHeaders === 'function')
+        ? global.getAmmerAuthHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'application/json' };
+      return fetch(apiBase + '/api/usuario/home-layout', {
+        method: method,
+        headers: headers,
+        body: method === 'PUT' ? JSON.stringify({ layout: layoutObj || {} }) : undefined,
+      }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    }
+
+    if (!_homeState.cloudHydratedFor || _homeState.cloudHydratedFor !== userKey) {
+      _homeState.cloudHydratedFor = userKey;
+      _syncLayoutCloud('GET').then((data) => {
+        if (data && data.layout && Array.isArray(data.layout.widgets)) {
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(data.layout));
+          } catch (_) {}
+          if (!_homeState.editMode) renderDashboardInicio();
+        }
+      });
     }
 
     const editMode = !!_homeState.editMode;
@@ -1095,20 +1123,23 @@
       },
       save: function () {
         if (_homeState.draftLayout) {
+          const payload = {
+            version: 3,
+            editorial: _homeState.draftLayout.editorial !== false,
+            widgets: _homeState.draftLayout.widgets,
+            hiddenShortcuts: _homeState.draftLayout.hiddenShortcuts,
+          };
           try {
-            localStorage.setItem(storageKey, JSON.stringify({
-              version: 2,
-              widgets: _homeState.draftLayout.widgets,
-              hiddenShortcuts: _homeState.draftLayout.hiddenShortcuts,
-            }));
+            localStorage.setItem(storageKey, JSON.stringify(payload));
           } catch (_) {}
+          _syncLayoutCloud('PUT', payload);
         }
         _homeState.editMode = false;
         _homeState.draftLayout = null;
         _homeState.pickerOpen = false;
         _homeState.openOptionsId = null;
         if (typeof global.showToast === 'function') {
-          global.showToast('Diseño de Inicio guardado para tu usuario.');
+          global.showToast('Diseño de Inicio guardado en tu perfil (sincronizado en todas tus PCs).');
         }
         renderDashboardInicio();
       },
@@ -1122,9 +1153,16 @@
       reset: function () {
         try { localStorage.removeItem(storageKey); } catch (_) {}
         _homeState.draftLayout = {
-          widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, height: w.height || 'normal', options: {} })),
+          editorial: true,
+          widgets: DEFAULT_WIDGETS.map((w) => ({ ...w, height: w.height || 'normal', offset: w.offset || 'auto', options: {} })),
           hiddenShortcuts: [...defaultHiddenShortcuts],
         };
+        _syncLayoutCloud('PUT', {
+          version: 3,
+          editorial: true,
+          widgets: _homeState.draftLayout.widgets,
+          hiddenShortcuts: _homeState.draftLayout.hiddenShortcuts,
+        });
         _homeState.openOptionsId = null;
         renderDashboardInicio();
       },

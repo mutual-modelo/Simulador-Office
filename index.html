@@ -348,20 +348,6 @@
                 <span class="btn-top-help-label">Instalar Extensión</span>
               </button>
 
-              <!-- INTERRUPTOR TEMA MATE CLARO/OSCURO (VISIBLE PARA TODOS LOS USUARIOS) -->
-              <button
-                class="topbar-tool-item theme-toggle-admin"
-                id="btnThemeToggleAdmin"
-                type="button"
-                role="menuitem"
-                onclick="window.toggleTemaEditorialAdmin()"
-                title="Cambiar entre Papel Blanco Mate y Papel Carbón Oscuro"
-                aria-label="Cambiar modo de color"
-              >
-                <span class="theme-toggle-icon" id="themeToggleAdminIcon">◑</span>
-                <span class="theme-toggle-text" id="themeToggleAdminText">Papel Oscuro</span>
-              </button>
-
               <!-- LIMPIAR PRUEBAS (CENTRALIZADO DESDE LAS BARRAS DE GESTIÓN) -->
               <button
                 class="topbar-tool-item"
@@ -3480,7 +3466,6 @@
               title: 'Soporte',
               items: [
                 { label: 'Centro de Ayuda (FAQ)', fn: function () { abrirModalFaqWiki(); } },
-                { label: 'Cambiar tema (Claro / Oscuro)', fn: function () { if (typeof window.toggleTemaEditorialAdmin === 'function') window.toggleTemaEditorialAdmin(); } },
                 { label: 'Cerrar sesión', fn: function () { handleLogout(); } }
               ]
             }
@@ -8918,50 +8903,21 @@
 
     const PAPER_THEME_STORAGE_KEY = 'ammer-paper-theme';
 
-    function aplicarTemaEditorialAdmin_(theme, persist = false) {
-      const htmlEl = document.documentElement;
-      const iconEl = document.getElementById('themeToggleAdminIcon');
-      const textEl = document.getElementById('themeToggleAdminText');
+    function aplicarTemaEditorialAdmin_() {
+      document.documentElement.removeAttribute('data-theme');
       const metaEl = document.getElementById('metaThemeColor');
-      const targetTheme = (theme === 'dark') ? 'dark' : 'light';
-
-      if (targetTheme === 'dark') {
-        htmlEl.setAttribute('data-theme', 'dark');
-        if (textEl) textEl.textContent = 'Papel Claro';
-        if (iconEl) iconEl.textContent = '◐';
-        if (metaEl) metaEl.setAttribute('content', '#222120');
-      } else {
-        htmlEl.removeAttribute('data-theme');
-        if (textEl) textEl.textContent = 'Papel Oscuro';
-        if (iconEl) iconEl.textContent = '◑';
-        if (metaEl) metaEl.setAttribute('content', '#FAF8F5');
-      }
-
-      if (persist) {
-        try {
-          localStorage.setItem(PAPER_THEME_STORAGE_KEY, targetTheme);
-        } catch (_) {}
-      }
+      if (metaEl) metaEl.setAttribute('content', '#FAF8F5');
+      try {
+        localStorage.removeItem(PAPER_THEME_STORAGE_KEY);
+      } catch (_) {}
     }
 
     function sincronizarTemaEditorialAdmin_() {
-      const btn = document.getElementById('btnThemeToggleAdmin');
-      if (btn) btn.style.display = 'inline-flex';
-      let saved = '';
-      try {
-        saved = localStorage.getItem(PAPER_THEME_STORAGE_KEY) || '';
-      } catch (_) {}
-      if (saved === 'dark' || saved === 'light') {
-        aplicarTemaEditorialAdmin_(saved, false);
-      } else {
-        const prefersDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        aplicarTemaEditorialAdmin_(prefersDark ? 'dark' : 'light', false);
-      }
+      aplicarTemaEditorialAdmin_();
     }
 
     window.toggleTemaEditorialAdmin = function () {
-      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      aplicarTemaEditorialAdmin_(isDark ? 'light' : 'dark', true);
+      aplicarTemaEditorialAdmin_();
     };
 
     function checkAuthAndInit() {

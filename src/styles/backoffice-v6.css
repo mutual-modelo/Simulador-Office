@@ -1518,7 +1518,7 @@ body.modal-scroll-locked {
 
 .home-widgets-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 14px;
   align-items: stretch;
   grid-auto-flow: dense;
@@ -1570,6 +1570,18 @@ body.modal-scroll-locked {
 .home-span-10 { grid-column: span 10; }
 .home-span-11 { grid-column: span 11; }
 .home-span-12 { grid-column: span 12; }
+.home-span-13 { grid-column: span 13; }
+.home-span-14 { grid-column: span 14; }
+.home-span-15 { grid-column: span 15; }
+.home-span-16 { grid-column: span 16; }
+.home-span-17 { grid-column: span 17; }
+.home-span-18 { grid-column: span 18; }
+.home-span-19 { grid-column: span 19; }
+.home-span-20 { grid-column: span 20; }
+.home-span-21 { grid-column: span 21; }
+.home-span-22 { grid-column: span 22; }
+.home-span-23 { grid-column: span 23; }
+.home-span-24 { grid-column: span 24; }
 
 /* Armonía Bento exacta: 1 fila = 168px, 2 filas = 350px, 3 filas = 532px, 4 filas = 714px */
 .home-widgets-grid.is-editorial .home-height-compact { grid-row: span 1; }

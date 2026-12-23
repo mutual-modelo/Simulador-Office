@@ -695,10 +695,13 @@
         const byId = new Map(DEFAULT_WIDGETS.map((w) => [w.id, w]));
         const seen = new Set();
         const merged = [];
+        const isLegacy12 = Number(parsed.version || 1) < 4;
         parsed.widgets.forEach((pw) => {
           if (!pw || !byId.has(pw.id) || seen.has(pw.id)) return;
           const def = byId.get(pw.id);
-          const span = (Number(pw.span) >= 2 && Number(pw.span) <= 12) ? Number(pw.span) : def.span;
+          const rawSpan = Number(pw.span);
+          const scaled = isLegacy12 && rawSpan >= 1 && rawSpan <= 12 ? rawSpan * 2 : rawSpan;
+          const span = (scaled >= 4 && scaled <= 24) ? scaled : (def.span * 2);
           const height = ['compact', 'normal', 'tall', 'row3', 'row4'].includes(pw.height) ? pw.height : (def.height || 'normal');
           const offset = ['auto', 'up', 'none', 'down', 'deep'].includes(pw.offset) ? pw.offset : (def.offset || 'auto');
           const options = (pw.options && typeof pw.options === 'object') ? { ...pw.options } : {};
@@ -1124,7 +1127,7 @@
       save: function () {
         if (_homeState.draftLayout) {
           const payload = {
-            version: 3,
+            version: 4,
             editorial: _homeState.draftLayout.editorial !== false,
             widgets: _homeState.draftLayout.widgets,
             hiddenShortcuts: _homeState.draftLayout.hiddenShortcuts,
@@ -1186,7 +1189,7 @@
       setSpan: function (id, span) {
         if (!_homeState.draftLayout) return;
         const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
-        if (w && Number(span) >= 2 && Number(span) <= 12) w.span = Number(span);
+        if (w && Number(span) >= 4 && Number(span) <= 24) w.span = Number(span);
         renderDashboardInicio();
       },
       setHeight: function (id, h) {
@@ -1319,12 +1322,12 @@
           moveEv.preventDefault();
           const newW = Math.max(100, startWidth + (moveEv.clientX - startX));
           const ratio = newW / Math.max(1, gridRect.width);
-          const nextSpan = Math.max(2, Math.min(12, Math.round(ratio * 12)));
+          const nextSpan = Math.max(4, Math.min(24, Math.round(ratio * 24)));
           if (w.span !== nextSpan) {
             slot.classList.remove(`home-span-${w.span}`);
             w.span = nextSpan;
             slot.classList.add(`home-span-${nextSpan}`);
-            badge.textContent = `Ancho: ${spanLabels[nextSpan] || `${nextSpan}/12`}`;
+            badge.textContent = `Ancho: ${nextSpan}/24`;
           }
         };
 
@@ -1393,22 +1396,10 @@
     const _renderWidgetOptionsPopover = (w) => {
       if (!editMode || _homeState.openOptionsId !== w.id) return '';
       const opt = w.options || {};
-      const spanBtns = [
-        { v: 2, l: '2/12' },
-        { v: 3, l: '3/12' },
-        { v: 4, l: '4/12' },
-        { v: 5, l: '5/12' },
-        { v: 6, l: '6/12' },
-        { v: 7, l: '7/12' },
-        { v: 8, l: '8/12' },
-        { v: 9, l: '9/12' },
-        { v: 10, l: '10/12' },
-        { v: 11, l: '11/12' },
-        { v: 12, l: '12/12' },
-      ]
+      const spanBtns = Array.from({ length: 21 }, (_, i) => i + 4)
         .map(
-          (s) =>
-            `<button type="button" class="home-opt-pill${w.span === s.v ? ' is-active' : ''}" onclick="window.homeWidgetsApi.setSpan('${w.id}', ${s.v})">${s.l}</button>`
+          (v) =>
+            `<button type="button" class="home-opt-pill${w.span === v ? ' is-active' : ''}" onclick="window.homeWidgetsApi.setSpan('${w.id}', ${v})">${v}/24</button>`
         )
         .join('');
       const hBtns = [

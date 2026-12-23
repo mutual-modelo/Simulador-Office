@@ -28,7 +28,7 @@
   <script src="js/uiPagination.js?v=1"></script>
   <link rel="stylesheet" href="src/styles/simulador.css?v=21"/>
   <link rel="stylesheet" href="src/styles/backoffice-editorial.css?v=1"/>
-  <link rel="stylesheet" href="src/styles/backoffice-v6.css?v=4"/>
+  <link rel="stylesheet" href="src/styles/backoffice-v6.css?v=5"/>
 </head>
 <body>
   <!-- INDICADOR FLOTANTE DE COMUNICACIÓN CON SERVIDOR CENTRAL -->
@@ -8483,21 +8483,21 @@
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=20', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=15', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
-      firmas: { src: 'js/firmasAmmer.js?v=79', check: () => typeof window.initFirmasAmmerView === 'function' },
-      historialTeleprom: { src: 'js/historialTeleprom.js?v=5', check: () => typeof window.initHistorialTelepromView === 'function' },
-      evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=9', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
-      evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=19', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
-      evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=11', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
-      puntosMutual: { src: 'js/puntosMutualBackoffice.js?v=2', check: () => typeof window.initPuntosMutualBackoffice === 'function' },
-      metamapHub: { src: 'js/metamapHub.js?v=5', check: () => typeof window.initMetamapHubBackoffice === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=16', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      firmas: { src: 'js/firmasAmmer.js?v=80', check: () => typeof window.initFirmasAmmerView === 'function' },
+      historialTeleprom: { src: 'js/historialTeleprom.js?v=6', check: () => typeof window.initHistorialTelepromView === 'function' },
+      evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=10', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },
+      evaluacionesFedem: { src: 'js/evaluacionesFedem.js?v=20', check: () => typeof window.mountEvaluacionesFedemPanel === 'function' },
+      evaluacionesSidecreer: { src: 'js/evaluacionesSidecreer.js?v=12', check: () => typeof window.mountEvaluacionesSidecreerPanel === 'function' },
+      puntosMutual: { src: 'js/puntosMutualBackoffice.js?v=3', check: () => typeof window.initPuntosMutualBackoffice === 'function' },
+      metamapHub: { src: 'js/metamapHub.js?v=6', check: () => typeof window.initMetamapHubBackoffice === 'function' },
       whatsappBot: {
-        src: 'js/whatsappBotAdmin.js?v=10',
+        src: 'js/whatsappBotAdmin.js?v=11',
         extraSrcs: ['js/whatsappBotArm360.js?v=2', 'js/whatsappBotAgent.js?v=2', 'js/whatsappBotPipeline.js?v=2', 'js/whatsappBotMetrics.js?v=2'],
         check: () => typeof window.initWhatsappBotPanelAdmin === 'function' && typeof window.WaArm360 === 'object' && typeof window.WaAgentUI === 'object' && typeof window.WaPipelineUI === 'object' && typeof window.WaMetricsUI === 'object'
       },
       mutualPay: {
-        src: 'js/mutualPayMvpBackoffice.js?v=58',
+        src: 'js/mutualPayMvpBackoffice.js?v=59',
         extraSrcs: ['js/mutualPayMvpEcosistema.js?v=9'],
         check: () => typeof window.initMutualPayMvpBackoffice === 'function' && typeof window.renderPanelReservasMpMvp === 'function'
       }
@@ -13668,8 +13668,8 @@
       }
     })();
   </script>
-<script src="js/dashboardInicio.js?v=2" defer></script>
-<script src="js/analisisCarteras.js?v=1" defer></script>
+<script src="js/dashboardInicio.js?v=3" defer></script>
+<script src="js/analisisCarteras.js?v=2" defer></script>
 <script src="js/asociadoHub360.js?v=1" defer></script>
   <style>
     .doc-dropzone-wrap {

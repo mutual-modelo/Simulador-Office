@@ -1,7 +1,7 @@
 // Service Worker institucional AMMER:
 // - Stale-While-Revalidate real para assets estáticos versionados (/js/, /src/styles/, íconos)
 // - Network-First para HTML y sin cachear nunca llamadas de API ni sesión.
-const STATIC_CACHE = 'ammer-office-static-v7';
+const STATIC_CACHE = 'ammer-office-static-v8';
 const STATIC_ASSET_RE = /\/(js\/.+\.js|src\/styles\/.+\.css|[^/]+\.(?:png|svg|ico|webp|woff2?))(?:\?.*)?$/i;
 
 self.addEventListener('install', () => {

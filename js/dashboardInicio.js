@@ -560,29 +560,30 @@
       quickChips.push({ icon: _ico('upload', 15), label: '3en1 Drive', onclick: 'abrir3en1Drive()' });
     }
 
-    // Accesos rápidos diarios (grilla compacta y clara por rol)
-    const accesosDiarios = [
-      { icon: _ico('calculator', 16), label: 'Simulador', desc: 'Cotizar ayuda económica', onclick: "cambiarPestana('view-simulador')" },
-      { icon: _ico('file', 16), label: 'Mis Gestiones', desc: 'Seguimiento de trámites', onclick: "cambiarPestana('view-mutual-propias')" },
+    // Accesos rápidos diarios (con ID estable para que cada usuario elija cuáles ver)
+    const accesosDiariosAll = [
+      { id: 'simulador', icon: _ico('calculator', 16), label: 'Simulador', desc: 'Cotizar ayuda económica', onclick: "cambiarPestana('view-simulador')" },
+      { id: 'mis_gestiones', icon: _ico('file', 16), label: 'Mis Gestiones', desc: 'Seguimiento de trámites', onclick: "cambiarPestana('view-mutual-propias')" },
     ];
     if (rolLow !== 'comercializador') {
-      accesosDiarios.push({ icon: _ico('users', 16), label: 'Red Comercial', desc: 'Tablero y auditoría', onclick: "cambiarPestana('view-mutual')" });
+      accesosDiariosAll.push({ id: 'red_comercial', icon: _ico('users', 16), label: 'Red Comercial', desc: 'Tablero y auditoría', onclick: "cambiarPestana('view-mutual')" });
     }
     if (puedePadron) {
-      accesosDiarios.push({ icon: _ico('pen', 16), label: 'Bandeja de Firmas', desc: 'Firmas AMMER y evidencia', onclick: "cambiarSubVistaFichasValidaciones('firmas')" });
-      accesosDiarios.push({ icon: _ico('user', 16), label: 'Asociados 360°', desc: 'Ficha unificada por DNI', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
-      accesosDiarios.push({ icon: _ico('shield', 16), label: 'Auditoría IA', desc: 'Recibos y dictamen', onclick: "cambiarSubVistaFichasValidaciones('auditoria')" });
+      accesosDiariosAll.push({ id: 'bandeja_firmas', icon: _ico('pen', 16), label: 'Bandeja de Firmas', desc: 'Firmas AMMER y evidencia', onclick: "cambiarSubVistaFichasValidaciones('firmas')" });
+      accesosDiariosAll.push({ id: 'asociados_360', icon: _ico('user', 16), label: 'Asociados 360°', desc: 'Ficha unificada por DNI', onclick: "cambiarVistaPrincipal('ficha-asociado')" });
+      accesosDiariosAll.push({ id: 'auditoria_ia', icon: _ico('shield', 16), label: 'Auditoría IA', desc: 'Recibos y dictamen', onclick: "cambiarSubVistaFichasValidaciones('auditoria')" });
     }
     if (puedeApp) {
-      accesosDiarios.push({ icon: _ico('sliders', 16), label: 'Evaluaciones', desc: 'CUAD, FEDEM y Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-hub')" });
-      accesosDiarios.push({ icon: _ico('folder', 16), label: 'Legajo Digital', desc: 'Validaciones MetaMap', onclick: "cambiarVistaPrincipal('metamap-hub')" });
-      accesosDiarios.push({ icon: _ico('message', 16), label: 'Canales WhatsApp', desc: 'Inbox y seguimiento', onclick: "cambiarPestana('view-whatsapp-bot')" });
-      accesosDiarios.push({ icon: _ico('wallet', 16), label: 'Mutual Modelo APP', desc: 'Comercios y operación', onclick: "cambiarVistaPrincipal('mutual-pay')" });
+      accesosDiariosAll.push({ id: 'evaluaciones', icon: _ico('sliders', 16), label: 'Evaluaciones', desc: 'CUAD, FEDEM y Sidecreer', onclick: "cambiarVistaPrincipal('evaluaciones-hub')" });
+      accesosDiariosAll.push({ id: 'legajo_digital', icon: _ico('folder', 16), label: 'Legajo Digital', desc: 'Validaciones MetaMap', onclick: "cambiarVistaPrincipal('metamap-hub')" });
+      accesosDiariosAll.push({ id: 'whatsapp_bot', icon: _ico('message', 16), label: 'Canales WhatsApp', desc: 'Inbox y seguimiento', onclick: "cambiarPestana('view-whatsapp-bot')" });
+      accesosDiariosAll.push({ id: 'mutual_app', icon: _ico('wallet', 16), label: 'Mutual Modelo APP', desc: 'Comercios y operación', onclick: "cambiarVistaPrincipal('mutual-pay')" });
+      accesosDiariosAll.push({ id: 'puntos_mutual', icon: _ico('star', 16), label: 'Puntos Mutual', desc: 'Catálogo y canjes', onclick: "cambiarVistaPrincipal('puntos-mutual')" });
     } else {
-      accesosDiarios.push({ icon: _ico('upload', 16), label: '3en1 Drive', desc: 'Repositorio documental', onclick: 'abrir3en1Drive()' });
+      accesosDiariosAll.push({ id: 'drive_3en1', icon: _ico('upload', 16), label: '3en1 Drive', desc: 'Repositorio documental', onclick: 'abrir3en1Drive()' });
     }
 
-    // Bloque de acompañamiento / próximo paso sugerido (estilo Larder / Mandate)
+    // Bloque de acompañamiento / próximo paso sugerido
     let nextStepTitle = 'Todo en orden para operar';
     let nextStepDesc = 'Podés iniciar una nueva simulación o revisar expedientes desde tu bandeja.';
     let nextStepCta = { label: 'Ir al Simulador', onclick: "cambiarPestana('view-simulador')" };
@@ -600,7 +601,7 @@
       nextStepCta = { label: 'Ver instalador', onclick: 'window.abrirModalInstalarExtensionAmmer()' };
     }
 
-    // Dominios directos
+    // Dominios directos (widget opcional que el usuario puede activar)
     const dominios = [
       {
         icon: _ico('calculator', 16),
@@ -632,6 +633,331 @@
       });
     }
 
+    // Catálogo de widgets personalizables por usuario
+    const DEFAULT_WIDGETS = [
+      { id: 'kpi_accion', title: 'KPI · Esperando tu acción', visible: true, span: 4 },
+      { id: 'kpi_expedientes', title: 'KPI · Expedientes sincronizados', visible: true, span: 4 },
+      { id: 'kpi_sugerencia', title: 'KPI · Siguiente paso sugerido', visible: true, span: 4 },
+      { id: 'accesos_rapidos', title: 'Accesos rápidos diarios', visible: true, span: 12 },
+      { id: 'cola_pendientes', title: 'Cola · Esperando tu acción', visible: true, span: 8 },
+      { id: 'notificaciones', title: 'Notificaciones', visible: true, span: 4 },
+      { id: 'dominios', title: 'Áreas de trabajo', visible: false, span: 12 },
+    ];
+
+    const userKey = String(sess.email || sess.usuario || sess.username || sess.id || 'default')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '_');
+    const storageKey = 'AMMER_HOME_LAYOUT_V1_' + userKey;
+
+    function _loadLayout() {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.widgets)) {
+          return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+        }
+        const byId = new Map(DEFAULT_WIDGETS.map((w) => [w.id, w]));
+        const seen = new Set();
+        const merged = [];
+        parsed.widgets.forEach((pw) => {
+          if (!pw || !byId.has(pw.id) || seen.has(pw.id)) return;
+          const def = byId.get(pw.id);
+          const span = [4, 6, 8, 12].includes(Number(pw.span)) ? Number(pw.span) : def.span;
+          merged.push({
+            id: def.id,
+            title: def.title,
+            visible: pw.visible !== false,
+            span,
+          });
+          seen.add(def.id);
+        });
+        DEFAULT_WIDGETS.forEach((def) => {
+          if (!seen.has(def.id)) merged.push({ ...def });
+        });
+        const hiddenShortcuts = Array.isArray(parsed.hiddenShortcuts) ? parsed.hiddenShortcuts.map(String) : [];
+        return { widgets: merged, hiddenShortcuts };
+      } catch (_) {
+        return { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+      }
+    }
+
+    const editMode = !!_homeState.editMode;
+    const layout = (editMode && _homeState.draftLayout) ? _homeState.draftLayout : _loadLayout();
+    const hiddenShortcutSet = new Set(layout.hiddenShortcuts || []);
+    const accesosVisibles = accesosDiariosAll.filter((a) => !hiddenShortcutSet.has(a.id));
+
+    const widgetContent = {
+      kpi_accion: `
+        <article class="home-kpi-card home-kpi-card--lead home-widget-fill">
+          <div class="home-kpi-label">Esperando tu acción</div>
+          <div class="home-kpi-value tabular-nums">${m.totalAccion}</div>
+          <div class="home-kpi-meta">${m.observadas} observado${m.observadas === 1 ? '' : 's'} · ${m.pendientesCrm} en gestión</div>
+        </article>`,
+      kpi_expedientes: `
+        <article class="home-kpi-card home-widget-fill">
+          <div class="home-kpi-label">Expedientes sincronizados</div>
+          <div class="home-kpi-value tabular-nums">${m.totalExpedientes}</div>
+          <div class="home-kpi-meta">${m.aprobadas} aprobado${m.aprobadas === 1 ? '' : 's'} / liquidado${m.aprobadas === 1 ? '' : 's'}</div>
+        </article>`,
+      kpi_sugerencia: `
+        <article class="home-kpi-card home-kpi-card--suggest home-widget-fill" aria-label="Próximo paso sugerido">
+          <div class="home-kpi-label">Siguiente paso sugerido</div>
+          <div style="font-weight:700;font-size:.95rem;color:var(--mm-ink,#0F2744);margin:6px 0 4px;">${_esc(nextStepTitle)}</div>
+          <div class="home-kpi-meta" style="margin-bottom:10px;">${_esc(nextStepDesc)}</div>
+          <button type="button" class="btn-action-primary home-btn-sm" onclick="${nextStepCta.onclick}">${_esc(nextStepCta.label)}</button>
+        </article>`,
+      accesos_rapidos: `
+        <section class="home-panel home-shortcuts-panel home-widget-fill" aria-label="Accesos rápidos de gestión diaria">
+          <div class="home-panel-head" style="margin-bottom:10px;">
+            <div>
+              <h3 class="home-panel-title">Accesos rápidos</h3>
+              <p class="home-panel-sub">Herramientas de uso frecuente para la gestión diaria.</p>
+            </div>
+          </div>
+          ${accesosVisibles.length
+            ? `<div class="home-shortcuts-grid">
+                ${accesosVisibles
+                  .map(
+                    (a) => `
+                  <button type="button" class="home-shortcut-tile" onclick="${a.onclick}">
+                    <span class="home-shortcut-icon" aria-hidden="true">${a.icon}</span>
+                    <span class="home-shortcut-body">
+                      <strong>${_esc(a.label)}</strong>
+                      <span>${_esc(a.desc)}</span>
+                    </span>
+                  </button>`
+                  )
+                  .join('')}
+              </div>`
+            : `<div style="font-size:.82rem;color:#64748B;padding:8px 0;">No hay accesos seleccionados. Activálos desde «Personalizar».</div>`
+          }
+        </section>`,
+      cola_pendientes: `
+        <section class="home-panel home-widget-fill" aria-label="Cola de pendientes prioritarios">
+          <div class="home-panel-head">
+            <div>
+              <h3 class="home-panel-title">Esperando tu acción</h3>
+              <p class="home-panel-sub">Trámites prioritarios que requieren revisión o seguimiento directo.</p>
+            </div>
+            <button type="button" class="btn-outline home-btn-sm" onclick="window.refrescarDashboardInicio()">Actualizar</button>
+          </div>
+          ${
+            m.cola.length
+              ? `<div class="home-queue-list">
+                  ${m.cola
+                    .map(
+                      (item) => `
+                    <div class="home-queue-row">
+                      <div class="home-queue-info">
+                        <div class="home-queue-top">
+                          <span class="badge-status ${_esc(item.badgeCls)}">${_esc(item.tag)}</span>
+                          <strong class="home-queue-title">${_esc(item.titulo)}</strong>
+                        </div>
+                        <div class="home-queue-meta">${_esc(item.meta)}</div>
+                      </div>
+                      <button type="button" class="btn-action-primary home-queue-cta" onclick="${item.ctaOnclick}">${_esc(item.ctaLabel)}</button>
+                    </div>`
+                    )
+                    .join('')}
+                </div>`
+              : `<div class="home-empty-state">
+                  <div class="home-empty-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#135596" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+                  <strong>Bandeja despejada</strong>
+                  <p>No tenés trámites urgentes pendientes en este momento. Podés iniciar una simulación o sincronizar desde la nube.</p>
+                  <button type="button" class="btn-action-primary" onclick="cambiarPestana('view-simulador')">+ Nueva Simulación</button>
+                </div>`
+          }
+        </section>`,
+      notificaciones: `
+        <section class="home-panel home-notif-panel home-widget-fill" aria-label="Notificaciones recientes">
+          <div class="home-panel-head">
+            <div>
+              <h3 class="home-panel-title">${_ico('bell', 15)} Notificaciones</h3>
+              <div class="home-panel-sub" id="homeNotifCount">${_esc((document.getElementById('notifCountLabel')?.textContent) || '0 pendientes')}</div>
+            </div>
+            <button type="button" class="btn-outline home-btn-xs" onclick="if(typeof marcarTodasNotificacionesLeidas==='function')marcarTodasNotificacionesLeidas();setTimeout(()=>{const el=document.getElementById('homeNotifList');const src=document.getElementById('notifDropdownList');const cnt=document.getElementById('homeNotifCount');const scnt=document.getElementById('notifCountLabel');if(el&&src)el.innerHTML=src.innerHTML||'<div style=&quot;padding:12px 0;font-size:.8rem;color:var(--mm-muted);&quot;>Sin notificaciones pendientes.</div>';if(cnt&&scnt)cnt.textContent=scnt.textContent;},150);">Marcar leídas</button>
+          </div>
+          <div id="homeNotifList" class="home-notif-list" style="max-height:460px;overflow-y:auto;">${(document.getElementById('notifDropdownList')?.innerHTML || '').trim() || '<div style="padding:12px 0;font-size:.8rem;color:var(--mm-muted);">Sin notificaciones pendientes.</div>'}</div>
+        </section>`,
+      dominios: `
+        <section class="home-panel home-widget-fill" aria-label="Áreas de trabajo">
+          <div class="home-panel-head" style="margin-bottom:10px;">
+            <h3 class="home-panel-title">Áreas de trabajo</h3>
+          </div>
+          <div class="home-shortcuts-grid">
+            ${dominios
+              .map(
+                (d) => `
+              <button type="button" class="home-shortcut-tile" onclick="${d.cta}">
+                <span class="home-shortcut-icon" aria-hidden="true">${d.icon}</span>
+                <span class="home-shortcut-body">
+                  <strong>${_esc(d.titulo)}</strong>
+                  <span>${_esc(d.desc)}</span>
+                </span>
+              </button>`
+              )
+              .join('')}
+          </div>
+        </section>`,
+    };
+
+    const visibleWidgets = layout.widgets.filter((w) => w.visible && widgetContent[w.id]);
+
+    // Exponer API global del personalizador
+    global.homeWidgetsApi = {
+      toggleEdit: function () {
+        if (_homeState.editMode) {
+          _homeState.editMode = false;
+          _homeState.draftLayout = null;
+        } else {
+          _homeState.editMode = true;
+          _homeState.draftLayout = _loadLayout();
+        }
+        renderDashboardInicio();
+      },
+      save: function () {
+        if (_homeState.draftLayout) {
+          try {
+            localStorage.setItem(storageKey, JSON.stringify({
+              version: 1,
+              widgets: _homeState.draftLayout.widgets,
+              hiddenShortcuts: _homeState.draftLayout.hiddenShortcuts,
+            }));
+          } catch (_) {}
+        }
+        _homeState.editMode = false;
+        _homeState.draftLayout = null;
+        if (typeof global.showToast === 'function') {
+          global.showToast('Diseño de Inicio guardado para tu usuario.');
+        }
+        renderDashboardInicio();
+      },
+      cancel: function () {
+        _homeState.editMode = false;
+        _homeState.draftLayout = null;
+        renderDashboardInicio();
+      },
+      reset: function () {
+        try { localStorage.removeItem(storageKey); } catch (_) {}
+        _homeState.draftLayout = { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })), hiddenShortcuts: [] };
+        renderDashboardInicio();
+      },
+      toggleWidget: function (id, visible) {
+        if (!_homeState.draftLayout) return;
+        const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
+        if (w) w.visible = !!visible;
+        renderDashboardInicio();
+      },
+      setSpan: function (id, span) {
+        if (!_homeState.draftLayout) return;
+        const w = _homeState.draftLayout.widgets.find((x) => x.id === id);
+        if (w && [4, 6, 8, 12].includes(Number(span))) w.span = Number(span);
+        renderDashboardInicio();
+      },
+      move: function (id, delta) {
+        if (!_homeState.draftLayout) return;
+        const arr = _homeState.draftLayout.widgets;
+        const idx = arr.findIndex((x) => x.id === id);
+        if (idx < 0) return;
+        const target = idx + delta;
+        if (target < 0 || target >= arr.length) return;
+        const [item] = arr.splice(idx, 1);
+        arr.splice(target, 0, item);
+        renderDashboardInicio();
+      },
+      toggleShortcut: function (shortcutId, show) {
+        if (!_homeState.draftLayout) return;
+        const set = new Set(_homeState.draftLayout.hiddenShortcuts || []);
+        if (show) set.delete(shortcutId);
+        else set.add(shortcutId);
+        _homeState.draftLayout.hiddenShortcuts = Array.from(set);
+        renderDashboardInicio();
+      },
+      dragStart: function (ev, id) {
+        _homeState._dragWidgetId = id;
+        if (ev && ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = 'move';
+          try { ev.dataTransfer.setData('text/plain', id); } catch (_) {}
+        }
+        if (ev && ev.currentTarget) ev.currentTarget.classList.add('is-dragging');
+      },
+      dragEnd: function (ev) {
+        _homeState._dragWidgetId = null;
+        if (ev && ev.currentTarget) ev.currentTarget.classList.remove('is-dragging');
+        document.querySelectorAll('.home-widget-slot.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'));
+      },
+      dragOver: function (ev) {
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+        ev.currentTarget.classList.add('is-drag-over');
+      },
+      dragLeave: function (ev) {
+        ev.currentTarget.classList.remove('is-drag-over');
+      },
+      drop: function (ev, targetId) {
+        ev.preventDefault();
+        ev.currentTarget.classList.remove('is-drag-over');
+        const dragId = _homeState._dragWidgetId || (ev.dataTransfer && ev.dataTransfer.getData('text/plain'));
+        if (!dragId || dragId === targetId || !_homeState.draftLayout) return;
+        const arr = _homeState.draftLayout.widgets;
+        const from = arr.findIndex((x) => x.id === dragId);
+        const to = arr.findIndex((x) => x.id === targetId);
+        if (from < 0 || to < 0) return;
+        const [moved] = arr.splice(from, 1);
+        arr.splice(to, 0, moved);
+        _homeState._dragWidgetId = null;
+        renderDashboardInicio();
+      },
+    };
+
+    const editDrawerHtml = editMode
+      ? `
+        <section class="home-customize-drawer" aria-label="Configuración de widgets del inicio">
+          <div class="home-customize-head">
+            <div>
+              <strong>Personalizar Inicio</strong>
+              <span>Arrastrá los widgets para reordenarlos, cambiá su ancho o elegí qué mostrar. El diseño se guarda solo para tu usuario.</span>
+            </div>
+            <div class="home-customize-actions">
+              <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.reset()">Restablecer</button>
+              <button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:.78rem;" onclick="window.homeWidgetsApi.cancel()">Cancelar</button>
+              <button type="button" class="btn-primary" style="padding:6px 14px;font-size:.78rem;" onclick="window.homeWidgetsApi.save()">Guardar diseño</button>
+            </div>
+          </div>
+          <div class="home-customize-groups">
+            <div>
+              <div class="home-customize-label">Widgets visibles</div>
+              <div class="home-customize-checks">
+                ${layout.widgets
+                  .map(
+                    (w) => `
+                  <label class="home-customize-check">
+                    <input type="checkbox" ${w.visible ? 'checked' : ''} onchange="window.homeWidgetsApi.toggleWidget('${w.id}', this.checked)" />
+                    <span>${_esc(w.title)}</span>
+                  </label>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+            <div>
+              <div class="home-customize-label">Accesos rápidos visibles</div>
+              <div class="home-customize-checks">
+                ${accesosDiariosAll
+                  .map(
+                    (a) => `
+                  <label class="home-customize-check">
+                    <input type="checkbox" ${!hiddenShortcutSet.has(a.id) ? 'checked' : ''} onchange="window.homeWidgetsApi.toggleShortcut('${a.id}', this.checked)" />
+                    <span>${_esc(a.label)}</span>
+                  </label>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
+        </section>`
+      : '';
+
     root.innerHTML = `
       <div class="home-hub-shell">
         <section class="home-hub-hero" aria-label="Bienvenida y accesos rápidos">
@@ -653,104 +979,47 @@
               </button>`
               )
               .join('')}
+            <button type="button" class="v6-btn-normal home-customize-trigger" onclick="window.homeWidgetsApi.toggleEdit()" title="Personalizar widgets, orden y tamaño de tu Inicio">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              <span>${editMode ? 'Listo' : 'Personalizar'}</span>
+            </button>
           </div>
         </section>
 
-        <!-- Regla 3-5-1: banda editorial asimétrica de 3 KPIs -->
-        <section class="home-kpi-strip" aria-label="Indicadores operativos clave">
-          <article class="home-kpi-card home-kpi-card--lead">
-            <div class="home-kpi-label">Esperando tu acción</div>
-            <div class="home-kpi-value tabular-nums">${m.totalAccion}</div>
-            <div class="home-kpi-meta">${m.observadas} observado${m.observadas === 1 ? '' : 's'} · ${m.pendientesCrm} en gestión</div>
-          </article>
-          <article class="home-kpi-card">
-            <div class="home-kpi-label">Expedientes sincronizados</div>
-            <div class="home-kpi-value tabular-nums">${m.totalExpedientes}</div>
-            <div class="home-kpi-meta">${m.aprobadas} aprobado${m.aprobadas === 1 ? '' : 's'} / liquidado${m.aprobadas === 1 ? '' : 's'}</div>
-          </article>
-          <article class="home-kpi-card home-kpi-card--suggest" aria-label="Próximo paso sugerido">
-            <div class="home-kpi-label">Siguiente paso sugerido</div>
-            <div style="font-weight:700;font-size:.95rem;color:var(--mm-ink,#0F2744);margin:6px 0 4px;">${_esc(nextStepTitle)}</div>
-            <div class="home-kpi-meta" style="margin-bottom:10px;">${_esc(nextStepDesc)}</div>
-            <button type="button" class="btn-action-primary home-btn-sm" onclick="${nextStepCta.onclick}">${_esc(nextStepCta.label)}</button>
-          </article>
-        </section>
+        ${editDrawerHtml}
 
-        <!-- Accesos rápidos para gestión diaria -->
-        <section class="home-panel home-shortcuts-panel" aria-label="Accesos rápidos de gestión diaria">
-          <div class="home-panel-head" style="margin-bottom:10px;">
-            <div>
-              <h3 class="home-panel-title">Accesos rápidos</h3>
-              <p class="home-panel-sub">Herramientas de uso frecuente para la gestión diaria.</p>
-            </div>
-          </div>
-          <div class="home-shortcuts-grid">
-            ${accesosDiarios
-              .map(
-                (a) => `
-              <button type="button" class="home-shortcut-tile" onclick="${a.onclick}">
-                <span class="home-shortcut-icon" aria-hidden="true">${a.icon}</span>
-                <span class="home-shortcut-body">
-                  <strong>${_esc(a.label)}</strong>
-                  <span>${_esc(a.desc)}</span>
-                </span>
-              </button>`
-              )
-              .join('')}
-          </div>
-        </section>
-
-        <div class="home-hub-grid">
-          <!-- Cola Human-in-the-loop (estilo Mandate) -->
-          <section class="home-panel" aria-label="Cola de pendientes prioritarios">
-            <div class="home-panel-head">
-              <div>
-                <h3 class="home-panel-title">Esperando tu acción</h3>
-                <p class="home-panel-sub">Trámites prioritarios que requieren revisión o seguimiento directo.</p>
-              </div>
-              <button type="button" class="btn-outline home-btn-sm" onclick="window.refrescarDashboardInicio()">Actualizar</button>
-            </div>
-            ${
-              m.cola.length
-                ? `<div class="home-queue-list">
-                    ${m.cola
-                      .map(
-                        (item) => `
-                      <div class="home-queue-row">
-                        <div class="home-queue-info">
-                          <div class="home-queue-top">
-                            <span class="badge-status ${_esc(item.badgeCls)}">${_esc(item.tag)}</span>
-                            <strong class="home-queue-title">${_esc(item.titulo)}</strong>
-                          </div>
-                          <div class="home-queue-meta">${_esc(item.meta)}</div>
+        <div class="home-widgets-grid${editMode ? ' is-editing' : ''}" aria-label="Tablero personalizable de widgets">
+          ${visibleWidgets.length
+            ? visibleWidgets
+                .map((w) => {
+                  const toolbar = editMode
+                    ? `<div class="home-widget-toolbar">
+                        <span class="home-widget-drag-handle" title="Arrastrar para reordenar" aria-hidden="true">⋮⋮</span>
+                        <span class="home-widget-toolbar-title">${_esc(w.title)}</span>
+                        <div class="home-widget-toolbar-controls">
+                          <select class="home-widget-span-select" aria-label="Ancho de ${_esc(w.title)}" onchange="window.homeWidgetsApi.setSpan('${w.id}', Number(this.value))">
+                            <option value="4"${w.span === 4 ? ' selected' : ''}>1/3</option>
+                            <option value="6"${w.span === 6 ? ' selected' : ''}>1/2</option>
+                            <option value="8"${w.span === 8 ? ' selected' : ''}>2/3</option>
+                            <option value="12"${w.span === 12 ? ' selected' : ''}>Completo</option>
+                          </select>
+                          <button type="button" class="home-widget-mini-btn" title="Subir widget" aria-label="Subir ${_esc(w.title)}" onclick="window.homeWidgetsApi.move('${w.id}', -1)">↑</button>
+                          <button type="button" class="home-widget-mini-btn" title="Bajar widget" aria-label="Bajar ${_esc(w.title)}" onclick="window.homeWidgetsApi.move('${w.id}', 1)">↓</button>
+                          <button type="button" class="home-widget-mini-btn" title="Ocultar widget" aria-label="Ocultar ${_esc(w.title)}" onclick="window.homeWidgetsApi.toggleWidget('${w.id}', false)">×</button>
                         </div>
-                        <button type="button" class="btn-action-primary home-queue-cta" onclick="${item.ctaOnclick}">${_esc(item.ctaLabel)}</button>
                       </div>`
-                      )
-                      .join('')}
-                  </div>`
-                : `<div class="home-empty-state">
-                    <div class="home-empty-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#135596" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
-                    <strong>Bandeja despejada</strong>
-                    <p>No tenés trámites urgentes pendientes en este momento. Podés iniciar una simulación o sincronizar desde la nube.</p>
-                    <button type="button" class="btn-action-primary" onclick="cambiarPestana('view-simulador')">+ Nueva Simulación</button>
-                  </div>`
-            }
-          </section>
-
-          <!-- Columna de Notificaciones, Acompañamiento y Dominios -->
-          <aside class="home-side-col">
-            <section class="home-panel home-notif-panel" aria-label="Notificaciones recientes">
-              <div class="home-panel-head">
-                <div>
-                  <h3 class="home-panel-title">${_ico('bell', 15)} Notificaciones</h3>
-                  <div class="home-panel-sub" id="homeNotifCount">${_esc((document.getElementById('notifCountLabel')?.textContent) || '0 pendientes')}</div>
-                </div>
-                <button type="button" class="btn-outline home-btn-xs" onclick="if(typeof marcarTodasNotificacionesLeidas==='function')marcarTodasNotificacionesLeidas();setTimeout(()=>{const el=document.getElementById('homeNotifList');const src=document.getElementById('notifDropdownList');const cnt=document.getElementById('homeNotifCount');const scnt=document.getElementById('notifCountLabel');if(el&&src)el.innerHTML=src.innerHTML||'<div style=&quot;padding:12px 0;font-size:.8rem;color:var(--mm-muted);&quot;>Sin notificaciones pendientes.</div>';if(cnt&&scnt)cnt.textContent=scnt.textContent;},150);">Marcar leídas</button>
-              </div>
-              <div id="homeNotifList" class="home-notif-list" style="max-height:460px;overflow-y:auto;">${(document.getElementById('notifDropdownList')?.innerHTML || '').trim() || '<div style="padding:12px 0;font-size:.8rem;color:var(--mm-muted);">Sin notificaciones pendientes.</div>'}</div>
-            </section>
-          </aside>
+                    : '';
+                  const dragAttrs = editMode
+                    ? ` draggable="true" ondragstart="window.homeWidgetsApi.dragStart(event,'${w.id}')" ondragend="window.homeWidgetsApi.dragEnd(event)" ondragover="window.homeWidgetsApi.dragOver(event)" ondragleave="window.homeWidgetsApi.dragLeave(event)" ondrop="window.homeWidgetsApi.drop(event,'${w.id}')"`
+                    : '';
+                  return `<div class="home-widget-slot home-span-${w.span}" data-widget-id="${w.id}"${dragAttrs}>${toolbar}${widgetContent[w.id]}</div>`;
+                })
+                .join('')
+            : `<div class="home-panel home-span-12" style="text-align:center;padding:28px;">
+                <p style="margin:0 0 10px;color:#64748B;">Ocultaste todos los widgets de tu Inicio.</p>
+                <button type="button" class="btn-primary" style="padding:7px 14px;" onclick="window.homeWidgetsApi.toggleEdit()">Personalizar widgets</button>
+              </div>`
+          }
         </div>
       </div>
     `;

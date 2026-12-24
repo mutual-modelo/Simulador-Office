@@ -16,7 +16,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
+export const DEFAULT_FECHA_DESDE_AR = '01/01/2025';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -372,16 +373,130 @@ async function intentarMaximizarFilasPorPagina(page) {
 async function pulsarBotonFiltrarSiExiste(page) {
   for (const fr of page.frames()) {
     try {
-      const btn = fr.locator('button:visible:has-text("Filtrar"), input[type="button"][value*="Filtrar" i]:visible, input[type="submit"][value*="Filtrar" i]:visible').first();
+      const btn = fr.locator('button:visible:has-text("Filtrar"), button:visible:has-text("Buscar"), input[type="button"][value*="Filtrar" i]:visible, input[type="submit"][value*="Filtrar" i]:visible, input[type="button"][value*="Buscar" i]:visible').first();
       if (await btn.count().catch(() => 0)) {
         await btn.click({ timeout: 5000 }).catch(() => {});
-        log('Click automático en botón «Filtrar» dentro del modal APEX.');
-        await page.waitForTimeout(1200);
+        log('Click automático en botón «Filtrar/Buscar» dentro del modal APEX.');
+        await page.waitForTimeout(1400);
         return true;
       }
     } catch (_) {}
   }
   return false;
+}
+
+export function formatearFechaHoyAr(ahora = new Date()) {
+  try {
+    const fmt = new Intl.DateTimeFormat('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const parts = fmt.formatToParts(ahora);
+    const dd = parts.find((p) => p.type === 'day')?.value || '01';
+    const mm = parts.find((p) => p.type === 'month')?.value || '01';
+    const yyyy = parts.find((p) => p.type === 'year')?.value || String(ahora.getFullYear());
+    return `${dd}/${mm}/${yyyy}`;
+  } catch (_) {
+    const ar = new Date(ahora.getTime() - 3 * 3600 * 1000);
+    return `${String(ar.getUTCDate()).padStart(2, '0')}/${String(ar.getUTCMonth() + 1).padStart(2, '0')}/${ar.getUTCFullYear()}`;
+  }
+}
+
+export function fechaArAIso(fechaAr) {
+  const m = String(fechaAr || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return String(fechaAr || '').trim();
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta = '') {
+  const fDesde = String(fechaDesdeAr || DEFAULT_FECHA_DESDE_AR).trim() || DEFAULT_FECHA_DESDE_AR;
+  const fHasta = String(fechaHastaAr || formatearFechaHoyAr()).trim() || formatearFechaHoyAr();
+  const fDesdeIso = fechaArAIso(fDesde);
+  const fHastaIso = fechaArAIso(fHasta);
+
+  let modificados = 0;
+  for (const fr of page.frames()) {
+    try {
+      const resFrame = await fr.evaluate(({ fDesde, fHasta, fDesdeIso, fHastaIso }) => {
+        const visibles = Array.from(document.querySelectorAll('input')).filter((el) => {
+          const t = String(el.type || 'text').toLowerCase();
+          if (!['text', 'date', 'search', ''].includes(t)) return false;
+          if (el.disabled || el.readOnly) return false;
+          const st = window.getComputedStyle(el);
+          if (!st || st.display === 'none' || st.visibility === 'hidden') return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 20 && r.height > 10;
+        });
+
+        const textoDe = (el) => {
+          const id = el.id || '';
+          const lbl = id ? document.querySelector(`label[for="${CSS.escape(id)}"]`) : null;
+          const wrap = el.closest('.t-Form-fieldContainer, .apex-item-wrapper, td, div');
+          const wrapLbl = wrap ? wrap.querySelector('label') : null;
+          return `${id} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''} ${lbl?.textContent || ''} ${wrapLbl?.textContent || ''}`.toLowerCase();
+        };
+
+        const esFecha = (el) => {
+          const t = String(el.type || '').toLowerCase();
+          if (t === 'date') return true;
+          const cls = String(el.className || '').toLowerCase();
+          if (cls.includes('date') || cls.includes('calendar') || cls.includes('hasdatepicker')) return true;
+          const val = String(el.value || '').trim();
+          if (/^\d{2}[/-]\d{2}[/-]\d{4}$/.test(val) || /^\d{4}-\d{2}-\d{2}$/.test(val)) return true;
+          const meta = textoDe(el);
+          return /fecha|desde|hasta|from|to|f_des|f_has|vigencia/.test(meta);
+        };
+
+        const candidatos = visibles.filter(esFecha);
+        let inpDesde = candidatos.find((el) => /desde|inicio|from|f_des|fecha_d/.test(textoDe(el))) || null;
+        let inpHasta = candidatos.find((el) => el !== inpDesde && /hasta|fin|to|f_has|fecha_h/.test(textoDe(el))) || null;
+        if (!inpDesde && !inpHasta && candidatos.length >= 2) {
+          inpDesde = candidatos[0];
+          inpHasta = candidatos[1];
+        }
+
+        const setInput = (el, valAr, valIso) => {
+          if (!el) return false;
+          const targetVal = String(el.type || '').toLowerCase() === 'date' ? valIso : valAr;
+          try {
+            if (window.apex && window.apex.item && el.id && typeof window.apex.item(el.id).setValue === 'function') {
+              window.apex.item(el.id).setValue(targetVal);
+            }
+          } catch (_) {}
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+          if (setter) setter.call(el, targetVal);
+          else el.value = targetVal;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          el.dispatchEvent(new Event('blur', { bubbles: true }));
+          return true;
+        };
+
+        let cnt = 0;
+        if (setInput(inpDesde, fDesde, fDesdeIso)) cnt += 1;
+        if (setInput(inpHasta, fHasta, fHastaIso)) cnt += 1;
+        return { cnt, desdeId: inpDesde?.id || inpDesde?.name || '', hastaId: inpHasta?.id || inpHasta?.name || '' };
+      }, { fDesde, fHasta, fDesdeIso, fHastaIso });
+
+      if (resFrame && resFrame.cnt > 0) {
+        modificados += resFrame.cnt;
+        log(`Rango fechas APEX (${etiqueta || 'tabla'}) aplicado: ${fDesde} -> ${fHasta} [campos: ${resFrame.desdeId || '-'}, ${resFrame.hastaId || '-'}]`);
+        break;
+      }
+    } catch (_) {}
+  }
+
+  if (modificados > 0) {
+    await page.waitForTimeout(350);
+    const clickOk = await pulsarBotonFiltrarSiExiste(page);
+    if (clickOk) {
+      await page.waitForLoadState('networkidle', { timeout: 9000 }).catch(() => {});
+      await page.waitForTimeout(900);
+    }
+  }
+  return { modificados, fechaDesde: fDesde, fechaHasta: fHasta };
 }
 
 async function esperarTablaEnFrames(page, tipoObjetivo, timeoutMs = 12000) {
@@ -751,12 +866,16 @@ async function hacerLoginApex(page, cfg) {
   }
 }
 
-async function sincronizarPortalReal(cfg, tipoJob) {
+async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
   if (!cfg.sidecreer_user || !cfg.sidecreer_password) {
     const err = new Error('Faltan usuario/clave de Sidecreer Pagos en config.json local.');
     err.esAuth = true;
     throw err;
   }
+
+  const fechaDesde = String((jobParams && jobParams.fecha_desde) || cfg.fecha_desde || DEFAULT_FECHA_DESDE_AR).trim() || DEFAULT_FECHA_DESDE_AR;
+  const fechaHasta = String((jobParams && jobParams.fecha_hasta) || formatearFechaHoyAr()).trim() || formatearFechaHoyAr();
+  log(`Rango objetivo de sincronización Sidecreer: ${fechaDesde} -> ${fechaHasta}`);
 
   const { chromium } = await import('playwright-core');
   let browser = null;
@@ -803,14 +922,16 @@ async function sincronizarPortalReal(cfg, tipoJob) {
         log(`Click Mis Operaciones: ${abrio ? 'OK' : 'NO ENCONTRADO'} -> ${page.url()}`);
         if (abrio) {
           await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-          yaVisible = await esperarTablaEnFrames(page, 'operaciones', 7000);
-          if (!yaVisible.rows.length) {
-            const filtroClick = await pulsarBotonFiltrarSiExiste(page);
-            if (filtroClick) {
-              await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-              yaVisible = await esperarTablaEnFrames(page, 'operaciones', 12000);
-            }
-          }
+          await page.waitForTimeout(900);
+        }
+      }
+      const rangoOps = await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Mis Operaciones');
+      yaVisible = await esperarTablaEnFrames(page, 'operaciones', 10000);
+      if (!yaVisible.rows.length && rangoOps.modificados === 0) {
+        const filtroClick = await pulsarBotonFiltrarSiExiste(page);
+        if (filtroClick) {
+          await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+          yaVisible = await esperarTablaEnFrames(page, 'operaciones', 12000);
         }
       }
       const resOps = await extraerTodasLasPaginas(page, 'operaciones', 250, deadlineMs, cfg);
@@ -847,9 +968,11 @@ async function sincronizarPortalReal(cfg, tipoJob) {
         log(`Click Links Enviados: ${abrio ? 'OK' : 'NO ENCONTRADO'} -> ${page.url()}`);
         if (abrio) {
           await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-          await esperarTablaEnFrames(page, 'links', 14000);
+          await page.waitForTimeout(900);
         }
       }
+      await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Links Enviados');
+      await esperarTablaEnFrames(page, 'links', 14000);
       const resLinks = await extraerTodasLasPaginas(page, 'links', 80, deadlineMs, cfg);
       links = resLinks.rows;
       log(`Links Enviados extraídos: ${links.length} (${resLinks.paginasLeidas} págs)`);
@@ -862,7 +985,7 @@ async function sincronizarPortalReal(cfg, tipoJob) {
       return {
         operaciones,
         links,
-        mensaje: `0 ops y 0 links en ${os.hostname()} (URL: ${diag.url} · grids: ${diag.grids} · menús: ${diag.menus.slice(0, 5).join(', ') || 'ninguno'}). Ver agent.log / last_debug.png.`,
+        mensaje: `0 ops y 0 links en ${os.hostname()} (${fechaDesde}..${fechaHasta} · URL: ${diag.url} · grids: ${diag.grids}). Ver agent.log / last_debug.png.`,
       };
     }
 
@@ -870,7 +993,7 @@ async function sincronizarPortalReal(cfg, tipoJob) {
     return {
       operaciones,
       links,
-      mensaje: `Sincronización headless OK (${operaciones.length} ops${sufOps}, ${links.length} links) desde ${os.hostname()} (v${VERSION})`,
+      mensaje: `Sincronización headless OK (${operaciones.length} ops${sufOps}, ${links.length} links · rango ${fechaDesde} → ${fechaHasta}) desde ${os.hostname()} (v${VERSION})`,
     };
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -1227,7 +1350,7 @@ export async function ejecutarJob(cfg, job, apiPostFn = apiPost) {
       return;
     }
 
-    const res = job.es_prueba ? datosSandboxPrueba() : await sincronizarPortalReal(cfg, job.tipo);
+    const res = job.es_prueba ? datosSandboxPrueba() : await sincronizarPortalReal(cfg, job.tipo, job.parametros_json || {});
     await apiPostFn(cfg, `/api/sidecreer/agent/jobs/${job.id}/completar`, res);
     log(`Job ${job.id} completado: ${res.mensaje}`);
   } catch (err) {

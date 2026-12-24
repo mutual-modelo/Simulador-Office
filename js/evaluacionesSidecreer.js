@@ -867,7 +867,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${agBadge}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="mp-btn mp-btn-primary" onclick="window.sidecreerHubSincronizarEnFondo('SYNC_TODO', false)">Sincronizar Portal Real (Fondo)</button>
+            <button type="button" class="mp-btn mp-btn-primary" title="Sincroniza Mis Operaciones y Links Enviados desde 01/01/2025 hasta hoy" onclick="window.sidecreerHubSincronizarEnFondo('SYNC_TODO', false)">Sincronizar Portal Real (Fondo)</button>
             <button type="button" class="mp-btn" onclick="window.sidecreerHubAbrirModalAgente()">Agente Silencioso</button>
             <label class="mp-btn" style="cursor:pointer;">Importar CSV
               <input type="file" accept=".csv,.txt" style="display:none;" onchange="window.sidecreerHubImportarMovimientos(this)" />
@@ -1456,7 +1456,11 @@
       const esPrueba = forzarPrueba === true;
       const res = await _apiFetch('/api/sidecreer/portal/jobs', {
         method: 'POST',
-        body: JSON.stringify({ tipo: tipo || 'SYNC_TODO', es_prueba: esPrueba }),
+        body: JSON.stringify({
+          tipo: tipo || 'SYNC_TODO',
+          es_prueba: esPrueba,
+          fecha_desde: '01/01/2025',
+        }),
       });
       state.jobEnCurso = res.job;
       _iniciarPollingJob(res.job.id);

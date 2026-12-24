@@ -9765,19 +9765,33 @@
       const scObj = mm.score_hibrido;
       const scVal = scObj && typeof scObj === 'object' ? scObj.score_confianza : scObj;
       const scoreTxt = scVal != null ? ` · Score ${scVal}/100` : '';
-      const an = (res && res.analisis_ejecutados) || {};
-      const extras = [];
-      if (Array.isArray(an.capturas_importadas) && an.capturas_importadas.length) {
-        extras.push(`${an.capturas_importadas.length} foto(s) importada(s)`);
+      if (res && res.en_proceso_bg) {
+        notify(`Verificación MetaMap enlazada (${st}${scoreTxt}). Descargando fotos, ejecutando análisis de rostro, firma, DNI y listas AML, y actualizando el PDF en segundo plano...`, 'success');
+        await abrirFichaSolicitudFirma(solId);
+        cargarBandejaFirmas();
+        [10000, 22000].forEach((ms) => {
+          setTimeout(() => {
+            const inpStillOpen = document.getElementById(`inpManualVidFirma_${solId}`);
+            if (inpStillOpen && inpStillOpen.isConnected) {
+              abrirFichaSolicitudFirma(solId).catch(() => {});
+            }
+          }, ms);
+        });
+      } else {
+        const an = (res && res.analisis_ejecutados) || {};
+        const extras = [];
+        if (Array.isArray(an.capturas_importadas) && an.capturas_importadas.length) {
+          extras.push(`${an.capturas_importadas.length} foto(s) importada(s)`);
+        }
+        if (an.face_match_pct != null) extras.push(`Rostro ${an.face_match_pct}%`);
+        if (an.cotejo_firma_pct != null) extras.push(`Firma ${an.cotejo_firma_pct}%`);
+        if (an.checks_aml_ejecutados) extras.push('Listas AML consultadas');
+        if (res && res.pdf_regenerado) extras.push('PDF de dictamen actualizado');
+        const extraTxt = extras.length ? ` · ${extras.join(' · ')}` : '';
+        notify(`Verificación MetaMap enlazada (${st}${scoreTxt})${extraTxt}.`, 'success');
+        await abrirFichaSolicitudFirma(solId);
+        cargarBandejaFirmas();
       }
-      if (an.face_match_pct != null) extras.push(`Rostro ${an.face_match_pct}%`);
-      if (an.cotejo_firma_pct != null) extras.push(`Firma ${an.cotejo_firma_pct}%`);
-      if (an.checks_aml_ejecutados) extras.push('Listas AML consultadas');
-      if (res && res.pdf_regenerado) extras.push('PDF de dictamen actualizado');
-      const extraTxt = extras.length ? ` · ${extras.join(' · ')}` : '';
-      notify(`Verificación MetaMap enlazada (${st}${scoreTxt})${extraTxt}.`, 'success');
-      await abrirFichaSolicitudFirma(solId);
-      cargarBandejaFirmas();
     } catch (err) {
       notify(`No se pudo enlazar/actualizar MetaMap: ${err?.message || err}`, 'error');
     } finally {

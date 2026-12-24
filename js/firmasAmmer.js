@@ -4449,7 +4449,6 @@
 
     const mmResFicha = fichaRes.metamap_resumen || r.metamap_resumen || (ek && ek.metamap_resumen) || null;
     const metamapBoxHtml = (() => {
-      if (soloAnalista && !mmResFicha && !valsR.metamap_habilitado) return '';
       const mm = mmResFicha || {};
       const mmSen = mm.senales || {};
       const mmVid = String(mm.verification_id || '').trim();
@@ -4458,55 +4457,126 @@
         (imgs && (imgs.dni_frente_b64 || imgs.dni_dorso_b64 || imgs.selfie_b64))
         || (ek && ek.capturas && (ek.capturas.dni_frente_b64 || ek.capturas.selfie_b64))
       );
-      const mmSt = String(mm.estado || (mmVid ? 'EN_PROCESO' : (mmDirectLink ? 'ENLACE_GENERADO' : 'SIN_VALIDAR'))).toUpperCase();
-      const mmModo = String(mm.modo || valsR.metamap_modo || 'HEADLESS_API');
+      const mmStRaw = String(mm.estado || (mmVid ? 'EN_PROCESO' : (mmDirectLink ? 'ENLACE_GENERADO' : 'SIN_VALIDAR'))).toUpperCase();
+      const estadoLabelMap = {
+        VERIFICADO: 'Verificado',
+        SIN_VALIDAR: 'Sin validar',
+        NO_EJECUTADO: 'Sin validar',
+        EN_PROCESO: 'En proceso',
+        INICIADO: 'Iniciado',
+        EN_REVISION: 'En revisión',
+        OBSERVADO_API: 'Observado',
+        RECHAZADO: 'Rechazado',
+        EXPIRADO: 'Expirado',
+        ENLACE_GENERADO: 'Enlace enviado',
+        ERROR_API: 'Error de conexión',
+        SIN_CREDENCIALES: 'Sin credenciales',
+      };
+      const mmStLabel = estadoLabelMap[mmStRaw] || mmStRaw.replace(/_/g, ' ');
       const mmChecks = Array.isArray(mm.checks_standalone) ? mm.checks_standalone : [];
+      const mmListas = Array.isArray(mm.listas_validacion) ? mm.listas_validacion : [];
       const mmDisc = Array.isArray(mm.discrepancias) ? mm.discrepancias : [];
       const solIdEsc = escHtml(r.id);
       const dniEscMm = escHtml(r.dni_solicitante || '');
-      const chip = (txt, alert) => `<span style="padding:2px 8px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:700;background:${alert ? '#FEF2F2' : '#FFFFFF'};border:1px solid ${alert ? '#FCA5A5' : '#DDD8CE'};color:${alert ? '#991B1B' : '#0F2744'};">${escHtml(txt)}</span>`;
+      const chip = (txt, tone) => {
+        const isAlert = tone === 'alert';
+        const isOk = tone === 'ok';
+        const bg = isAlert ? '#FEF2F2' : (isOk ? '#ECFDF5' : '#FFFFFF');
+        const bd = isAlert ? '#FCA5A5' : (isOk ? '#A7F3D0' : '#DDD8CE');
+        const col = isAlert ? '#991B1B' : (isOk ? '#065F46' : '#0F2744');
+        return `<span style="padding:2px 8px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:700;background:${bg};border:1px solid ${bd};color:${col};">${escHtml(txt)}</span>`;
+      };
+      const formatCheckChip = (c) => {
+        const tc = String(c.tipo_check || '').toUpperCase();
+        if (tc === 'COMPLY_ADVANTAGE') {
+          if (!c.ok) return chip('Listas AML / PEP / Sanciones: Sin dato', 'neutral');
+          return c.tiene_hits
+            ? chip(`Listas AML / PEP / Sanciones: Alerta (${c.hits_count || 1} coincidencia/s)`, 'alert')
+            : chip('Listas AML / PEP / Sanciones: Sin alertas', 'ok');
+        }
+        if (tc === 'EMAIL_RISK') {
+          if (!c.ok) return chip('Riesgo de correo: Sin dato', 'neutral');
+          const sc = c.riesgo_score != null ? Number(c.riesgo_score) : null;
+          return chip(`Riesgo de correo: ${sc != null ? `Score ${sc}` : 'Evaluado'}`, sc != null && sc >= 70 ? 'alert' : 'ok');
+        }
+        if (tc === 'PHONE_RISK') {
+          if (!c.ok) return chip('Riesgo de teléfono: Sin dato', 'neutral');
+          const sc = c.riesgo_score != null ? Number(c.riesgo_score) : null;
+          return chip(`Riesgo de teléfono: ${sc != null ? `Score ${sc}` : 'Evaluado'}`, sc != null && sc >= 70 ? 'alert' : 'ok');
+        }
+        return chip(`${tc}: ${c.ok ? (c.resumen || 'OK') : 'Sin dato'}`, Boolean(c.tiene_hits));
+      };
       const chips = [
-        chip(`Estado: ${mmSt.replace(/_/g, ' ')}`, mmSt === 'RECHAZADO' || mmSt === 'ERROR_API'),
-        mm.flow_nombre ? chip(`Flujo: ${mm.flow_nombre}`, false) : '',
-        mm.facematch_score != null ? chip(`Facematch: ${mm.facematch_score}%`, Number(mm.facematch_score) < 70) : '',
-        mmSen.renaper_ok === true ? chip('RENAPER: OK', false) : (mmSen.renaper_ok === false ? chip('RENAPER: OBSERVADO', true) : ''),
-        mmSen.afip_ok === true ? chip('AFIP: OK', false) : (mmSen.afip_ok === false ? chip('AFIP: OBSERVADO', true) : ''),
-        mmSen.alteracion_detectada ? chip('Alteración DNI', true) : '',
-        mmSen.duplicado_facial_mm ? chip('Duplicado Facial', true) : '',
-        mmSen.watchlist_hit ? chip('Hit Watchlist AML', true) : '',
-        ...mmChecks.map((c) => chip(`${c.tipo_check}: ${c.ok ? (c.tiene_hits ? `${c.hits_count} hit(s)` : (c.riesgo_score != null ? `Score ${c.riesgo_score}` : 'Limpio')) : 'N/D'}`, Boolean(c.tiene_hits || (c.riesgo_score != null && Number(c.riesgo_score) >= 70)))),
+        chip(`Estado: ${mmStLabel}`, (mmStRaw === 'RECHAZADO' || mmStRaw === 'ERROR_API' || mmStRaw === 'EN_REVISION') ? 'alert' : (mmStRaw === 'VERIFICADO' ? 'ok' : 'neutral')),
+        mm.flow_nombre ? chip(`Tipo de control: ${mm.flow_nombre}`, 'neutral') : '',
+        mm.facematch_score != null ? chip(`Similitud facial MetaMap: ${mm.facematch_score}%`, Number(mm.facematch_score) < 70 ? 'alert' : 'ok') : '',
+        mmSen.renaper_ok === true ? chip('RENAPER: Validado', 'ok') : (mmSen.renaper_ok === false ? chip('RENAPER: Observado', 'alert') : ''),
+        mmSen.afip_ok === true ? chip('AFIP: Validado', 'ok') : (mmSen.afip_ok === false ? chip('AFIP: Observado', 'alert') : ''),
+        mmSen.alteracion_detectada ? chip('Alerta: Posible alteración de DNI', 'alert') : '',
+        mmSen.duplicado_facial_mm ? chip('Alerta: Rostro duplicado', 'alert') : '',
+        mmSen.watchlist_hit ? chip('Alerta en listas de control (AML)', 'alert') : '',
+        ...mmChecks.map(formatCheckChip),
+        mm.pdf_metamap_adjuntado || mm.pdf_storage_path ? chip('PDF oficial MetaMap: Adjunto al dictamen', 'ok') : (mm.pdf_request_id ? chip('PDF oficial MetaMap: Solicitado', 'neutral') : ''),
       ].filter(Boolean).join('');
 
       const accionesHtml = mmVid
         ? `
-          <button type="button" class="firmas-btn firmas-btn--xs btn-primary" onclick="window.sincronizarMetamapSolicitudFirma('${solIdEsc}', '${escHtml(mmVid)}')">Sincronizar y Actualizar PDF</button>
-          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'checks_standalone')">Correr Checks AML</button>
-          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Ver en Legajo Digital</button>`
+          <button type="button" class="firmas-btn firmas-btn--xs btn-primary" title="Trae los últimos resultados, fotos y reporte de MetaMap y regenera el PDF de dictamen" onclick="window.sincronizarMetamapSolicitudFirma('${solIdEsc}', '${escHtml(mmVid)}')">Actualizar datos y PDF</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" title="Verifica antecedentes en listas internacionales (OFAC, ONU, UE, PEP, sanciones), correo y teléfono" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'checks_standalone')">Consultar listas AML / Riesgo</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" title="Abre el centro de verificaciones MetaMap filtrado por el DNI de este asociado" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Abrir en Legajo Digital</button>`
         : `
-          ${tieneFotos ? `<button type="button" class="firmas-btn firmas-btn--xs btn-primary" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'headless_capturas')">Crear y Validar en MetaMap</button>` : ''}
-          <button type="button" class="firmas-btn firmas-btn--xs ${tieneFotos ? 'v6-btn-normal' : 'btn-primary'}" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'generar_link')">Generar Enlace MetaMap</button>
-          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'checks_standalone')">Correr Checks AML / Riesgo</button>
-          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Legajo Digital</button>`;
+          ${tieneFotos ? `<button type="button" class="firmas-btn firmas-btn--xs btn-primary" title="Envía las fotos ya capturadas en esta firma a MetaMap (RENAPER, biometría y listas)" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'headless_capturas')">Validar DNI y selfie en MetaMap</button>` : ''}
+          <button type="button" class="firmas-btn firmas-btn--xs ${tieneFotos ? 'v6-btn-normal' : 'btn-primary'}" title="Genera un enlace para que el asociado saque foto de su DNI y selfie desde el celular" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'generar_link')">Enviar enlace de identidad</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" title="Verifica antecedentes en listas internacionales (OFAC, ONU, UE, PEP, sanciones), correo y teléfono" onclick="window.ejecutarMetamapSolicitudFirma('${solIdEsc}', 'checks_standalone')">Consultar listas AML / Riesgo</button>
+          <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" title="Abre el centro de verificaciones MetaMap filtrado por el DNI de este asociado" onclick="(async()=>{if(typeof window.ensureLazyModuleReady==='function'){await window.ensureLazyModuleReady('metamapHub');}if(typeof window.abrirCentroMetamapConDni==='function'){window.abrirCentroMetamapConDni('${dniEscMm}');}})()">Abrir en Legajo Digital</button>`;
 
       const linkBoxHtml = mmDirectLink
         ? `<div style="margin-top:0.5rem;padding:0.5rem 0.65rem;background:#FFFFFF;border:1px solid #C8DDF2;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.74rem;">
-            <span style="color:#0F2744;word-break:break-all;"><strong>Enlace MetaMap listo:</strong> <code>${escHtml(mmDirectLink.slice(0, 72))}…</code></span>
+            <span style="color:#0F2744;word-break:break-all;"><strong>Enlace de identidad listo:</strong> <code>${escHtml(mmDirectLink.slice(0, 72))}…</code></span>
             <span style="display:inline-flex;gap:6px;">
-              <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.copiarTextoSeguro('${escHtml(mmDirectLink)}', 'Enlace MetaMap')">Copiar Enlace</button>
+              <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.copiarTextoSeguro('${escHtml(mmDirectLink)}', 'Enlace MetaMap')">Copiar enlace</button>
               ${r.telefono_whatsapp ? `<a class="firmas-btn firmas-btn--xs btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;" target="_blank" rel="noopener" href="https://wa.me/${escHtml(String(r.telefono_whatsapp || '').replace(/\D+/g, ''))}?text=${encodeURIComponent('Hola ' + (r.nombre_solicitante || '') + ', completá tu validación de identidad MetaMap de Mutual Modelo aquí: ' + mmDirectLink)}">Enviar por WhatsApp</a>` : ''}
             </span>
           </div>`
         : '';
 
-      const manualVidHtml = !mmVid
-        ? `<details style="margin-top:0.45rem;font-size:0.72rem;color:#64748B;">
-            <summary style="cursor:pointer;font-weight:600;color:#475569;">¿Ya tenés un Verification ID creado en MetaMap? Vincular manualmente</summary>
-            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
-              <input type="text" id="inpManualVidFirma_${solIdEsc}" class="firmas-input firmas-input--sm" placeholder="Pegar Verification ID de MetaMap" style="flex:1;min-width:180px;height:32px;"/>
-              <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.vincularVidManualMetamapFirma('${solIdEsc}')">Vincular y Sincronizar</button>
+      const listasDetalleHtml = mmListas.length
+        ? `<details style="margin-top:0.5rem;font-size:0.73rem;color:#334155;">
+            <summary style="cursor:pointer;font-weight:700;color:#0F2744;">Ver detalle de listas y controles MetaMap (${mmListas.length})</summary>
+            <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto;padding-right:2px;">
+              ${mmListas.map((it) => {
+                const estL = String(it.estado || 'OK').toUpperCase();
+                const isAl = estL.includes('ALERTA') || estL.includes('OBSERVAD') || estL.includes('RECHAZ');
+                const isOk = estL.includes('LIMPIO') || estL.includes('APROBADO') || estL === 'OK';
+                const colL = isAl ? '#991B1B' : (isOk ? '#065F46' : '#64748B');
+                return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 7px;background:#FFFFFF;border:1px solid #E5E0D6;border-radius:6px;">
+                  <span><strong style="color:#0F2744;">${escHtml(it.nombre || it.clave || 'Control')}</strong>${it.detalle ? `<br/><span style="color:#64748B;font-size:0.69rem;">${escHtml(it.detalle)}</span>` : ''}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:700;color:${colL};white-space:nowrap;">${escHtml(estL)}</span>
+                </div>`;
+              }).join('')}
             </div>
           </details>`
         : '';
+
+      const manualVidHtml = `
+        <div style="margin-top:0.55rem;padding-top:0.5rem;border-top:1px dashed #DDD8CE;">
+          <label for="inpManualVidFirma_${solIdEsc}" style="display:block;font-size:0.73rem;font-weight:700;color:#0F2744;margin-bottom:4px;">
+            Número de verificación MetaMap
+          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="inpManualVidFirma_${solIdEsc}" class="firmas-input firmas-input--sm" value="${escHtml(mmVid)}" placeholder="Pegá el código de verificación de MetaMap (ej. 66f1a2b3...)" style="flex:1;min-width:200px;height:32px;"/>
+            <button type="button" class="firmas-btn firmas-btn--xs btn-primary" title="Vincula esta verificación, descarga fotos y listas de MetaMap y ejecuta los análisis internos faltantes (rostro, firma, DNI) regenerando el PDF" onclick="window.vincularVidManualMetamapFirma('${solIdEsc}')">Enlazar y analizar</button>
+          </div>
+          <div style="margin-top:4px;font-size:0.7rem;color:#64748B;">
+            Al enlazarlo, traemos automáticamente las fotos, validaciones y reporte de MetaMap, ejecutamos los análisis internos de rostro, firma y DNI, y actualizamos el PDF de dictamen.
+          </div>
+        </div>`;
+
+      const guiaTexto = mmVid
+        ? `<div style="font-size:0.74rem;color:#475569;" class="tabular-nums"><strong>Número vinculado:</strong> <code>${escHtml(mmVid)}</code>${mm.dashboard_url ? ` · <a href="${escHtml(mm.dashboard_url)}" target="_blank" rel="noopener" style="color:#135596;font-weight:700;">Ver reporte en MetaMap ↗</a>` : ''}</div>`
+        : `<div style="font-size:0.74rem;color:#64748B;">${tieneFotos
+          ? 'Esta firma ya cuenta con fotos de DNI y selfie. Podés enviarlas a MetaMap para validar RENAPER y listas de control, o enlazar abajo un número de verificación existente.'
+          : 'Esta firma no incluyó fotos de DNI ni selfie. Podés enviar un enlace al asociado para que valide su identidad, consultar ahora las listas AML/Riesgo o pegar abajo el número de verificación de MetaMap si ya la realizó aparte.'}</div>`;
 
       return `
         <div class="firmas-section-box" style="margin-bottom:0.85rem;background:#FAF8F5;border:1px solid #DDD8CE;border-radius:10px;padding:0.85rem 1rem;">
@@ -4514,11 +4584,12 @@
             <strong style="font-size:0.84rem;color:#0F2744;">Validación MetaMap (RENAPER · Biometría · AML)</strong>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">${accionesHtml}</div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.4rem;">${chips}</div>
-          ${mmVid ? `<div style="font-size:0.74rem;color:#475569;" class="tabular-nums"><strong>VID:</strong> <code>${escHtml(mmVid)}</code>${mm.dashboard_url ? ` · <a href="${escHtml(mm.dashboard_url)}" target="_blank" rel="noopener" style="color:#135596;font-weight:700;">Abrir en MetaMap ↗</a>` : ''}</div>` : `<div style="font-size:0.74rem;color:#64748B;">${tieneFotos ? 'Esta firma tiene fotos DNI/Selfie listas: hacé clic en «Crear y Validar en MetaMap» para generar el VID automáticamente.' : 'Esta firma no tiene fotos DNI/Selfie: podés generar un enlace MetaMap para el asociado o correr Checks AML/Riesgo en 1 clic.'}</div>`}
+          <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.45rem;">${chips}</div>
+          ${guiaTexto}
           ${linkBoxHtml}
-          ${mmDisc.length ? `<div style="margin-top:0.35rem;font-size:0.74rem;color:#991B1B;font-weight:700;">Discrepancias OCR (${mmDisc.length}): ${mmDisc.map((x) => escHtml(x.detalle || x)).join(' · ')}</div>` : ''}
-          ${mm.error ? `<div style="margin-top:0.35rem;font-size:0.73rem;color:#B45309;">Nota técnica MetaMap: ${escHtml(mm.error)}</div>` : ''}
+          ${mmDisc.length ? `<div style="margin-top:0.35rem;font-size:0.74rem;color:#991B1B;font-weight:700;">Diferencias detectadas entre DNI y ficha (${mmDisc.length}): ${mmDisc.map((x) => escHtml(x.detalle || x)).join(' · ')}</div>` : ''}
+          ${mm.error ? `<div style="margin-top:0.35rem;font-size:0.73rem;color:#B45309;">Aviso técnico MetaMap: ${escHtml(mm.error)}</div>` : ''}
+          ${listasDetalleHtml}
           ${manualVidHtml}
         </div>
       `;
@@ -9665,14 +9736,20 @@
     if (!solId) return;
     const vidUse = String(vidActual || '').trim();
     if (!vidUse) {
-      notify('Esta firma aún no tiene un Verification ID en MetaMap. Usá "Crear y Validar en MetaMap", "Generar Enlace" o vinculá un VID manualmente.', 'warning');
+      notify('Pegá primero el número de verificación de MetaMap en el campo correspondiente.', 'warning');
       return;
     }
-    const btn = document.querySelector('button[onclick*="sincronizarMetamapSolicitudFirma"]');
-    const prevHtml = btn ? btn.innerHTML : '';
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Sincronizando MetaMap...';
+    const btnSync = document.querySelector('button[onclick*="sincronizarMetamapSolicitudFirma"]');
+    const btnLink = document.querySelector(`button[onclick*="vincularVidManualMetamapFirma('${solId}')"]`);
+    const prevSyncHtml = btnSync ? btnSync.innerHTML : '';
+    const prevLinkHtml = btnLink ? btnLink.innerHTML : '';
+    if (btnSync) {
+      btnSync.disabled = true;
+      btnSync.textContent = 'Actualizando y analizando...';
+    }
+    if (btnLink) {
+      btnLink.disabled = true;
+      btnLink.textContent = 'Enlazando y analizando...';
     }
     try {
       const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/sincronizar-metamap`, {
@@ -9685,17 +9762,32 @@
       });
       const mm = (res && res.metamap_resumen) || {};
       const st = mm.status_normalizado || mm.estado || 'SINCRONIZADO';
-      const scoreTxt = mm.score_hibrido != null ? ` · Score ${mm.score_hibrido}/100` : '';
-      const pdfTxt = res && res.pdf_regenerado ? ' · PDF AMMER actualizado' : '';
-      notify(`MetaMap sincronizado (${st}${scoreTxt})${pdfTxt}.`, 'success');
+      const scObj = mm.score_hibrido;
+      const scVal = scObj && typeof scObj === 'object' ? scObj.score_confianza : scObj;
+      const scoreTxt = scVal != null ? ` · Score ${scVal}/100` : '';
+      const an = (res && res.analisis_ejecutados) || {};
+      const extras = [];
+      if (Array.isArray(an.capturas_importadas) && an.capturas_importadas.length) {
+        extras.push(`${an.capturas_importadas.length} foto(s) importada(s)`);
+      }
+      if (an.face_match_pct != null) extras.push(`Rostro ${an.face_match_pct}%`);
+      if (an.cotejo_firma_pct != null) extras.push(`Firma ${an.cotejo_firma_pct}%`);
+      if (an.checks_aml_ejecutados) extras.push('Listas AML consultadas');
+      if (res && res.pdf_regenerado) extras.push('PDF de dictamen actualizado');
+      const extraTxt = extras.length ? ` · ${extras.join(' · ')}` : '';
+      notify(`Verificación MetaMap enlazada (${st}${scoreTxt})${extraTxt}.`, 'success');
       await abrirFichaSolicitudFirma(solId);
       cargarBandejaFirmas();
     } catch (err) {
-      notify(`Error al sincronizar MetaMap: ${err?.message || err}`, 'error');
+      notify(`No se pudo enlazar/actualizar MetaMap: ${err?.message || err}`, 'error');
     } finally {
-      if (btn && btn.isConnected) {
-        btn.disabled = false;
-        btn.innerHTML = prevHtml;
+      if (btnSync && btnSync.isConnected) {
+        btnSync.disabled = false;
+        btnSync.innerHTML = prevSyncHtml;
+      }
+      if (btnLink && btnLink.isConnected) {
+        btnLink.disabled = false;
+        btnLink.innerHTML = prevLinkHtml;
       }
     }
   }

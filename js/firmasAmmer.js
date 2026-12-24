@@ -4603,12 +4603,129 @@
           </div>`
         : '';
 
+      const mmDet = (mm && typeof mm.detalle_completo === 'object' && mm.detalle_completo) ? mm.detalle_completo : {};
+      const mmMetaV = mmDet.verificacion_meta || {};
+      const mmLoc = mmDet.localizacion || {};
+      const mmDisp = mmDet.dispositivo || {};
+      const mmDchk = mmDet.documento_checks || {};
+      const mmTel = mmDet.telefono || {};
+      const mmEsig = Array.isArray(mmDet.firma_electronica) ? mmDet.firma_electronica : [];
+
+      const mmSelfieB64 = (imgs && imgs.selfie_b64) || (ek && ek.capturas && ek.capturas.selfie_b64) || '';
+      const mmSelfieSrc = mmSelfieB64
+        ? (String(mmSelfieB64).startsWith('data:') ? mmSelfieB64 : `data:image/jpeg;base64,${mmSelfieB64}`)
+        : '';
+
+      const bannerEstiloMetaMapHtml = (mmVid || mmStRaw === 'VERIFICADO' || mmStRaw === 'EN_REVISION' || mmStRaw === 'RECHAZADO')
+        ? (() => {
+            const isOkB = mmStRaw === 'VERIFICADO';
+            const isWarnB = mmStRaw === 'EN_REVISION' || mmStRaw === 'OBSERVADO_API';
+            const isErrB = mmStRaw === 'RECHAZADO' || mmStRaw === 'ERROR_API';
+            const bBg = isOkB ? '#ECFDF5' : (isWarnB ? '#FFFBEB' : (isErrB ? '#FEF2F2' : '#F1F5F9'));
+            const bBd = isOkB ? '#A7F3D0' : (isWarnB ? '#FDE68A' : (isErrB ? '#FCA5A5' : '#CBD5E1'));
+            const bCol = isOkB ? '#065F46' : (isWarnB ? '#92400E' : (isErrB ? '#991B1B' : '#334155'));
+            const bIcon = isOkB ? '✓' : (isWarnB ? '⚠' : (isErrB ? '✕' : '•'));
+            const bSub = isOkB
+              ? 'Controles aprobados'
+              : (isWarnB ? 'Revisión necesaria' : (isErrB ? 'Observado / Rechazado' : mmStLabel));
+            const locStr = [mmLoc.ciudad, mmLoc.region, mmLoc.pais || mmLoc.codigo_pais || mmSen.ip_pais].filter(Boolean).join(', ');
+            const edadStr = mmDchk.edad ? `${mmDchk.edad} años` : '';
+            const durStr = mmMetaV.tiempo_verificacion_seg != null ? `${mmMetaV.tiempo_verificacion_seg} seg` : '';
+            const metaLine = [edadStr, locStr, durStr ? `Verificado en ${durStr}` : ''].filter(Boolean).join(' · ');
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0.55rem 0.7rem;background:${bBg};border:1px solid ${bBd};border-radius:8px;margin-bottom:0.55rem;">
+                <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                  ${mmSelfieSrc
+                    ? `<img src="${escHtml(mmSelfieSrc)}" alt="Selfie" style="width:38px;height:38px;border-radius:999px;object-fit:cover;border:2px solid #FFFFFF;box-shadow:0 1px 3px rgba(15,39,68,0.18);flex-shrink:0;"/>`
+                    : `<div style="width:34px;height:34px;border-radius:999px;background:#FFFFFF;border:1px solid ${bBd};color:${bCol};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.9rem;flex-shrink:0;">${bIcon}</div>`}
+                  <div style="min-width:0;">
+                    <div style="font-size:0.79rem;font-weight:800;color:${bCol};">${bIcon} ${escHtml(mmStLabel)} · ${escHtml(bSub)}</div>
+                    ${metaLine ? `<div style="font-size:0.71rem;color:#475569;margin-top:1px;">${escHtml(metaLine)}</div>` : ''}
+                  </div>
+                </div>
+                ${mm.facematch_score != null ? `<span class="font-mono tabular-nums" style="padding:3px 9px;border-radius:999px;background:#FFFFFF;border:1px solid ${bBd};font-size:0.72rem;font-weight:800;color:${bCol};">Facematch ${escHtml(String(mm.facematch_score))}%</span>` : ''}
+              </div>`;
+          })()
+        : '';
+
+      const tieneDocChecks = Boolean(
+        mmVid
+        || mmDchk.extraccion_campos_ok != null
+        || mmDchk.caducidad_ok != null
+        || mmDchk.plantilla_ok != null
+        || mmDchk.alteracion_ok != null
+        || mmDchk.facematch_ok != null
+        || mmDchk.edad_suficiente_ok != null
+      );
+      const docChecksGridHtml = tieneDocChecks
+        ? (() => {
+            const fmVal = mm.facematch_score != null ? mm.facematch_score : mmDchk.facematch_score;
+            const altOk = mmSen.alteracion_detectada ? false : (mmDchk.alteracion_ok != null ? mmDchk.alteracion_ok : true);
+            const items6 = [
+              { lbl: 'Extracción de campos', val: mmDchk.extraccion_campos_ok, txt: mmDchk.extraccion_campos_ok === false ? 'Observada' : (mmDchk.extraccion_campos_ok === true ? 'OK' : 'Sin dato') },
+              { lbl: 'Caducidad del DNI', val: mmDchk.caducidad_ok, txt: mmDchk.caducidad_ok === false ? 'Vencido' : (mmDchk.caducidad_ok === true ? 'Vigente' : 'Sin dato') },
+              { lbl: 'Plantilla oficial', val: mmDchk.plantilla_ok != null ? mmDchk.plantilla_ok : mmSen.template_ok, txt: (mmDchk.plantilla_ok === false || mmSen.template_ok === false) ? 'Observada' : ((mmDchk.plantilla_ok === true || mmSen.template_ok === true) ? 'Coincide' : 'Sin dato') },
+              { lbl: 'Sin alteración', val: altOk, txt: altOk === false ? 'Alerta' : 'Íntegro' },
+              { lbl: 'Facematch selfie', val: fmVal != null ? Number(fmVal) >= 70 : mmDchk.facematch_ok, txt: fmVal != null ? `${fmVal}%` : (mmDchk.facematch_ok === true ? 'OK' : (mmDchk.facematch_ok === false ? 'Bajo' : 'Sin dato')) },
+              { lbl: 'Edad suficiente', val: mmDchk.edad_suficiente_ok, txt: mmDchk.edad ? `${mmDchk.edad} años` : (mmDchk.edad_suficiente_ok === true ? 'Mayor 18' : (mmDchk.edad_suficiente_ok === false ? 'Observada' : 'Sin dato')) },
+            ];
+            return `
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px;margin-bottom:0.5rem;">
+                ${items6.map((it) => {
+                  const ok = it.val === true;
+                  const bad = it.val === false;
+                  const ic = ok ? '✓' : (bad ? '⚠' : '·');
+                  const bg = ok ? '#FFFFFF' : (bad ? '#FEF2F2' : '#FFFFFF');
+                  const bd = ok ? '#D1FAE5' : (bad ? '#FCA5A5' : '#E5E0D6');
+                  const col = ok ? '#065F46' : (bad ? '#991B1B' : '#64748B');
+                  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;background:${bg};border:1px solid ${bd};border-radius:6px;font-size:0.7rem;">
+                    <span style="color:#334155;font-weight:600;">${escHtml(it.lbl)}</span>
+                    <span style="font-weight:800;color:${col};white-space:nowrap;">${ic} ${escHtml(it.txt)}</span>
+                  </div>`;
+                }).join('')}
+              </div>`;
+          })()
+        : '';
+
+      const contextoTecnicoHtml = (() => {
+        const cards = [];
+        if (mmLoc && (mmLoc.ip || mmLoc.ciudad || mmLoc.pais)) {
+          const lugar = [mmLoc.ciudad, mmLoc.region, mmLoc.pais || mmLoc.codigo_pais].filter(Boolean).join(', ');
+          const seg = (mmLoc.vpn || mmLoc.proxy || mmLoc.tor || mmLoc.seguro === false) ? '⚠ VPN/Proxy' : '✓ Red segura';
+          cards.push({ t: 'Localización IP', v: [lugar, mmLoc.ip ? `IP ${mmLoc.ip}` : '', seg].filter(Boolean).join(' · ') });
+        }
+        if (mmDisp && (mmDisp.sistema_operativo || mmDisp.navegador || mmDisp.modelo)) {
+          const dTxt = [mmDisp.modelo || mmDisp.tipo_dispositivo, mmDisp.sistema_operativo, mmDisp.navegador].filter(Boolean).join(' · ');
+          cards.push({ t: 'Dispositivo', v: dTxt });
+        }
+        if (mmTel && (mmTel.numero || mmTel.estado)) {
+          const tTxt = [[mmTel.codigo_pais, mmTel.numero].filter(Boolean).join(' '), mmTel.estado].filter(Boolean).join(' · ');
+          cards.push({ t: 'Teléfono', v: tTxt });
+        }
+        if (mmEsig.length) {
+          const tx0 = mmEsig[0] && mmEsig[0].transaction_id ? ` · TX ${String(mmEsig[0].transaction_id).slice(0, 14)}` : '';
+          cards.push({ t: 'Firma electrónica MM', v: `${mmEsig.length} documento(s)${tx0}` });
+        }
+        if (!cards.length) return '';
+        return `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;margin-bottom:0.5rem;">
+            ${cards.map((c) => `
+              <div style="padding:5px 8px;background:#FFFFFF;border:1px solid #E5E0D6;border-radius:7px;font-size:0.7rem;">
+                <div style="color:#64748B;font-weight:700;text-transform:uppercase;font-size:0.63rem;letter-spacing:0.02em;">${escHtml(c.t)}</div>
+                <div style="color:#0F2744;font-weight:600;margin-top:1px;word-break:break-word;">${escHtml(c.v)}</div>
+              </div>`).join('')}
+          </div>`;
+      })();
+
       return `
         <div class="firmas-section-box" style="margin-bottom:0.85rem;background:#FAF8F5;border:1px solid #DDD8CE;border-radius:10px;padding:0.85rem 1rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.5rem;">
             <strong style="font-size:0.84rem;color:#0F2744;">Validación MetaMap (RENAPER · Biometría · AML)</strong>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">${accionesHtml}</div>
           </div>
+          ${bannerEstiloMetaMapHtml}
+          ${docChecksGridHtml}
+          ${contextoTecnicoHtml}
           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.45rem;">${chips}</div>
           ${guiaTexto}
           ${linkBoxHtml}

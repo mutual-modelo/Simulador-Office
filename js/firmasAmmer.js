@@ -4578,6 +4578,31 @@
           ? 'Esta firma ya cuenta con fotos de DNI y selfie. Podés enviarlas a MetaMap para validar RENAPER y listas de control, o enlazar abajo un número de verificación existente.'
           : 'Esta firma no incluyó fotos de DNI ni selfie. Podés enviar un enlace al asociado para que valide su identidad, consultar ahora las listas AML/Riesgo o pegar abajo el número de verificación de MetaMap si ya la realizó aparte.'}</div>`;
 
+      const mmProg = (fichaRes && fichaRes.metamap_analisis_progreso) || null;
+      const mmBgPend = Boolean(fichaRes && fichaRes.metamap_analisis_bg_pendiente);
+      const mmProgPct = mmBgPend ? Math.max(10, Math.min(98, Number(mmProg && mmProg.pct) || 18)) : 0;
+      const mmProgTxt = mmBgPend ? String((mmProg && mmProg.paso) || 'Procesando verificación MetaMap, análisis internos y PDF...') : '';
+      const mmAvisos = (!mmBgPend && mmProg && Array.isArray(mmProg.avisos)) ? mmProg.avisos : [];
+      const mmErrProg = (!mmBgPend && mmProg && mmProg.error) ? String(mmProg.error) : '';
+
+      const progressBoxHtml = `
+        <div id="mmProgressBox_${solIdEsc}" style="display:${mmBgPend ? 'block' : 'none'};margin-top:0.55rem;padding:0.55rem 0.7rem;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.73rem;color:#1E3A8A;font-weight:700;margin-bottom:5px;">
+            <span id="mmProgressText_${solIdEsc}">${escHtml(mmProgTxt || 'Conectando con MetaMap...')}</span>
+            <span id="mmProgressPct_${solIdEsc}" class="font-mono tabular-nums">${mmProgPct}%</span>
+          </div>
+          <div style="width:100%;height:7px;background:#DBEAFE;border-radius:999px;overflow:hidden;">
+            <div id="mmProgressBar_${solIdEsc}" style="width:${mmProgPct}%;height:100%;background:linear-gradient(90deg,#1D4ED8,#0EA5E9);border-radius:999px;transition:width 0.45s ease;"></div>
+          </div>
+        </div>`;
+
+      const avisosProgHtml = (mmAvisos.length || mmErrProg)
+        ? `<div style="margin-top:0.4rem;padding:0.45rem 0.65rem;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;font-size:0.72rem;color:#92400E;">
+            ${mmErrProg ? `<div><strong>Aviso del proceso:</strong> ${escHtml(mmErrProg)}</div>` : ''}
+            ${mmAvisos.map((a) => `<div>• ${escHtml(a)}</div>`).join('')}
+          </div>`
+        : '';
+
       return `
         <div class="firmas-section-box" style="margin-bottom:0.85rem;background:#FAF8F5;border:1px solid #DDD8CE;border-radius:10px;padding:0.85rem 1rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.5rem;">
@@ -4587,6 +4612,8 @@
           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.45rem;">${chips}</div>
           ${guiaTexto}
           ${linkBoxHtml}
+          ${progressBoxHtml}
+          ${avisosProgHtml}
           ${mmDisc.length ? `<div style="margin-top:0.35rem;font-size:0.74rem;color:#991B1B;font-weight:700;">Diferencias detectadas entre DNI y ficha (${mmDisc.length}): ${mmDisc.map((x) => escHtml(x.detalle || x)).join(' · ')}</div>` : ''}
           ${mm.error ? `<div style="margin-top:0.35rem;font-size:0.73rem;color:#B45309;">Aviso técnico MetaMap: ${escHtml(mm.error)}</div>` : ''}
           ${listasDetalleHtml}
@@ -9732,6 +9759,50 @@
     }
   }
 
+  function _actualizarBarraProgresoMetamap(solId, pct, texto, visible = true) {
+    const box = document.getElementById(`mmProgressBox_${solId}`);
+    const bar = document.getElementById(`mmProgressBar_${solId}`);
+    const txt = document.getElementById(`mmProgressText_${solId}`);
+    const pctEl = document.getElementById(`mmProgressPct_${solId}`);
+    if (!box) return false;
+    box.style.display = visible ? 'block' : 'none';
+    const pVal = Math.max(0, Math.min(100, Number(pct) || 0));
+    if (bar) {
+      bar.style.width = `${pVal}%`;
+      bar.style.background = pVal >= 100
+        ? 'linear-gradient(90deg,#059669,#10B981)'
+        : 'linear-gradient(90deg,#1D4ED8,#0EA5E9)';
+    }
+    if (txt && texto) txt.textContent = texto;
+    if (pctEl) pctEl.textContent = `${pVal}%`;
+    return true;
+  }
+
+  async function _esperarFinAnalisisMetamapBg(solId) {
+    const maxIntentos = 36; // ~90 segundos
+    for (let i = 0; i < maxIntentos; i += 1) {
+      await new Promise((r) => setTimeout(r, 2500));
+      const box = document.getElementById(`mmProgressBox_${solId}`);
+      if (!box || !box.isConnected) return null; // usuario cerró el modal
+      try {
+        const ficha = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/ficha`);
+        const prog = (ficha && ficha.metamap_analisis_progreso) || {};
+        const pend = Boolean(ficha && ficha.metamap_analisis_bg_pendiente);
+        const pct = pend
+          ? Math.max(18, Math.min(95, Number(prog.pct) || (20 + Math.min(70, i * 4))))
+          : 100;
+        const paso = prog.paso || (pend ? 'Ejecutando análisis internos y regenerando PDF...' : '¡Análisis completos y PDF actualizado!');
+        _actualizarBarraProgresoMetamap(solId, pct, paso, true);
+        if (!pend) {
+          return ficha;
+        }
+      } catch (_) {
+        // continuar reintentando en silencio
+      }
+    }
+    return null;
+  }
+
   async function sincronizarMetamapSolicitudFirma(solId, vidActual) {
     if (!solId) return;
     const vidUse = String(vidActual || '').trim();
@@ -9745,12 +9816,13 @@
     const prevLinkHtml = btnLink ? btnLink.innerHTML : '';
     if (btnSync) {
       btnSync.disabled = true;
-      btnSync.textContent = 'Actualizando y analizando...';
+      btnSync.textContent = 'Analizando...';
     }
     if (btnLink) {
       btnLink.disabled = true;
-      btnLink.textContent = 'Enlazando y analizando...';
+      btnLink.textContent = 'Enlazando...';
     }
+    _actualizarBarraProgresoMetamap(solId, 10, 'Conectando con MetaMap y validando número de verificación...', true);
     try {
       const res = await apiFetchJson(`/api/firmas/solicitudes/${encodeURIComponent(solId)}/sincronizar-metamap`, {
         method: 'POST',
@@ -9766,18 +9838,33 @@
       const scVal = scObj && typeof scObj === 'object' ? scObj.score_confianza : scObj;
       const scoreTxt = scVal != null ? ` · Score ${scVal}/100` : '';
       if (res && res.en_proceso_bg) {
-        notify(`Verificación MetaMap enlazada (${st}${scoreTxt}). Descargando fotos, ejecutando análisis de rostro, firma, DNI y listas AML, y actualizando el PDF en segundo plano...`, 'success');
+        const pInit = res.metamap_analisis_progreso || {};
+        _actualizarBarraProgresoMetamap(
+          solId,
+          pInit.pct || 18,
+          pInit.paso || 'Verificación enlazada. Descargando fotos y ejecutando análisis internos...',
+          true,
+        );
+        const fichaFin = await _esperarFinAnalisisMetamapBg(solId);
+        if (fichaFin) {
+          const an = fichaFin.metamap_ultimo_analisis || {};
+          const extras = [];
+          if (Array.isArray(an.capturas_importadas) && an.capturas_importadas.length) {
+            extras.push(`${an.capturas_importadas.length} foto(s) importada(s)`);
+          }
+          if (an.face_match_pct != null) extras.push(`Rostro ${an.face_match_pct}%`);
+          if (an.cotejo_firma_pct != null) extras.push(`Firma ${an.cotejo_firma_pct}%`);
+          if (an.checks_aml_ejecutados) extras.push('Listas AML consultadas');
+          if (an.pdf_regenerado) extras.push('PDF de dictamen actualizado');
+          const extraTxt = extras.length ? ` · ${extras.join(' · ')}` : '';
+          notify(`MetaMap vinculado y analizado (${st}${scoreTxt})${extraTxt}.`, 'success');
+        } else {
+          notify(`Verificación MetaMap enlazada (${st}${scoreTxt}). Los análisis continúan en segundo plano; podés reabrir la ficha en unos segundos.`, 'info');
+        }
         await abrirFichaSolicitudFirma(solId);
         cargarBandejaFirmas();
-        [10000, 22000].forEach((ms) => {
-          setTimeout(() => {
-            const inpStillOpen = document.getElementById(`inpManualVidFirma_${solId}`);
-            if (inpStillOpen && inpStillOpen.isConnected) {
-              abrirFichaSolicitudFirma(solId).catch(() => {});
-            }
-          }, ms);
-        });
       } else {
+        _actualizarBarraProgresoMetamap(solId, 100, '¡Listo!', true);
         const an = (res && res.analisis_ejecutados) || {};
         const extras = [];
         if (Array.isArray(an.capturas_importadas) && an.capturas_importadas.length) {
@@ -9793,6 +9880,7 @@
         cargarBandejaFirmas();
       }
     } catch (err) {
+      _actualizarBarraProgresoMetamap(solId, 0, '', false);
       notify(`No se pudo enlazar/actualizar MetaMap: ${err?.message || err}`, 'error');
     } finally {
       if (btnSync && btnSync.isConnected) {

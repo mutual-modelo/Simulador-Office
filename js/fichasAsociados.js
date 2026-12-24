@@ -1162,7 +1162,7 @@
       const fotoOrig360 = toDataUri360(idCaps360.recorte_foto_dni_b64, 'image/jpeg');
       const fotoEnh360 = toDataUri360(idCaps360.recorte_foto_dni_mejorada_b64, 'image/jpeg');
       const firmaAisl360 = toDataUri360(idCaps360.recorte_firma_dni_b64, 'image/png');
-      const firmaOrig360 = toDataUri360(idCaps360.recorte_firma_dni_original_b64 || idCaps360.dni_frente_b64, 'image/jpeg');
+      const firmaOrig360 = toDataUri360(idCaps360.recorte_firma_dni_original_b64, 'image/jpeg');
       const tieneCaps360 = Boolean(fotoOrig360 || firmaAisl360 || firmaOrig360);
 
       const capturasIdentidad360Html = tieneCaps360

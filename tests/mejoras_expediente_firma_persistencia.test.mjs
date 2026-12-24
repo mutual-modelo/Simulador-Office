@@ -23,7 +23,8 @@ test('Tarea 1: Encabezado 2 filas (.ficha-header-card) con soporte claro/oscuro'
 
 test('Tarea 2: Modos Original y Firma Aislada en auditoria20.js, firmasAmmer.js y Ficha 360', () => {
   assert.ok(audit20Js.includes('global.alternarModoFirmaDniAudit20 = alternarModoFirmaDniAudit20'));
-  assert.ok(audit20Js.includes('recorte_firma_dni_original_b64 || data.dni_frente_b64'));
+  assert.ok(audit20Js.includes('data.recorte_firma_dni_original_b64'));
+  assert.ok(!audit20Js.includes('recorte_firma_dni_original_b64 || data.dni_frente_b64'), 'Firma original no debe caer al frente completo del DNI');
   assert.ok(audit20Js.includes('📷 Modo Original'));
   assert.ok(audit20Js.includes('✒️ Modo Firma Aislada'));
   assert.ok(firmasJs.includes('window.alternarModoFirmaDniFirmas = function alternarModoFirmaDniFirmas'));
@@ -31,6 +32,14 @@ test('Tarea 2: Modos Original y Firma Aislada en auditoria20.js, firmasAmmer.js 
   assert.ok(fichas360Js.includes('identidad_capturas'));
   assert.ok(fichas360Js.includes('📷 Modo Original'));
   assert.ok(fichas360Js.includes('✒️ Modo Firma Aislada'));
+});
+
+test('Panel de Nota de Auditoría Obligatoria vive en Resumen y no se duplica en Auditoría', () => {
+  assert.ok(firmasJs.includes('notaAuditoriaPanelHtml'));
+  assert.ok(firmasJs.includes('window.actualizarEstadoNotaAuditoriaFirma'));
+  assert.equal((firmasJs.match(/id="txtReviewNotaObligatoria"/g) || []).length, 1);
+  const iRes = firmasJs.indexOf("{ k: 'resumen', lbl: 'Resumen'");
+  assert.ok(firmasJs.slice(iRes, iRes + 500).includes('notaAuditoriaPanelHtml'));
 });
 
 test('Tarea 3: Persistencia completa en Apps Script + Drive + Supabase e idempotencia en Code.gs', () => {

@@ -3807,6 +3807,15 @@
     img.style.transform = `scale(${_reviewImgZoom}) rotate(${_reviewImgRot}deg)`;
   };
 
+  window.actualizarEstadoNotaAuditoriaFirma = function actualizarEstadoNotaAuditoriaFirma(el) {
+    const n = String((el && el.value) || '').trim().length;
+    const ok = n >= 5;
+    const box = el && el.closest ? el.closest('.firmas-review-audit-note') : document;
+    (box || document).querySelectorAll('[data-nota-accion]').forEach((b) => { b.disabled = !ok; });
+    const c = document.getElementById('lblNotaAuditoriaContador');
+    if (c) c.textContent = ok ? '(OK)' : `(${n}/5 mín.)`;
+  };
+
   window.enviarDecisionRevisionManualFirma = async function enviarDecisionRevisionManualFirma(solId, decision) {
     const txtEl = document.getElementById('txtReviewNotaObligatoria');
     const nota = String((txtEl && txtEl.value) || '').trim();
@@ -4177,7 +4186,7 @@
     const recorteFotoDniEnh = (ek && ek.recorte_foto_dni_mejorada_b64) || r.recorte_foto_dni_mejorada_b64 || '';
     const recorteFotoMeta = (ek && ek.recorte_foto_meta) || r.recorte_foto_meta || {};
     const recorteFirmaDni = cfObj.recorte_firma_dni_b64 || (ek && ek.recorte_firma_dni_b64) || '';
-    const recorteFirmaDniOrig = cfObj.recorte_firma_dni_original_b64 || (ek && ek.recorte_firma_dni_original_b64) || imgs.dni_frente_b64 || '';
+    const recorteFirmaDniOrig = cfObj.recorte_firma_dni_original_b64 || (ek && ek.recorte_firma_dni_original_b64) || '';
     const mrzChecksDni = (dniEx.mrz_checks && typeof dniEx.mrz_checks === 'object') ? dniEx.mrz_checks : {};
     const mrzChecksKeys = Object.keys(mrzChecksDni);
     const estDniUp = String(dniEx.estado_dni || '').toUpperCase();
@@ -4226,49 +4235,20 @@
       : '';
 
     const fotoDniDualCardHtml = (() => {
-      if (!recorteFotoDni) return '';
-      const srcOrig = String(recorteFotoDni).startsWith('data:') ? recorteFotoDni : `data:image/jpeg;base64,${recorteFotoDni}`;
-      const srcEnh = recorteFotoDniEnh ? (String(recorteFotoDniEnh).startsWith('data:') ? recorteFotoDniEnh : `data:image/jpeg;base64,${recorteFotoDniEnh}`) : '';
-      if (!srcEnh) return fotoCard('🖼️ Foto Aislada del DNI', recorteFotoDni, 'image/jpeg', '');
+      if (!recorteFotoDni && !recorteFotoDniEnh) return '';
       const condLuz = String(recorteFotoMeta.condicion_luz || '').toLowerCase();
-      const luzTag = condLuz === 'oscura'
-        ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;">Oscura</span>'
-        : (condLuz === 'clara' ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;">Alta luz</span>' : '');
+      const luzTxt = condLuz === 'oscura' ? ' (luz baja)' : (condLuz === 'clara' ? ' (alta luz)' : '');
       return `
-        <div class="firmas-foto-card" data-firmas-foto-card="1" data-src-orig="${escHtml(srcOrig)}" data-src-enh="${escHtml(srcEnh)}" style="background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px var(--shadow-color);">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">Foto Aislada del DNI</span>
-            <button type="button" class="firmas-btn firmas-btn--xs" data-firmas-zoom-btn="1" data-ampliar-foto="${escHtml(srcOrig)}" data-ampliar-titulo="🖼️ Foto Aislada del DNI (Original)">Ampliar</button>
-          </div>
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-            <button type="button" data-firmas-foto-mode="original" onclick="window.alternarModoFotoDniFirmas(this,'original')" style="padding:2px 8px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;">Original</button>
-            <button type="button" data-firmas-foto-mode="mejorada" onclick="window.alternarModoFotoDniFirmas(this,'mejorada')" style="padding:2px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;cursor:pointer;">Mejorada</button>
-            ${luzTag}
-          </div>
-          <img class="firmas-signature-light-img" data-firmas-foto-img="1" src="${escHtml(srcOrig)}" alt="🖼️ Foto Aislada del DNI" style="width:100%;height:175px;object-fit:contain;border-radius:9px;border:1px solid #cbd5e1;cursor:pointer;" data-ampliar-foto="${escHtml(srcOrig)}" data-ampliar-titulo="🖼️ Foto Aislada del DNI (Original)"/>
-        </div>
+        ${fotoCard('✨ Foto DNI · Mejorada' + luzTxt, recorteFotoDniEnh, 'image/jpeg', 'Mejora no disponible')}
+        ${fotoCard('🖼️ Foto DNI · Original', recorteFotoDni, 'image/jpeg', 'Recorte original no disponible')}
       `;
     })();
 
     const firmaDniDualCardHtml = (() => {
       if (!recorteFirmaDni && !recorteFirmaDniOrig) return '';
-      const srcAisl = recorteFirmaDni ? (String(recorteFirmaDni).startsWith('data:') ? recorteFirmaDni : `data:image/png;base64,${recorteFirmaDni}`) : '';
-      const srcOrig = recorteFirmaDniOrig ? (String(recorteFirmaDniOrig).startsWith('data:') ? recorteFirmaDniOrig : `data:image/jpeg;base64,${recorteFirmaDniOrig}`) : '';
-      const defAisl = Boolean(srcAisl);
-      const srcInit = defAisl ? srcAisl : srcOrig;
-      const titInit = defAisl ? '✒️ Firma del DNI (✒️ Modo Firma Aislada)' : '✒️ Firma del DNI (📷 Modo Original)';
       return `
-        <div class="firmas-foto-card" data-firmas-firma-card="1" data-src-orig="${escHtml(srcOrig)}" data-src-aislada="${escHtml(srcAisl)}" style="background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:12px;padding:0.75rem;display:flex;flex-direction:column;gap:0.45rem;box-shadow:0 2px 6px var(--shadow-color);">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span style="font-size:0.77rem;font-weight:800;color:var(--color-primary);">Firma del DNI</span>
-            <button type="button" class="firmas-btn firmas-btn--xs" data-firmas-zoom-btn="1" data-ampliar-foto="${escHtml(srcInit)}" data-ampliar-titulo="${escHtml(titInit)}">Ampliar</button>
-          </div>
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-            ${srcOrig ? `<button type="button" data-firmas-firma-mode="original" onclick="window.alternarModoFirmaDniFirmas(this,'original')" style="padding:2px 8px;border-radius:7px;border:1px solid ${!defAisl ? '#0f2744' : '#cbd5e1'};background:${!defAisl ? '#0f2744' : '#f1f5f9'};color:${!defAisl ? '#ffffff' : '#334155'};font-size:10.5px;font-weight:700;cursor:pointer;">Modo Original</button>` : ''}
-            ${srcAisl ? `<button type="button" data-firmas-firma-mode="aislada" onclick="window.alternarModoFirmaDniFirmas(this,'aislada')" style="padding:2px 8px;border-radius:7px;border:1px solid ${defAisl ? '#0f2744' : '#cbd5e1'};background:${defAisl ? '#0f2744' : '#f1f5f9'};color:${defAisl ? '#ffffff' : '#334155'};font-size:10.5px;font-weight:700;cursor:pointer;">Modo Firma Aislada</button>` : ''}
-          </div>
-          <img class="firmas-signature-light-img" data-firmas-firma-img="1" src="${escHtml(srcInit)}" alt="✒️ Firma del DNI" style="width:100%;height:175px;object-fit:contain;border-radius:9px;border:1px solid #cbd5e1;cursor:pointer;" data-ampliar-foto="${escHtml(srcInit)}" data-ampliar-titulo="${escHtml(titInit)}"/>
-        </div>
+        ${fotoCard('✒️ Firma del DNI · Original (recorte)', recorteFirmaDniOrig, 'image/jpeg', 'Recorte original no disponible')}
+        ${fotoCard('✒️ Firma del DNI · Aislada', recorteFirmaDni, 'image/png', 'Firma aislada no disponible')}
       `;
     })();
 
@@ -4440,25 +4420,52 @@
               ${scRev && scRev.confianza_pct != null ? `<div style="margin-top:0.5rem;font-weight:800;color:${scRev.confianza_pct >= 85 ? 'var(--cuota-color)' : (scRev.confianza_pct >= 65 ? 'var(--capital-color)' : '#ef4444')};">🛡️ Score Confianza AMMER: ${scRev.confianza_pct}/100 (Riesgo ${escHtml(scRev.nivel_riesgo || '')})</div>` : ''}
             </div>
 
+            <div class="firmas-section-box" style="margin-bottom:0;background:#f8fafc;font-size:0.76rem;color:#475569;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span>La decisión y la Nota de Auditoría Obligatoria se registran desde la pestaña Resumen.</span>
+              <button type="button" class="firmas-btn firmas-btn--xs btn-primary" onclick="window.cambiarSeccionFichaMM('resumen')">Ir a Resumen</button>
+            </div>
+          </div>
+        </div>
+      `;
+    })();
+
+    const ultimaRevisionHtml = (() => {
+      const revMan = r.revision_manual || null;
+      return `
             ${revMan ? `
               <div style="padding:0.65rem 0.85rem;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;font-size:0.76rem;color:#166534;">
                 <strong>Última revisión manual (${escHtml(revMan.decision || '-')})</strong> · Por <strong>${escHtml(revMan.analista_nombre || '-')}</strong> (${escHtml(revMan.revisado_en ? formatearFechaHoraAr(revMan.revisado_en) : '-')})<br/>
                 <em>Nota: "${escHtml(revMan.nota || '')}"</em>
               </div>
             ` : ''}
+      `;
+    })();
 
-            <div class="firmas-section-box firmas-review-audit-note" style="margin-bottom:0;background:#fffbeb;border-color:#fde68a;">
-              <label for="txtReviewNotaObligatoria" style="display:block;font-size:0.78rem;font-weight:800;color:#92400e;margin-bottom:0.35rem;">Nota de Auditoría Obligatoria (Audit Trail) *</label>
-              <textarea id="txtReviewNotaObligatoria" rows="3" placeholder="Explicá el motivo de aprobación, pedido de reenvío o rechazo (mínimo 5 caracteres)..." style="width:100%;box-sizing:border-box;padding:0.5rem 0.65rem;border:1px solid #fcd34d;border-radius:8px;font-size:0.77rem;font-family:inherit;resize:vertical;"></textarea>
+    const notaAuditoriaFormHtml = `
+            <div class="firmas-section-box firmas-review-audit-note" style="margin-bottom:0;border-width:2px;position:sticky;bottom:0;z-index:3;box-shadow:0 -4px 14px rgba(146,64,14,.14);background:#fffbeb;border-color:#fde68a;">
+              <label for="txtReviewNotaObligatoria" style="display:block;font-size:0.9rem;font-weight:800;color:#92400e;margin-bottom:0.35rem;">Nota de Auditoría Obligatoria (Audit Trail) * <span id="lblNotaAuditoriaContador" style="font-weight:600;color:#b45309;">(0/5 mín.)</span></label>
+              <textarea id="txtReviewNotaObligatoria" rows="3" oninput="window.actualizarEstadoNotaAuditoriaFirma && window.actualizarEstadoNotaAuditoriaFirma(this)" placeholder="Explicá el motivo de aprobación, pedido de reenvío o rechazo (mínimo 5 caracteres)..." style="width:100%;box-sizing:border-box;padding:0.5rem 0.65rem;border:1px solid #fcd34d;border-radius:8px;font-size:0.77rem;font-family:inherit;resize:vertical;"></textarea>
               <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.6rem;">
-                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
-                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">Solicitar Reenvío</button>
-                <button type="button" class="firmas-btn firmas-btn--sm firmas-btn-danger" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">Rechazar</button>
+                <button type="button" disabled data-nota-accion="1" style="padding:0.6rem 1.15rem;font-size:0.86rem;font-weight:800;" class="firmas-btn firmas-btn--sm firmas-btn-emerald" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'APROBAR')">✅ Aprobar</button>
+                <button type="button" disabled data-nota-accion="1" style="padding:0.6rem 1.15rem;font-size:0.86rem;font-weight:800;" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'REENVIAR')">Solicitar Reenvío</button>
+                <button type="button" disabled data-nota-accion="1" style="padding:0.6rem 1.15rem;font-size:0.86rem;font-weight:800;" class="firmas-btn firmas-btn--sm firmas-btn-danger" onclick="window.enviarDecisionRevisionManualFirma('${escHtml(r.id)}', 'RECHAZAR')">Rechazar</button>
               </div>
             </div>
-          </div>
+    `;
+
+    const notaAuditoriaPanelHtml = (() => {
+      const decRev = String((r.revision_manual && r.revision_manual.decision) || '').toUpperCase();
+      const cerrada = est === 'ANULADO' || decRev === 'APROBAR' || decRev === 'RECHAZAR';
+      if (!cerrada) return notaAuditoriaFormHtml;
+      const lbl = est === 'ANULADO' ? 'Solicitud anulada' : (decRev === 'APROBAR' ? 'Solicitud aprobada' : 'Solicitud rechazada');
+      return `
+        <div class="firmas-section-box" style="margin-bottom:0.5rem;background:#f1f5f9;border-color:#cbd5e1;font-size:0.8rem;font-weight:700;color:#334155;">
+          🔒 ${escHtml(lbl)}: la decisión ya fue registrada en el Audit Trail.
         </div>
-      `;
+        <details>
+          <summary style="cursor:pointer;font-size:0.76rem;font-weight:700;color:#92400e;">Registrar una nueva decisión (corrección)</summary>
+          <div style="margin-top:0.5rem;">${notaAuditoriaFormHtml}</div>
+        </details>`;
     })();
 
     const tabsHtml = soloAnalista
@@ -4821,13 +4828,17 @@
           : { t: est === 'FIRMADO' ? 'Firmado' : (est.charAt(0) + est.slice(1).toLowerCase()), s: estEk ? estEk : 'Sin dictamen eKYC', bg: est === 'FIRMADO' ? '#16A34A' : '#64748B' }));
     const idCorto = String(r.id || '').replace(/-/g, '').slice(0, 20);
     const fechaVerifTxt = formatearFechaHoraAr(r.firmado_en || r.created_at);
-    const selfieSrcPanel = imgs.selfie_b64 ? (String(imgs.selfie_b64).startsWith('data:') ? imgs.selfie_b64 : `data:image/jpeg;base64,${imgs.selfie_b64}`) : '';
+    const fotoPanelB64 = recorteFotoDniEnh || recorteFotoDni || imgs.selfie_b64 || '';
+    const fotoPanelMime = (recorteFotoDniEnh || recorteFotoDni) ? 'image/jpeg' : 'image/jpeg';
+    const fotoPanelTitulo = recorteFotoDniEnh ? 'Foto DNI mejorada' : (recorteFotoDni ? 'Foto DNI' : 'Selfie del asociado');
+    const selfieSrcPanel = fotoPanelB64 ? (String(fotoPanelB64).startsWith('data:') ? fotoPanelB64 : `data:${fotoPanelMime};base64,${fotoPanelB64}`) : '';
+    const selfieSrcPanelOld = imgs.selfie_b64 ? (String(imgs.selfie_b64).startsWith('data:') ? imgs.selfie_b64 : `data:image/jpeg;base64,${imgs.selfie_b64}`) : '';
     const panelDato = (lbl, val, mono) => `<div class="firmas-f2-dato"><span>${escHtml(lbl)}</span><strong${mono ? ' class="font-mono"' : ''}>${escHtml(val || '-')}</strong></div>`;
     const dniPanel = r.dni_solicitante || dniEx.dni || '-';
     const panelAsociadoHtml = `
       <aside class="firmas-f2-side">
         <div class="firmas-f2-foto">${selfieSrcPanel
-          ? `<img src="${selfieSrcPanel}" alt="Selfie" data-ampliar-foto="${escHtml(selfieSrcPanel)}" data-ampliar-titulo="Selfie del asociado"/>`
+          ? `<img src="${selfieSrcPanel}" alt="${escHtml(fotoPanelTitulo)}" data-ampliar-foto="${escHtml(selfieSrcPanel)}" data-ampliar-titulo="${escHtml(fotoPanelTitulo)}"/>`
           : '<div class="firmas-f2-foto-vacia">Sin selfie</div>'}</div>
         <div class="firmas-f2-lbl">Nombre</div>
         <div class="firmas-f2-nombre">${escHtml(r.nombre_solicitante || '-')}</div>
@@ -4866,6 +4877,11 @@
 
     const secciones = [
       { k: 'resumen', lbl: 'Resumen', html: `
+          <div class="firmas-mm-card firmas-f2-decision" style="border:2px solid #fcd34d;">
+            <div class="firmas-mm-card-head"><span>Decisión de auditoría</span></div>
+            ${ultimaRevisionHtml}
+            ${notaAuditoriaPanelHtml}
+          </div>
           <div class="firmas-mm-card"><div class="firmas-mm-card-head"><span>Identidad, OCR y Score</span>
             <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">Validar Ejemplar (RENAPER)</button></div>
             ${ekycKpisGridHtml}

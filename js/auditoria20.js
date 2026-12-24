@@ -666,7 +666,7 @@
     const fotoEnhB64 = data.recorte_foto_dni_mejorada_b64 || '';
     const fotoMeta = (data.capturas_recortes && data.capturas_recortes.foto_meta) || {};
     const firmaB64 = data.recorte_firma_dni_b64 || '';
-    const firmaOrigB64 = data.recorte_firma_dni_original_b64 || data.dni_frente_b64 || '';
+    const firmaOrigB64 = data.recorte_firma_dni_original_b64 || '';
     const condLuz = String(fotoMeta.condicion_luz || '').toLowerCase();
 
     const fotoCardHtml = (() => {

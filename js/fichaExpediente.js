@@ -1070,12 +1070,12 @@
 
         const capIdExp = s.capturasIdentidad || (s.Metadata_Extra_JSON && parseJSONCampoSeguro(s.Metadata_Extra_JSON, {}).capturasIdentidad) || null;
         let capturasIdentidadExpHtml = '';
-        if (capIdExp && (capIdExp.recorte_foto_dni_b64 || capIdExp.recorte_firma_dni_b64 || capIdExp.recorte_firma_dni_original_b64 || capIdExp.dni_frente_b64)) {
+        if (capIdExp && (capIdExp.recorte_foto_dni_b64 || capIdExp.recorte_firma_dni_b64 || capIdExp.recorte_firma_dni_original_b64)) {
           const toDataUriExp = (b64, mime) => !b64 ? '' : (String(b64).startsWith('data:') ? b64 : ('data:' + mime + ';base64,' + b64));
           const fotoOrigUri = toDataUriExp(capIdExp.recorte_foto_dni_b64, 'image/jpeg');
           const fotoEnhUri = toDataUriExp(capIdExp.recorte_foto_dni_mejorada_b64, 'image/jpeg');
           const firmaAislUri = toDataUriExp(capIdExp.recorte_firma_dni_b64, 'image/png');
-          const firmaOrigUri = toDataUriExp(capIdExp.recorte_firma_dni_original_b64 || capIdExp.dni_frente_b64, 'image/jpeg');
+          const firmaOrigUri = toDataUriExp(capIdExp.recorte_firma_dni_original_b64, 'image/jpeg');
           capturasIdentidadExpHtml = '<div class="ficha-analisis-section">' +
             '<div class="ficha-analisis-subtitle">🪪 Capturas de Identidad Guardadas en el Expediente (Foto y Firma del DNI)</div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;">' +

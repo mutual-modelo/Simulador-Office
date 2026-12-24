@@ -2130,6 +2130,7 @@
                   </span>
                   <input type="text" id="inpFiltroBandejaFirmas" class="firmas-filter-input" oninput="if(window.crmPaginacionState&&window.crmPaginacionState.firmasBandeja){window.crmPaginacionState.firmasBandeja.page=1;}renderBandejaFirmas()" placeholder="Buscar por Nombre, DNI, Expediente, Documento o Estado..."/>
                 </div>
+                <details class="firmas-row-menu" ontoggle="window.posicionarMenuFilaFirmas_(this)"><summary class="firmas-btn v6-btn-normal">Herramientas ▾</summary><div class="firmas-row-menu-list">
                 <button type="button" id="btnExportarBandejaFirmasCsv" class="firmas-btn firmas-btn-soft-blue" onclick="window.exportarBandejaFirmasCsv()" title="Exportar las solicitudes filtradas actuales en formato CSV (compatible con Excel)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                   <span>Exportar CSV</span>
@@ -2141,6 +2142,7 @@
                 <button type="button" id="btnRepararPdfsFirmasBandeja" class="firmas-btn firmas-btn-soft-blue" style="display:none;" onclick="window.repararTodosPdfsFirmasCorruptos && window.repararTodosPdfsFirmasCorruptos()" title="Regenerar PDFs firmados anteriores con fuentes embebidas, firma normalizada y fechas AR">
                   <span>Reparar PDFs</span>
                 </button>
+                </div></details>
                 <button type="button" class="firmas-btn firmas-btn-navy" onclick="cargarBandejaFirmas()">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                   <span>Actualizar Listado</span>
@@ -2154,9 +2156,9 @@
                       <th>Asociado / Exp.</th>
                       <th>Documento</th>
                       <th style="text-align:center;">Estado</th>
-                      <th style="white-space:nowrap;">Fechas (AR)</th>
-                      <th id="thBandejaFirmaEvidencia">Evidencia Digital y Ubicación</th>
-                      <th id="thBandejaFirmaAcciones" style="text-align:right;white-space:nowrap;">Acciones y Descargas</th>
+                      <th id="thBandejaFirmaEvidencia">Validaciones</th>
+                      <th style="white-space:nowrap;">Fecha (AR)</th>
+                      <th id="thBandejaFirmaAcciones" style="text-align:right;white-space:nowrap;">Acciones</th>
                     </tr>
                   </thead>
                   <tbody id="tbodyBandejaFirmas"></tbody>

@@ -1666,7 +1666,8 @@
   const FIRMA_PRESETS_MODULARES = {
     pdf_std: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: false, selfie_liveness: false, selfie_voz_consentimiento: false, metamap_habilitado: false, firma_olografa: true, gps_obligatorio: false, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Documento AMMER' },
     pdf_voz: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: true, selfie_liveness: true, selfie_voz_consentimiento: true, metamap_habilitado: false, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, tituloSinPdf: 'Ayuda Económica con Validación Reforzada' },
-    legajo_metamap: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: true, selfie_liveness: true, selfie_voz_consentimiento: false, metamap_habilitado: true, metamap_modo: 'HEADLESS_API', metamap_flow_clave: 'AUTO', metamap_check_aml: true, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Legajo Digital Completo AMMER + MetaMap' },
+    legajo_metamap: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: true, selfie_liveness: true, selfie_voz_consentimiento: false, metamap_habilitado: true, metamap_modo: 'HEADLESS_API', metamap_flow_clave: 'AUTO', metamap_check_aml: true, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Legajo Digital Completo AMMER + MetaMap (Headless)' },
+    legajo_metamap_sdk: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: false, selfie_liveness: false, selfie_voz_consentimiento: false, metamap_habilitado: true, metamap_modo: 'SDK_EMBEBIDO', metamap_flow_clave: 'AUTO', metamap_check_aml: true, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Legajo Digital Completo AMMER + MetaMap (SDK)' },
     solo_dni: { requiere_pdf: false, declaracion_uif: false, dni_frente_dorso: true, selfie_liveness: false, selfie_voz_consentimiento: false, metamap_habilitado: false, firma_olografa: false, gps_obligatorio: false, requiere_pin_otp: false, tituloSinPdf: 'Validación Documental (Solo DNI)' },
     id_voz: { requiere_pdf: false, declaracion_uif: false, dni_frente_dorso: true, selfie_liveness: true, selfie_voz_consentimiento: true, metamap_habilitado: false, firma_olografa: false, gps_obligatorio: false, requiere_pin_otp: false, tituloSinPdf: 'Validación Biométrica de Identidad y Voz' },
     dni_firma: { requiere_pdf: false, declaracion_uif: false, dni_frente_dorso: true, selfie_liveness: false, selfie_voz_consentimiento: false, metamap_habilitado: false, firma_olografa: true, gps_obligatorio: false, requiere_pin_otp: false, tituloSinPdf: 'Validación DNI y Firma de Conformidad' },
@@ -1827,13 +1828,15 @@
     const itemsHtml = lista.map((p) => {
       const pid = escHtml(p.id || '');
       const nom = escHtml(p.nombre || 'Perfil');
+      const nPdfs = Array.isArray(p.plantilla_ids) ? p.plantilla_ids.length : 0;
+      const pdfTag = nPdfs > 0 ? ` <span style="font-size:0.65rem;color:#135596;font-weight:700;">(${nPdfs} PDF${nPdfs > 1 ? 's' : ''})</span>` : '';
       const autor = p.creado_por ? ` · ${escHtml(p.creado_por)}` : '';
       return `<span style="display:inline-flex;align-items:center;gap:2px;background:#FFFFFF;border:1px solid #C8DDF2;border-radius:8px;padding:2px 4px 2px 8px;">
-        <button type="button" class="firmas-btn firmas-btn--xs" style="border:none;background:transparent;color:#0F2744;padding:2px 4px;font-weight:600;" title="Aplicar perfil del equipo${autor}" onclick="window.aplicarPerfilEquipoFirmas('${pid}')">${nom}</button>
+        <button type="button" class="firmas-btn firmas-btn--xs" style="border:none;background:transparent;color:#0F2744;padding:2px 4px;font-weight:600;" title="Aplicar flujo/perfil del equipo${autor}" onclick="window.aplicarPerfilEquipoFirmas('${pid}')">${nom}${pdfTag}</button>
         <button type="button" class="firmas-btn firmas-btn--xs" style="border:none;background:transparent;color:#9B2C2C;padding:2px 5px;font-weight:700;" aria-label="Eliminar perfil ${nom}" title="Eliminar perfil del equipo" onclick="window.eliminarPerfilEquipoFirmas('${pid}')">×</button>
       </span>`;
     }).join('');
-    bar.innerHTML = `<span style="font-size:0.72rem;font-weight:700;color:#475569;margin-right:4px;">Perfiles del equipo:</span>${itemsHtml}`;
+    bar.innerHTML = `<span style="font-size:0.72rem;font-weight:700;color:#475569;margin-right:4px;">Flujos del equipo:</span>${itemsHtml}`;
   }
 
   async function cargarPerfilesValidacionEquipo() {
@@ -1851,14 +1854,19 @@
   }
 
   async function guardarPerfilValidacionEquipo() {
-    const nombreRaw = window.prompt('Nombre para este perfil compartido de validaciones (visible para todo el equipo):', '');
+    const tplsSel = obtenerPlantillasSeleccionadasGenerador();
+    const plantillaIds = tplsSel.map((t) => String(t.id || '')).filter(Boolean);
+    const hintDocs = plantillaIds.length ? ` (incluye ${plantillaIds.length} plantilla/s PDF seleccionada/s)` : '';
+    const nombreRaw = window.prompt(`Nombre para este flujo/perfil compartido del equipo${hintDocs}:`, '');
     if (nombreRaw === null) return;
     const nombre = String(nombreRaw || '').trim();
     if (!nombre) {
-      notify('Ingresá un nombre para guardar el perfil del equipo.', 'warning');
+      notify('Ingresá un nombre para guardar el flujo del equipo.', 'warning');
       return;
     }
     const vals = obtenerValidacionesGenerador();
+    const inpTit = document.getElementById('inpFirmaTituloSinPdf');
+    const tituloSinPdf = inpTit ? String(inpTit.value || '').trim() : '';
     const btn = document.getElementById('btnGuardarPerfilEquipoFirma');
     const prevTxt = btn ? btn.textContent : '';
     if (btn) {
@@ -1869,12 +1877,17 @@
       const res = await apiFetchJson('/api/firmas/perfiles-validacion', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre, validaciones: vals }),
+        body: JSON.stringify({
+          nombre,
+          validaciones: vals,
+          plantilla_ids: vals.requiere_pdf ? plantillaIds : [],
+          titulo_sin_pdf: tituloSinPdf,
+        }),
       });
       const lista = (res && Array.isArray(res.perfiles)) ? res.perfiles : _leerCachePerfilesEquipoFirmas();
       _guardarCachePerfilesEquipoFirmas(lista);
       _renderPerfilesEquipoFirmas(lista);
-      notify(`Perfil "${nombre}" guardado y compartido con todo el equipo.`, 'success');
+      notify(`Flujo "${nombre}" guardado y compartido con todo el equipo.`, 'success');
     } catch (err) {
       notify(`No se pudo guardar el perfil del equipo: ${err?.message || err}`, 'error');
     } finally {
@@ -1913,8 +1926,24 @@
     setC('chkFirmaMmAml', v.metamap_check_aml !== false);
     setC('chkFirmaMmEmail', Boolean(v.metamap_check_email));
     setC('chkFirmaMmPhone', Boolean(v.metamap_check_phone));
+    const inpTit = document.getElementById('inpFirmaTituloSinPdf');
+    if (inpTit && perfil.titulo_sin_pdf) inpTit.value = perfil.titulo_sin_pdf;
+    if (Array.isArray(perfil.plantilla_ids) && perfil.plantilla_ids.length > 0 && Array.isArray(state.plantillas)) {
+      const validIds = perfil.plantilla_ids.filter((tid) => state.plantillas.some((t) => String(t.id) === String(tid)));
+      if (validIds.length > 0) {
+        state.selectedPlantillasPaqueteIds = validIds;
+        const firstTpl = state.plantillas.find((t) => String(t.id) === String(validIds[0])) || null;
+        state.selectedPlantillaGenerar = firstTpl;
+        const selTpl = document.getElementById('selFirmaPlantillaGenerar');
+        if (selTpl && firstTpl) selTpl.value = firstTpl.id;
+        renderSelectorPaquetePlantillas();
+        const activas = obtenerPlantillasSeleccionadasGenerador();
+        sincronizarAsignacionCamposDesdePlantillas_(activas, true);
+        state.firmantesGenerar = derivarFirmantesDePlantillas(activas);
+      }
+    }
     onToggleValidacionGenerador();
-    notify(`Perfil "${perfil.nombre}" aplicado.`, 'info');
+    notify(`Flujo "${perfil.nombre}" aplicado.`, 'info');
   }
 
   async function eliminarPerfilEquipoFirmas(perfilId) {
@@ -10752,6 +10781,33 @@
   global.setCanalEntregaAnalistaFirma = setCanalEntregaAnalistaFirma;
   global.abrirEmailFirmante = abrirEmailFirmante;
   global.enviarEmailSolicitudBackend = enviarEmailSolicitudBackend;
+  async function abrirFirmasAmmerConDniYMetamap(dni, presetId) {
+    const dniClean = String(dni || '').replace(/\D+/g, '');
+    if (typeof global.cambiarVistaPrincipal === 'function') {
+      global.cambiarVistaPrincipal('firmas');
+    }
+    try {
+      cambiarTabFirmas('generar');
+    } catch (_) {}
+    setTimeout(() => {
+      try {
+        aplicarPresetValidacionFirmas(presetId || 'legajo_metamap_sdk');
+        if (dniClean) {
+          if (Array.isArray(state.firmantesGenerar) && state.firmantesGenerar.length > 0) {
+            state.firmantesGenerar[0].dni = dniClean;
+            renderFirmantesGenerar();
+          }
+          const inpExp = document.getElementById('inpBuscarExpedienteFirma');
+          if (inpExp) {
+            inpExp.value = dniClean;
+            filtrarExpedientesGenerador(dniClean, false);
+          }
+        }
+      } catch (_) {}
+    }, 220);
+  }
+
+  global.abrirFirmasAmmerConDniYMetamap = abrirFirmasAmmerConDniYMetamap;
   global.cargarEstadoEmailFirmas = cargarEstadoEmailFirmas;
   global.probarEnvioEmailSmtpFirma = probarEnvioEmailSmtpFirma;
 })(window);

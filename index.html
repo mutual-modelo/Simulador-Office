@@ -1836,7 +1836,8 @@
 
                     <div id="firmaPresetsBar" style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.45rem;">
                       <button type="button" id="btnPresetFirma_pdf_std" class="firmas-btn firmas-btn--sm firmas-btn-navy" onclick="aplicarPresetValidacionFirmas('pdf_std')">Firma Estándar (PDF + PIN Email)</button>
-                      <button type="button" id="btnPresetFirma_legajo_metamap" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="aplicarPresetValidacionFirmas('legajo_metamap')">Legajo Completo + MetaMap</button>
+                      <button type="button" id="btnPresetFirma_legajo_metamap" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="aplicarPresetValidacionFirmas('legajo_metamap')" title="100% cámara e interfaz AMMER (firmar.html); el backend envía las fotos a MetaMap Direct API">Legajo + MetaMap (Headless)</button>
+                      <button type="button" id="btnPresetFirma_legajo_metamap_sdk" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="aplicarPresetValidacionFirmas('legajo_metamap_sdk')" title="PDFs, preguntas, DDJJ y firma en firmar.html + paso biométrico SDK MetaMap (garantiza VID + RENAPER)">Legajo + MetaMap (SDK en firmar.html)</button>
                       <button type="button" id="btnPresetFirma_pdf_voz" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="aplicarPresetValidacionFirmas('pdf_voz')">Alto Riesgo (PDF + Voz Dinámica)</button>
                       <button type="button" id="btnPresetFirma_solo_dni" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="aplicarPresetValidacionFirmas('solo_dni')">Solo Fotos DNI (sin PDF)</button>
                       <button type="button" id="btnPresetFirma_id_voz" class="firmas-btn firmas-btn--sm firmas-btn-soft-blue" onclick="aplicarPresetValidacionFirmas('id_voz')">Identidad + Video y Voz (sin PDF)</button>

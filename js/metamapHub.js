@@ -41,6 +41,8 @@
     prefillDni: '',
     ultimoLinkGenerado: '',
     flujoEdit: null,
+    consultaDirectaRes: null,
+    consultaDirectaLoading: false,
   };
 
   function _esc(v) {
@@ -344,6 +346,105 @@
       _toast('Expediente Completo listo.');
     } catch (err) {
       _toast('No se pudo generar el expediente PDF: ' + (err.message || 'Error'));
+    }
+  }
+
+  async function validarFirmaInspector(verifId) {
+    try {
+      _toast('Ejecutando cotejo biométrico de firma (DNI frente vs trazo)...');
+      const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/validar-firma`, { method: 'POST' });
+      const cf = res.cotejo_firma || {};
+      const pct = cf.firma_match_pct != null ? `${cf.firma_match_pct}% (${cf.nivel_confianza || 'OK'})` : 'Completado';
+      _toast(`Cotejo biométrico de firma finalizado: ${pct}`);
+      await abrirInspector(verifId);
+    } catch (err) {
+      _toast('Error validando firma: ' + (err.message || 'Error'));
+    }
+  }
+
+  async function ejecutarMetamapDesdeFirmaInspector(verifId) {
+    try {
+      _toast('Enviando capturas de Firmas AMMER a MetaMap Direct API...');
+      const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/ejecutar-metamap-desde-firma`, { method: 'POST' });
+      if (res.verification_id) {
+        _toast(`Verification ID generado en MetaMap: ${res.verification_id} (${res.estado || 'EN_PROCESO'})`);
+      } else if (res.error) {
+        _toast(`MetaMap respondió con aviso: ${res.error}`);
+      } else {
+        _toast(`Estado MetaMap actualizado: ${res.estado || 'EN_PROCESO'}`);
+      }
+      await cargarTodo();
+      await abrirInspector(verifId);
+    } catch (err) {
+      _toast('Error ejecutando MetaMap API: ' + (err.message || 'Error'));
+    }
+  }
+
+  function _fileToBase64Hub(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return resolve(null);
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo adjunto.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function ejecutarConsultaDirectaForm(ev) {
+    ev.preventDefault();
+    const dni = (document.getElementById('mmCdDni')?.value || '').trim();
+    const nombre = (document.getElementById('mmCdNombre')?.value || '').trim();
+    const email = (document.getElementById('mmCdEmail')?.value || '').trim();
+    const telefono = (document.getElementById('mmCdTel')?.value || '').trim();
+    const flowClave = (document.getElementById('mmCdFlow')?.value || '').trim();
+    const usarPrevias = Boolean(document.getElementById('mmCdUsarPrevias')?.checked);
+    const checkAml = Boolean(document.getElementById('mmCdAml')?.checked);
+    const checkEmail = Boolean(document.getElementById('mmCdEmailChk')?.checked);
+    const checkPhone = Boolean(document.getElementById('mmCdPhoneChk')?.checked);
+
+    const fFrente = document.getElementById('mmCdFileFrente')?.files?.[0] || null;
+    const fDorso = document.getElementById('mmCdFileDorso')?.files?.[0] || null;
+    const fSelfie = document.getElementById('mmCdFileSelfie')?.files?.[0] || null;
+
+    state.consultaDirectaLoading = true;
+    state.consultaDirectaRes = null;
+    render();
+    try {
+      const [bFrente, bDorso, bSelfie] = await Promise.all([
+        _fileToBase64Hub(fFrente),
+        _fileToBase64Hub(fDorso),
+        _fileToBase64Hub(fSelfie),
+      ]);
+      const res = await _api('/api/metamap-hub/consulta-directa', {
+        method: 'POST',
+        body: JSON.stringify({
+          dni,
+          nombre,
+          email,
+          telefono,
+          flow_clave: flowClave,
+          contexto: 'CONSULTA_INTERNA',
+          dni_frente_base64: bFrente,
+          dni_dorso_base64: bDorso,
+          selfie_base64: bSelfie,
+          usar_fotos_previas_ammer: usarPrevias,
+          check_aml: checkAml,
+          check_email: checkEmail,
+          check_phone: checkPhone,
+        }),
+      });
+      state.consultaDirectaRes = res;
+      state.consultaDirectaLoading = false;
+      _toast(res.verification_id
+        ? `Consulta ejecutada · VID MetaMap: ${res.verification_id} (${res.estado})`
+        : `Consulta interna ejecutada (${res.estado || 'OK'})`);
+      await cargarTodo();
+      render();
+    } catch (err) {
+      state.consultaDirectaLoading = false;
+      state.consultaDirectaRes = { ok: false, error: err.message || 'Error ejecutando consulta directa' };
+      _toast('Error en consulta directa: ' + (err.message || 'Error'));
+      render();
     }
   }
 
@@ -682,9 +783,20 @@
           <div style="padding:18px 20px;overflow-y:auto;display:grid;gap:14px;">
             ${!v.verification_id ? `
               <div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:14px;padding:13px 15px;display:grid;gap:8px;">
-                <div style="font-size:0.83rem;font-weight:800;color:#92400e;">Verificación enviada por Direct Link · Pendiente de Verification ID (VID)</div>
+                <div style="font-size:0.83rem;font-weight:800;color:#92400e;">Verificación sin Verification ID (VID) todavía</div>
+                ${(fusion.solicitud_vinculada && fusion.solicitud_vinculada.metamap_error) ? `
+                  <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:7px 10px;font-size:0.74rem;color:#991b1b;">
+                    <strong>Diagnóstico MetaMap API:</strong> ${_esc(fusion.solicitud_vinculada.metamap_error)}
+                  </div>
+                ` : ''}
+                ${(fusion.solicitud_vinculada && fusion.solicitud_vinculada.tiene_capturas_locales) ? `
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">
+                    <span style="font-size:0.76rem;color:#0f2744;font-weight:700;">Hay fotos de DNI/Selfie capturadas en Firmas AMMER listas para enviar a MetaMap Direct API.</span>
+                    <button type="button" onclick="window.mmHubEjecutarMetamapDesdeFirma('${_esc(v.id)}')" style="height:34px;padding:0 13px;border-radius:8px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;white-space:nowrap;">Enviar fotos a MetaMap API (Generar VID)</button>
+                  </div>
+                ` : ''}
                 <div style="font-size:0.76rem;color:#78350f;line-height:1.45;">
-                  Mientras Red Unisol no active el Webhook, los enlaces enviados por WhatsApp / Direct Link no informan automáticamente su <strong>Verification ID</strong> al servidor. Si el asociado ya completó la validación en MetaMap, copiá el <strong>Verification ID</strong> desde <em>MetaMap Dashboard → Verifications</em> y pegalo acá para sincronizar OCR, fotos, Merits y PDF:
+                  Si el asociado completó la validación directamente en MetaMap y todavía no llegó el webhook, pegá el <strong>Verification ID</strong> desde <em>MetaMap Dashboard → Verifications</em> para sincronizar OCR, fotos, Merits y PDF:
                 </div>
                 <form onsubmit="window.mmHubVincularYSincronizar(event, '${_esc(v.id)}')" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <input id="mmHubVincularVidInput" type="text" required placeholder="Ej: 6791b4f2a8c3d1001e9f0123" style="flex:1;min-width:220px;height:36px;padding:0 10px;border-radius:9px;border:1px solid #d97706;background:#fff;font-size:0.8rem;" />
@@ -770,9 +882,9 @@
               </div>
             </details>
 
-            <details style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;">
+            <details open style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;">
               <summary style="cursor:pointer;font-weight:800;color:#0f2744;font-size:0.86rem;display:flex;justify-content:space-between;align-items:center;list-style:none;">
-                <span>Evidencia Multimedia y PDF Oficial MetaMap (${media.length} archivo/s)</span>
+                <span>Evidencia Multimedia, Firma y PDF Oficial MetaMap (${media.length} archivo/s)</span>
                 <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Ver evidencia</span>
               </summary>
               <div style="margin-top:10px;display:grid;gap:8px;">
@@ -780,17 +892,28 @@
                   ${v.pdf_storage_path
                     ? `<span style="font-size:0.74rem;color:#166534;font-weight:700;">PDF archivado en Legajo: ${_esc(v.pdf_storage_path)}</span>`
                     : '<span style="font-size:0.74rem;color:#64748b;">PDF oficial MetaMap pendiente de archivado.</span>'}
-                  ${v.verification_id
-                    ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">Archivar PDF MetaMap</button>`
-                    : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:5px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">PDF (requiere VID)</button>`}
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${(fusion.solicitud_vinculada && fusion.solicitud_vinculada.tiene_firma_imagen)
+                      ? `<button type="button" onclick="window.mmHubValidarFirma('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:1px solid #135596;background:#E8F1FA;color:#135596;font-size:0.72rem;font-weight:700;cursor:pointer;">${fusion.cotejo_firma ? 'Re-validar Firma' : 'Validar Firma (DNI vs Trazo)'}</button>`
+                      : ''}
+                    ${v.verification_id
+                      ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">Archivar PDF MetaMap</button>`
+                      : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:5px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">PDF (requiere VID)</button>`}
+                  </div>
                 </div>
+                ${fusion.cotejo_firma ? `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:9px;font-size:0.75rem;background:${Number(fusion.cotejo_firma.firma_match_pct || 0) < 50 ? '#fef2f2;border:1px solid #fecaca;color:#991b1b' : '#f0fdf4;border:1px solid #bbf7d0;color:#166534'};">
+                    <span><strong>Cotejo Biométrico de Firma (DNI vs Trazo):</strong> ${fusion.cotejo_firma.firma_match_pct != null ? `${_esc(fusion.cotejo_firma.firma_match_pct)}%` : 'Evaluado'} · ${_esc(fusion.cotejo_firma.nivel_confianza || 'OK')}</span>
+                    <span style="font-size:0.7rem;opacity:0.88;">${_esc(fusion.cotejo_firma.observaciones || '')}</span>
+                  </div>
+                ` : ''}
                 ${media.length === 0
                   ? '<p style="font-size:0.76rem;color:#64748b;margin:0;">Sin archivos multimedia indexados todavía. Tocá «Re-consultar API» cuando el asociado complete los pasos.</p>'
-                  : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">
+                  : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;">
                       ${media.map((m) => `
-                        <div style="border:1px solid #e5dfd3;border-radius:10px;overflow:hidden;background:#f8fafc;">
-                          <img id="mmHubMediaImg_${m.idx}" alt="${_esc(m.etiqueta)}" style="width:100%;height:96px;object-fit:cover;display:block;background:#e2e8f0;" />
-                          <div style="padding:4px 6px;font-size:0.68rem;font-weight:700;color:#334155;text-align:center;">${_esc(m.etiqueta)}</div>
+                        <div style="border:1px solid ${m.es_firma ? '#93c5fd' : '#e5dfd3'};border-radius:10px;overflow:hidden;background:${m.es_firma ? '#ffffff' : '#f8fafc'};">
+                          <img id="mmHubMediaImg_${m.idx}" alt="${_esc(m.etiqueta)}" style="width:100%;height:96px;object-fit:${m.es_firma ? 'contain' : 'cover'};padding:${m.es_firma ? '6px' : '0'};box-sizing:border-box;display:block;background:${m.es_firma ? '#ffffff' : '#e2e8f0'};" />
+                          <div style="padding:4px 6px;font-size:0.68rem;font-weight:700;color:#334155;text-align:center;border-top:1px solid #f1ede5;">${_esc(m.etiqueta)}</div>
                         </div>
                       `).join('')}
                     </div>`}
@@ -837,9 +960,24 @@
               <div style="margin-top:10px;font-size:0.76rem;display:grid;gap:8px;">
                 <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">Sin alertas</span>'}</div>
                 <div><strong>Firmas AMMER registradas:</strong> ${(fusion.firmas || []).length} ${(fusion.firmas_score_propio != null) ? `(Score propio: ${Math.round(fusion.firmas_score_propio)}/100)` : ''}</div>
+                ${(fusion.firmas || []).length > 0 ? `
+                  <div style="display:grid;gap:5px;max-height:160px;overflow-y:auto;">
+                    ${(fusion.firmas || []).map((f) => {
+                      const cfTxt = (f.cotejo_firma && f.cotejo_firma.firma_match_pct != null) ? ` · Firma ${f.cotejo_firma.firma_match_pct}%` : '';
+                      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;background:#faf8f5;border:1px solid #e5dfd3;border-radius:8px;">
+                        <div>
+                          <strong style="color:#0f2744;">${_esc(f.plantilla_nombre || f.tipo_tramite || 'Documento AMMER')}</strong>
+                          <div style="font-size:0.7rem;color:#64748b;">${_fmtFecha(f.firmado_en || f.created_at)}${_esc(cfTxt)}${f.tiene_pdf_firmado ? ' · PDF firmado listo' : ''}</div>
+                        </div>
+                        <span style="padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:800;background:${f.estado === 'FIRMADO' ? '#dcfce7;color:#166534' : '#f1f5f9;color:#475569'};">${_esc(f.estado)}</span>
+                      </div>`;
+                    }).join('')}
+                  </div>
+                ` : ''}
                 <div><strong>Checks Standalone (AML/Riesgo):</strong> ${(fusion.checks_standalone || []).length}</div>
-                <div>
-                  <button type="button" onclick="window.mmHubCorrerAmlRapido('${_esc(dniTarget)}', '${_esc(nombreTarget)}')" style="padding:6px 11px;border-radius:8px;border:1px solid #C8DDF2;background:#E8F1FA;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;">Correr AML ComplyAdvantage</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" onclick="window.mmHubCorrerAmlRapido('${_esc(dniTarget)}', '${_esc(nombreTarget)}')" style="padding:6px 11px;border-radius:8px;border:1px solid #C8DDF2;background:#E8F1FA;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;">Correr AML / Consulta Directa</button>
+                  <button type="button" onclick="window.mmHubIrAFirmasAmmer('${_esc(dniTarget)}', 'legajo_metamap_sdk')" style="padding:6px 11px;border-radius:8px;border:1px solid #0f2744;background:#fff;color:#0f2744;font-size:0.74rem;font-weight:700;cursor:pointer;">Enviar Nuevo Documento en Firmas AMMER</button>
                 </div>
               </div>
             </details>
@@ -859,15 +997,24 @@
             <button type="button" onclick="window.mmHubToggleModalEnviar(false)" aria-label="Cerrar" style="width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:1.1rem;line-height:1;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">×</button>
           </div>
           <form onsubmit="window.mmHubEnviarLinkSubmit(event)" style="padding:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-y:auto;box-sizing:border-box;">
+            <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:11px 13px;display:grid;gap:7px;">
+              <div style="font-size:0.8rem;font-weight:800;color:#0f2744;">¿Necesitás enviar PDFs, preguntas o un flujo completo de la Mutual?</div>
+              <div style="font-size:0.74rem;color:#334155;line-height:1.4;">Usá <strong>Firmas AMMER + MetaMap</strong> (plantillas PDF, paquetes, campos del asociado, DDJJ UIF, TSA y validación RENAPER/AML sin duplicar).</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" onclick="window.mmHubIrAFirmasAmmer(document.getElementById('mmSendDni')?.value || '', 'legajo_metamap_sdk')" style="height:32px;padding:0 11px;border-radius:8px;border:none;background:#135596;color:#fff;font-weight:700;font-size:0.75rem;cursor:pointer;">Abrir en Firmas AMMER (SDK)</button>
+                <button type="button" onclick="window.mmHubIrAFirmasAmmer(document.getElementById('mmSendDni')?.value || '', 'legajo_metamap')" style="height:32px;padding:0 11px;border-radius:8px;border:1px solid #135596;background:#fff;color:#135596;font-weight:700;font-size:0.75rem;cursor:pointer;">Abrir en Firmas AMMER (Headless)</button>
+              </div>
+            </div>
             <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>DNI del Asociado</span>
               <input id="mmSendDni" type="text" required value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.84rem;" />
             </label>
             <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
-              <span>Método / Interfaz de Validación</span>
+              <span>Enlace Rápido de Identidad (sin plantilla PDF externa)</span>
               <select id="mmSendMetodo" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;background:#fff;">
-                <option value="DOMINIO_PROPIO_SDK">Opción A · Dominio propio + MetaMap SDK (validar.html)</option>
-                <option value="FIRMAS_AMMER_HEADLESS">Opción B · 100% Firmas AMMER + Headless (firmar.html · TSA)</option>
+                <option value="FIRMAS_AMMER_SDK">Firmas AMMER + MetaMap SDK embebido (firmar.html · Garantiza VID + RENAPER)</option>
+                <option value="FIRMAS_AMMER_HEADLESS">Firmas AMMER + MetaMap Headless API (firmar.html · 100% cámara AMMER)</option>
+                <option value="DOMINIO_PROPIO_SDK">Solo Identidad · Dominio propio MetaMap SDK (validar.html)</option>
                 <option value="DIRECT_LINK_METAMAP">Enlace directo MetaMap (signup.getmati.com)</option>
               </select>
             </label>
@@ -1078,10 +1225,104 @@
         ` : ''}
 
         ${state.tab === 'standalone' ? `
+          <!-- Consola de Consulta Interna Directa (Sin Link al Asociado) -->
+          <form onsubmit="window.mmHubConsultaDirectaSubmit(event)" style="background:#fff;border:1px solid #C8DDF2;border-radius:16px;padding:16px;display:grid;gap:11px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+              <div>
+                <strong style="color:#0f2744;font-size:0.98rem;">Consulta Interna Directa de Licencias MetaMap (Sin Link al Asociado)</strong>
+                <p style="margin:3px 0 0;font-size:0.76rem;color:#475569;line-height:1.45;">
+                  Aprovechá las licencias de MetaMap para gestiones internas (ventanilla, créditos, auditoría):<br/>
+                  • <strong>Solo DNI / Nombre / Email / Tel:</strong> corre <em>ComplyAdvantage AML/PEP/Sanciones</em>, <em>Email Risk</em>, <em>Phone Risk</em> y <em>Boletín Oficial ER</em>.<br/>
+                  • <strong>Adjuntando foto del DNI (o reutilizando fotos previas de Firmas AMMER):</strong> dispara además <em>RENAPER</em>, <em>AFIP (según flow)</em>, <em>Antifraude/Alteración DNI</em>, <em>OCR</em> y <em>FaceMatch/Duplicado</em> (si incluís selfie), generando su <strong>Inspector 360°</strong>.
+                </p>
+              </div>
+              <span style="padding:3px 9px;border-radius:999px;background:#E8F1FA;color:#135596;font-size:0.7rem;font-weight:800;white-space:nowrap;">Sin fricción · 100% Interno</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
+              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                <span>DNI (autocompleta Ficha AMMER)</span>
+                <input id="mmCdDni" type="text" required value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+              </label>
+              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                <span>Apellido y Nombre (opcional si está en Ficha)</span>
+                <input id="mmCdNombre" type="text" placeholder="Ej: PEREZ JUAN" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+              </label>
+              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                <span>Email (opcional · Email Risk)</span>
+                <input id="mmCdEmail" type="email" placeholder="socio@mail.com" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+              </label>
+              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                <span>Teléfono (opcional · Phone Risk)</span>
+                <input id="mmCdTel" type="text" placeholder="549 + área + número" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
+              </label>
+              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
+                <span>Flujo MetaMap (RENAPER / AFIP)</span>
+                <select id="mmCdFlow" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;">
+                  <option value="">Automático según perfil</option>
+                  ${state.flujos.map((f) => `<option value="${_esc(f.clave)}">${_esc(f.nombre)}</option>`).join('')}
+                </select>
+              </label>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;background:#faf8f5;border:1px dashed #cbd5e1;border-radius:10px;padding:10px;">
+              <label style="display:grid;gap:3px;font-size:0.75rem;font-weight:700;color:#0f2744;">
+                <span>Foto DNI Frente (activa RENAPER + Antifraude)</span>
+                <input id="mmCdFileFrente" type="file" accept="image/*" style="font-size:0.72rem;" />
+              </label>
+              <label style="display:grid;gap:3px;font-size:0.75rem;font-weight:700;color:#0f2744;">
+                <span>Foto DNI Dorso (opcional)</span>
+                <input id="mmCdFileDorso" type="file" accept="image/*" style="font-size:0.72rem;" />
+              </label>
+              <label style="display:grid;gap:3px;font-size:0.75rem;font-weight:700;color:#0f2744;">
+                <span>Foto Selfie (opcional · FaceMatch/Duplicado)</span>
+                <input id="mmCdFileSelfie" type="file" accept="image/*" style="font-size:0.72rem;" />
+              </label>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.76rem;color:#334155;">
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;color:#0f2744;"><input id="mmCdUsarPrevias" type="checkbox" checked /> Reutilizar fotos previas de Firmas AMMER si no adjunto nuevas</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="mmCdAml" type="checkbox" checked /> AML / PEP (ComplyAdvantage)</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="mmCdEmailChk" type="checkbox" checked /> Email Risk</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="mmCdPhoneChk" type="checkbox" checked /> Phone Risk</label>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button type="submit" ${state.consultaDirectaLoading ? 'disabled' : ''} style="padding:9px 16px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">${state.consultaDirectaLoading ? 'Consultando licencias MetaMap...' : 'Ejecutar Validación Interna Ahora'}</button>
+              <span style="font-size:0.72rem;color:#64748b;">No envía WhatsApp ni link al asociado.</span>
+            </div>
+            ${state.consultaDirectaRes ? (() => {
+              const r = state.consultaDirectaRes;
+              const bol = r.boletin_er || {};
+              const listas = Array.isArray(r.listas_validacion) ? r.listas_validacion : [];
+              return `<div style="background:${r.error && !r.verification_id && !listas.length ? '#fef2f2;border:1px solid #fecaca' : '#f8fafc;border:1px solid #cbd5e1'};border-radius:12px;padding:12px;display:grid;gap:8px;font-size:0.76rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <strong style="color:#0f2744;">Resultado Consulta Interna · DNI ${_esc(r.dni || '—')} ${_esc(r.nombre || '')}</strong>
+                    <div style="font-size:0.72rem;color:#475569;margin-top:2px;">Modo: <code>${_esc(r.modo_ejecutado || '—')}</code> · Fotos: <code>${_esc(r.origen_fotos || 'NINGUNA')}</code>${r.verification_id ? ` · VID: <code>${_esc(r.verification_id)}</code>` : ''}</div>
+                  </div>
+                  ${r.verificacion_id ? `<button type="button" onclick="window.mmHubAbrirInspector('${_esc(r.verificacion_id)}')" style="padding:6px 12px;border-radius:8px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.74rem;cursor:pointer;">Abrir en Inspector 360°</button>` : ''}
+                </div>
+                ${r.error ? `<div style="color:#991b1b;background:#fee2e2;padding:6px 9px;border-radius:8px;"><strong>Aviso API:</strong> ${_esc(r.error)}</div>` : ''}
+                <div style="color:#334155;"><strong>Boletín Oficial ER:</strong> ${bol.tiene_alerta_critica ? '<span style="color:#b91c1c;font-weight:800;">ALERTA CRÍTICA</span>' : (bol.consultado ? '<span style="color:#166534;font-weight:700;">Sin alertas</span>' : 'No consultado')}</div>
+                ${listas.length > 0 ? `
+                  <div style="display:grid;gap:4px;max-height:190px;overflow-y:auto;">
+                    ${listas.map((it) => {
+                      const estL = String(it.estado || 'OK').toUpperCase();
+                      const isAl = estL.includes('ALERTA') || estL.includes('OBSERVAD') || estL.includes('RECHAZ');
+                      const isOk = estL.includes('LIMPIO') || estL.includes('APROBADO') || estL === 'OK';
+                      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 8px;background:#fff;border:1px solid #e5dfd3;border-radius:7px;">
+                        <span><strong>${_esc(it.nombre || it.clave)}</strong>${it.detalle ? ` <span style="color:#64748b;">— ${_esc(it.detalle)}</span>` : ''}</span>
+                        <span style="font-weight:800;color:${isAl ? '#991b1b' : (isOk ? '#166534' : '#64748b')};white-space:nowrap;">${_esc(estL)}</span>
+                      </div>`;
+                    }).join('')}
+                  </div>
+                ` : ''}
+                ${r.nota_licencias ? `<div style="font-size:0.72rem;color:#475569;border-top:1px dashed #cbd5e1;padding-top:6px;">${_esc(r.nota_licencias)}</div>` : ''}
+              </div>`;
+            })() : ''}
+          </form>
+
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;">
             <!-- Consola Standalone Checks -->
             <form onsubmit="window.mmHubEjecutarStandalone(event)" style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;">
-              <strong style="color:#0f2744;font-size:0.95rem;">Ejecutar Check Standalone On-Demand (Sin fricción para el socio)</strong>
+              <strong style="color:#0f2744;font-size:0.95rem;">Ejecutar Check Standalone Individual (AML / Email / Teléfono)</strong>
               <p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá listas globales AML/PEP (ComplyAdvantage +1.200 listas), Email Risk o Phone Risk directamente por API MetaMap.</p>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
@@ -1360,6 +1601,21 @@
   global.mmHubAplicarOcr = aplicarOcrAFicha;
   global.mmHubSolicitarPdf = solicitarPdf;
   global.mmHubDescargarExpediente = descargarExpedientePdf;
+  global.mmHubValidarFirma = validarFirmaInspector;
+  global.mmHubEjecutarMetamapDesdeFirma = ejecutarMetamapDesdeFirmaInspector;
+  global.mmHubConsultaDirectaSubmit = ejecutarConsultaDirectaForm;
+  global.mmHubIrAFirmasAmmer = async (dni, presetId) => {
+    state.modalEnviarAbierto = false;
+    cerrarInspector();
+    if (typeof global.ensureLazyModuleReady === 'function') {
+      await global.ensureLazyModuleReady('firmasAmmer').catch(() => {});
+    }
+    if (typeof global.abrirFirmasAmmerConDniYMetamap === 'function') {
+      global.abrirFirmasAmmerConDniYMetamap(dni || '', presetId || 'legajo_metamap_sdk');
+    } else if (typeof global.cambiarVistaPrincipal === 'function') {
+      global.cambiarVistaPrincipal('firmas');
+    }
+  };
   global.mmHubReenviarWaRapido = reenviarWhatsAppContextual;
   global.mmHubToggleModalEnviar = (v) => { state.modalEnviarAbierto = Boolean(v); render(); };
   global.mmHubToggleModalImportar = (v) => { state.modalImportarAbierto = Boolean(v); render(); };

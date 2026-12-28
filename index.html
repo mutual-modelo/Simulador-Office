@@ -1852,7 +1852,8 @@
                       <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqPdf" checked onchange="onToggleValidacionGenerador()"/> Documento PDF</label>
                       <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqUif" checked onchange="onToggleValidacionGenerador()"/> DDJJ UIF</label>
                       <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqDni" onchange="onToggleValidacionGenerador()"/> Fotos DNI (Frente/Dorso)</label>
-                      <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqSelfie" onchange="onToggleValidacionGenerador()"/> Video Selfie Liveness</label>
+                      <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqSelfie" onchange="if(this.checked){var s=document.getElementById('chkGenReqSelfieSimple');if(s)s.checked=false;}onToggleValidacionGenerador()"/> Selfie Liveness (Desafío 3 gestos)</label>
+                      <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqSelfieSimple" onchange="if(this.checked){var d=document.getElementById('chkGenReqSelfie');if(d)d.checked=false;}onToggleValidacionGenerador()"/> Selfie Simple (Mirando a cámara)</label>
                       <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqVoz" onchange="onToggleValidacionGenerador()"/> Voz + Frase Dinámica</label>
                       <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqFirma" checked onchange="onToggleValidacionGenerador()"/> Firma Ológrafa</label>
                       <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkGenReqGps" onchange="onToggleValidacionGenerador()"/> Ubicación GPS</label>
@@ -2276,10 +2277,12 @@
                   <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequiereSelloPng"/> Incluir Sello Oficial (PNG)</label>
                   <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValGpsObligatorio"/> Exigir ubicación GPS</label>
                   <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValDniFrenteDorso"/> Solicitar foto DNI (Frente y Dorso)</label>
-                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieLiveness"/> Selfie con prueba de vida</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieLiveness" onchange="if(this.checked){var s=document.getElementById('chkValSelfieSimple');if(s)s.checked=false;}"/> Selfie Liveness (Desafío 3 gestos)</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieSimple" onchange="if(this.checked){var d=document.getElementById('chkValSelfieLiveness');if(d)d.checked=false;}"/> Selfie Simple (Mirando a cámara)</label>
                   <label class="firmas-check-pill firmas-check-pill--emerald firmas-check-pill--compact"><input type="checkbox" id="chkValSelfieVozConsentimiento"/> Validación Extra por Voz + Frase</label>
                   <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequierePinOtp"/> Confirmar con PIN por WhatsApp (2FA)</label>
                   <label class="firmas-check-pill firmas-check-pill--compact"><input type="checkbox" id="chkValRequierePinEmail"/> Confirmar con PIN por Email (Domicilio Electrónico)</label>
+                  <label class="firmas-check-pill firmas-check-pill--compact" style="border-color:#135596;background:#E8F1FA;color:#135596;font-weight:700;"><input type="checkbox" id="chkValMetamapActivo"/> Validación MetaMap (RENAPER · Biometría · AML)</label>
                 </div>
               </details>
 

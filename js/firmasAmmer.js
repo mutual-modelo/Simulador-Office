@@ -1469,10 +1469,13 @@
     };
     setC('chkGenReqUif', valsTpl.declaracion_uif);
     setC('chkGenReqDni', valsTpl.dni_frente_dorso);
-    setC('chkGenReqSelfie', valsTpl.selfie_liveness || valsTpl.selfie_voz_consentimiento);
+    const tplSelfieSimple = Boolean(valsTpl.selfie_simple) && !valsTpl.selfie_voz_consentimiento;
+    setC('chkGenReqSelfieSimple', tplSelfieSimple);
+    setC('chkGenReqSelfie', !tplSelfieSimple && Boolean(valsTpl.selfie_liveness || valsTpl.selfie_voz_consentimiento));
     setC('chkGenReqVoz', valsTpl.selfie_voz_consentimiento);
     setC('chkGenReqFirma', valsTpl.firma_olografa !== false);
     setC('chkGenReqGps', valsTpl.gps_obligatorio);
+    setC('chkGenReqMetamap', valsTpl.metamap_habilitado);
     const tplPinEmail = Boolean(valsTpl.requiere_pin_email);
     const tplPinWa = Object.prototype.hasOwnProperty.call(valsTpl, 'requiere_pin_whatsapp')
       ? Boolean(valsTpl.requiere_pin_whatsapp)
@@ -1651,14 +1654,15 @@
     const res = { firma_olografa: true, declaracion_uif: true, tapar_resaltados: true };
     (tplsList || []).forEach((t) => {
       const v = t.validaciones_json || {};
-      ['dni_frente_dorso', 'selfie_liveness', 'selfie_voz_consentimiento', 'gps_obligatorio', 'requiere_sello_png', 'requiere_pin_otp', 'requiere_pin_whatsapp', 'requiere_pin_email'].forEach((k) => {
+      ['dni_frente_dorso', 'selfie_liveness', 'selfie_simple', 'selfie_voz_consentimiento', 'metamap_habilitado', 'gps_obligatorio', 'requiere_sello_png', 'requiere_pin_otp', 'requiere_pin_whatsapp', 'requiere_pin_email'].forEach((k) => {
         if (v[k]) res[k] = true;
       });
       if (v.declaracion_uif === false) res.declaracion_uif = false;
       if (v.firma_olografa === false) res.firma_olografa = false;
       if (v.tapar_resaltados === false) res.tapar_resaltados = false;
     });
-    if (res.selfie_voz_consentimiento) res.selfie_liveness = true;
+    if (res.selfie_voz_consentimiento) { res.selfie_liveness = true; res.selfie_simple = false; }
+    if (res.selfie_simple) res.selfie_liveness = true;
     if (res.requiere_pin_email || res.requiere_pin_whatsapp) res.requiere_pin_otp = true;
     return res;
   }
@@ -1965,15 +1969,18 @@
   function onToggleValidacionGenerador() {
     const elVoz = document.getElementById('chkGenReqVoz');
     const elSelfie = document.getElementById('chkGenReqSelfie');
+    const elSelfieSimple = document.getElementById('chkGenReqSelfieSimple');
     const elDni = document.getElementById('chkGenReqDni');
     const elMm = document.getElementById('chkGenReqMetamap');
     const elMmModo = document.getElementById('selFirmaMetamapModo');
     if (elVoz && elVoz.checked && elSelfie && !elSelfie.checked) {
       elSelfie.checked = true;
+      if (elSelfieSimple) elSelfieSimple.checked = false;
     }
+    const tieneAlgunaSelfie = Boolean((elSelfie && elSelfie.checked) || (elSelfieSimple && elSelfieSimple.checked));
     if (elMm && elMm.checked && (!elMmModo || elMmModo.value === 'HEADLESS_API')) {
       if (elDni && !elDni.checked) elDni.checked = true;
-      if (elSelfie && !elSelfie.checked) elSelfie.checked = true;
+      if (!tieneAlgunaSelfie && elSelfie) elSelfie.checked = true;
     }
     const elPinWa = document.getElementById('chkGenReqPin');
     const elPinEmail = document.getElementById('chkGenReqPinEmail');
@@ -2003,7 +2010,10 @@
     const baseTpl = reqPdf ? combinarValidacionesPaquete(tpls) : { tapar_resaltados: true };
 
     const reqVoz = getC('chkGenReqVoz', false) || Boolean(baseTpl.selfie_voz_consentimiento);
-    const reqSelfie = getC('chkGenReqSelfie', false) || reqVoz || Boolean(baseTpl.selfie_liveness);
+    const reqSelfieSimple = !reqVoz && getC('chkGenReqSelfieSimple', false);
+    const reqSelfieDesafio = getC('chkGenReqSelfie', false) || reqVoz;
+    const reqSelfie = reqSelfieDesafio || reqSelfieSimple || Boolean(baseTpl.selfie_liveness);
+    const esSelfieSimple = reqSelfieSimple || (!reqSelfieDesafio && Boolean(baseTpl.selfie_simple));
     const reqMm = getC('chkGenReqMetamap', false) || Boolean(baseTpl.metamap_habilitado);
     const mmModoEl = document.getElementById('selFirmaMetamapModo');
     const mmFlujoEl = document.getElementById('selFirmaMetamapFlujo');
@@ -2016,6 +2026,8 @@
       declaracion_uif: getC('chkGenReqUif', reqPdf),
       dni_frente_dorso: getC('chkGenReqDni', false) || Boolean(baseTpl.dni_frente_dorso),
       selfie_liveness: reqSelfie,
+      selfie_simple: Boolean(reqSelfie && esSelfieSimple),
+      selfie_modo: reqSelfie ? (esSelfieSimple ? 'simple' : 'desafio') : '',
       selfie_voz_consentimiento: reqVoz,
       metamap_habilitado: reqMm,
       metamap_modo: (mmModoEl && mmModoEl.value) ? mmModoEl.value : 'HEADLESS_API',
@@ -5793,7 +5805,9 @@
       setChk('chkValRequiereSelloPng', vals.requiere_sello_png);
       setChk('chkValGpsObligatorio', vals.gps_obligatorio);
       setChk('chkValDniFrenteDorso', vals.dni_frente_dorso);
-      setChk('chkValSelfieLiveness', vals.selfie_liveness);
+      const tplSimpleEd = Boolean(vals.selfie_simple) && !vals.selfie_voz_consentimiento;
+      setChk('chkValSelfieSimple', tplSimpleEd);
+      setChk('chkValSelfieLiveness', !tplSimpleEd && Boolean(vals.selfie_liveness));
       setChk('chkValSelfieVozConsentimiento', vals.selfie_voz_consentimiento);
       const pinEmail = Boolean(vals.requiere_pin_email);
       const pinWa = Object.prototype.hasOwnProperty.call(vals, 'requiere_pin_whatsapp')
@@ -5801,6 +5815,7 @@
         : (Boolean(vals.requiere_pin_otp) && !pinEmail);
       setChk('chkValRequierePinOtp', pinWa);
       setChk('chkValRequierePinEmail', pinEmail);
+      setChk('chkValMetamapActivo', Boolean(vals.metamap_habilitado));
 
       await cargarPdfEnCanvasEditor(res.pdfBase64, 1);
       renderMultiPdfQueueEditor_();
@@ -8335,9 +8350,11 @@
     setChk('chkValGpsObligatorio', false);
     setChk('chkValDniFrenteDorso', false);
     setChk('chkValSelfieLiveness', false);
+    setChk('chkValSelfieSimple', false);
     setChk('chkValSelfieVozConsentimiento', false);
     setChk('chkValRequierePinOtp', false);
     setChk('chkValRequierePinEmail', false);
+    setChk('chkValMetamapActivo', false);
     setChk('chkEditorVistaLimpia', false);
     setChk('chkEditorGrillaSnap', false);
     sincronizarSelectZoomEditor();
@@ -8429,8 +8446,13 @@
           requiere_sello_png: chk('chkValRequiereSelloPng', false),
           gps_obligatorio: chk('chkValGpsObligatorio', false),
           dni_frente_dorso: chk('chkValDniFrenteDorso', false),
-          selfie_liveness: chk('chkValSelfieLiveness', false) || chk('chkValSelfieVozConsentimiento', false),
+          selfie_liveness: chk('chkValSelfieLiveness', false) || chk('chkValSelfieSimple', false) || chk('chkValSelfieVozConsentimiento', false),
+          selfie_simple: chk('chkValSelfieSimple', false) && !chk('chkValSelfieVozConsentimiento', false),
+          selfie_modo: (chk('chkValSelfieSimple', false) && !chk('chkValSelfieVozConsentimiento', false))
+            ? 'simple'
+            : ((chk('chkValSelfieLiveness', false) || chk('chkValSelfieVozConsentimiento', false)) ? 'desafio' : ''),
           selfie_voz_consentimiento: chk('chkValSelfieVozConsentimiento', false),
+          metamap_habilitado: chk('chkValMetamapActivo', false),
           requiere_pin_whatsapp: reqPinWa,
           requiere_pin_email: reqPinEmail,
           requiere_pin_otp: reqPinWa || reqPinEmail,

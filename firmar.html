@@ -5040,72 +5040,80 @@
 
             const teleBox = document.getElementById('voiceTeleprompterBox');
             if (teleBox) teleBox.style.display = 'none';
-            const totalEtapasLbl = (appState.requiereVoz && appState.vozConfig && appState.vozConfig.frase) ? 4 : 3;
+            const esModoSimple = Boolean(appState.selfieSimple) && !appState.requiereVoz;
+            const totalEtapasLbl = esModoSimple ? 1 : ((appState.requiereVoz && appState.vozConfig && appState.vozConfig.frase) ? 4 : 3);
+            const seg2El = document.getElementById('livSeg2');
+            const seg3El = document.getElementById('livSeg3');
+            if (seg2El) seg2El.style.display = esModoSimple ? 'none' : '';
+            if (seg3El) seg3El.style.display = esModoSimple ? 'none' : '';
 
-            // ETAPA 1: Mirá de frente (espera fin de voz + 2 seg tranquilos)
+            // ETAPA 1: Mirá de frente (en modo simple: 2 seg mirando a cámara grabando video de pose automático)
             document.getElementById('livSeg1').className = 'liveness-seg active';
             setGuideAvatar('center');
-            cueEl.textContent = '1) Mirá de frente dentro del óvalo';
+            cueEl.textContent = esModoSimple ? 'Mirá de frente dentro del óvalo' : '1) Mirá de frente dentro del óvalo';
+            const muestrasSimple = [];
             await ejecutarEtapaConTiempo(
-              `Paso 1/${totalEtapasLbl}`,
-              'Paso 1. Mirá de frente a la cámara dentro del óvalo.',
+              esModoSimple ? 'Selfie' : `Paso 1/${totalEtapasLbl}`,
+              esModoSimple ? 'Mirá de frente a la cámara dentro del óvalo.' : 'Paso 1. Mirá de frente a la cámara dentro del óvalo.',
               2,
-              null
+              esModoSimple ? () => { muestrasSimple.push(captureFrame()); } : null
             );
             if (!appState.grabandoAhora) return;
             const frameNeutral = captureFrame();
             document.getElementById('livSeg1').className = 'liveness-seg done';
 
-            // ETAPA 2: Sonreí suavemente (espera fin de voz + 3 seg completos)
-            document.getElementById('livSeg2').className = 'liveness-seg active';
-            setGuideAvatar('smile');
-            cueEl.textContent = '2) Sonreí suavemente a la cámara';
             const muestrasSonrisa = [];
-            await ejecutarEtapaConTiempo(
-              `Paso 2/${totalEtapasLbl}`,
-              'Paso 2. Ahora sonreí suavemente mirando a la cámara.',
-              3,
-              () => { muestrasSonrisa.push(captureFrame()); }
-            );
-            if (!appState.grabandoAhora) return;
-            document.getElementById('livSeg2').className = 'liveness-seg done';
-
-            // ETAPA 3: Girá despacio la cabeza hacia un costado y volvé (espera fin de voz + 4 seg completos)
-            document.getElementById('livSeg3').className = 'liveness-seg active';
-            setGuideAvatar('turn');
-            cueEl.textContent = '3) Girá un poquito la cabeza y volvé';
             const muestrasGiro = [];
-            await ejecutarEtapaConTiempo(
-              `Paso 3/${totalEtapasLbl}`,
-              'Paso 3. Girá despacio tu cabeza hacia un costado y volvé al centro.',
-              4,
-              () => { muestrasGiro.push(captureFrame()); }
-            );
-            if (!appState.grabandoAhora) return;
-            document.getElementById('livSeg3').className = 'liveness-seg done';
+            if (!esModoSimple) {
+              // ETAPA 2: Sonreí suavemente (espera fin de voz + 3 seg completos)
+              document.getElementById('livSeg2').className = 'liveness-seg active';
+              setGuideAvatar('smile');
+              cueEl.textContent = '2) Sonreí suavemente a la cámara';
+              await ejecutarEtapaConTiempo(
+                `Paso 2/${totalEtapasLbl}`,
+                'Paso 2. Ahora sonreí suavemente mirando a la cámara.',
+                3,
+                () => { muestrasSonrisa.push(captureFrame()); }
+              );
+              if (!appState.grabandoAhora) return;
+              document.getElementById('livSeg2').className = 'liveness-seg done';
 
-            // ETAPA 4 (SOLO SI REQUIERE VOZ): Lectura de frase dinámica en voz alta (sin voz guía simultánea)
-            if (totalEtapasLbl === 4) {
-              const seg4 = document.getElementById('livSeg4');
-              if (seg4) seg4.className = 'liveness-seg active';
-              setGuideAvatar('center');
-              cueEl.textContent = '4) Leé la frase en voz alta';
-              subEl.textContent = 'Hablá claro mirando a la cámara…';
-              timerEl.textContent = 'Paso 4/4 · Escuchá…';
-              await hablarGuiaAsync('Último paso. Cuando aparezca el recuadro verde, leé la frase en voz alta.');
-              detenerVozGuia();
-              await sleep(250);
+              // ETAPA 3: Girá despacio la cabeza hacia un costado y volvé (espera fin de voz + 4 seg completos)
+              document.getElementById('livSeg3').className = 'liveness-seg active';
+              setGuideAvatar('turn');
+              cueEl.textContent = '3) Girá un poquito la cabeza y volvé';
+              await ejecutarEtapaConTiempo(
+                `Paso 3/${totalEtapasLbl}`,
+                'Paso 3. Girá despacio tu cabeza hacia un costado y volvé al centro.',
+                4,
+                () => { muestrasGiro.push(captureFrame()); }
+              );
               if (!appState.grabandoAhora) return;
-              if (teleBox) teleBox.style.display = 'block';
-              for (let sv = 9; sv >= 1; sv--) {
-                if (!appState.grabandoAhora) break;
-                timerEl.textContent = `Paso 4/4 · ${sv}s`;
-                subEl.textContent = `Leé la frase en voz alta (${sv} seg.)`;
-                await sleep(1000);
+              document.getElementById('livSeg3').className = 'liveness-seg done';
+
+              // ETAPA 4 (SOLO SI REQUIERE VOZ): Lectura de frase dinámica en voz alta (sin voz guía simultánea)
+              if (totalEtapasLbl === 4) {
+                const seg4 = document.getElementById('livSeg4');
+                if (seg4) seg4.className = 'liveness-seg active';
+                setGuideAvatar('center');
+                cueEl.textContent = '4) Leé la frase en voz alta';
+                subEl.textContent = 'Hablá claro mirando a la cámara…';
+                timerEl.textContent = 'Paso 4/4 · Escuchá…';
+                await hablarGuiaAsync('Último paso. Cuando aparezca el recuadro verde, leé la frase en voz alta.');
+                detenerVozGuia();
+                await sleep(250);
+                if (!appState.grabandoAhora) return;
+                if (teleBox) teleBox.style.display = 'block';
+                for (let sv = 9; sv >= 1; sv--) {
+                  if (!appState.grabandoAhora) break;
+                  timerEl.textContent = `Paso 4/4 · ${sv}s`;
+                  subEl.textContent = `Leé la frase en voz alta (${sv} seg.)`;
+                  await sleep(1000);
+                }
+                if (teleBox) teleBox.style.display = 'none';
+                if (!appState.grabandoAhora) return;
+                if (seg4) seg4.className = 'liveness-seg done';
               }
-              if (teleBox) teleBox.style.display = 'none';
-              if (!appState.grabandoAhora) return;
-              if (seg4) seg4.className = 'liveness-seg done';
             }
 
             if (appState.mediaRecorder && appState.mediaRecorder.state !== 'inactive') {
@@ -5117,43 +5125,52 @@
             btnGrabar.disabled = false;
             document.getElementById('btnCancelarCamaraLive').disabled = false;
 
-            // Seleccionar los mejores frames de cada momento de la secuencia (Sonrisa y Giro)
-            let frameSonrisa = muestrasSonrisa[Math.floor(muestrasSonrisa.length / 2)] || muestrasSonrisa[0] || frameNeutral;
-            let maxMovSonrisa = 0;
-            for (const cand of muestrasSonrisa) {
-              const d = await medirMovimientoEntreFrames(frameNeutral, cand);
-              if (d > maxMovSonrisa) {
-                maxMovSonrisa = d;
-                frameSonrisa = cand;
+            let frameSonrisa = frameNeutral;
+            let frameGiro = frameNeutral;
+            if (esModoSimple) {
+              frameSonrisa = muestrasSimple[0] || frameNeutral;
+              frameGiro = muestrasSimple[muestrasSimple.length - 1] || frameNeutral;
+            } else {
+              // Seleccionar los mejores frames de cada momento de la secuencia (Sonrisa y Giro)
+              frameSonrisa = muestrasSonrisa[Math.floor(muestrasSonrisa.length / 2)] || muestrasSonrisa[0] || frameNeutral;
+              let maxMovSonrisa = 0;
+              for (const cand of muestrasSonrisa) {
+                const d = await medirMovimientoEntreFrames(frameNeutral, cand);
+                if (d > maxMovSonrisa) {
+                  maxMovSonrisa = d;
+                  frameSonrisa = cand;
+                }
               }
-            }
 
-            let frameGiro = muestrasGiro[Math.floor(muestrasGiro.length / 2)] || muestrasGiro[muestrasGiro.length - 1] || frameSonrisa;
-            let maxMovGiro = 0;
-            for (const cand of muestrasGiro) {
-              const d = await medirMovimientoEntreFrames(frameNeutral, cand);
-              if (d > maxMovGiro) {
-                maxMovGiro = d;
-                frameGiro = cand;
+              frameGiro = muestrasGiro[Math.floor(muestrasGiro.length / 2)] || muestrasGiro[muestrasGiro.length - 1] || frameSonrisa;
+              let maxMovGiro = 0;
+              for (const cand of muestrasGiro) {
+                const d = await medirMovimientoEntreFrames(frameNeutral, cand);
+                if (d > maxMovGiro) {
+                  maxMovGiro = d;
+                  frameGiro = cand;
+                }
               }
-            }
 
-            const maxMov = Math.max(maxMovSonrisa, maxMovGiro);
-            if (maxMov < 0.55) {
-              hablarGuia('No pudimos notar el movimiento de tu rostro. Intentemos de nuevo con calma y buena luz.');
-              document.getElementById('selfieLiveView').style.display = 'none';
-              document.getElementById('selfieIntroView').style.display = 'block';
-              mostrarErrorEnPaso('No notamos el movimiento de tu rostro durante la grabación. Asegurate de tener buena luz de frente y realizá el gesto cuando la cuenta regresiva te avise.');
-              return;
+              const maxMov = Math.max(maxMovSonrisa, maxMovGiro);
+              if (maxMov < 0.55) {
+                hablarGuia('No pudimos notar el movimiento de tu rostro. Intentemos de nuevo con calma y buena luz.');
+                document.getElementById('selfieLiveView').style.display = 'none';
+                document.getElementById('selfieIntroView').style.display = 'block';
+                mostrarErrorEnPaso('No notamos el movimiento de tu rostro durante la grabación. Asegurate de tener buena luz de frente y realizá el gesto cuando la cuenta regresiva te avise.');
+                return;
+              }
             }
 
             appState.ekycImgs.selfie1 = frameNeutral;
             appState.ekycImgs.selfie2 = frameSonrisa;
             appState.ekycImgs.selfie3 = frameGiro;
             appState.ekycValidado = false;
-            appState.retoLiveness = totalEtapasLbl === 4
-              ? 'Video guiado multimodal (frente, sonrisa, giro y consentimiento verbal en vivo)'
-              : 'Video guiado en vivo (3 momentos: frente, sonrisa y giro con audio sincronizado)';
+            appState.retoLiveness = esModoSimple
+              ? 'Selfie simple mirando a cámara (video de pose automático ~2s)'
+              : (totalEtapasLbl === 4
+                ? 'Video guiado multimodal (frente, sonrisa, giro y consentimiento verbal en vivo)'
+                : 'Video guiado en vivo (3 momentos: frente, sonrisa y giro con audio sincronizado)');
 
             document.getElementById('selfieLiveView').style.display = 'none';
             document.getElementById('selfieDoneView').style.display = 'block';
@@ -5309,8 +5326,9 @@
           appState.requierePdf = valsReq.requiere_pdf !== false;
           appState.requiereUif = valsReq.declaracion_uif !== false;
           appState.requiereDni = Boolean(valsReq.dni_frente_dorso);
-          appState.requiereSelfie = Boolean(valsReq.selfie_liveness || valsReq.selfie_voz_consentimiento);
+          appState.requiereSelfie = Boolean(valsReq.selfie_liveness || valsReq.selfie_simple || valsReq.selfie_voz_consentimiento);
           appState.requiereVoz = Boolean(valsReq.selfie_voz_consentimiento);
+          appState.selfieSimple = Boolean(valsReq.selfie_simple || valsReq.selfie_modo === 'simple') && !appState.requiereVoz;
           appState.requiereFirma = valsReq.firma_olografa !== false;
           appState.requierePinOtp = Boolean(valsReq.requiere_pin_otp);
           appState.vozConfig = data.voz_consentimiento || null;

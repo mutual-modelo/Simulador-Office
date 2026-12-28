@@ -4032,13 +4032,27 @@
     const codKpiTxt = codDni.ok
       ? `Válido (${codDni.tipo_codigo || 'CÓDIGO'} · ${codDni.formato || '-'}) · Ejemplar ${codDni.ejemplar || dniEx.ejemplar || '-'}`
       : 'Sin lectura automática (PDF417/QR)';
-    const ejManKpi = ejManual
-      ? (ejManual.valido
-        ? `✅ VÁLIDO (${ejManual.analista_nombre || 'Asesor'})`
-        : `⛔ NO VÁLIDO (${ejManual.analista_nombre || 'Asesor'})`)
-      : 'Pendiente de comparar';
-    const ejManBg = ejManual ? (ejManual.valido ? '#dcfce7' : '#fef2f2') : '#fffbeb';
-    const ejManCol = ejManual ? (ejManual.valido ? '#166534' : '#b91c1c') : '#92400e';
+    const mmResKpi = (fichaRes && fichaRes.metamap_resumen) || r.metamap_resumen || (ek && ek.metamap_resumen) || null;
+    const mmSenKpi = (mmResKpi && (mmResKpi.senales_riesgo_json || mmResKpi.senales)) || {};
+    const ejManKpi = mmSenKpi.renaper_ok === true
+      ? '✅ Válido (MetaMap RENAPER)'
+      : (mmSenKpi.renaper_ok === false
+        ? '⛔ Observado (MetaMap RENAPER)'
+        : (ejManual
+          ? (ejManual.valido
+            ? `✅ VÁLIDO (${ejManual.analista_nombre || 'Asesor'})`
+            : `⛔ NO VÁLIDO (${ejManual.analista_nombre || 'Asesor'})`)
+          : 'Pendiente (MetaMap)'));
+    const ejManBg = mmSenKpi.renaper_ok === true
+      ? '#dcfce7'
+      : (mmSenKpi.renaper_ok === false
+        ? '#fef2f2'
+        : (ejManual ? (ejManual.valido ? '#dcfce7' : '#fef2f2') : '#fffbeb'));
+    const ejManCol = mmSenKpi.renaper_ok === true
+      ? '#166534'
+      : (mmSenKpi.renaper_ok === false
+        ? '#b91c1c'
+        : (ejManual ? (ejManual.valido ? '#166534' : '#b91c1c') : '#92400e'));
     const tsa = r.tsa_resumen || {};
     const pades = r.pades_resumen || {};
     const gpsLink = (r.geo_latitud != null && r.geo_longitud != null)
@@ -4114,7 +4128,7 @@
         ${kpiItem('Prueba de Vida (Liveness)', ek && ek.liveness_ok === true ? 'Aprobada' : (ek && ek.liveness_ok === false ? 'Observada' : 'No ejecutada'))}
         ${vozKpiHtml}
         ${kpiItem('Código DNI (PDF417 / QR)', codKpiTxt)}
-        ${kpiItem('Validación RENAPER (Asesor)', ejManKpi, ejManBg, ejManCol)}
+        ${kpiItem('Validación RENAPER', ejManKpi, ejManBg, ejManCol)}
         ${kpiItem('Boletín Oficial Entre Ríos', bo.consultado ? (bo.tiene_alerta_critica ? `⚠️ ${bo.total_resultados || 0} alerta(s)` : `Limpio (${bo.total_resultados || 0} menc.)`) : 'No consultado', bo.tiene_alerta_critica ? '#fef2f2' : '#f0fdf4', bo.tiene_alerta_critica ? '#b91c1c' : '#166534')}
         ${kpiItem('CajaJPER Entre Ríos', cj.consultado ? `${cj.cantidad_expedientes || 0} expediente(s)` : 'No consultado')}
       </div>
@@ -4819,7 +4833,6 @@
 
     const masAccionesItems = [
       !soloAnalista ? tsrBtn : '',
-      `<button type="button" class="firmas-btn firmas-btn--sm v6-btn-normal" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">Validar Ejemplar (RENAPER)</button>`,
       !soloAnalista ? `<a href="${verifyUrl}" target="_blank" rel="noopener" class="firmas-btn firmas-btn--sm v6-btn-normal" style="text-decoration:none;">Validación Pública</a>` : '',
       verifyTechBtn,
       recordarWaBtn,
@@ -4857,17 +4870,49 @@
           : { t: est === 'FIRMADO' ? 'Firmado' : (est.charAt(0) + est.slice(1).toLowerCase()), s: estEk ? estEk : 'Sin dictamen eKYC', bg: est === 'FIRMADO' ? '#16A34A' : '#64748B' }));
     const idCorto = String(r.id || '').replace(/-/g, '').slice(0, 20);
     const fechaVerifTxt = formatearFechaHoraAr(r.firmado_en || r.created_at);
-    const fotoPanelB64 = recorteFotoDniEnh || recorteFotoDni || imgs.selfie_b64 || '';
-    const fotoPanelMime = (recorteFotoDniEnh || recorteFotoDni) ? 'image/jpeg' : 'image/jpeg';
-    const fotoPanelTitulo = recorteFotoDniEnh ? 'Foto DNI mejorada' : (recorteFotoDni ? 'Foto DNI' : 'Selfie del asociado');
-    const selfieSrcPanel = fotoPanelB64 ? (String(fotoPanelB64).startsWith('data:') ? fotoPanelB64 : `data:${fotoPanelMime};base64,${fotoPanelB64}`) : '';
-    const selfieSrcPanelOld = imgs.selfie_b64 ? (String(imgs.selfie_b64).startsWith('data:') ? imgs.selfie_b64 : `data:image/jpeg;base64,${imgs.selfie_b64}`) : '';
+    const dniFotoB64Panel = recorteFotoDniEnh || recorteFotoDni || '';
+    const dniFotoTituloPanel = recorteFotoDniEnh ? 'Foto DNI mejorada' : 'Foto DNI';
+    const dniFotoSrcPanel = dniFotoB64Panel ? (String(dniFotoB64Panel).startsWith('data:') ? dniFotoB64Panel : `data:image/jpeg;base64,${dniFotoB64Panel}`) : '';
+    const selfieSrcPanelReal = imgs.selfie_b64 ? (String(imgs.selfie_b64).startsWith('data:') ? imgs.selfie_b64 : `data:image/jpeg;base64,${imgs.selfie_b64}`) : '';
+    const tieneAmbasFotosPanel = Boolean(selfieSrcPanelReal && dniFotoSrcPanel);
+    const fotoInicialSrc = selfieSrcPanelReal || dniFotoSrcPanel || '';
+    const fotoInicialTitulo = selfieSrcPanelReal ? 'Selfie del asociado' : dniFotoTituloPanel;
+    const fotoTabsHtml = tieneAmbasFotosPanel
+      ? `<div class="firmas-f2-foto-tabs" style="display:flex;gap:4px;margin-bottom:6px;background:#f1f5f9;padding:3px;border-radius:8px;border:1px solid #e2e8f0;">
+          <button type="button" data-foto-tab="selfie" onclick="window.cambiarFotoPanelFichaMM(this, 'selfie')" style="flex:1;border:none;border-radius:6px;padding:4px 6px;font-size:0.71rem;font-weight:800;cursor:pointer;background:#0f2744;color:#ffffff;">Selfie</button>
+          <button type="button" data-foto-tab="dni" onclick="window.cambiarFotoPanelFichaMM(this, 'dni')" style="flex:1;border:none;border-radius:6px;padding:4px 6px;font-size:0.71rem;font-weight:700;cursor:pointer;background:transparent;color:#475569;">Foto DNI</button>
+        </div>`
+      : '';
+    if (!window.cambiarFotoPanelFichaMM) {
+      window.cambiarFotoPanelFichaMM = function (btn, modo) {
+        const aside = btn && btn.closest('.firmas-f2-side');
+        if (!aside) return;
+        const img = aside.querySelector('img[data-foto-selfie]');
+        if (!img) return;
+        const esSelfie = modo === 'selfie';
+        const src = esSelfie ? img.getAttribute('data-foto-selfie') : img.getAttribute('data-foto-dni');
+        const tit = esSelfie ? 'Selfie del asociado' : (img.getAttribute('data-titulo-dni') || 'Foto DNI');
+        if (src) {
+          img.src = src;
+          img.alt = tit;
+          img.setAttribute('data-ampliar-foto', src);
+          img.setAttribute('data-ampliar-titulo', tit);
+        }
+        aside.querySelectorAll('[data-foto-tab]').forEach((b) => {
+          const act = b.getAttribute('data-foto-tab') === modo;
+          b.style.background = act ? '#0f2744' : 'transparent';
+          b.style.color = act ? '#ffffff' : '#475569';
+          b.style.fontWeight = act ? '800' : '700';
+        });
+      };
+    }
     const panelDato = (lbl, val, mono) => `<div class="firmas-f2-dato"><span>${escHtml(lbl)}</span><strong${mono ? ' class="font-mono"' : ''}>${escHtml(val || '-')}</strong></div>`;
     const dniPanel = r.dni_solicitante || dniEx.dni || '-';
     const panelAsociadoHtml = `
       <aside class="firmas-f2-side">
-        <div class="firmas-f2-foto">${selfieSrcPanel
-          ? `<img src="${selfieSrcPanel}" alt="${escHtml(fotoPanelTitulo)}" data-ampliar-foto="${escHtml(selfieSrcPanel)}" data-ampliar-titulo="${escHtml(fotoPanelTitulo)}"/>`
+        ${fotoTabsHtml}
+        <div class="firmas-f2-foto">${fotoInicialSrc
+          ? `<img src="${fotoInicialSrc}" alt="${escHtml(fotoInicialTitulo)}" data-ampliar-foto="${escHtml(fotoInicialSrc)}" data-ampliar-titulo="${escHtml(fotoInicialTitulo)}" data-foto-selfie="${escHtml(selfieSrcPanelReal)}" data-foto-dni="${escHtml(dniFotoSrcPanel)}" data-titulo-dni="${escHtml(dniFotoTituloPanel)}"/>`
           : '<div class="firmas-f2-foto-vacia">Sin selfie</div>'}</div>
         <div class="firmas-f2-lbl">Nombre</div>
         <div class="firmas-f2-nombre">${escHtml(r.nombre_solicitante || '-')}</div>
@@ -4911,8 +4956,7 @@
             ${ultimaRevisionHtml}
             ${notaAuditoriaPanelHtml}
           </div>
-          <div class="firmas-mm-card"><div class="firmas-mm-card-head"><span>Identidad, OCR y Score</span>
-            <button type="button" class="firmas-btn firmas-btn--xs v6-btn-normal" onclick="window.abrirAsistenteRenaperMiEjemplar(${renArgs})">Validar Ejemplar (RENAPER)</button></div>
+          <div class="firmas-mm-card"><div class="firmas-mm-card-head"><span>Identidad, OCR y Score</span></div>
             ${ekycKpisGridHtml}
             ${scoreRiesgoHtml}
           </div>` },

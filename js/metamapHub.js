@@ -24,6 +24,7 @@
     loading: false,
     credenciales: null,
     kpis: {},
+    funnel: null,
     flujos: [],
     webhookLogs: [],
     verificaciones: [],
@@ -115,10 +116,10 @@
 
   function _badgeEstado(est) {
     const e = String(est || 'INICIADO').toUpperCase();
-    if (e === 'VERIFICADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dcfce7;color:#166534;">✅ Verificado</span>';
+    if (e === 'VERIFICADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dcfce7;color:#166534;">Verificado</span>';
     if (e === 'EN_REVISION') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fef3c7;color:#92400e;">En Revisión</span>';
     if (e === 'RECHAZADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#fee2e2;color:#991b1b;">Rechazado</span>';
-    if (e === 'EXPIRADO' || e === 'CANCELADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#e2e8f0;color:#475569;">⌛ ' + _esc(e) + '</span>';
+    if (e === 'EXPIRADO' || e === 'CANCELADO') return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#e2e8f0;color:#475569;">' + _esc(e.replace(/_/g, ' ')) + '</span>';
     return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;background:#dbeafe;color:#1e40af;">' + _esc(e.replace(/_/g, ' ')) + '</span>';
   }
 
@@ -140,7 +141,7 @@
   function _copiar(txt, label) {
     if (!txt) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(() => _toast(`📋 ${label || 'Texto'} copiado.`)).catch(() => _toast('No se pudo copiar automáticamente.'));
+      navigator.clipboard.writeText(txt).then(() => _toast(`${label || 'Texto'} copiado al portapapeles.`)).catch(() => _toast('No se pudo copiar automáticamente.'));
     } else {
       window.prompt(`Copiá ${label || 'el enlace'}:`, txt);
     }
@@ -171,12 +172,13 @@
 
       state.credenciales = resumen.credenciales || {};
       state.kpis = resumen.kpis || {};
+      state.funnel = resumen.funnel || null;
       state.flujos = resumen.flujos || [];
       state.webhookLogs = resumen.webhook_logs || [];
       state.verificaciones = band.verificaciones || [];
       state.checks = chks.checks || [];
     } catch (err) {
-      _toast('⚠️ No se pudo cargar Legajo Digital Mutual Modelo: ' + (err.message || 'Error de red'));
+      _toast('No se pudo cargar Legajo Digital Mutual Modelo: ' + (err.message || 'Error de red'));
     } finally {
       state.loading = false;
       render();
@@ -188,22 +190,22 @@
     render();
     try {
       state.oauthDiag = await _api('/api/metamap-hub/diagnostico/oauth', { method: 'POST' });
-      _toast(state.oauthDiag.ok ? `✅ OAuth2 MetaMap activo (${state.oauthDiag.latency_ms} ms)` : `⚠️ ${state.oauthDiag.error}`);
+      _toast(state.oauthDiag.ok ? `OAuth2 MetaMap activo (${state.oauthDiag.latency_ms} ms)` : `Error OAuth2: ${state.oauthDiag.error}`);
     } catch (err) {
       state.oauthDiag = { ok: false, error: err.message };
-      _toast('⚠️ Error probando OAuth MetaMap: ' + err.message);
+      _toast('Error probando OAuth MetaMap: ' + err.message);
     }
     render();
   }
 
   async function sincronizarPendientes() {
     try {
-      _toast('🔄 Consultando verificaciones pendientes en MetaMap API...');
+      _toast('Consultando verificaciones pendientes en MetaMap API...');
       const res = await _api('/api/metamap-hub/verificaciones/sincronizar-pendientes', { method: 'POST' });
-      _toast(`✅ Sincronización lista: ${res.actualizados} actualizadas (${res.errores} errores, ${res.omitidos_sin_vid} sin ID aún).`);
+      _toast(`Sincronización lista: ${res.actualizados} actualizadas (${res.errores} errores, ${res.omitidos_sin_vid} sin ID aún).`);
       await cargarTodo();
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error sincronizando: ' + err.message);
     }
   }
 
@@ -224,7 +226,7 @@
     } catch (err) {
       state.inspectorLoading = false;
       state.inspector = null;
-      _toast('⚠️ No se pudo abrir el inspector: ' + err.message);
+      _toast('No se pudo abrir el inspector: ' + err.message);
       render();
     }
   }
@@ -257,15 +259,15 @@
 
   async function sincronizarUno(verifId) {
     try {
-      _toast('🔄 Consultando estado actualizado en MetaMap...');
+      _toast('Consultando estado actualizado en MetaMap...');
       const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/sincronizar`, { method: 'POST' });
-      _toast(`✅ Sincronizado: estado ${res.estado} · Score Híbrido ${res.score_hibrido}/100`);
+      _toast(`Sincronizado: estado ${res.estado} · Score Híbrido ${res.score_hibrido}/100`);
       await cargarTodo();
       if (state.inspector && state.inspector.verificacion && state.inspector.verificacion.id === verifId) {
         await abrirInspector(verifId);
       }
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error al sincronizar: ' + err.message);
     }
   }
 
@@ -286,11 +288,11 @@
           habilitar_onboarding_app: habApp,
         }),
       });
-      _toast(`✅ Decisión ${decision} guardada${res.sincronizado_metamap ? ' y sincronizada con MetaMap Cloud' : ''}.`);
+      _toast(`Decisión ${decision} guardada${res.sincronizado_metamap ? ' y sincronizada con MetaMap Cloud' : ''}.`);
       await cargarTodo();
       await abrirInspector(verifId);
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error guardando decisión: ' + err.message);
     }
   }
 
@@ -298,19 +300,83 @@
     if (!confirm('¿Volcar los datos leídos por MetaMap (fecha de nacimiento, domicilio, sexo, CUIL) a la Ficha del Asociado en AMMER?')) return;
     try {
       const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/aplicar-ocr-ficha`, { method: 'POST' });
-      _toast('✅ ' + (res.mensaje || 'Ficha actualizada.'));
+      _toast(res.mensaje || 'Ficha actualizada.');
       await abrirInspector(verifId);
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error actualizando ficha: ' + err.message);
     }
   }
 
   async function solicitarPdf(verifId) {
     try {
       const res = await _api(`/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/solicitar-pdf`, { method: 'POST' });
-      _toast('📄 ' + (res.mensaje || 'PDF solicitado a MetaMap.'));
+      _toast(res.mensaje || 'PDF solicitado a MetaMap.');
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error solicitando PDF: ' + err.message);
+    }
+  }
+
+  async function descargarExpedientePdf(verifId) {
+    try {
+      _toast('Generando Expediente Completo (PDF)...');
+      const resp = await fetch(
+        `${_apiBase()}/api/metamap-hub/verificaciones/${encodeURIComponent(verifId)}/expediente-completo.pdf`,
+        { headers: _headers(false) }
+      );
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.detail || `Error HTTP ${resp.status}`);
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Expediente_AMMER_${String(verifId).slice(0, 8)}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      setTimeout(() => {
+        try { URL.revokeObjectURL(url); } catch (_) {}
+      }, 60000);
+      _toast('Expediente Completo listo.');
+    } catch (err) {
+      _toast('No se pudo generar el expediente PDF: ' + (err.message || 'Error'));
+    }
+  }
+
+  async function reenviarWhatsAppContextual(dni, nombre) {
+    const dniClean = String(dni || '').replace(/\D/g, '');
+    if (!dniClean) {
+      _toast('No hay DNI válido para reenviar el enlace por WhatsApp.');
+      return;
+    }
+    const saludo = nombre ? `Hola ${nombre.split(' ')[0]}!` : 'Hola!';
+    if (!confirm(`¿Enviar un nuevo enlace de validación por WhatsApp al DNI ${dniClean} pidiendo retomar las fotos con buena iluminación?`)) {
+      return;
+    }
+    try {
+      _toast('Generando enlace y enviando por WhatsApp...');
+      const res = await _api('/api/metamap-hub/verificaciones/enviar-link', {
+        method: 'POST',
+        body: JSON.stringify({
+          dni: dniClean,
+          contexto: 'ONBOARDING_APP',
+          enviar_whatsapp: true,
+          mensaje_personalizado: `${saludo} Desde *Asociación Mutual Modelo de Entre Ríos* necesitamos que repitas brevemente tu validación de identidad en un lugar bien iluminado y con tu DNI físico original en mano.`,
+        }),
+      });
+      if (res.whatsapp && res.whatsapp.ok) {
+        _toast('Enlace de reintento enviado por WhatsApp.');
+      } else {
+        _toast('Enlace generado. WhatsApp: ' + ((res.whatsapp && res.whatsapp.error) || 'copialo desde Enviar Verificación'));
+        if (res.direct_link) _copiar(res.direct_link, 'Enlace de reintento');
+      }
+      await cargarTodo();
+    } catch (err) {
+      _toast('No se pudo reenviar por WhatsApp: ' + err.message);
     }
   }
 
@@ -339,12 +405,12 @@
         }),
       });
       state.ultimoLinkGenerado = res.direct_link || '';
-      const waInfo = enviarWa ? (res.whatsapp && res.whatsapp.ok ? ' y enviado por WhatsApp ✅' : ' (link generado; WhatsApp: ' + ((res.whatsapp && res.whatsapp.error) || 'revisar') + ')') : '';
-      _toast(`🔗 Direct Link generado (${res.flujo.nombre})${waInfo}.`);
+      const waInfo = enviarWa ? (res.whatsapp && res.whatsapp.ok ? ' y enviado por WhatsApp' : ' (link generado; WhatsApp: ' + ((res.whatsapp && res.whatsapp.error) || 'revisar') + ')') : '';
+      _toast(`Direct Link generado (${res.flujo.nombre})${waInfo}.`);
       await cargarTodo();
       render();
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error enviando enlace: ' + err.message);
     }
   }
 
@@ -363,10 +429,10 @@
         body: JSON.stringify({ verification_id: vid, dni, contexto: ctx }),
       });
       state.modalImportarAbierto = false;
-      _toast(`✅ Verificación importada para ${res.asociado.apellido_nombre} · Score ${res.score_hibrido.score_confianza}/100`);
+      _toast(`Verificación importada para ${res.asociado.apellido_nombre} · Score ${res.score_hibrido.score_confianza}/100`);
       await cargarTodo();
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error importando: ' + err.message);
     }
   }
 
@@ -380,7 +446,7 @@
     const tel = (document.getElementById('mmStTel')?.value || '').trim();
     const monitor = Boolean(document.getElementById('mmStMonitor')?.checked);
     try {
-      _toast(`🔍 Ejecutando ${tipo} en MetaMap API...`);
+      _toast(`Ejecutando ${tipo} en MetaMap API...`);
       const res = await _api('/api/metamap-hub/checks/standalone', {
         method: 'POST',
         body: JSON.stringify({
@@ -394,13 +460,13 @@
         }),
       });
       if (res.ok) {
-        _toast(`✅ ${tipo} completado: ${res.check.resumen_texto}`);
+        _toast(`${tipo} completado: ${res.check.resumen_texto}`);
       } else {
-        _toast(`⚠️ ${res.error || 'MetaMap devolvió error (verificá si el merit está activo en tu plan)'}`);
+        _toast(res.error || 'MetaMap devolvió error (verificá si el merit está activo en tu plan)');
       }
       await cargarTodo();
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error ejecutando check: ' + err.message);
     }
   }
 
@@ -427,10 +493,10 @@
           dnis_adicionales: extras,
         }),
       });
-      _toast(`✅ Watchlist #${wid} sincronizada con ${res.cantidad_exportados} registros.`);
+      _toast(`Watchlist #${wid} sincronizada con ${res.cantidad_exportados} registros.`);
       await cargarTodo();
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error sincronizando watchlist: ' + err.message);
     }
   }
 
@@ -470,10 +536,10 @@
         }),
       });
       state.flujoEdit = null;
-      _toast(`✅ Flujo «${nombre}» guardado.`);
+      _toast(`Flujo «${nombre}» guardado.`);
       await cargarTodo();
     } catch (err) {
-      _toast('⚠️ ' + err.message);
+      _toast('Error guardando flujo: ' + err.message);
     }
   }
 
@@ -481,6 +547,82 @@
     const found = state.flujos.find((f) => f.clave === clave) || null;
     state.flujoEdit = found;
     render();
+  }
+
+  function _renderSemaforoStrip(semaforo, fastTrack) {
+    const items = Array.isArray(semaforo) && semaforo.length > 0 ? semaforo : [];
+    const tone = {
+      OK: { bg: '#ecfdf5', border: '#a7f3d0', dot: '#059669', txt: '#065f46', label: 'OK' },
+      ALERTA: { bg: '#fffbeb', border: '#fde68a', dot: '#d97706', txt: '#92400e', label: 'ALERTA' },
+      CRITICO: { bg: '#fef2f2', border: '#fecaca', dot: '#dc2626', txt: '#991b1b', label: 'CRITICO' },
+      PENDIENTE: { bg: '#f8fafc', border: '#cbd5e1', dot: '#64748b', txt: '#475569', label: 'PENDIENTE' },
+    };
+    const ft = fastTrack || {};
+    const ftBanner = ft.elegible
+      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:0.76rem;font-weight:700;">
+           <span>Fast-Track elegible: cumple identidad, OCR limpio, AML sin hits y score mínimo (${ft.umbral_score ?? 85}+).</span>
+           <span style="padding:2px 8px;border-radius:999px;background:#059669;color:#fff;font-size:0.68rem;font-weight:800;letter-spacing:0.03em;">AUTO-APROBABLE</span>
+         </div>`
+      : (Array.isArray(ft.motivos_bloqueo) && ft.motivos_bloqueo.length > 0
+          ? `<div style="padding:8px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.75rem;">
+               <strong>Revisión manual sugerida:</strong> ${_esc(ft.motivos_bloqueo.join(' · '))}
+             </div>`
+          : '');
+
+    return `
+      <div style="display:grid;gap:10px;">
+        ${items.length > 0 ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;">
+            ${items.map((it) => {
+              const t = tone[String(it.estado || 'PENDIENTE').toUpperCase()] || tone.PENDIENTE;
+              return `
+                <div style="background:${t.bg};border:1px solid ${t.border};border-radius:12px;padding:10px 12px;display:grid;gap:4px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span style="font-size:0.74rem;font-weight:800;color:#0f2744;display:inline-flex;align-items:center;gap:6px;">
+                      <span style="width:8px;height:8px;border-radius:999px;background:${t.dot};display:inline-block;"></span>
+                      ${_esc(it.titulo)}
+                    </span>
+                    <span style="font-family:'JetBrains Mono',monospace;font-size:0.66rem;font-weight:800;color:${t.txt};">${t.label}</span>
+                  </div>
+                  <div style="font-size:0.74rem;color:#334155;line-height:1.35;">${_esc(it.detalle || '—')}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+        ${ftBanner}
+      </div>
+    `;
+  }
+
+  function _renderFunnelStrip(funnel) {
+    if (!funnel || !funnel.iniciadas) return '';
+    const steps = [
+      { label: 'Iniciadas', val: funnel.iniciadas ?? 0, pct: '100%', color: '#0f2744', bg: '#f1f5f9' },
+      { label: 'En proceso / rev.', val: (funnel.en_proceso ?? 0) + (funnel.en_revision ?? 0), pct: `${funnel.en_revision ?? 0} rev.`, color: '#92400e', bg: '#fffbeb' },
+      { label: 'Verificadas MetaMap', val: funnel.verificadas_metamap ?? 0, pct: `${funnel.tasa_verificacion_pct ?? 0}%`, color: '#135596', bg: '#e8f1fa' },
+      { label: 'Firmadas AMMER', val: funnel.con_firma_ammer ?? 0, pct: `${funnel.tasa_firma_pct ?? 0}%`, color: '#065f46', bg: '#ecfdf5' },
+      { label: 'Rechazadas / exp.', val: funnel.rechazadas_o_expiradas ?? 0, pct: 'reintentables', color: '#991b1b', bg: '#fef2f2' },
+    ];
+    return `
+      <div style="background:#ffffff;border:1px solid #ddd8ce;border-radius:12px;padding:12px 14px;display:grid;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong style="font-size:0.8rem;color:#0f2744;letter-spacing:0.01em;">Embudo de Conversión · MetaMap × Firmas AMMER</strong>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:#64748b;">Conversión a firma completa: <strong style="color:#065f46;">${funnel.tasa_firma_pct ?? 0}%</strong></span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;">
+          ${steps.map((s) => `
+            <div style="background:${s.bg};border-radius:9px;padding:8px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
+              <div>
+                <div style="font-size:0.68rem;font-weight:700;color:#475569;text-transform:uppercase;">${s.label}</div>
+                <div class="tabular-nums" style="font-family:'JetBrains Mono',monospace;font-size:1.05rem;font-weight:800;color:${s.color};">${s.val}</div>
+              </div>
+              <span class="tabular-nums" style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:700;color:${s.color};">${s.pct}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
   }
 
   function renderInspectorModal() {
@@ -504,24 +646,29 @@
     const steps = d.steps || [];
     const media = d.media || [];
     const fusion = d.ammer_fusion || {};
+    const semaforo = d.semaforo || [];
+    const fastTrack = d.fast_track || {};
+    const dniTarget = v.dni || a.dni || '';
+    const nombreTarget = a.apellido_nombre || ocr.fullName || 'Asociado';
 
     return `
       <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.62);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;" onclick="if(event.target===this) window.mmHubCerrarInspector()">
         <div style="background:#faf8f5;border-radius:20px;border:1px solid #ddd8ce;max-width:980px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(15,39,68,0.28);">
           <!-- Header -->
-          <div style="background:#0f2744;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div style="background:#0f2744;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:1.05rem;">🛡️ Inspector 360° · ${_esc(a.apellido_nombre || ocr.fullName || 'Asociado')}</strong>
+                <strong style="font-size:1.05rem;">Inspector 360° · ${_esc(nombreTarget)}</strong>
                 ${_badgeEstado(v.estado)}
                 ${_badgeScore(sc.score_confianza, sc.nivel_riesgo)}
               </div>
               <div style="font-size:0.78rem;color:#bfd7f2;margin-top:4px;" class="tabular-nums">
-                DNI ${_esc(v.dni || a.dni || '—')} · Flujo: ${_esc(v.flow_nombre || v.flow_id || '—')} · VID: ${_esc(v.verification_id || 'Pendiente')}
+                DNI ${_esc(dniTarget || '—')} · Flujo: ${_esc(v.flow_nombre || v.flow_id || '—')} · VID: ${_esc(v.verification_id || 'Pendiente')}
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;text-decoration:none;font-size:0.76rem;font-weight:700;">MetaMap ↗</a>` : ''}
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" onclick="window.mmHubDescargarExpediente('${_esc(v.id)}')" style="padding:6px 11px;border-radius:8px;background:#059669;color:#fff;border:none;font-size:0.76rem;font-weight:800;cursor:pointer;">Expediente Completo (PDF)</button>
+              ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;text-decoration:none;font-size:0.76rem;font-weight:700;">MetaMap</a>` : ''}
               ${v.verification_id
                 ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">Re-consultar API</button>`
                 : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:#94a3b8;border:none;font-size:0.76rem;font-weight:700;cursor:not-allowed;">Sin VID aún</button>`}
@@ -530,7 +677,7 @@
           </div>
 
           <!-- Body -->
-          <div style="padding:18px 20px;overflow-y:auto;display:grid;gap:16px;">
+          <div style="padding:18px 20px;overflow-y:auto;display:grid;gap:14px;">
             ${!v.verification_id ? `
               <div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:14px;padding:13px 15px;display:grid;gap:8px;">
                 <div style="font-size:0.83rem;font-weight:800;color:#92400e;">Verificación enviada por Direct Link · Pendiente de Verification ID (VID)</div>
@@ -543,35 +690,45 @@
                 </form>
               </div>
             ` : ''}
-            <!-- Score Híbrido AMMER × MetaMap -->
-            <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="color:#0f2744;font-size:0.9rem;">Score de Confianza Híbrido AMMER × MetaMap</strong>
-                ${_badgeScore(sc.score_confianza, sc.nivel_riesgo)}
+
+            <!-- 1. Vista Semáforo + Fast-Track -->
+            ${_renderSemaforoStrip(semaforo, fastTrack)}
+
+            <!-- 2. Acciones Rápidas del Operador en 1 Clic -->
+            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;display:grid;gap:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <strong style="color:#0f2744;font-size:0.88rem;">Resolución rápida del analista</strong>
+                <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.75rem;color:#475569;">
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="mmHubChkSyncMm" checked /> Sincronizar MetaMap Cloud</label>
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="mmHubChkHabApp" checked /> Habilitar App al aprobar</label>
+                </div>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                ${(sc.factores || []).length === 0
-                  ? '<span style="font-size:0.78rem;color:#64748b;">Aún sin señales suficientes; sincronizá desde MetaMap API al finalizar la verificación.</span>'
-                  : (sc.factores || []).map((f) => {
-                      const bg = f.estado === 'CRITICO' ? '#fee2e2;color:#991b1b' : (f.estado === 'ALERTA' ? '#fef3c7;color:#92400e' : '#dcfce7;color:#166534');
-                      return `<span style="padding:4px 9px;border-radius:8px;font-size:0.74rem;font-weight:700;background:${bg};">[${_esc(f.fuente)}] ${_esc(f.detalle)} (${f.delta >= 0 ? '+' : ''}${f.delta})</span>`;
-                    }).join('')}
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">Aprobar</button>
+                <button type="button" onclick="window.mmHubReenviarWaRapido('${_esc(dniTarget)}', '${_esc(nombreTarget)}')" style="padding:8px 14px;border-radius:10px;border:1px solid #135596;background:#e8f1fa;color:#135596;font-weight:800;font-size:0.8rem;cursor:pointer;">Pedir nueva foto (WA)</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="padding:8px 14px;border-radius:10px;border:1px solid #fcd34d;background:#fef3c7;color:#92400e;font-weight:800;font-size:0.8rem;cursor:pointer;">Dejar en Revisión</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="padding:8px 14px;border-radius:10px;border:1px solid #fecaca;background:#fee2e2;color:#991b1b;font-weight:800;font-size:0.8rem;cursor:pointer;">Rechazar</button>
+                <button type="button" onclick="window.mmHubDescargarExpediente('${_esc(v.id)}')" style="padding:8px 14px;border-radius:10px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:800;font-size:0.8rem;cursor:pointer;margin-left:auto;">Descargar Expediente PDF</button>
               </div>
+              <textarea id="mmHubObsAnalista" rows="2" placeholder="Observación de auditoría interna (opcional)..." style="width:100%;padding:7px 10px;border-radius:10px;border:1px solid #ddd8ce;font-size:0.8rem;">${_esc(v.observacion_analista || '')}</textarea>
             </div>
 
-            <!-- Grid 2 columnas: OCR vs Ficha + Señales/Pasos -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
-              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                  <strong style="color:#0f2744;font-size:0.88rem;">Cotejo OCR MetaMap ↔ Ficha AMMER</strong>
-                  <button type="button" onclick="window.mmHubAplicarOcr('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0284c7;background:#e0f2fe;color:#0369a1;font-size:0.72rem;font-weight:800;cursor:pointer;">Aplicar OCR a Ficha</button>
+            <!-- 3. Detalle Técnico con Divulgación Progresiva (Acordeones) -->
+            <details ${disc.length > 0 ? 'open' : ''} style="background:#fff;border:1px solid ${disc.length > 0 ? '#fecaca' : '#e5dfd3'};border-radius:14px;padding:12px 14px;">
+              <summary style="cursor:pointer;font-weight:800;color:#0f2744;font-size:0.86rem;display:flex;justify-content:space-between;align-items:center;list-style:none;">
+                <span>Cotejo OCR MetaMap ↔ Ficha AMMER ${disc.length > 0 ? `(${disc.length} discrepancia/s)` : '(Sin diferencias)'}</span>
+                <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Ver detalle</span>
+              </summary>
+              <div style="margin-top:10px;display:grid;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  ${disc.length > 0
+                    ? `<div style="flex:1;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;font-size:0.76rem;color:#991b1b;">
+                         <strong>${disc.length} discrepancia(s) detectada(s):</strong>
+                         ${disc.map((x) => `<div>• ${_esc(x.detalle)}</div>`).join('')}
+                       </div>`
+                    : '<div style="flex:1;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:6px 10px;font-size:0.75rem;color:#166534;font-weight:700;">Sin discrepancias entre OCR y Ficha AMMER</div>'}
+                  <button type="button" onclick="window.mmHubAplicarOcr('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;border:1px solid #0284c7;background:#e0f2fe;color:#0369a1;font-size:0.74rem;font-weight:800;cursor:pointer;">Aplicar OCR a Ficha</button>
                 </div>
-                ${disc.length > 0 ? `
-                  <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:0.76rem;color:#991b1b;">
-                    <strong>⚠️ ${disc.length} discrepancia(s) detectada(s):</strong>
-                    ${disc.map((x) => `<div>• ${_esc(x.detalle)}</div>`).join('')}
-                  </div>
-                ` : '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:0.75rem;color:#166534;font-weight:700;">✅ Sin discrepancias entre OCR y Ficha AMMER</div>'}
                 <table style="width:100%;font-size:0.78rem;border-collapse:collapse;">
                   <thead>
                     <tr style="border-bottom:1px solid #e5dfd3;color:#64748b;text-align:left;">
@@ -609,76 +766,81 @@
                   </tbody>
                 </table>
               </div>
+            </details>
 
-              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
-                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">Merits y Pasos Ejecutados</strong>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:0.74rem;font-weight:700;">
+            <details style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;">
+              <summary style="cursor:pointer;font-weight:800;color:#0f2744;font-size:0.86rem;display:flex;justify-content:space-between;align-items:center;list-style:none;">
+                <span>Evidencia Multimedia y PDF Oficial MetaMap (${media.length} archivo/s)</span>
+                <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Ver evidencia</span>
+              </summary>
+              <div style="margin-top:10px;display:grid;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  ${v.pdf_storage_path
+                    ? `<span style="font-size:0.74rem;color:#166534;font-weight:700;">PDF archivado en Legajo: ${_esc(v.pdf_storage_path)}</span>`
+                    : '<span style="font-size:0.74rem;color:#64748b;">PDF oficial MetaMap pendiente de archivado.</span>'}
+                  ${v.verification_id
+                    ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:5px 10px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">Archivar PDF MetaMap</button>`
+                    : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:5px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">PDF (requiere VID)</button>`}
+                </div>
+                ${media.length === 0
+                  ? '<p style="font-size:0.76rem;color:#64748b;margin:0;">Sin archivos multimedia indexados todavía. Tocá «Re-consultar API» cuando el asociado complete los pasos.</p>'
+                  : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">
+                      ${media.map((m) => `
+                        <div style="border:1px solid #e5dfd3;border-radius:10px;overflow:hidden;background:#f8fafc;">
+                          <img id="mmHubMediaImg_${m.idx}" alt="${_esc(m.etiqueta)}" style="width:100%;height:96px;object-fit:cover;display:block;background:#e2e8f0;" />
+                          <div style="padding:4px 6px;font-size:0.68rem;font-weight:700;color:#334155;text-align:center;">${_esc(m.etiqueta)}</div>
+                        </div>
+                      `).join('')}
+                    </div>`}
+              </div>
+            </details>
+
+            <details style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;">
+              <summary style="cursor:pointer;font-weight:800;color:#0f2744;font-size:0.86rem;display:flex;justify-content:space-between;align-items:center;list-style:none;">
+                <span>Score Híbrido, Merits y Pasos Ejecutados (${steps.length} paso/s)</span>
+                <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Ver señales técnicas</span>
+              </summary>
+              <div style="margin-top:10px;display:grid;gap:10px;">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  ${(sc.factores || []).length === 0
+                    ? '<span style="font-size:0.78rem;color:#64748b;">Aún sin señales suficientes; sincronizá desde MetaMap API al finalizar la verificación.</span>'
+                    : (sc.factores || []).map((f) => {
+                        const bg = f.estado === 'CRITICO' ? '#fee2e2;color:#991b1b' : (f.estado === 'ALERTA' ? '#fef3c7;color:#92400e' : '#dcfce7;color:#166534');
+                        return `<span style="padding:4px 9px;border-radius:8px;font-size:0.74rem;font-weight:700;background:${bg};">[${_esc(f.fuente)}] ${_esc(f.detalle)} (${f.delta >= 0 ? '+' : ''}${f.delta})</span>`;
+                      }).join('')}
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.74rem;font-weight:700;">
                   <span style="padding:3px 8px;border-radius:8px;background:#f1f5f9;">Facematch: ${v.facematch_score != null ? _esc(v.facematch_score) + '%' : '—'}</span>
                   <span style="padding:3px 8px;border-radius:8px;background:${sen.liveness_ok === false ? '#fee2e2;color:#991b1b' : '#f1f5f9'};">Liveness: ${sen.liveness_ok === true ? 'OK' : (sen.liveness_ok === false ? 'FALLO' : '—')}</span>
                   <span style="padding:3px 8px;border-radius:8px;background:${sen.renaper_ok === true ? '#dcfce7;color:#166534' : '#f1f5f9'};">RENAPER: ${sen.renaper_ok === true ? 'OK' : (sen.renaper_ok === false ? 'OBS' : '—')}</span>
                   <span style="padding:3px 8px;border-radius:8px;background:${sen.alteracion_detectada ? '#fee2e2;color:#991b1b' : '#f1f5f9'};">Alteración DNI: ${sen.alteracion_detectada ? 'ALERTA' : 'OK'}</span>
                   <span style="padding:3px 8px;border-radius:8px;background:${sen.vpn_o_proxy ? '#fef3c7;color:#92400e' : '#f1f5f9'};">VPN/IP: ${sen.vpn_o_proxy ? 'VPN/Proxy' : (_esc(sen.ip_pais) || 'OK')}</span>
                 </div>
-                <div style="max-height:160px;overflow-y:auto;border-top:1px solid #f1ede5;padding-top:6px;font-size:0.75rem;">
+                <div style="max-height:170px;overflow-y:auto;border-top:1px solid #f1ede5;padding-top:6px;font-size:0.75rem;">
                   ${steps.length === 0 ? '<span style="color:#64748b;">Sin pasos detallados aún.</span>' : steps.map((st) => `
                     <div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed #f1ede5;">
                       <span style="font-weight:700;color:#0f2744;">${_esc(st.id)}</span>
-                      <span style="color:${st.error ? '#b91c1c' : '#15803d'};font-weight:700;">${st.error ? '❌ ' + _esc(st.error) : '✅ OK'}</span>
+                      <span style="color:${st.error ? '#b91c1c' : '#15803d'};font-weight:700;">${st.error ? 'Error: ' + _esc(st.error) : 'OK'}</span>
                     </div>
                   `).join('')}
                 </div>
               </div>
-            </div>
+            </details>
 
-            <!-- Galería de Evidencia Multimedia + PDF + Fusión Firmas AMMER -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
-              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                  <strong style="color:#0f2744;font-size:0.88rem;">Evidencia Multimedia y PDF Certificado</strong>
-                  ${v.verification_id
-                    ? `<button type="button" onclick="window.mmHubSolicitarPdf('${_esc(v.id)}')" style="padding:4px 9px;border-radius:8px;border:1px solid #0f2744;background:#0f2744;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">Archivar PDF MetaMap</button>`
-                    : `<button type="button" disabled title="Disponible al vincular el Verification ID" style="padding:4px 9px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:not-allowed;">PDF (requiere VID)</button>`}
-                </div>
-                ${v.pdf_storage_path ? `<div style="font-size:0.74rem;color:#166534;margin-bottom:8px;font-weight:700;">✅ PDF archivado en Legajo: ${_esc(v.pdf_storage_path)}</div>` : ''}
-                ${media.length === 0
-                  ? '<p style="font-size:0.76rem;color:#64748b;">Sin archivos multimedia indexados todavía. Tocá «Re-consultar API» cuando el asociado complete los pasos.</p>'
-                  : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;">
-                      ${media.map((m) => `
-                        <div style="border:1px solid #e5dfd3;border-radius:10px;overflow:hidden;background:#f8fafc;">
-                          <img id="mmHubMediaImg_${m.idx}" alt="${_esc(m.etiqueta)}" style="width:100%;height:92px;object-fit:cover;display:block;background:#e2e8f0;" />
-                          <div style="padding:4px 6px;font-size:0.68rem;font-weight:700;color:#334155;text-align:center;">${_esc(m.etiqueta)}</div>
-                        </div>
-                      `).join('')}
-                    </div>`}
-              </div>
-
-              <div style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:14px;">
-                <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">Fusión con Herramientas Propias AMMER</strong>
-                <div style="font-size:0.76rem;display:grid;gap:6px;">
-                  <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">✅ Sin alertas</span>'}</div>
-                  <div><strong>Firmas AMMER registradas:</strong> ${(fusion.firmas || []).length} ${(fusion.firmas_score_propio != null) ? `(Score propio: ${Math.round(fusion.firmas_score_propio)}/100)` : ''}</div>
-                  <div><strong>Checks Standalone (AML/Riesgo):</strong> ${(fusion.checks_standalone || []).length}</div>
-                </div>
-                <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
-                  <button type="button" onclick="window.mmHubCorrerAmlRapido('${_esc(v.dni || a.dni || '')}', '${_esc(a.apellido_nombre || ocr.fullName || '')}')" style="padding:5px 10px;border-radius:8px;border:1px solid #C8DDF2;background:#E8F1FA;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;">Correr AML ComplyAdvantage</button>
+            <details style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;">
+              <summary style="cursor:pointer;font-weight:800;color:#0f2744;font-size:0.86rem;display:flex;justify-content:space-between;align-items:center;list-style:none;">
+                <span>Fusión AMMER: Firmas (${(fusion.firmas || []).length}), Boletín ER y Checks AML (${(fusion.checks_standalone || []).length})</span>
+                <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Ver historial</span>
+              </summary>
+              <div style="margin-top:10px;font-size:0.76rem;display:grid;gap:8px;">
+                <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">Sin alertas</span>'}</div>
+                <div><strong>Firmas AMMER registradas:</strong> ${(fusion.firmas || []).length} ${(fusion.firmas_score_propio != null) ? `(Score propio: ${Math.round(fusion.firmas_score_propio)}/100)` : ''}</div>
+                <div><strong>Checks Standalone (AML/Riesgo):</strong> ${(fusion.checks_standalone || []).length}</div>
+                <div>
+                  <button type="button" onclick="window.mmHubCorrerAmlRapido('${_esc(dniTarget)}', '${_esc(nombreTarget)}')" style="padding:6px 11px;border-radius:8px;border:1px solid #C8DDF2;background:#E8F1FA;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;">Correr AML ComplyAdvantage</button>
                 </div>
               </div>
-            </div>
-
-            <!-- Panel de Decisión Bidireccional -->
-            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">
-              <strong style="color:#0f2744;font-size:0.88rem;display:block;margin-bottom:8px;">Decisión del Analista (Sincronizada con MetaMap Cloud)</strong>
-              <textarea id="mmHubObsAnalista" rows="2" placeholder="Observación de auditoría interna..." style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:0.82rem;margin-bottom:8px;">${_esc(v.observacion_analista || '')}</textarea>
-              <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px;font-size:0.78rem;">
-                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="mmHubChkSyncMm" checked /> Sincronizar estado en MetaMap Cloud (<code>PUT /status</code>)</label>
-                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="mmHubChkHabApp" checked /> Habilitar Onboarding en Mutual Modelo APP al aprobar</label>
-              </div>
-              <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">✅ Aprobar (Verified)</button>
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="padding:8px 14px;border-radius:10px;border:none;background:#d97706;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">Dejar en Revisión</button>
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">Rechazar (Rejected)</button>
-              </div>
-            </div>
+            </details>
           </div>
         </div>
       </div>
@@ -833,6 +995,9 @@
           </div>
         </div>
 
+        <!-- Embudo de Conversión MetaMap × Firmas AMMER -->
+        ${_renderFunnelStrip(state.funnel)}
+
         <!-- Tabs Internas -->
         <div style="display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #E5DFD3;padding-bottom:10px;">
           <button type="button" onclick="window.mmHubSetTab('bandeja')" class="asoc360-tab ${state.tab === 'bandeja' ? 'active' : ''}">Bandeja de Verificaciones (${state.verificaciones.length})</button>
@@ -879,7 +1044,7 @@
                       <td style="padding:10px 12px;">
                         <div style="font-weight:800;color:#0f2744;">${_esc(v.apellido_nombre)}</div>
                         <div class="tabular-nums" style="font-size:0.73rem;color:#64748b;">DNI ${_esc(v.dni || '—')} ${v.verification_id ? `· VID ${_esc(v.verification_id.slice(0, 10))}…` : ''}</div>
-                        ${v.discrepancias_count > 0 ? `<span style="display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;background:#fee2e2;color:#991b1b;">⚠️ ${v.discrepancias_count} discrepancia(s) OCR</span>` : ''}
+                        ${v.discrepancias_count > 0 ? `<span style="display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;background:#fee2e2;color:#991b1b;">${v.discrepancias_count} discrepancia(s) OCR</span>` : ''}
                       </td>
                       <td style="padding:10px 12px;">
                         <div style="font-weight:700;color:#135596;">${_esc(v.flow_nombre)}</div>
@@ -1011,11 +1176,11 @@
               </div>
               ${state.oauthDiag ? `
                 <div style="padding:9px 11px;border-radius:10px;font-size:0.78rem;font-weight:700;background:${state.oauthDiag.loading ? '#f1f5f9;color:#334155' : (state.oauthDiag.ok ? '#dcfce7;color:#166534' : '#fee2e2;color:#991b1b')};">
-                  ${state.oauthDiag.loading ? '⏳ Probando autenticación OAuth2...' : (state.oauthDiag.ok ? `✅ ${state.oauthDiag.mensaje} (${state.oauthDiag.latency_ms} ms)` : `❌ ${_esc(state.oauthDiag.error)}`)}
+                  ${state.oauthDiag.loading ? 'Probando autenticación OAuth2...' : (state.oauthDiag.ok ? `${state.oauthDiag.mensaje} (${state.oauthDiag.latency_ms} ms)` : `Error: ${_esc(state.oauthDiag.error)}`)}
                 </div>
               ` : ''}
 
-              <strong style="color:#0f2744;font-size:0.84rem;margin-top:6px;">📡 Últimos Webhooks Recibidos (${state.webhookLogs.length})</strong>
+              <strong style="color:#0f2744;font-size:0.84rem;margin-top:6px;">Últimos Webhooks Recibidos (${state.webhookLogs.length})</strong>
               <div style="max-height:190px;overflow-y:auto;border:1px solid #f1ede5;border-radius:10px;padding:6px 8px;font-size:0.74rem;">
                 ${state.webhookLogs.length === 0 ? '<span style="color:#64748b;">Aún no se recibieron webhooks (podés usar «Sincronizar Pendientes» e «Importar ID» mientras Red Unisol activa el webhook).</span>'
                   : state.webhookLogs.map((w) => `
@@ -1029,7 +1194,7 @@
 
             <!-- Editor de Flujo + Toggles de Merits -->
             <form onsubmit="window.mmHubGuardarFlujo(event)" style="background:#fff;border:1px solid #e5dfd3;border-radius:16px;padding:16px;display:grid;gap:10px;">
-              <strong style="color:#0f2744;font-size:0.95rem;">🧩 ${flEdit.clave ? `Editar Flujo: ${_esc(flEdit.nombre)}` : 'Agregar / Actualizar Flujo MetaMap'}</strong>
+              <strong style="color:#0f2744;font-size:0.95rem;">${flEdit.clave ? `Editar Flujo: ${_esc(flEdit.nombre)}` : 'Agregar / Actualizar Flujo MetaMap'}</strong>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                   <span>Clave Interna</span>
@@ -1161,7 +1326,7 @@
     const inp = document.getElementById('mmHubVincularVidInput');
     const vid = String((inp && inp.value) || '').trim();
     if (!vid) {
-      _toast('⚠️ Pegá el Verification ID de MetaMap antes de vincular.');
+      _toast('Pegá el Verification ID de MetaMap antes de vincular.');
       return;
     }
     try {
@@ -1169,12 +1334,12 @@
         method: 'POST',
         body: JSON.stringify({ verification_id: vid }),
       });
-      _toast(`✅ VID vinculado y sincronizado · Estado: ${out.estado} · Score ${out.score_hibrido ?? '—'}`);
+      _toast(`VID vinculado y sincronizado · Estado: ${out.estado} · Score ${out.score_hibrido ?? '—'}`);
       await cargarTodo();
       const targetId = (out.verificacion && out.verificacion.id) || id;
       await abrirInspector(targetId);
     } catch (err) {
-      _toast('⚠️ ' + (err.message || 'No se pudo vincular el Verification ID'));
+      _toast('Error vinculando: ' + (err.message || 'No se pudo vincular el Verification ID'));
     }
   };
   global.mmHubAbrirInspector = abrirInspector;
@@ -1182,6 +1347,8 @@
   global.mmHubTomarDecision = tomarDecision;
   global.mmHubAplicarOcr = aplicarOcrAFicha;
   global.mmHubSolicitarPdf = solicitarPdf;
+  global.mmHubDescargarExpediente = descargarExpedientePdf;
+  global.mmHubReenviarWaRapido = reenviarWhatsAppContextual;
   global.mmHubToggleModalEnviar = (v) => { state.modalEnviarAbierto = Boolean(v); render(); };
   global.mmHubToggleModalImportar = (v) => { state.modalImportarAbierto = Boolean(v); render(); };
   global.mmHubEnviarLinkSubmit = enviarLinkForm;
@@ -1199,7 +1366,7 @@
     if (cEl && !String(cEl.value || '').trim() && claveSug) cEl.value = claveSug;
     if (nEl && !String(nEl.value || '').trim() && nombreSug) nEl.value = nombreSug;
     if (sEl && segSug) sEl.value = segSug;
-    _toast(`⚡ Flow ID autocompletado (${nombreSug || flowId}).`);
+    _toast(`Flow ID autocompletado (${nombreSug || flowId}).`);
   };
   global.mmHubCopiar = _copiar;
   global.mmHubCorrerAmlRapido = (dni, nombre) => {

@@ -5065,27 +5065,27 @@
             const muestrasSonrisa = [];
             const muestrasGiro = [];
             if (!esModoSimple) {
-              // ETAPA 2: Sonreí suavemente (espera fin de voz + 3 seg completos)
+              // ETAPA 2: Sonreí suavemente (2 seg)
               document.getElementById('livSeg2').className = 'liveness-seg active';
               setGuideAvatar('smile');
               cueEl.textContent = '2) Sonreí suavemente a la cámara';
               await ejecutarEtapaConTiempo(
                 `Paso 2/${totalEtapasLbl}`,
                 'Paso 2. Ahora sonreí suavemente mirando a la cámara.',
-                3,
+                2,
                 () => { muestrasSonrisa.push(captureFrame()); }
               );
               if (!appState.grabandoAhora) return;
               document.getElementById('livSeg2').className = 'liveness-seg done';
 
-              // ETAPA 3: Girá despacio la cabeza hacia un costado y volvé (espera fin de voz + 4 seg completos)
+              // ETAPA 3: Girá despacio la cabeza hacia un costado y volvé (2 seg)
               document.getElementById('livSeg3').className = 'liveness-seg active';
               setGuideAvatar('turn');
               cueEl.textContent = '3) Girá un poquito la cabeza y volvé';
               await ejecutarEtapaConTiempo(
                 `Paso 3/${totalEtapasLbl}`,
                 'Paso 3. Girá despacio tu cabeza hacia un costado y volvé al centro.',
-                4,
+                2,
                 () => { muestrasGiro.push(captureFrame()); }
               );
               if (!appState.grabandoAhora) return;

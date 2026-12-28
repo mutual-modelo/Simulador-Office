@@ -2462,7 +2462,7 @@
       }
 
       const params = new URLSearchParams(window.location.search);
-      const token = (params.get('t') || '').trim();
+      const token = (params.get('t') || params.get('token') || '').trim();
       const idempotencyKey = (window.crypto && crypto.randomUUID)
         ? crypto.randomUUID()
         : ('idem-' + Date.now() + '-' + Math.random().toString(36).slice(2));

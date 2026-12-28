@@ -50,6 +50,30 @@
       color: #fff;
       padding: 20px 22px;
     }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .brand-logo-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    }
+    .brand-logo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
     .badge {
       display: inline-block;
       font-size: 11px;
@@ -59,7 +83,6 @@
       background: rgba(255, 255, 255, 0.14);
       padding: 4px 9px;
       border-radius: 999px;
-      margin-bottom: 8px;
     }
     .header h1 {
       margin: 0;
@@ -161,7 +184,12 @@
 <body>
   <main class="card">
     <header class="header">
-      <div class="badge">Asociación Mutual Modelo de Entre Ríos</div>
+      <div class="brand-row">
+        <div class="brand-logo-box">
+          <img src="logo-icono.png" alt="Logo Asociación Mutual Modelo de Entre Ríos" />
+        </div>
+        <div class="badge">Asociación Mutual Modelo de Entre Ríos</div>
+      </div>
       <h1 id="titulo">Validación de Identidad</h1>
       <p id="subtitulo">Confirmá tu identidad en menos de 2 minutos para operar con la Mutual.</p>
     </header>
@@ -220,7 +248,7 @@
       const sdkHost = document.getElementById('sdkHost');
 
       if (nombre) {
-        tituloEl.textContent = 'Hola ' + nombre.split(' ')[0] + ', validá tu identidad';
+        tituloEl.textContent = 'Hola ' + nombre + ', validá tu identidad';
       }
       if (fallbackUrl && fallbackUrl.startsWith('https://')) {
         btnFallback.style.display = 'inline-block';

@@ -394,13 +394,9 @@
     ev.preventDefault();
     const dni = (document.getElementById('mmCdDni')?.value || '').trim();
     const nombre = (document.getElementById('mmCdNombre')?.value || '').trim();
-    const email = (document.getElementById('mmCdEmail')?.value || '').trim();
-    const telefono = (document.getElementById('mmCdTel')?.value || '').trim();
     const flowClave = (document.getElementById('mmCdFlow')?.value || '').trim();
     const usarPrevias = Boolean(document.getElementById('mmCdUsarPrevias')?.checked);
     const checkAml = Boolean(document.getElementById('mmCdAml')?.checked);
-    const checkEmail = Boolean(document.getElementById('mmCdEmailChk')?.checked);
-    const checkPhone = Boolean(document.getElementById('mmCdPhoneChk')?.checked);
 
     const fFrente = document.getElementById('mmCdFileFrente')?.files?.[0] || null;
     const fDorso = document.getElementById('mmCdFileDorso')?.files?.[0] || null;
@@ -420,8 +416,6 @@
         body: JSON.stringify({
           dni,
           nombre,
-          email,
-          telefono,
           flow_clave: flowClave,
           contexto: 'CONSULTA_INTERNA',
           dni_frente_base64: bFrente,
@@ -429,8 +423,8 @@
           selfie_base64: bSelfie,
           usar_fotos_previas_ammer: usarPrevias,
           check_aml: checkAml,
-          check_email: checkEmail,
-          check_phone: checkPhone,
+          check_email: false,
+          check_phone: false,
         }),
       });
       state.consultaDirectaRes = res;
@@ -1232,13 +1226,13 @@
                 <strong style="color:#0f2744;font-size:0.98rem;">Consulta Interna Directa de Licencias MetaMap (Sin Link al Asociado)</strong>
                 <p style="margin:3px 0 0;font-size:0.76rem;color:#475569;line-height:1.45;">
                   Aprovechá las licencias de MetaMap para gestiones internas (ventanilla, créditos, auditoría):<br/>
-                  • <strong>Solo DNI / Nombre / Email / Tel:</strong> corre <em>ComplyAdvantage AML/PEP/Sanciones</em>, <em>Email Risk</em>, <em>Phone Risk</em> y <em>Boletín Oficial ER</em>.<br/>
-                  • <strong>Adjuntando foto del DNI (o reutilizando fotos previas de Firmas AMMER):</strong> dispara además <em>RENAPER</em>, <em>AFIP (según flow)</em>, <em>Antifraude/Alteración DNI</em>, <em>OCR</em> y <em>FaceMatch/Duplicado</em> (si incluís selfie), generando su <strong>Inspector 360°</strong>.
+                  • <strong>Solo DNI / Nombre:</strong> corre <em>ComplyAdvantage AML/PEP/Sanciones</em> y <em>Boletín Oficial ER</em>.<br/>
+                  • <strong>Adjuntando foto del DNI (o reutilizando fotos previas de Firmas AMMER):</strong> dispara además <em>RENAPER</em>, <em>AFIP (según flow)</em>, <em>Antifraude/Alteración DNI</em>, <em>OCR</em> y <em>FaceMatch/Duplicado</em> (si incluís selfie), guardando las fotos y generando su <strong>Inspector 360°</strong>.
                 </p>
               </div>
               <span style="padding:3px 9px;border-radius:999px;background:#E8F1FA;color:#135596;font-size:0.7rem;font-weight:800;white-space:nowrap;">Sin fricción · 100% Interno</span>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">
               <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                 <span>DNI (autocompleta Ficha AMMER)</span>
                 <input id="mmCdDni" type="text" required value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
@@ -1246,14 +1240,6 @@
               <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                 <span>Apellido y Nombre (opcional si está en Ficha)</span>
                 <input id="mmCdNombre" type="text" placeholder="Ej: PEREZ JUAN" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
-              </label>
-              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
-                <span>Email (opcional · Email Risk)</span>
-                <input id="mmCdEmail" type="email" placeholder="socio@mail.com" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
-              </label>
-              <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
-                <span>Teléfono (opcional · Phone Risk)</span>
-                <input id="mmCdTel" type="text" placeholder="549 + área + número" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;" />
               </label>
               <label style="display:grid;gap:3px;font-size:0.78rem;font-weight:700;">
                 <span>Flujo MetaMap (RENAPER / AFIP)</span>
@@ -1280,8 +1266,6 @@
             <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.76rem;color:#334155;">
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;color:#0f2744;"><input id="mmCdUsarPrevias" type="checkbox" checked /> Reutilizar fotos previas de Firmas AMMER si no adjunto nuevas</label>
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="mmCdAml" type="checkbox" checked /> AML / PEP (ComplyAdvantage)</label>
-              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="mmCdEmailChk" type="checkbox" checked /> Email Risk</label>
-              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="mmCdPhoneChk" type="checkbox" checked /> Phone Risk</label>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <button type="submit" ${state.consultaDirectaLoading ? 'disabled' : ''} style="padding:9px 16px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">${state.consultaDirectaLoading ? 'Consultando licencias MetaMap...' : 'Ejecutar Validación Interna Ahora'}</button>

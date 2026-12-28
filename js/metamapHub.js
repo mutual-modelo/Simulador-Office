@@ -233,24 +233,33 @@
     }
   }
 
+  const _mediaBlobCache = new Map();
+
   async function cargarMediaInspector(mediaList) {
-    for (const m of mediaList) {
-      const imgEl = document.getElementById(`mmHubMediaImg_${m.idx}`);
-      if (!imgEl) continue;
-      try {
-        const resp = await fetch(_apiBase() + m.proxy_path, { headers: _headers(false) });
-        if (!resp.ok) {
-          imgEl.alt = 'No disponible';
-          continue;
+    await Promise.all(
+      (mediaList || []).map(async (m) => {
+        const imgEl = document.getElementById(`mmHubMediaImg_${m.idx}`);
+        if (!imgEl || !m.proxy_path) return;
+        const cacheKey = String(m.proxy_path);
+        if (_mediaBlobCache.has(cacheKey)) {
+          imgEl.src = _mediaBlobCache.get(cacheKey);
+          return;
         }
-        const blob = await resp.blob();
-        const url = URL.createObjectURL(blob);
-        state.mediaBlobUrls.push(url);
-        imgEl.src = url;
-      } catch (_) {
-        imgEl.alt = 'Error cargando evidencia';
-      }
-    }
+        try {
+          const resp = await fetch(_apiBase() + m.proxy_path, { headers: _headers(false) });
+          if (!resp.ok) {
+            imgEl.alt = 'No disponible';
+            return;
+          }
+          const blob = await resp.blob();
+          const url = URL.createObjectURL(blob);
+          _mediaBlobCache.set(cacheKey, url);
+          imgEl.src = url;
+        } catch (_) {
+          imgEl.alt = 'Error cargando evidencia';
+        }
+      })
+    );
   }
 
   function cerrarInspector() {

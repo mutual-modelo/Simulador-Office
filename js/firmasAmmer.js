@@ -1670,7 +1670,7 @@
   const FIRMA_PRESETS_MODULARES = {
     pdf_std: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: false, selfie_liveness: false, selfie_voz_consentimiento: false, metamap_habilitado: false, firma_olografa: true, gps_obligatorio: false, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Documento AMMER' },
     pdf_voz: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: true, selfie_liveness: true, selfie_voz_consentimiento: true, metamap_habilitado: false, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, tituloSinPdf: 'Ayuda Económica con Validación Reforzada' },
-    legajo_metamap: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: true, selfie_liveness: true, selfie_voz_consentimiento: false, metamap_habilitado: true, metamap_modo: 'HEADLESS_API', metamap_flow_clave: 'AUTO', metamap_check_aml: true, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Legajo Digital Completo AMMER + MetaMap (Headless)' },
+    legajo_metamap: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: true, selfie_liveness: true, selfie_simple: true, selfie_voz_consentimiento: false, metamap_habilitado: true, metamap_modo: 'HEADLESS_API', metamap_flow_clave: 'AUTO', metamap_check_aml: true, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Legajo Digital Completo AMMER + MetaMap (Headless)' },
     legajo_metamap_sdk: { requiere_pdf: true, declaracion_uif: true, dni_frente_dorso: false, selfie_liveness: false, selfie_voz_consentimiento: false, metamap_habilitado: true, metamap_modo: 'SDK_EMBEBIDO', metamap_flow_clave: 'AUTO', metamap_check_aml: true, firma_olografa: true, gps_obligatorio: true, requiere_pin_otp: false, requiere_pin_email: true, tituloSinPdf: 'Legajo Digital Completo AMMER + MetaMap (SDK)' },
     solo_dni: { requiere_pdf: false, declaracion_uif: false, dni_frente_dorso: true, selfie_liveness: false, selfie_voz_consentimiento: false, metamap_habilitado: false, firma_olografa: false, gps_obligatorio: false, requiere_pin_otp: false, tituloSinPdf: 'Validación Documental (Solo DNI)' },
     id_voz: { requiere_pdf: false, declaracion_uif: false, dni_frente_dorso: true, selfie_liveness: true, selfie_voz_consentimiento: true, metamap_habilitado: false, firma_olografa: false, gps_obligatorio: false, requiere_pin_otp: false, tituloSinPdf: 'Validación Biométrica de Identidad y Voz' },
@@ -1980,7 +1980,8 @@
     const tieneAlgunaSelfie = Boolean((elSelfie && elSelfie.checked) || (elSelfieSimple && elSelfieSimple.checked));
     if (elMm && elMm.checked && (!elMmModo || elMmModo.value === 'HEADLESS_API')) {
       if (elDni && !elDni.checked) elDni.checked = true;
-      if (!tieneAlgunaSelfie && elSelfie) elSelfie.checked = true;
+      if (!tieneAlgunaSelfie && elSelfieSimple) elSelfieSimple.checked = true;
+      else if (!tieneAlgunaSelfie && elSelfie) elSelfie.checked = true;
     }
     const elPinWa = document.getElementById('chkGenReqPin');
     const elPinEmail = document.getElementById('chkGenReqPinEmail');

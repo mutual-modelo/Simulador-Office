@@ -558,14 +558,15 @@
       PENDIENTE: { bg: '#f8fafc', border: '#cbd5e1', dot: '#64748b', txt: '#475569', label: 'PENDIENTE' },
     };
     const ft = fastTrack || {};
+    const ftMotivos = Array.isArray(ft.motivos) ? ft.motivos : [];
     const ftBanner = ft.elegible
       ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:0.76rem;font-weight:700;">
            <span>Fast-Track elegible: cumple identidad, OCR limpio, AML sin hits y score mínimo (${ft.umbral_score ?? 85}+).</span>
            <span style="padding:2px 8px;border-radius:999px;background:#059669;color:#fff;font-size:0.68rem;font-weight:800;letter-spacing:0.03em;">AUTO-APROBABLE</span>
          </div>`
-      : (Array.isArray(ft.motivos_bloqueo) && ft.motivos_bloqueo.length > 0
+      : (ftMotivos.length > 0
           ? `<div style="padding:8px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.75rem;">
-               <strong>Revisión manual sugerida:</strong> ${_esc(ft.motivos_bloqueo.join(' · '))}
+               <strong>Revisión manual sugerida:</strong> ${_esc(ftMotivos.join(' · '))}
              </div>`
           : '');
 

@@ -294,9 +294,11 @@
     if (state.activeTab === 'auditoria') {
       panel.innerHTML =
         '<div class="asoc360-subpanel">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">' +
-            '<div><h3 style="margin:0;font-family:Lora,Georgia,serif;font-size:1rem;color:#0F2744;">Documentación y Auditoría IA</h3><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Analizá recibos de haberes, DNI, domicilio, CajaJper, Boletín ER y dictamen final para el DNI ' + dni + '.</p></div>' +
-            '<button type="button" class="btn-primary" style="padding:8px 16px;font-size:0.82rem;" onclick="window.cambiarSubVistaFichasValidaciones && window.cambiarSubVistaFichasValidaciones(\'auditoria\')">Abrir Auditoría IA</button>' +
+          '<div style="margin-bottom:12px;"><h3 style="margin:0;font-family:Lora,Georgia,serif;font-size:1rem;color:#0F2744;">Documentación y Validaciones</h3><p style="margin:2px 0 0;font-size:0.78rem;color:#64748B;">Acciones puntuales para el DNI ' + dni + ' (los controles de Boletín ER y CajaJPER corren en background en Legajo Digital y Firmas AMMER).</p></div>' +
+          '<div class="asoc360-subpanel-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">' +
+            '<div class="asoc360-module-card"><div><h4>Analizar Recibo (FEDEM)</h4><p>Evaluación de recibos de haberes, márgenes 30%/50% y cálculo de ayuda con soporte IA.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'fedem\')">Analizar Recibo (FEDEM)</button></div>' +
+            '<div class="asoc360-module-card"><div><h4>Legajo Digital (MetaMap · CajaJPER)</h4><p>Validación directa de DNI, RENAPER, AML, Boletín ER y CajaJPER en Inspector 360°.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + dni + '\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'metamap-hub\');}})()">Abrir Legajo Digital</button></div>' +
+            '<div class="asoc360-module-card"><div><h4>Consulta Datuar</h4><p>Verificación crediticia externa autocompletando el DNI del asociado.</p></div><button type="button" class="btn-secondary" style="padding:7px 12px;font-size:0.8rem;" onclick="if(typeof window.abrirConsultaDatuarAudit20===\'function\'){window.abrirConsultaDatuarAudit20(\'' + dni + '\');}else{window.open(\'https://www.datuar.com.ar/\',\'_blank\',\'noopener\');}">Consultar Datuar</button></div>' +
           '</div>' +
         '</div>';
       return;

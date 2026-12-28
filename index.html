@@ -226,10 +226,6 @@
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                   <span>Ficha 360° de Asociados</span>
                 </button>
-                <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarSubVistaFichasValidaciones('auditoria')">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  <span>Auditoría IA</span>
-                </button>
                 <button type="button" class="mm-topnav-item" role="menuitem" onclick="window.mmCloseTopMenus();cambiarVistaPrincipal('evaluaciones-hub')">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                   <span>Evaluaciones y Carteras</span>
@@ -3454,7 +3450,6 @@
               title: 'Asociados',
               items: [
                 { label: 'Ficha 360° de Asociados', fn: function () { cambiarVistaPrincipal('ficha-asociado'); } },
-                { label: 'Auditoría IA', fn: function () { cambiarSubVistaFichasValidaciones('auditoria'); } },
                 { label: 'Evaluaciones y Carteras', fn: function () { cambiarVistaPrincipal('evaluaciones-hub'); } },
                 { label: '3en1 Drive', href: 'https://drive.google.com/drive/folders/1jGnj7xiI76Ck9YQN5cWLSLJt9Tes1LL9' }
               ]
@@ -13348,8 +13343,7 @@
         if (puedeVerFichas) {
           base.push(
             { label: 'Bandeja de Firmas', meta: 'Operaciones', run: () => cambiarVistaPrincipal('firmas-ammer') },
-            { label: 'Ficha 360° de Asociados', meta: 'Asociados', run: () => cambiarVistaPrincipal('ficha-asociado') },
-            { label: 'Auditoría IA', meta: 'Asociados', run: () => cambiarVistaPrincipal('auditoria-ia') }
+            { label: 'Ficha 360° de Asociados', meta: 'Asociados', run: () => cambiarVistaPrincipal('ficha-asociado') }
           );
         }
         if (esAdminOAnalista) {

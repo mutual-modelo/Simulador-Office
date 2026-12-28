@@ -955,13 +955,54 @@
               </div>
             </details>
 
-            <details style="background:#fff;border:1px solid #e5dfd3;border-radius:14px;padding:12px 14px;">
+            <details ${fusion.cajajper_alerta ? 'open' : ''} style="background:#fff;border:1px solid ${fusion.cajajper_alerta ? '#fcd34d' : '#e5dfd3'};border-radius:14px;padding:12px 14px;">
               <summary style="cursor:pointer;font-weight:800;color:#0f2744;font-size:0.86rem;display:flex;justify-content:space-between;align-items:center;list-style:none;">
-                <span>Fusión AMMER: Firmas (${(fusion.firmas || []).length}), Boletín ER y Checks AML (${(fusion.checks_standalone || []).length})</span>
+                <span>Fusión AMMER: Firmas (${(fusion.firmas || []).length}), Boletín ER, CajaJPER y Checks AML (${(fusion.checks_standalone || []).length})</span>
                 <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Ver historial</span>
               </summary>
               <div style="margin-top:10px;font-size:0.76rem;display:grid;gap:8px;">
                 <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">Sin alertas</span>'}</div>
+                ${(() => {
+                  const cj = fusion.cajajper || null;
+                  const cjCnt = cj ? Number(cj.cantidad_expedientes || 0) : 0;
+                  const cjAlerta = Boolean(fusion.cajajper_alerta || (cj && (cj.tiene_tramites_en_curso || cjCnt > 0)));
+                  const cjExps = (cj && Array.isArray(cj.expedientes_resumen)) ? cj.expedientes_resumen : [];
+                  const cjBadge = !cj || !cj.consultado
+                    ? '<span style="color:#64748b;font-weight:600;">No consultado todavía</span>'
+                    : (cjAlerta
+                      ? `<span style="color:#b45309;font-weight:800;">⚠️ ${cjCnt || 1} expediente(s) en CajaJPER · Revisión manual</span>`
+                      : '<span style="color:#166534;font-weight:700;">Limpio (0 expedientes)</span>');
+                  return `
+                    <div style="background:${cjAlerta ? '#fffbeb' : '#f8fafc'};border:1px solid ${cjAlerta ? '#fde68a' : '#e2e8f0'};border-radius:10px;padding:8px 10px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <div><strong>CajaJPER Entre Ríos:</strong> ${cjBadge}</div>
+                        ${cj && cj.portal_url ? `<a href="${_esc(cj.portal_url)}" target="_blank" rel="noopener" style="font-size:0.7rem;color:#135596;font-weight:700;text-decoration:underline;">Portal CajaJPER ↗</a>` : ''}
+                      </div>
+                      ${cj && cj.consultado ? `
+                        <details style="margin-top:6px;">
+                          <summary style="cursor:pointer;font-size:0.72rem;font-weight:700;color:#135596;">Ver más detalle de la consulta CajaJPER</summary>
+                          <div style="margin-top:6px;padding:7px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;display:grid;gap:4px;font-size:0.72rem;color:#334155;">
+                            <div><strong>Estado portal:</strong> ${_esc(cj.estado_portal || (cj.ok ? 'OK' : 'Consultado'))} · <strong>Nivel alerta:</strong> ${_esc(cj.nivel_alerta || (cjAlerta ? 'ALERTA' : 'SIN_ALERTA'))}</div>
+                            ${cj.mensaje ? `<div><strong>Detalle:</strong> ${_esc(cj.mensaje)}</div>` : ''}
+                            ${cjExps.length > 0 ? `
+                              <div style="margin-top:3px;display:grid;gap:4px;">
+                                ${cjExps.map((ex) => {
+                                  const nro = ex.numero || ex.expediente || ex.nro_expediente || ex.id || 'Expediente';
+                                  const est = ex.estado || ex.situacion || ex.tramite || '';
+                                  const desc = ex.caratula || ex.descripcion || ex.tipo || ex.organismo || '';
+                                  const fch = ex.fecha || ex.fecha_inicio || ex.ultima_actuacion || '';
+                                  return `<div style="padding:5px 7px;background:#faf8f5;border:1px solid #e5dfd3;border-radius:6px;">
+                                    <strong style="color:#0f2744;">${_esc(nro)}</strong>${est ? ` · <span style="color:#b45309;font-weight:700;">${_esc(est)}</span>` : ''}${fch ? ` · <span style="color:#64748b;">${_esc(fch)}</span>` : ''}
+                                    ${desc ? `<div style="color:#475569;margin-top:2px;">${_esc(desc)}</div>` : ''}
+                                  </div>`;
+                                }).join('')}
+                              </div>
+                            ` : '<div style="color:#64748b;">Sin expedientes activos registrados para este DNI.</div>'}
+                          </div>
+                        </details>
+                      ` : ''}
+                    </div>`;
+                })()}
                 <div><strong>Firmas AMMER registradas:</strong> ${(fusion.firmas || []).length} ${(fusion.firmas_score_propio != null) ? `(Score propio: ${Math.round(fusion.firmas_score_propio)}/100)` : ''}</div>
                 ${(fusion.firmas || []).length > 0 ? `
                   <div style="display:grid;gap:5px;max-height:160px;overflow-y:auto;">

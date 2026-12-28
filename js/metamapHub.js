@@ -658,9 +658,8 @@
       <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.62);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;" onclick="if(event.target===this) window.mmHubCerrarInspector()">
         <div style="background:#faf8f5;border-radius:20px;border:1px solid #ddd8ce;max-width:980px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(15,39,68,0.28);">
           <!-- Header -->
-          <div style="position:relative;background:#0f2744;color:#fff;padding:16px 52px 16px 20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <button type="button" onclick="window.mmHubCerrarInspector()" aria-label="Cerrar inspector" title="Cerrar" style="position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.18);font-size:1.1rem;line-height:1;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">×</button>
-            <div style="min-width:240px;">
+          <div style="background:#0f2744;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+            <div style="min-width:220px;flex:1;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong style="font-size:1.05rem;">Inspector 360° · ${_esc(nombreTarget)}</strong>
                 ${_badgeEstado(v.estado)}
@@ -670,11 +669,12 @@
                 DNI ${_esc(dniTarget || '—')} · Flujo: ${_esc(v.flow_nombre || v.flow_id || '—')} · VID: ${_esc(v.verification_id || 'Pendiente')}
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;align-self:center;">
-              ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.18);text-decoration:none;font-size:0.76rem;font-weight:700;display:inline-flex;align-items:center;">MetaMap</a>` : ''}
+            <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+              ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.18);text-decoration:none;font-size:0.76rem;font-weight:700;display:inline-flex;align-items:center;white-space:nowrap;">MetaMap</a>` : ''}
               ${v.verification_id
-                ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="height:32px;padding:0 12px;border-radius:8px;background:#135596;color:#fff;border:1px solid rgba(255,255,255,0.18);font-size:0.76rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;">Re-consultar API</button>`
-                : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,0.10);color:#94a3b8;border:1px solid rgba(255,255,255,0.12);font-size:0.76rem;font-weight:700;cursor:not-allowed;display:inline-flex;align-items:center;">Sin VID aún</button>`}
+                ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="height:32px;padding:0 12px;border-radius:8px;background:#135596;color:#fff;border:1px solid rgba(255,255,255,0.18);font-size:0.76rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;">Re-consultar API</button>`
+                : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,0.10);color:#94a3b8;border:1px solid rgba(255,255,255,0.12);font-size:0.76rem;font-weight:700;cursor:not-allowed;display:inline-flex;align-items:center;white-space:nowrap;">Sin VID aún</button>`}
+              <button type="button" onclick="window.mmHubCerrarInspector()" aria-label="Cerrar inspector" title="Cerrar" style="width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.18);font-size:1.1rem;line-height:1;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">×</button>
             </div>
           </div>
 
@@ -852,35 +852,35 @@
   function renderModalEnviar() {
     if (!state.modalEnviarAbierto) return '';
     return `
-      <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this){window.mmHubToggleModalEnviar(false);}">
-        <div style="background:#fff;border-radius:18px;max-width:520px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
-          <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
-            <strong>Enviar Validación de Identidad (Dominio Propio / WhatsApp)</strong>
-            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" aria-label="Cerrar" style="width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,0.14);border:none;color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">×</button>
+      <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;" onclick="if(event.target===this){window.mmHubToggleModalEnviar(false);}">
+        <div style="background:#fff;border-radius:18px;max-width:560px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);box-sizing:border-box;">
+          <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <strong style="font-size:0.96rem;line-height:1.3;">Enviar Validación de Identidad</strong>
+            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" aria-label="Cerrar" style="width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:1.1rem;line-height:1;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">×</button>
           </div>
-          <form onsubmit="window.mmHubEnviarLinkSubmit(event)" style="padding:18px;display:grid;gap:12px;">
-            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+          <form onsubmit="window.mmHubEnviarLinkSubmit(event)" style="padding:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-y:auto;box-sizing:border-box;">
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>DNI del Asociado</span>
-              <input id="mmSendDni" type="text" required value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+              <input id="mmSendDni" type="text" required value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.84rem;" />
             </label>
-            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>Método / Interfaz de Validación</span>
-              <select id="mmSendMetodo" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
-                <option value="DOMINIO_PROPIO_SDK">Opción A · Dominio propio Firmas AMMER + MetaMap SDK (validar.html)</option>
-                <option value="FIRMAS_AMMER_HEADLESS">Opción B · 100% Firmas AMMER + MetaMap Headless (firmar.html · Ley 25.506 + TSA)</option>
+              <select id="mmSendMetodo" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;background:#fff;">
+                <option value="DOMINIO_PROPIO_SDK">Opción A · Dominio propio + MetaMap SDK (validar.html)</option>
+                <option value="FIRMAS_AMMER_HEADLESS">Opción B · 100% Firmas AMMER + Headless (firmar.html · TSA)</option>
                 <option value="DIRECT_LINK_METAMAP">Enlace directo MetaMap (signup.getmati.com)</option>
               </select>
             </label>
-            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>Flujo MetaMap (Red Unisol)</span>
-              <select id="mmSendFlow" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
+              <select id="mmSendFlow" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;background:#fff;">
                 <option value="">Automático según perfil (General / Municipales / Sidecreer)</option>
                 ${state.flujos.map((f) => `<option value="${_esc(f.clave)}">${_esc(f.nombre)} (${_esc(f.flow_id.slice(0, 8))}…)</option>`).join('')}
               </select>
             </label>
-            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>Contexto Operativo</span>
-              <select id="mmSendCtx" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
+              <select id="mmSendCtx" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;background:#fff;">
                 <option value="ONBOARDING_APP">Onboarding App Mutual Modelo</option>
                 <option value="EVALUACION_CUAD">Evaluación CUAD / Municipales</option>
                 <option value="SIDECREER">Operación SIDECREER</option>
@@ -888,26 +888,28 @@
                 <option value="MANUAL">Validación Manual</option>
               </select>
             </label>
-            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
-              <input id="mmSendCam" type="checkbox" /> Re-verificación biométrica rápida (CAM usando <code>identityId</code> previo)
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;min-width:0;">
+              <input id="mmSendCam" type="checkbox" style="flex-shrink:0;" />
+              <span>Re-verificación biométrica rápida (CAM usando <code>identityId</code> previo)</span>
             </label>
-            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;">
-              <input id="mmSendWa" type="checkbox" checked /> Enviar Direct Link automáticamente por WhatsApp AMMER
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;min-width:0;">
+              <input id="mmSendWa" type="checkbox" checked style="flex-shrink:0;" />
+              <span>Enviar enlace automáticamente por WhatsApp AMMER</span>
             </label>
-            <label style="display:grid;gap:4px;font-size:0.78rem;">
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.78rem;min-width:0;">
               <span>Teléfono alternativo (opcional; si queda vacío usa el de la ficha)</span>
-              <input id="mmSendTel" type="text" placeholder="Cod. área + número (sin 0 ni 15)" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+              <input id="mmSendTel" type="text" placeholder="Cod. área + número (sin 0 ni 15)" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;" />
             </label>
             ${state.ultimoLinkGenerado ? `
-              <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:8px 10px;font-size:0.74rem;word-break:break-all;">
-                <strong>Último Direct Link generado:</strong>
+              <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:10px 12px;font-size:0.74rem;word-break:break-all;box-sizing:border-box;">
+                <strong>Último enlace generado:</strong>
                 <div style="margin-top:4px;">${_esc(state.ultimoLinkGenerado)}</div>
-                <button type="button" onclick="window.mmHubCopiar('${_esc(state.ultimoLinkGenerado)}', 'Direct Link')" style="margin-top:6px;padding:4px 8px;border-radius:6px;border:1px solid #16a34a;background:#fff;color:#166534;font-weight:700;cursor:pointer;">Copiar Link</button>
+                <button type="button" onclick="window.mmHubCopiar('${_esc(state.ultimoLinkGenerado)}', 'Enlace')" style="margin-top:8px;height:30px;padding:0 10px;border-radius:7px;border:1px solid #16a34a;background:#fff;color:#166534;font-weight:700;cursor:pointer;font-size:0.74rem;">Copiar Link</button>
               </div>
             ` : ''}
-            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;">
-              <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Cerrar</button>
-              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;cursor:pointer;">Generar / Enviar</button>
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px;flex-wrap:wrap;">
+              <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="height:36px;padding:0 16px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;font-size:0.82rem;cursor:pointer;">Cerrar</button>
+              <button type="submit" style="height:36px;padding:0 18px;border-radius:9px;border:none;background:#135596;color:#fff;font-weight:700;font-size:0.82rem;cursor:pointer;">Generar / Enviar</button>
             </div>
           </form>
         </div>
@@ -918,34 +920,34 @@
   function renderModalImportar() {
     if (!state.modalImportarAbierto) return '';
     return `
-      <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this){window.mmHubToggleModalImportar(false);}">
-        <div style="background:#fff;border-radius:18px;max-width:480px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
-          <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
-            <strong>Importar Verificación desde MetaMap Dashboard</strong>
-            <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">→</button>
+      <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;" onclick="if(event.target===this){window.mmHubToggleModalImportar(false);}">
+        <div style="background:#fff;border-radius:18px;max-width:500px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);box-sizing:border-box;">
+          <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <strong style="font-size:0.96rem;line-height:1.3;">Importar Verificación desde MetaMap Dashboard</strong>
+            <button type="button" onclick="window.mmHubToggleModalImportar(false)" aria-label="Cerrar" style="width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:1.1rem;line-height:1;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">×</button>
           </div>
-          <form onsubmit="window.mmHubImportarSubmit(event)" style="padding:18px;display:grid;gap:12px;">
-            <p style="font-size:0.78rem;color:#475569;margin:0;">Pegá un <strong>Verification ID</strong> del panel de MetaMap para descargar el OCR, evidencia y calcular el Score Híbrido AMMER × MetaMap sin esperar webhook.</p>
-            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+          <form onsubmit="window.mmHubImportarSubmit(event)" style="padding:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-y:auto;box-sizing:border-box;">
+            <p style="font-size:0.78rem;color:#475569;margin:0;line-height:1.45;">Pegá un <strong>Verification ID</strong> del panel de MetaMap para descargar el OCR, evidencia y calcular el Score Híbrido AMMER × MetaMap sin esperar webhook.</p>
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>Verification ID de MetaMap</span>
-              <input id="mmImpVid" type="text" required placeholder="Ej: 67910abc..." style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+              <input id="mmImpVid" type="text" required placeholder="Ej: 67910abc..." style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;" />
             </label>
-            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>DNI del Asociado (opcional si ya viene en OCR/metadata)</span>
-              <input id="mmImpDni" type="text" value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+              <input id="mmImpDni" type="text" value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;" />
             </label>
-            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+            <label style="display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:0.82rem;font-weight:700;min-width:0;">
               <span>Contexto</span>
-              <select id="mmImpCtx" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
+              <select id="mmImpCtx" style="width:100%;max-width:100%;box-sizing:border-box;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;background:#fff;">
                 <option value="MANUAL">Importado Manual</option>
                 <option value="ONBOARDING_APP">Onboarding App</option>
                 <option value="EVALUACION_CUAD">Evaluación CUAD</option>
                 <option value="SIDECREER">Operación SIDECREER</option>
               </select>
             </label>
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
-              <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Cancelar</button>
-              <button type="submit" style="padding:8px 16px;border-radius:10px;border:none;background:#0f2744;color:#fff;font-weight:800;cursor:pointer;">Importar ahora</button>
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px;">
+              <button type="button" onclick="window.mmHubToggleModalImportar(false)" style="height:36px;padding:0 16px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;font-size:0.82rem;cursor:pointer;">Cancelar</button>
+              <button type="submit" style="height:36px;padding:0 18px;border-radius:9px;border:none;background:#0f2744;color:#fff;font-weight:700;font-size:0.82rem;cursor:pointer;">Importar ahora</button>
             </div>
           </form>
         </div>

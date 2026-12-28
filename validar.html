@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Validación de Identidad · Asociación Mutual Modelo de Entre Ríos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0f2744;
+      --blue: #135596;
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --border: #ddd8ce;
+      --muted: #64748b;
+      --ok-bg: #ecfdf5;
+      --ok-bd: #a7f3d0;
+      --ok-tx: #065f46;
+      --err-bg: #fef2f2;
+      --err-bd: #fecaca;
+      --err-tx: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 14px 36px rgba(15, 39, 68, 0.08);
+      overflow: hidden;
+    }
+    .header {
+      background: var(--navy);
+      color: #fff;
+      padding: 20px 22px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 4px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .header p {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: #bfd7f2;
+    }
+    .body {
+      padding: 20px 22px;
+      display: grid;
+      gap: 14px;
+    }
+    .steps {
+      display: grid;
+      gap: 8px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.82rem;
+      color: #334155;
+    }
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--blue);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .btn-primary {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: 11px;
+      background: var(--blue);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary:hover { background: #0e447a; }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-link {
+      background: none;
+      border: none;
+      color: var(--blue);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .status {
+      display: none;
+      padding: 11px 13px;
+      border-radius: 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .status.ok { display: block; background: var(--ok-bg); border: 1px solid var(--ok-bd); color: var(--ok-tx); }
+    .status.err { display: block; background: var(--err-bg); border: 1px solid var(--err-bd); color: var(--err-tx); }
+    .footer {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 14px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header class="header">
+      <div class="badge">Asociación Mutual Modelo de Entre Ríos</div>
+      <h1 id="titulo">Validación de Identidad</h1>
+      <p id="subtitulo">Confirmá tu identidad en menos de 2 minutos para operar con la Mutual.</p>
+    </header>
+    <section class="body">
+      <div class="steps">
+        <div class="step-item">
+          <span class="step-num">1</span>
+          <span>Tené a mano tu <strong>DNI físico original</strong> en un lugar bien iluminado.</span>
+        </div>
+        <div class="step-item">
+          <span class="step-num">2</span>
+          <span>Sacá una foto clara del frente y dorso, sin reflejos.</span>
+        </div>
+        <div class="step-item">
+          <span class="step-num">3</span>
+          <span>Realizá una selfie rápida mirando de frente a la cámara.</span>
+        </div>
+      </div>
+
+      <div id="statusBox" class="status"></div>
+
+      <button id="btnIniciar" type="button" class="btn-primary">Iniciar validación ahora</button>
+      <button id="btnFallback" type="button" class="btn-link" style="display:none;">
+        ¿Problemas con la cámara? Abrir en navegador externo
+      </button>
+
+      <div id="sdkHost" class="sr-only" aria-hidden="true"></div>
+    </section>
+  </main>
+  <p class="footer">Firmas AMMER · Canal oficial de validación de identidad</p>
+
+  <script>
+    (function () {
+      'use strict';
+      const qs = new URLSearchParams(window.location.search);
+      const clientId = (qs.get('clientId') || '').trim();
+      const flowId = (qs.get('flowId') || '').trim();
+      const identityId = (qs.get('identityId') || '').trim();
+      const configurationId = (qs.get('configurationId') || '').trim();
+      const nombre = (qs.get('nombre') || '').trim();
+      const fallbackUrl = (qs.get('fallback') || '').trim();
+      const metaRaw = qs.get('meta') || '';
+
+      let metadata = { fixedLanguage: 'es' };
+      if (metaRaw) {
+        try {
+          const parsed = JSON.parse(metaRaw);
+          if (parsed && typeof parsed === 'object') metadata = { fixedLanguage: 'es', ...parsed };
+        } catch (_) {}
+      }
+
+      const tituloEl = document.getElementById('titulo');
+      const statusBox = document.getElementById('statusBox');
+      const btnIniciar = document.getElementById('btnIniciar');
+      const btnFallback = document.getElementById('btnFallback');
+      const sdkHost = document.getElementById('sdkHost');
+
+      if (nombre) {
+        tituloEl.textContent = 'Hola ' + nombre.split(' ')[0] + ', validá tu identidad';
+      }
+      if (fallbackUrl && fallbackUrl.startsWith('https://')) {
+        btnFallback.style.display = 'inline-block';
+        btnFallback.addEventListener('click', function () {
+          window.location.href = fallbackUrl;
+        });
+      }
+
+      function setStatus(type, text) {
+        statusBox.className = 'status ' + type;
+        statusBox.textContent = text;
+      }
+
+      if (!clientId || !flowId) {
+        btnIniciar.disabled = true;
+        setStatus('err', 'El enlace de validación está incompleto o vencido. Solicitá uno nuevo a la Mutual.');
+        return;
+      }
+
+      function loadSdk() {
+        return new Promise(function (resolve) {
+          if (typeof window.MetamapVerification === 'function' || (window.customElements && window.customElements.get('metamap-button'))) {
+            resolve(true);
+            return;
+          }
+          function inject(src, onFail) {
+            const s = document.createElement('script');
+            s.src = src;
+            s.async = true;
+            s.onload = function () { resolve(true); };
+            s.onerror = function () { s.remove(); onFail(); };
+            document.head.appendChild(s);
+          }
+          inject('https://web-button.metamap.com/button.js', function () {
+            inject('https://web-button.getmati.com/button.js', function () { resolve(false); });
+          });
+        });
+      }
+
+      async function lanzar() {
+        btnIniciar.disabled = true;
+        btnIniciar.textContent = 'Abriendo cámara segura...';
+        const ok = await loadSdk();
+        if (!ok) {
+          if (fallbackUrl && fallbackUrl.startsWith('https://')) {
+            window.location.href = fallbackUrl;
+            return;
+          }
+          btnIniciar.disabled = false;
+          btnIniciar.textContent = 'Reintentar validación';
+          setStatus('err', 'No pudimos cargar el módulo de cámara. Verificá tu conexión e intentá nuevamente.');
+          return;
+        }
+
+        if (typeof window.MetamapVerification === 'function') {
+          try {
+            const cfg = {
+              clientId: clientId,
+              flowId: flowId,
+              metadata: metadata,
+              language: 'es',
+              color: '#135596',
+            };
+            if (identityId) cfg.identityId = identityId;
+            if (configurationId) cfg.configurationId = configurationId;
+            const inst = new window.MetamapVerification(cfg);
+            if (typeof inst.on === 'function') {
+              inst.on('metamap:userFinishedSdk', function () {
+                setStatus('ok', '¡Listo! Recibimos tu validación correctamente. Ya podés cerrar esta ventana.');
+                btnIniciar.textContent = 'Validación enviada';
+              });
+              inst.on('metamap:exitedSdk', function () {
+                btnIniciar.disabled = false;
+                btnIniciar.textContent = 'Continuar validación';
+              });
+            }
+            if (typeof inst.start === 'function') {
+              inst.start();
+              return;
+            }
+          } catch (_) {}
+        }
+
+        try {
+          sdkHost.innerHTML = '';
+          const btn = document.createElement('metamap-button');
+          btn.setAttribute('clientid', clientId);
+          btn.setAttribute('flowid', flowId);
+          if (identityId) btn.setAttribute('identityid', identityId);
+          if (configurationId) btn.setAttribute('configurationid', configurationId);
+          btn.setAttribute('language', 'es');
+          btn.setAttribute('color', '#135596');
+          btn.setAttribute('metadata', JSON.stringify(metadata));
+          btn.addEventListener('metamap:userFinishedSdk', function () {
+            setStatus('ok', '¡Listo! Recibimos tu validación correctamente. Ya podés cerrar esta ventana.');
+            btnIniciar.textContent = 'Validación enviada';
+          });
+          btn.addEventListener('metamap:exitedSdk', function () {
+            btnIniciar.disabled = false;
+            btnIniciar.textContent = 'Continuar validación';
+          });
+          sdkHost.appendChild(btn);
+          const inner = (btn.shadowRoot && btn.shadowRoot.querySelector('button')) || btn;
+          inner.click();
+        } catch (_) {
+          btnIniciar.disabled = false;
+          btnIniciar.textContent = 'Reintentar validación';
+          if (fallbackUrl && fallbackUrl.startsWith('https://')) {
+            window.location.href = fallbackUrl;
+          } else {
+            setStatus('err', 'No pudimos iniciar la cámara. Probá abrir este enlace en Chrome o Safari.');
+          }
+        }
+      }
+
+      btnIniciar.addEventListener('click', lanzar);
+    })();
+  </script>
+</body>
+</html>

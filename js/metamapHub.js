@@ -383,6 +383,7 @@
   async function enviarLinkForm(ev) {
     if (ev) ev.preventDefault();
     const dni = (document.getElementById('mmSendDni')?.value || '').trim();
+    const metodoEnvio = (document.getElementById('mmSendMetodo')?.value || 'DOMINIO_PROPIO_SDK').trim();
     const flowClave = (document.getElementById('mmSendFlow')?.value || '').trim();
     const contexto = (document.getElementById('mmSendCtx')?.value || 'ONBOARDING_APP').trim();
     const usarCam = Boolean(document.getElementById('mmSendCam')?.checked);
@@ -397,6 +398,7 @@
         method: 'POST',
         body: JSON.stringify({
           dni,
+          metodo_envio: metodoEnvio,
           flow_clave: flowClave,
           contexto,
           usar_cam_reverificacion: usarCam,
@@ -406,7 +408,7 @@
       });
       state.ultimoLinkGenerado = res.direct_link || '';
       const waInfo = enviarWa ? (res.whatsapp && res.whatsapp.ok ? ' y enviado por WhatsApp' : ' (link generado; WhatsApp: ' + ((res.whatsapp && res.whatsapp.error) || 'revisar') + ')') : '';
-      _toast(`Direct Link generado (${res.flujo.nombre})${waInfo}.`);
+      _toast(`Enlace generado (${res.metodo_envio || metodoEnvio} · ${res.flujo.nombre})${waInfo}.`);
       await cargarTodo();
       render();
     } catch (err) {
@@ -656,8 +658,9 @@
       <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.62);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;" onclick="if(event.target===this) window.mmHubCerrarInspector()">
         <div style="background:#faf8f5;border-radius:20px;border:1px solid #ddd8ce;max-width:980px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(15,39,68,0.28);">
           <!-- Header -->
-          <div style="background:#0f2744;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <div>
+          <div style="position:relative;background:#0f2744;color:#fff;padding:16px 52px 16px 20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <button type="button" onclick="window.mmHubCerrarInspector()" aria-label="Cerrar inspector" title="Cerrar" style="position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.18);font-size:1.1rem;line-height:1;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">×</button>
+            <div style="min-width:240px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong style="font-size:1.05rem;">Inspector 360° · ${_esc(nombreTarget)}</strong>
                 ${_badgeEstado(v.estado)}
@@ -667,13 +670,11 @@
                 DNI ${_esc(dniTarget || '—')} · Flujo: ${_esc(v.flow_nombre || v.flow_id || '—')} · VID: ${_esc(v.verification_id || 'Pendiente')}
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <button type="button" onclick="window.mmHubDescargarExpediente('${_esc(v.id)}')" style="padding:6px 11px;border-radius:8px;background:#059669;color:#fff;border:none;font-size:0.76rem;font-weight:800;cursor:pointer;">Expediente Completo (PDF)</button>
-              ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;text-decoration:none;font-size:0.76rem;font-weight:700;">MetaMap</a>` : ''}
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;align-self:center;">
+              ${v.dashboard_url ? `<a href="${_esc(v.dashboard_url)}" target="_blank" rel="noopener" style="height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.18);text-decoration:none;font-size:0.76rem;font-weight:700;display:inline-flex;align-items:center;">MetaMap</a>` : ''}
               ${v.verification_id
-                ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="padding:6px 10px;border-radius:8px;background:#135596;color:#fff;border:none;font-size:0.76rem;font-weight:700;cursor:pointer;">Re-consultar API</button>`
-                : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:#94a3b8;border:none;font-size:0.76rem;font-weight:700;cursor:not-allowed;">Sin VID aún</button>`}
-              <button type="button" onclick="window.mmHubCerrarInspector()" style="padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;border:none;font-weight:800;cursor:pointer;">×</button>
+                ? `<button type="button" onclick="window.mmHubSyncUno('${_esc(v.id)}')" style="height:32px;padding:0 12px;border-radius:8px;background:#135596;color:#fff;border:1px solid rgba(255,255,255,0.18);font-size:0.76rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;">Re-consultar API</button>`
+                : `<button type="button" disabled title="Primero vinculá el Verification ID de MetaMap" style="height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,0.10);color:#94a3b8;border:1px solid rgba(255,255,255,0.12);font-size:0.76rem;font-weight:700;cursor:not-allowed;display:inline-flex;align-items:center;">Sin VID aún</button>`}
             </div>
           </div>
 
@@ -686,8 +687,8 @@
                   Mientras Red Unisol no active el Webhook, los enlaces enviados por WhatsApp / Direct Link no informan automáticamente su <strong>Verification ID</strong> al servidor. Si el asociado ya completó la validación en MetaMap, copiá el <strong>Verification ID</strong> desde <em>MetaMap Dashboard → Verifications</em> y pegalo acá para sincronizar OCR, fotos, Merits y PDF:
                 </div>
                 <form onsubmit="window.mmHubVincularYSincronizar(event, '${_esc(v.id)}')" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <input id="mmHubVincularVidInput" type="text" required placeholder="Ej: 6791b4f2a8c3d1001e9f0123" style="flex:1;min-width:220px;padding:7px 10px;border-radius:9px;border:1px solid #d97706;background:#fff;font-size:0.8rem;" />
-                  <button type="submit" style="padding:7px 13px;border-radius:9px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;">Vincular VID y Sincronizar 360°</button>
+                  <input id="mmHubVincularVidInput" type="text" required placeholder="Ej: 6791b4f2a8c3d1001e9f0123" style="flex:1;min-width:220px;height:36px;padding:0 10px;border-radius:9px;border:1px solid #d97706;background:#fff;font-size:0.8rem;" />
+                  <button type="submit" style="height:36px;padding:0 14px;border-radius:9px;border:none;background:#0f2744;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;display:inline-flex;align-items:center;">Vincular VID y Sincronizar 360°</button>
                 </form>
               </div>
             ` : ''}
@@ -704,14 +705,14 @@
                   <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="mmHubChkHabApp" checked /> Habilitar App al aprobar</label>
                 </div>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="padding:8px 14px;border-radius:10px;border:none;background:#135596;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">Aprobar</button>
-                <button type="button" onclick="window.mmHubReenviarWaRapido('${_esc(dniTarget)}', '${_esc(nombreTarget)}')" style="padding:8px 14px;border-radius:10px;border:1px solid #135596;background:#e8f1fa;color:#135596;font-weight:800;font-size:0.8rem;cursor:pointer;">Pedir nueva foto (WA)</button>
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="padding:8px 14px;border-radius:10px;border:1px solid #fcd34d;background:#fef3c7;color:#92400e;font-weight:800;font-size:0.8rem;cursor:pointer;">Dejar en Revisión</button>
-                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="padding:8px 14px;border-radius:10px;border:1px solid #fecaca;background:#fee2e2;color:#991b1b;font-weight:800;font-size:0.8rem;cursor:pointer;">Rechazar</button>
-                <button type="button" onclick="window.mmHubDescargarExpediente('${_esc(v.id)}')" style="padding:8px 14px;border-radius:10px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:800;font-size:0.8rem;cursor:pointer;margin-left:auto;">Descargar Expediente PDF</button>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'VERIFICADO')" style="height:36px;padding:0 14px;border-radius:9px;border:1px solid #135596;background:#135596;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;">Aprobar</button>
+                <button type="button" onclick="window.mmHubReenviarWaRapido('${_esc(dniTarget)}', '${_esc(nombreTarget)}')" style="height:36px;padding:0 14px;border-radius:9px;border:1px solid #bfd7f2;background:#f0f7ff;color:#135596;font-weight:700;font-size:0.8rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;">Pedir nueva foto (WA)</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'EN_REVISION')" style="height:36px;padding:0 14px;border-radius:9px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-weight:700;font-size:0.8rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;">Dejar en Revisión</button>
+                <button type="button" onclick="window.mmHubTomarDecision('${_esc(v.id)}', 'RECHAZADO')" style="height:36px;padding:0 14px;border-radius:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-weight:700;font-size:0.8rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;">Rechazar</button>
+                <button type="button" onclick="window.mmHubDescargarExpediente('${_esc(v.id)}')" style="height:36px;padding:0 14px;border-radius:9px;border:1px solid #059669;background:#ecfdf5;color:#065f46;font-weight:700;font-size:0.8rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;margin-left:auto;">Descargar Expediente PDF</button>
               </div>
-              <textarea id="mmHubObsAnalista" rows="2" placeholder="Observación de auditoría interna (opcional)..." style="width:100%;padding:7px 10px;border-radius:10px;border:1px solid #ddd8ce;font-size:0.8rem;">${_esc(v.observacion_analista || '')}</textarea>
+              <textarea id="mmHubObsAnalista" rows="2" placeholder="Observación de auditoría interna (opcional)..." style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid #ddd8ce;font-size:0.8rem;resize:vertical;">${_esc(v.observacion_analista || '')}</textarea>
             </div>
 
             <!-- 3. Detalle Técnico con Divulgación Progresiva (Acordeones) -->
@@ -854,13 +855,21 @@
       <div style="position:fixed;inset:0;z-index:9990;background:rgba(15,39,68,0.58);display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this){window.mmHubToggleModalEnviar(false);}">
         <div style="background:#fff;border-radius:18px;max-width:520px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(15,39,68,0.25);">
           <div style="background:#0f2744;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
-            <strong>Enviar Validación MetaMap (Auto-Flujo Red Unisol + WhatsApp)</strong>
-            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" style="background:none;border:none;color:#fff;font-weight:800;cursor:pointer;">→</button>
+            <strong>Enviar Validación de Identidad (Dominio Propio / WhatsApp)</strong>
+            <button type="button" onclick="window.mmHubToggleModalEnviar(false)" aria-label="Cerrar" style="width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,0.14);border:none;color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">×</button>
           </div>
           <form onsubmit="window.mmHubEnviarLinkSubmit(event)" style="padding:18px;display:grid;gap:12px;">
             <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
               <span>DNI del Asociado</span>
               <input id="mmSendDni" type="text" required value="${_esc(state.prefillDni)}" placeholder="Ej: 35123382" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;" />
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
+              <span>Método / Interfaz de Validación</span>
+              <select id="mmSendMetodo" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;">
+                <option value="DOMINIO_PROPIO_SDK">Opción A · Dominio propio Firmas AMMER + MetaMap SDK (validar.html)</option>
+                <option value="FIRMAS_AMMER_HEADLESS">Opción B · 100% Firmas AMMER + MetaMap Headless (firmar.html · Ley 25.506 + TSA)</option>
+                <option value="DIRECT_LINK_METAMAP">Enlace directo MetaMap (signup.getmati.com)</option>
+              </select>
             </label>
             <label style="display:grid;gap:4px;font-size:0.82rem;font-weight:700;">
               <span>Flujo MetaMap (Red Unisol)</span>

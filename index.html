@@ -6822,11 +6822,15 @@
       return null;
     }
 
-    function getAuthHeaders() {
+    function getAuthHeaders(extraHeaders) {
       const tok = getApiAuthToken();
-      return tok ? { 'Authorization': 'Bearer ' + tok } : {};
+      const base = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+      return extraHeaders && typeof extraHeaders === 'object'
+        ? Object.assign({}, extraHeaders, base)
+        : base;
     }
     window.getAuthHeaders = getAuthHeaders;
+    window.getAmmerAuthHeaders = getAuthHeaders;
     window.getApiAuthToken = getApiAuthToken;
 
     function setApiAuthToken(token) {
@@ -6891,13 +6895,38 @@
           !urlStr.includes('/api/auth/login') &&
           !urlStr.includes('/api/config/estado')
         ) {
-          setApiAuthToken(null);
-          if (typeof handleLogout === 'function' && typeof getSession === 'function' && getSession() && !window._cerrandoSesionPorExpiracion) {
-            window._cerrandoSesionPorExpiracion = true;
-            try {
-              handleLogout('🔒 Tu sesión expiró o dejó de ser válida. Iniciá sesión nuevamente.');
-            } finally {
-              window._cerrandoSesionPorExpiracion = false;
+          const esErrorUpstream = Boolean(
+            resp.headers && typeof resp.headers.get === 'function' && resp.headers.get('X-Upstream-Auth-Error')
+          );
+          const esRutaProxyExterna = /\/api\/(fedem-gya|cuad|sidecreer)\//.test(urlStr);
+          let sesionCrmRealmenteExpirada = !esErrorUpstream;
+
+          if (!esErrorUpstream && esRutaProxyExterna) {
+            const tokActual = getApiAuthToken();
+            if (tokActual) {
+              try {
+                const checkMe = await fetch(`${RENDER_API_URL}/api/auth/me`, {
+                  method: 'GET',
+                  headers: { 'Authorization': `Bearer ${tokActual}` },
+                });
+                if (checkMe && checkMe.status !== 401) {
+                  sesionCrmRealmenteExpirada = false;
+                }
+              } catch (_) {
+                sesionCrmRealmenteExpirada = false;
+              }
+            }
+          }
+
+          if (sesionCrmRealmenteExpirada) {
+            setApiAuthToken(null);
+            if (typeof handleLogout === 'function' && typeof getSession === 'function' && getSession() && !window._cerrandoSesionPorExpiracion) {
+              window._cerrandoSesionPorExpiracion = true;
+              try {
+                handleLogout('🔒 Tu sesión expiró o dejó de ser válida. Iniciá sesión nuevamente.');
+              } finally {
+                window._cerrandoSesionPorExpiracion = false;
+              }
             }
           }
         }

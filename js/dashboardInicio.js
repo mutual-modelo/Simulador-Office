@@ -367,8 +367,8 @@
     const h = {};
     try {
       const tk =
-        (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ammer_session_token')) ||
-        (typeof localStorage !== 'undefined' && localStorage.getItem('ammer_session_token')) ||
+        (typeof sessionStorage !== 'undefined' && (sessionStorage.getItem('AMMER_API_TOKEN') || sessionStorage.getItem('ammer_session_token'))) ||
+        (typeof localStorage !== 'undefined' && (localStorage.getItem('AMMER_API_TOKEN') || localStorage.getItem('ammer_session_token'))) ||
         '';
       if (tk) h.Authorization = 'Bearer ' + tk;
     } catch (_) {}
@@ -732,9 +732,11 @@
       const apiBase = (typeof global.RENDER_API_URL === 'string' && global.RENDER_API_URL)
         ? global.RENDER_API_URL.replace(/\/+$/, '')
         : 'https://ammer-auditor-api.onrender.com';
-      const headers = (typeof global.getAmmerAuthHeaders === 'function')
-        ? global.getAmmerAuthHeaders({ 'Content-Type': 'application/json' })
-        : { 'Content-Type': 'application/json' };
+      const authHeaders = _getHeadersApi();
+      if (!authHeaders.Authorization && !authHeaders.authorization) {
+        return Promise.resolve(null);
+      }
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, authHeaders);
       return fetch(apiBase + '/api/usuario/home-layout', {
         method: method,
         headers: headers,

@@ -797,7 +797,7 @@
       const reciboPeriodo = _limpiarTextoFicha(asoc.ultimo_recibo_periodo, '');
 
       // KPIs Resumen Superior (Regla 3–5–1)
-      const pilaresCore = ['DNI', 'SERVICIO', 'RECIBO', 'CAJAJPER', 'BOLETIN_ER'];
+      const pilaresCore = ['DNI', 'SERVICIO', 'RECIBO', 'CAJAJPER', 'BOLETIN_ER', 'LISTAS_UIF', 'RENAPER'];
       const pilaresEvaluados = pilaresCore.filter((k) => Boolean(vig[k])).length;
       const pilaresAptos = pilaresCore.filter((k) => {
         const st = String((vig[k] && vig[k].estado_resultado) || '').toUpperCase();
@@ -824,7 +824,7 @@
                   '<span>DNI: <strong class="tabular-nums">' + sanitizeHTML(dniClean) + '</strong> <button type="button" class="drawer-360-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + sanitizeHTML(dniClean) + '\');if(typeof showToast===\'function\')showToast(\'📋 DNI copiado\')" title="Copiar DNI">Copiar</button></span>' +
                   (cuilLimpio ? ('<span>CUIL: <strong class="tabular-nums">' + sanitizeHTML(cuilLimpio) + '</strong></span>') : '') +
                   '<span>Organismo: <strong>' + sanitizeHTML(orgLimpia) + '</strong></span>' +
-                  '<span>Domicilio: <strong>' + sanitizeHTML(domLimpio) + (asoc.localidad ? (' (' + sanitizeHTML(asoc.localidad) + ')') : '') + '</strong></span>' +
+                  '<span>Domicilio: <strong>' + sanitizeHTML(domLimpio + (asoc.localidad ? (' (' + asoc.localidad + ')') : '')) + '</strong></span>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -842,8 +842,8 @@
             '</div>' +
             '<div class="fv-kpi-card">' +
               '<span class="fv-kpi-label">Pilares Auditados</span>' +
-              '<span class="fv-kpi-value tabular-nums">' + pilaresAptos + ' / 5 aptos</span>' +
-              '<div class="fv-kpi-sub">' + pilaresEvaluados + ' evaluado(s) · ' + sols.length + ' ayuda(s) económica(s)</div>' +
+              '<span id="fvKpiPilaresVal" class="fv-kpi-value tabular-nums">' + pilaresAptos + ' / ' + pilaresCore.length + ' aptos</span>' +
+              '<div id="fvKpiPilaresSub" class="fv-kpi-sub">' + pilaresEvaluados + ' evaluado(s) · ' + sols.length + ' ayuda(s) económica(s)</div>' +
             '</div>' +
             '<div class="fv-kpi-card">' +
               '<span class="fv-kpi-label">Identidad y Firmas</span>' +
@@ -856,12 +856,19 @@
       const actionsBarHtml =
         '<div class="fv-actions-bar" role="toolbar" aria-label="Acciones rápidas del asociado">' +
           '<button type="button" id="btnFvAccionSolicitudNueva" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">Solicitud Nueva</button>' +
-          '<button type="button" id="btnFvAccionAnalizarReciboFedem" class="audit20-btn audit20-btn--navy" onclick="if(window.asociadoHub360 && typeof window.asociadoHub360.irEvaluacion===\'function\'){window.asociadoHub360.irEvaluacion(\'fedem\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'evaluaciones-fedem\');}">Analizar Recibo (FEDEM)</button>' +
-          '<button type="button" id="btnFvAccionNuevaFirma" class="audit20-btn audit20-btn--secondary" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">Nueva Validación / Firma</button>' +
-          '<button type="button" id="btnFvAccionMetamapHub" class="audit20-btn audit20-btn--secondary" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}else if(typeof window.cargarModuloOnDemand===\'function\'){await window.cargarModuloOnDemand(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dniClean) + '\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'metamap-hub\');}} )()">Legajo Digital Mutual Modelo</button>' +
-          '<button type="button" id="btnFvAccionDatuar" class="audit20-btn audit20-btn--secondary" onclick="if(typeof window.abrirConsultaDatuarAudit20===\'function\'){window.abrirConsultaDatuarAudit20(\'' + sanitizeHTML(dniClean) + '\');}else{window.open(\'https://www.datuar.com.ar/\',\'_blank\',\'noopener\');}">Datuar</button>' +
+          '<button type="button" id="btnFvAccionSyncExternos" class="audit20-btn audit20-btn--navy" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\')">Sincronizar Datos (FEDEM / CUAD)</button>' +
+          '<button type="button" id="btnFvAccionRefrescar360" class="audit20-btn audit20-btn--secondary" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true })">Actualizar Análisis 360°</button>' +
           '<button type="button" id="btnFvAccionModificarDatos" class="audit20-btn audit20-btn--secondary" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Modificar Datos</button>' +
           '<button type="button" id="btnFvAccionNuevaDoc" class="audit20-btn audit20-btn--secondary" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">Nueva Documentación</button>' +
+          '<details class="ui-accordion" style="display:inline-block;margin:0;border:none;background:transparent;">' +
+            '<summary class="audit20-btn audit20-btn--secondary" style="list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">Derivaciones y herramientas ▾</summary>' +
+            '<div style="margin-top:6px;padding:8px;border-radius:10px;background:#ffffff;border:1px solid #cbd5e1;display:flex;flex-wrap:wrap;gap:6px;">' +
+              '<button type="button" id="btnFvAccionAnalizarReciboFedem" class="audit20-btn audit20-btn--secondary" onclick="if(window.asociadoHub360 && typeof window.asociadoHub360.irEvaluacion===\'function\'){window.asociadoHub360.irEvaluacion(\'fedem\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'evaluaciones-fedem\');}">Analizar Recibo (FEDEM)</button>' +
+              '<button type="button" id="btnFvAccionNuevaFirma" class="audit20-btn audit20-btn--secondary" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">Nueva Validación / Firma</button>' +
+              '<button type="button" id="btnFvAccionMetamapHub" class="audit20-btn audit20-btn--secondary" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}else if(typeof window.cargarModuloOnDemand===\'function\'){await window.cargarModuloOnDemand(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dniClean) + '\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'metamap-hub\');}} )()">Legajo Digital Mutual Modelo</button>' +
+              '<button type="button" id="btnFvAccionDatuar" class="audit20-btn audit20-btn--secondary" onclick="if(typeof window.abrirConsultaDatuarAudit20===\'function\'){window.abrirConsultaDatuarAudit20(\'' + sanitizeHTML(dniClean) + '\');}else{window.open(\'https://www.datuar.com.ar/\',\'_blank\',\'noopener\');}">Datuar</button>' +
+            '</div>' +
+          '</details>' +
         '</div>';
 
       const mpOrdenesCount = Array.isArray(dataMpExp && dataMpExp.ordenes_compra) ? dataMpExp.ordenes_compra.length : 0;
@@ -878,7 +885,7 @@
           `<button type="button" role="tab" aria-selected="${tabAct === 'timeline' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'timeline' ? ' is-active' : ''}" data-fv-inner-tab="timeline" onclick="cambiarTabFichaAsociado360('timeline')">Timeline 360°</button>` +
         '</div>';
 
-      // PANEL 1: FICHA COMPLETA (Personales + Grupo Familiar | Laborales | Económicos + Período | Bancarios + Sidecreer)
+      // PANEL 1: FICHA COMPLETA (Centro de Análisis Automático 360° + Personales | Laborales | Económicos | Bancarios)
       const grupoFamiliar = _obtenerGrupoFamiliarDeAsociado(asoc);
       const famHtml = grupoFamiliar.length > 0
         ? ('<div class="fv-family-grid">' + grupoFamiliar.map((fam) => {
@@ -900,11 +907,31 @@
           }).join('') + '</div>')
         : '<div style="padding:0.65rem;border-radius:9px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:0.76rem;color:#64748b;">Sin integrantes cargados en Grupo Familiar.</div>';
 
+      const bloqueAnalisisBg =
+        '<div id="ficha360BgChecksWrap" class="fv-info-block" style="margin-bottom:1rem;border-color:#cbd5e1;">' +
+          '<div class="fv-info-block-head" style="flex-wrap:wrap;gap:8px;">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<h4 class="fv-info-block-title" style="margin:0;">Análisis Automático en Segundo Plano (360°)</h4>' +
+              '<span id="ficha360BgStatusBadge" class="badge-status" style="font-size:0.7rem;padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Analizando en segundo plano…</span>' +
+            '</div>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true })">Actualizar análisis ahora</button>' +
+          '</div>' +
+          '<div id="ficha360BgChecksGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px;">' +
+            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+          '</div>' +
+        '</div>';
+
       const bloquePersonales =
         '<div class="fv-info-block">' +
           '<div class="fv-info-block-head">' +
             '<h4 class="fv-info-block-title">Datos Personales y Grupo Familiar</h4>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Editar</button>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\', [\'fedem\',\'cuad\'])">Sincronizar</button>' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Editar</button>' +
+            '</div>' +
           '</div>' +
           '<div class="fv-info-grid">' +
             _renderInfoItem('DNI', sanitizeHTML(dniClean), true) +
@@ -922,7 +949,7 @@
           '</div>' +
           '<div style="margin-top:0.5rem;padding-top:0.65rem;border-top:1px dashed #e2e8f0;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">' +
-              '<span style="font-size:0.77rem;font-weight:800;color:#0f2744;">‍‍‍Grupo Familiar (' + grupoFamiliar.length + ')</span>' +
+              '<span style="font-size:0.77rem;font-weight:800;color:#0f2744;">Grupo Familiar (' + grupoFamiliar.length + ')</span>' +
               '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.74rem;font-weight:700;cursor:pointer;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Gestionar familiares</button>' +
             '</div>' +
             famHtml +
@@ -933,7 +960,10 @@
         '<div class="fv-info-block">' +
           '<div class="fv-info-block-head">' +
             '<h4 class="fv-info-block-title">Datos Laborales</h4>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'laborales\')">Editar</button>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\', [\'fedem\',\'cuad\'])">Sincronizar</button>' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'laborales\')">Editar</button>' +
+            '</div>' +
           '</div>' +
           '<div class="fv-info-grid">' +
             _renderInfoItem('Organismo Empleador', sanitizeHTML(orgLimpia)) +
@@ -961,8 +991,8 @@
             _renderInfoItem('Cuota Segura Estimada', sanitizeHTML(_formatPesosAR(asoc.ultima_cuota_segura)), true) +
             _renderInfoItem('Último Sueldo Líquido', sanitizeHTML(_formatPesosAR(asoc.ultimo_sueldo_liquido)), true) +
             _renderInfoItem('Último Sueldo Bruto', sanitizeHTML(_formatPesosAR(asoc.ultimo_sueldo_bruto)), true) +
-            _renderInfoItem('CajaJper', sanitizeHTML(_etiquetaEstadoHumano(asoc.cajajper_estado))) +
-            _renderInfoItem('Boletín Oficial ER', sanitizeHTML(_etiquetaEstadoHumano(asoc.boletin_estado))) +
+            _renderInfoItem('CajaJper', '<span id="fvEcoCajajperVal">' + sanitizeHTML(_etiquetaEstadoHumano(asoc.cajajper_estado)) + '</span>') +
+            _renderInfoItem('Boletín Oficial ER', '<span id="fvEcoBoletinVal">' + sanitizeHTML(_etiquetaEstadoHumano(asoc.boletin_estado)) + '</span>') +
           '</div>' +
         '</div>';
 
@@ -971,7 +1001,10 @@
         '<div class="fv-info-block">' +
           '<div class="fv-info-block-head">' +
             '<h4 class="fv-info-block-title">Datos Bancarios y Tarjeta Sidecreer</h4>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">Editar</button>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\', [\'fedem\'])">Sincronizar</button>' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="abrirModalEditarAsociadoUnificado(\'bancarios\')">Editar</button>' +
+            '</div>' +
           '</div>' +
           '<div class="fv-info-grid">' +
             _renderInfoItem('Banco', sanitizeHTML(_limpiarTextoFicha(asoc.banco, '—'))) +
@@ -996,6 +1029,7 @@
 
       const panelCompletaHtml =
         `<div data-fv-inner-panel="completa" style="display:${tabAct === 'completa' ? 'block' : 'none'};">` +
+          bloqueAnalisisBg +
           '<div class="fv-blocks-grid">' + bloquePersonales + bloqueLaborales + bloqueEconomicos + bloqueBancarios + '</div>' +
         '</div>';
 
@@ -1374,18 +1408,42 @@
           '</div>' +
         '</div>';
 
-      // PANEL EVALUACIONES Y ECOSISTEMA (Accesos contextualizados por DNI)
+      // PANEL EVALUACIONES Y ECOSISTEMA (Consultas in-place + accesos secundarios)
       const panelEcosistemaHtml =
         `<div data-fv-inner-panel="ecosistema" style="display:${tabAct === 'ecosistema' ? 'block' : 'none'};">` +
           '<div class="fv-info-block">' +
-            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">Evaluaciones y Ecosistema del Asociado (DNI ' + sanitizeHTML(dniClean) + ')</h4></div>' +
-            '<div class="asoc360-subpanel-grid">' +
-              '<div class="asoc360-module-card"><div><h4>Evaluación CUAD</h4><p>Disponible municipal, pre-cierre y alta en convenio.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'cuad\')">Consultar en CUAD</button></div>' +
-              '<div class="asoc360-module-card"><div><h4>Evaluación FEDEM</h4><p>Padrón provincial, cálculo de ayuda y recibos.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'fedem\')">Consultar en FEDEM</button></div>' +
-              '<div class="asoc360-module-card"><div><h4>Evaluación SIDECREER</h4><p>Disponible en cuotas, tarjeta Sidecreer y link de pago.</p></div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.8rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'sidecreer\')">Consultar en SIDECREER</button></div>' +
-              '<div class="asoc360-module-card"><div><h4>Mutual Modelo APP</h4><p>Cupo disponible, movimientos y estado de adhesión digital.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'mutual-pay\')">Ver en Mutual APP</button></div>' +
-              '<div class="asoc360-module-card"><div><h4>Puntos Mutual</h4><p>Saldo de puntos acumulados, canjes y beneficios activos.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'puntos-mutual\')">Ver Puntos Mutual</button></div>' +
-              '<div class="asoc360-module-card"><div><h4>WhatsApp y Teleprom</h4><p>Historial de conversaciones y seguimiento por WhatsApp.</p></div><button type="button" class="v6-btn-normal" style="padding:7px 12px;font-size:0.8rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-whatsapp-bot\')">Abrir Canales WhatsApp</button></div>' +
+            '<div class="fv-info-block-head" style="flex-wrap:wrap;gap:8px;">' +
+              '<h4 class="fv-info-block-title">Evaluaciones In-Place y Ecosistema (DNI ' + sanitizeHTML(dniClean) + ')</h4>' +
+              '<button type="button" class="audit20-btn audit20-btn--navy" style="padding:5px 12px;font-size:0.76rem;" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\', [\'fedem\',\'cuad\'])">Sincronizar datos desde FEDEM / CUAD</button>' +
+            '</div>' +
+            '<div class="asoc360-subpanel-grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;">' +
+              '<div class="asoc360-module-card" style="display:flex;flex-direction:column;gap:8px;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                  '<h4 style="margin:0;">Evaluación CUAD (Paraná)</h4>' +
+                  '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.72rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'cuad\')">Módulo completo ↗</button>' +
+                '</div>' +
+                '<p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá disponible municipal, legajo y elegibilidad de plazos (12/24 cuotas) sin salir de esta ficha.</p>' +
+                '<div id="fvInPlaceCuadResult" style="font-size:0.76rem;color:#475569;padding:8px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;">Sin consulta en vivo en esta sesión.</div>' +
+                '<div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" onclick="consultarEvaluacionInPlace360(\'cuad\', \'' + sanitizeHTML(dniClean) + '\')">Consultar disponible CUAD ahora</button></div>' +
+              '</div>' +
+              '<div class="asoc360-module-card" style="display:flex;flex-direction:column;gap:8px;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                  '<h4 style="margin:0;">Evaluación FEDEM GyA</h4>' +
+                  '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.72rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'fedem\')">Analizar recibo ↗</button>' +
+                '</div>' +
+                '<p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá estado en padrón FEDEM, código de asociado y convenios activos en vivo.</p>' +
+                '<div id="fvInPlaceFedemResult" style="font-size:0.76rem;color:#475569;padding:8px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;">Sin consulta en vivo en esta sesión.</div>' +
+                '<div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" onclick="consultarEvaluacionInPlace360(\'fedem\', \'' + sanitizeHTML(dniClean) + '\')">Consultar padrón FEDEM ahora</button></div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed #e2e8f0;">' +
+              '<div style="font-size:0.76rem;font-weight:700;color:#475569;margin-bottom:8px;">Accesos rápidos del Ecosistema Mutual Modelo</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="cambiarTabFichaAsociado360(\'sidecreer\')">Historial SIDECREER</button>' +
+                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'mutual-pay\')">Mutual Modelo APP ↗</button>' +
+                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'puntos-mutual\')">Puntos Mutual ↗</button>' +
+                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-whatsapp-bot\')">WhatsApp y Teleprom ↗</button>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -1406,6 +1464,12 @@
       if (tabAct === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
         global.asociadoHub360.renderHistorialSidecreerEn('padronSidecreer360Body', dniClean, asoc.apellido_nombres || '');
       }
+      // Disparar análisis automáticos en segundo plano (sin bloquear la carga inicial)
+      setTimeout(function () {
+        if (typeof ejecutarAnalisis360Background === 'function') {
+          ejecutarAnalisis360Background(dniClean, { forzar: false });
+        }
+      }, 60);
     } catch (err) {
       detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
     }
@@ -2303,6 +2367,442 @@
     }
   }
 
+  // =========================================================================
+  // ANÁLISIS 360° EN SEGUNDO PLANO, EVALUACIONES IN-PLACE Y SYNC FEDEM/CUAD
+  // =========================================================================
+  let _analisis360ReqToken = 0;
+  let _syncExternos360Cache = { dni: '', cambios: [] };
+
+  function _badgeSemantica4Estados(estadoRaw) {
+    const up = String(estadoRaw || '').toUpperCase();
+    if (up === 'APTO' || up === 'APROBADO' || up === 'VIGENTE' || up === 'VALIDO') {
+      return { bg: '#dcfce7', fg: '#166534', border: '#86efac', label: 'Apto' };
+    }
+    if (up === 'RECHAZADO' || up === 'INVALIDO' || up === 'ERROR') {
+      return { bg: '#fee2e2', fg: '#991b1b', border: '#fca5a5', label: up === 'ERROR' ? 'Error' : 'Alerta crítica' };
+    }
+    if (up === 'OBSERVADO' || up === 'DATOS_INCOMPLETOS' || up === 'PENDIENTE_VALIDACION') {
+      const lbl = up === 'DATOS_INCOMPLETOS' ? 'Faltan datos DNI' : (up === 'PENDIENTE_VALIDACION' ? 'Requiere asistida' : 'Observado');
+      return { bg: '#fef3c7', fg: '#92400e', border: '#fcd34d', label: lbl };
+    }
+    return { bg: '#eff6ff', fg: '#1e40af', border: '#bfdbfe', label: estadoRaw || 'Informativo' };
+  }
+
+  function _renderizarPanelAnalisis360Bg(dni, data) {
+    const grid = document.getElementById('ficha360BgChecksGrid');
+    const badge = document.getElementById('ficha360BgStatusBadge');
+    if (!grid) return;
+
+    const mods = (data && data.modulos) || {};
+    const defs = [
+      { key: 'boletin_er', titulo: 'Boletín Oficial ER', pilar: 'BOLETIN_ER' },
+      { key: 'cajajper', titulo: 'Caja de Jubilaciones (CAJAJPER)', pilar: 'CAJAJPER' },
+      { key: 'listas_uif', titulo: 'Listas Gubernamentales (UIF / PEP / RePET)', pilar: 'LISTAS_UIF' },
+      { key: 'renaper', titulo: 'RENAPER / Identidad', pilar: 'RENAPER' },
+    ];
+
+    const cardsHtml = defs.map(function (def) {
+      const m = mods[def.key] || null;
+      if (!m) {
+        return '<div style="padding:10px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;">' +
+          '<div style="font-size:0.78rem;font-weight:800;color:#0f2744;">' + sanitizeHTML(def.titulo) + '</div>' +
+          '<div style="font-size:0.73rem;color:#64748b;margin-top:4px;">Sin evaluar aún.</div>' +
+        '</div>';
+      }
+      const sem = _badgeSemantica4Estados(m.estado);
+      const fechaTxt = m.fecha ? formatearFechaHoraAR(m.fecha) : '';
+      const origenTag = m.desde_cache ? 'caché 7d' : 'en vivo';
+      const alertas = Array.isArray(m.alertas) ? m.alertas : [];
+
+      let extraAccion = '';
+      if (def.key === 'renaper' && (m.estado === 'DATOS_INCOMPLETOS' || m.estado === 'PENDIENTE_VALIDACION')) {
+        extraAccion =
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.71rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Completar datos DNI</button>' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.71rem;" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dni) + '\');}})()">Validar vía MetaMap</button>' +
+          '</div>';
+      }
+
+      const detalleHtml = alertas.length > 0
+        ? '<details class="ui-accordion" style="margin-top:6px;"><summary style="font-size:0.71rem;cursor:pointer;color:#135596;font-weight:700;">Ver alertas (' + alertas.length + ')</summary><div class="ui-accordion-body" style="padding:6px 0 0;font-size:0.72rem;color:#334155;"><ul style="margin:0;padding-left:16px;">' +
+            alertas.map(function (a) { return '<li>' + sanitizeHTML(a) + '</li>'; }).join('') +
+          '</ul></div></details>'
+        : '';
+
+      return '<div style="padding:10px 12px;border-radius:10px;border:1px solid ' + sem.border + ';background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
+        '<div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">' +
+            '<strong style="font-size:0.78rem;color:#0f2744;line-height:1.25;">' + sanitizeHTML(def.titulo) + '</strong>' +
+            '<span class="badge-status" style="flex-shrink:0;padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;background:' + sem.bg + ';color:' + sem.fg + ';">' + sanitizeHTML(sem.label) + '</span>' +
+          '</div>' +
+          '<div style="font-size:0.74rem;color:#334155;margin-top:5px;line-height:1.35;">' + sanitizeHTML(m.resumen || 'Sin observaciones.') + '</div>' +
+          extraAccion +
+          detalleHtml +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:0.68rem;color:#64748b;">' +
+          '<span class="tabular-nums">' + sanitizeHTML(fechaTxt ? (fechaTxt + ' · ' + origenTag) : origenTag) + '</span>' +
+          '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dni) + '\', { forzar: true, modulos: [\'' + def.key + '\'] })">Re-consultar</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    grid.innerHTML = cardsHtml;
+
+    // Actualizar estados resumidos en Datos Económicos y KPI superior en vivo
+    if (mods.cajajper && mods.cajajper.estado) {
+      const elCaja = document.getElementById('fvEcoCajajperVal');
+      if (elCaja) elCaja.textContent = _etiquetaEstadoHumano(mods.cajajper.estado);
+    }
+    if (mods.boletin_er && mods.boletin_er.estado) {
+      const elBol = document.getElementById('fvEcoBoletinVal');
+      if (elBol) elBol.textContent = _etiquetaEstadoHumano(mods.boletin_er.estado);
+    }
+
+    if (badge) {
+      const errs = Object.keys((data && data.errores) || {});
+      if (errs.length > 0) {
+        badge.textContent = 'Completado con ' + errs.length + ' aviso(s)';
+        badge.style.background = '#fef3c7';
+        badge.style.color = '#92400e';
+      } else {
+        badge.textContent = 'Actualizado · ' + formatearFechaHoraAR((data && data.timestamp) || new Date().toISOString());
+        badge.style.background = '#dcfce7';
+        badge.style.color = '#166534';
+      }
+    }
+  }
+
+  async function ejecutarAnalisis360Background(dni, opts) {
+    const dniClean = String(dni || '').replace(/\D/g, '');
+    if (!dniClean || dniClean.length < 7) return;
+    const myToken = ++_analisis360ReqToken;
+    const options = opts || {};
+    const badge = document.getElementById('ficha360BgStatusBadge');
+    const grid = document.getElementById('ficha360BgChecksGrid');
+    if (badge) {
+      badge.textContent = options.forzar ? 'Re-consultando fuentes oficiales…' : 'Analizando en segundo plano…';
+      badge.style.background = '#eff6ff';
+      badge.style.color = '#1d4ed8';
+    }
+    if (options.forzar && !options.modulos && grid) {
+      grid.innerHTML =
+        '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+        '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+        '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+        '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>';
+    }
+
+    try {
+      const headers = Object.assign(
+        { 'Content-Type': 'application/json' },
+        (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {}
+      );
+      const bodyPayload = {
+        forzar: Boolean(options.forzar),
+        ttl_dias: options.ttl_dias != null ? Number(options.ttl_dias) : 7,
+        modulos: Array.isArray(options.modulos) ? options.modulos : ['boletin_er', 'cajajper', 'listas_uif', 'renaper'],
+        incluir_resumen_ia: true,
+      };
+      const resp = await fetchConTimeout(
+        `${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/analisis-360`,
+        { method: 'POST', headers, body: JSON.stringify(bodyPayload) },
+        45000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (myToken !== _analisis360ReqToken) return;
+      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+
+      // Si solo se re-consultó un módulo individual, mergear con resultados previos en caché
+      global._ficha360BgCache = global._ficha360BgCache || {};
+      const prev = global._ficha360BgCache[dniClean] || { modulos: {}, errores: {} };
+      const merged = Object.assign({}, data, {
+        modulos: Object.assign({}, prev.modulos || {}, data.modulos || {}),
+      });
+      global._ficha360BgCache[dniClean] = merged;
+      _renderizarPanelAnalisis360Bg(dniClean, merged);
+    } catch (err) {
+      if (myToken !== _analisis360ReqToken) return;
+      if (badge) {
+        badge.textContent = 'Error en análisis de fondo';
+        badge.style.background = '#fee2e2';
+        badge.style.color = '#991b1b';
+      }
+      if (grid && !grid.querySelector('.badge-status')) {
+        grid.innerHTML =
+          '<div style="grid-column:1/-1;padding:10px 12px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.76rem;">' +
+            'No se pudo ejecutar el análisis automático: ' + sanitizeHTML(err.message || String(err)) +
+          '</div>';
+      }
+    }
+  }
+
+  async function consultarEvaluacionInPlace360(tipo, dni) {
+    const dniClean = String(dni || '').replace(/\D/g, '');
+    if (!dniClean) return;
+    const boxId = tipo === 'cuad' ? 'fvInPlaceCuadResult' : 'fvInPlaceFedemResult';
+    const box = document.getElementById(boxId);
+    if (!box) return;
+    box.innerHTML = '<div class="ui-skeleton" style="height:44px;border-radius:6px;background:#e2e8f0;"></div>';
+
+    try {
+      const headers = Object.assign(
+        { 'Content-Type': 'application/json' },
+        (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {}
+      );
+      if (tipo === 'cuad') {
+        const resp = await fetchConTimeout(
+          `${RENDER_API_URL}/api/cuad/consultar-disponible`,
+          { method: 'POST', headers, body: JSON.stringify({ dni: dniClean, guardarEnBase: true }) },
+          35000
+        );
+        const d = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(d.detail || `HTTP ${resp.status}`);
+        if (!d.encontrado) {
+          box.innerHTML = '<strong style="color:#92400e;">No encontrado en CUAD Paraná</strong><div style="margin-top:2px;">' + sanitizeHTML(d.mensaje || 'Sin registro activo en padrón municipal.') + '</div>';
+          return;
+        }
+        const plazos = Array.isArray(d.elegibilidad_plazos) ? d.elegibilidad_plazos.join(' / ') + ' cuotas' : '—';
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">' +
+            '<strong style="color:#166534;">Encontrado en CUAD</strong>' +
+            '<span class="tabular-nums" style="font-weight:800;color:#0f2744;">Disponible: ' + sanitizeHTML(_formatPesosAR(d.disponible)) + '</span>' +
+          '</div>' +
+          '<div>Legajo: <strong class="tabular-nums">' + sanitizeHTML(d.nro_legajo || '—') + '</strong> · Plazos habilitados: <strong>' + sanitizeHTML(plazos) + '</strong></div>' +
+          (d.organismo ? ('<div style="color:#64748b;margin-top:2px;">' + sanitizeHTML(d.organismo) + '</div>') : '');
+      } else {
+        const resp = await fetchConTimeout(
+          `${RENDER_API_URL}/api/fedem-gya/consultar-asociado`,
+          { method: 'POST', headers, body: JSON.stringify({ dni: dniClean, incluirDetalle: true }) },
+          35000
+        );
+        const d = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(d.detail || `HTTP ${resp.status}`);
+        if (!d.encontrado) {
+          box.innerHTML = '<strong style="color:#92400e;">No encontrado en FEDEM GyA</strong><div style="margin-top:2px;">' + sanitizeHTML(d.mensaje || 'Sin registro en padrón FEDEM.') + '</div>';
+          return;
+        }
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">' +
+            '<strong style="color:#166534;">Encontrado en FEDEM GyA</strong>' +
+            '<span class="tabular-nums" style="font-weight:800;color:#0f2744;">Cód. #' + sanitizeHTML(d.codigo_cliente || '—') + '</span>' +
+          '</div>' +
+          '<div>Estado: <strong>' + sanitizeHTML(d.estado || 'ACTIVO') + '</strong> · Convenios: <strong class="tabular-nums">' + sanitizeHTML(String(d.cantidad_convenios != null ? d.cantidad_convenios : (Array.isArray(d.convenios) ? d.convenios.length : 0))) + '</strong></div>';
+      }
+    } catch (err) {
+      box.innerHTML = '<div style="color:#991b1b;">⚠️ ' + sanitizeHTML(err.message || String(err)) + '</div>';
+    }
+  }
+
+  function cerrarModalSincronizarExternos360() {
+    const modal = document.getElementById('modalSyncExternos360');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function _asegurarModalSincronizarExternos360() {
+    let modal = document.getElementById('modalSyncExternos360');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'modalSyncExternos360';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'modalSyncExternos360Title');
+    modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.52);align-items:center;justify-content:center;padding:16px;';
+    modal.innerHTML =
+      '<div style="background:#ffffff;border-radius:14px;border:1px solid #cbd5e1;width:100%;max-width:780px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;">' +
+        '<div style="padding:14px 18px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f8fafc;">' +
+          '<div>' +
+            '<h3 id="modalSyncExternos360Title" style="margin:0;font-size:1rem;font-weight:800;color:#0f2744;">Sincronizar y Actualizar Datos desde FEDEM / CUAD</h3>' +
+            '<p style="margin:2px 0 0;font-size:0.76rem;color:#64748b;">Compará los datos actuales de la ficha con los portales externos y elegí qué campos aplicar.</p>' +
+          '</div>' +
+          '<button type="button" aria-label="Cerrar modal" onclick="cerrarModalSincronizarExternos360()" style="border:1px solid #cbd5e1;background:#ffffff;border-radius:8px;width:32px;height:32px;cursor:pointer;font-weight:700;color:#334155;">✕</button>' +
+        '</div>' +
+        '<div style="padding:12px 18px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">' +
+          '<div style="display:flex;align-items:center;gap:14px;font-size:0.8rem;color:#0f2744;font-weight:600;">' +
+            '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chkSyncFuenteFedem" checked /> FEDEM GyA</label>' +
+            '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chkSyncFuenteCuad" checked /> CUAD Paraná</label>' +
+          '</div>' +
+          '<button type="button" id="btnSyncExternosConsultar" class="audit20-btn audit20-btn--navy" style="padding:6px 12px;font-size:0.78rem;">Consultar portales ahora</button>' +
+        '</div>' +
+        '<div id="modalSyncExternos360Body" style="padding:16px 18px;overflow-y:auto;flex:1;font-size:0.8rem;color:#334155;"></div>' +
+        '<div style="padding:12px 18px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:8px;background:#f8fafc;">' +
+          '<button type="button" class="audit20-btn audit20-btn--secondary" onclick="cerrarModalSincronizarExternos360()">Cancelar</button>' +
+          '<button type="button" id="btnSyncExternosAplicar" class="audit20-btn audit20-btn--emerald" disabled>Aplicar cambios seleccionados</button>' +
+        '</div>' +
+      '</div>';
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal) cerrarModalSincronizarExternos360();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && modal.style.display === 'flex') cerrarModalSincronizarExternos360();
+    });
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  async function _cargarPreviewSyncExternos360(dni) {
+    const body = document.getElementById('modalSyncExternos360Body');
+    const btnAplicar = document.getElementById('btnSyncExternosAplicar');
+    if (!body) return;
+    const chkF = document.getElementById('chkSyncFuenteFedem');
+    const chkC = document.getElementById('chkSyncFuenteCuad');
+    const fuentes = [];
+    if (!chkF || chkF.checked) fuentes.push('fedem');
+    if (!chkC || chkC.checked) fuentes.push('cuad');
+    if (fuentes.length === 0) {
+      body.innerHTML = '<div style="padding:12px;border-radius:10px;background:#fef3c7;color:#92400e;">Seleccioná al menos una fuente (FEDEM GyA o CUAD Paraná).</div>';
+      return;
+    }
+
+    if (btnAplicar) btnAplicar.disabled = true;
+    body.innerHTML =
+      '<div style="display:flex;flex-direction:column;gap:10px;">' +
+        '<div style="font-size:0.78rem;color:#475569;">Consultando ' + sanitizeHTML(fuentes.map((f) => f.toUpperCase()).join(' + ')) + ' para DNI <strong class="tabular-nums">' + sanitizeHTML(dni) + '</strong>…</div>' +
+        '<div class="ui-skeleton" style="height:48px;border-radius:8px;background:#f1f5f9;"></div>' +
+        '<div class="ui-skeleton" style="height:48px;border-radius:8px;background:#f1f5f9;"></div>' +
+        '<div class="ui-skeleton" style="height:48px;border-radius:8px;background:#f1f5f9;"></div>' +
+      '</div>';
+
+    try {
+      const headers = Object.assign(
+        { 'Content-Type': 'application/json' },
+        (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {}
+      );
+      const resp = await fetchConTimeout(
+        `${RENDER_API_URL}/api/asociados/${encodeURIComponent(dni)}/enriquecer-preview`,
+        { method: 'POST', headers, body: JSON.stringify({ fuentes }) },
+        45000
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+
+      const fEst = data.fuentes_estado || {};
+      const statusBadges = Object.keys(fEst).map(function (k) {
+        const st = fEst[k] || {};
+        if (!st.ok) {
+          return '<span style="padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#fee2e2;color:#991b1b;">' + sanitizeHTML(k.toUpperCase()) + ': Error (' + sanitizeHTML(st.error || 'Sin respuesta') + ')</span>';
+        }
+        return st.encontrado
+          ? '<span style="padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#dcfce7;color:#166534;">' + sanitizeHTML(k.toUpperCase()) + ': Encontrado</span>'
+          : '<span style="padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#f1f5f9;color:#475569;">' + sanitizeHTML(k.toUpperCase()) + ': Sin registro</span>';
+      }).join(' ');
+
+      const cambios = Array.isArray(data.cambios) ? data.cambios : [];
+      _syncExternos360Cache = { dni: dni, cambios: cambios };
+
+      if (cambios.length === 0) {
+        body.innerHTML =
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + statusBadges + '</div>' +
+          '<div style="padding:16px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;">' +
+            '<strong>La ficha ya está al día.</strong> No se encontraron campos nuevos ni diferencias respecto a las fuentes consultadas.' +
+          '</div>';
+        return;
+      }
+
+      const rowsHtml = cambios.map(function (c, idx) {
+        const checkedAttr = c.es_vacio_local ? ' checked' : '';
+        const valActHtml = c.es_vacio_local
+          ? '<span style="color:#94a3b8;font-style:italic;">Vacío</span>'
+          : '<span class="tabular-nums">' + sanitizeHTML(String(c.valor_actual)) + '</span>';
+        const valExtTxt = c.campo === 'ultimo_disponible' ? _formatPesosAR(c.valor_externo) : String(c.valor_externo);
+        return '<tr style="border-bottom:1px solid #e2e8f0;">' +
+          '<td style="padding:8px 6px;text-align:center;"><input type="checkbox" class="chk-sync-campo-360" data-idx="' + idx + '"' + checkedAttr + ' aria-label="Aplicar ' + sanitizeHTML(c.etiqueta) + '" /></td>' +
+          '<td style="padding:8px 6px;"><strong>' + sanitizeHTML(c.etiqueta) + '</strong><div style="font-size:0.69rem;color:#64748b;">' + sanitizeHTML(c.categoria) + ' · <span style="font-weight:700;color:#1e40af;">' + sanitizeHTML(c.fuente) + '</span></div></td>' +
+          '<td style="padding:8px 6px;">' + valActHtml + '</td>' +
+          '<td style="padding:8px 6px;font-weight:700;color:#0f2744;" class="tabular-nums">' + sanitizeHTML(valExtTxt) + '</td>' +
+        '</tr>';
+      }).join('');
+
+      body.innerHTML =
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + statusBadges + '</div>' +
+        '<div style="font-size:0.74rem;color:#475569;margin-bottom:8px;">Los campos vacíos en tu ficha vienen pre-marcados. Marcá manualmente los campos ya existentes solo si querés sobrescribirlos.</div>' +
+        '<div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:10px;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:0.77rem;">' +
+            '<thead><tr style="background:#f8fafc;border-bottom:1px solid #cbd5e1;text-align:left;color:#475569;">' +
+              '<th style="padding:8px 6px;width:36px;text-align:center;">✓</th>' +
+              '<th style="padding:8px 6px;">Campo / Fuente</th>' +
+              '<th style="padding:8px 6px;">Actual en Ficha</th>' +
+              '<th style="padding:8px 6px;">Nuevo Valor Externo</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>';
+
+      if (btnAplicar) {
+        btnAplicar.disabled = false;
+        btnAplicar.onclick = function () { aplicarSincronizacionExternos360(dni); };
+      }
+    } catch (err) {
+      body.innerHTML = '<div style="padding:12px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;">⚠️ Error consultando fuentes externas: ' + sanitizeHTML(err.message || String(err)) + '</div>';
+    }
+  }
+
+  async function aplicarSincronizacionExternos360(dni) {
+    const chks = Array.from(document.querySelectorAll('.chk-sync-campo-360:checked'));
+    if (chks.length === 0) {
+      if (typeof showToast === 'function') showToast('Seleccioná al menos un campo para aplicar.');
+      return;
+    }
+    const payload = {};
+    chks.forEach(function (chk) {
+      const idx = Number(chk.getAttribute('data-idx'));
+      const item = (_syncExternos360Cache.cambios || [])[idx];
+      if (item && item.campo) {
+        payload[item.campo] = item.valor_externo;
+      }
+    });
+
+    const btnAplicar = document.getElementById('btnSyncExternosAplicar');
+    if (btnAplicar) {
+      btnAplicar.disabled = true;
+      btnAplicar.textContent = 'Guardando…';
+    }
+    try {
+      const headers = Object.assign(
+        { 'Content-Type': 'application/json' },
+        (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {}
+      );
+      const resp = await fetchConTimeout(
+        `${RENDER_API_URL}/api/asociados/${encodeURIComponent(dni)}`,
+        { method: 'PATCH', headers, body: JSON.stringify(payload) },
+        20000
+      );
+      const d = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(d.detail || `HTTP ${resp.status}`);
+      cerrarModalSincronizarExternos360();
+      if (typeof showToast === 'function') showToast(`✅ ${Object.keys(payload).length} campo(s) actualizados desde fuentes externas.`);
+      await cargarFichaDetalleAsociado(dni);
+    } catch (err) {
+      if (typeof showToast === 'function') showToast(`⚠️ Error guardando cambios: ${err.message || err}`);
+    } finally {
+      if (btnAplicar) {
+        btnAplicar.disabled = false;
+        btnAplicar.textContent = 'Aplicar cambios seleccionados';
+      }
+    }
+  }
+
+  function abrirModalSincronizarExternos360(dni, fuentesDefault) {
+    const dniClean = String(dni || '').replace(/\D/g, '');
+    if (!dniClean) return;
+    const modal = _asegurarModalSincronizarExternos360();
+    const listF = Array.isArray(fuentesDefault) && fuentesDefault.length ? fuentesDefault : ['fedem', 'cuad'];
+    const chkF = document.getElementById('chkSyncFuenteFedem');
+    const chkC = document.getElementById('chkSyncFuenteCuad');
+    if (chkF) chkF.checked = listF.includes('fedem');
+    if (chkC) chkC.checked = listF.includes('cuad');
+    const btnConsultar = document.getElementById('btnSyncExternosConsultar');
+    if (btnConsultar) {
+      btnConsultar.onclick = function () { _cargarPreviewSyncExternos360(dniClean); };
+    }
+    modal.style.display = 'flex';
+    _cargarPreviewSyncExternos360(dniClean);
+  }
+
+  global.ejecutarAnalisis360Background = ejecutarAnalisis360Background;
+  global.consultarEvaluacionInPlace360 = consultarEvaluacionInPlace360;
+  global.abrirModalSincronizarExternos360 = abrirModalSincronizarExternos360;
+  global.cerrarModalSincronizarExternos360 = cerrarModalSincronizarExternos360;
+  global.aplicarSincronizacionExternos360 = aplicarSincronizacionExternos360;
   global.sincronizarAsociadosDesdeExpedientes = sincronizarAsociadosDesdeExpedientes;
   global.verComprobanteMutualPayFicha360 = verComprobanteMutualPayFicha360;
   global.solicitarRevalidacionMutualPayFicha360 = solicitarRevalidacionMutualPayFicha360;

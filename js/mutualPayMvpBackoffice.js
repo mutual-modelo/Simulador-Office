@@ -30,6 +30,11 @@
     promoBannerUploading: false,
     promoTycModal: null,
     filtroPromo: { q: '', estado: 'TODAS' },
+    bannersServicios: null,
+    bannersServiciosSubtab: 'home_cards',
+    bannersServiciosLoading: false,
+    bannersServiciosSaving: false,
+    bannersServiciosUploadingKey: '',
     ventas: [],
     liquidaciones: [],
     loading: false,
@@ -1273,6 +1278,7 @@
       return;
     }
     panel.innerHTML = `
+      <div id="mpMvpBannersServiciosBox"></div>
       <div id="mpMvpOperacionQrBox"></div>
       <div id="mpMvpMigrarCdnBox"></div>
       <div class="mpmvp-form-card" style="border:1.5px solid #cbd5e1;">
@@ -1288,6 +1294,7 @@
         </div>
       </div>
     `;
+    renderPanelBannersServicios();
     renderPanelConfigOperacionQr();
     renderPanelMigrarCdn();
   }
@@ -10316,6 +10323,337 @@
     }
   }
 
+  // ==========================================================================
+  // PERSONALIZACIÓN DE BANNERS DE SERVICIOS (INICIO Y MÁS SERVICIOS)
+  // ==========================================================================
+  async function cargarBannersServiciosMpMvp(forzar) {
+    if (state.bannersServiciosLoading) return;
+    if (state.bannersServicios && !forzar) {
+      renderPanelBannersServicios();
+      return;
+    }
+    state.bannersServiciosLoading = true;
+    renderPanelBannersServicios();
+    try {
+      const res = await apiMvp('/admin/banners-servicios', { method: 'GET' });
+      state.bannersServicios = {
+        home_cards: (res && res.home_cards) ? res.home_cards : {},
+        mas_servicios_cards: (res && res.mas_servicios_cards) ? res.mas_servicios_cards : {},
+        defaults: (res && res.defaults) ? res.defaults : { home_cards: {}, mas_servicios_cards: {} },
+      };
+    } catch (err) {
+      toast(`⚠️ No se pudo cargar la configuración de banners: ${err.message}`);
+    } finally {
+      state.bannersServiciosLoading = false;
+      renderPanelBannersServicios();
+    }
+  }
+
+  function cambiarSubtabBannersServiciosMpMvp(sec) {
+    state.bannersServiciosSubtab = sec === 'mas_servicios_cards' ? 'mas_servicios_cards' : 'home_cards';
+    renderPanelBannersServicios();
+  }
+
+  function _actualizarCampoBannerServicioMpMvp(sec, cardId, campo, valor) {
+    if (!state.bannersServicios || !state.bannersServicios[sec]) return;
+    const item = state.bannersServicios[sec][cardId];
+    if (!item) return;
+    item[campo] = valor;
+    _actualizarPreviewBannerServicioDom(sec, cardId);
+  }
+
+  function _actualizarPreviewBannerServicioDom(sec, cardId) {
+    const prev = document.getElementById(`mpMvpBannerPrev_${sec}_${cardId}`);
+    if (!prev || !state.bannersServicios || !state.bannersServicios[sec]) return;
+    const item = state.bannersServicios[sec][cardId] || {};
+    const imgUrl = item.imagen_url ? resolverUrlMediaPromoMpMvp(item.imagen_url) : '';
+    const esOscuro = item.tema_texto === 'oscuro';
+    const esHome = sec === 'home_cards';
+    const bgHex = item.color_fondo || '#0F2744';
+
+    if (imgUrl) {
+      const scrim = esOscuro
+        ? 'linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 45%, rgba(255,255,255,0.08) 100%)'
+        : 'linear-gradient(180deg, rgba(11,31,56,0.86) 0%, rgba(15,39,68,0.56) 48%, rgba(15,39,68,0.12) 100%)';
+      prev.style.background = `${scrim}, url('${imgUrl.replace(/'/g, "\\'")}') center / cover no-repeat`;
+      prev.style.color = esOscuro ? '#111827' : '#ffffff';
+      prev.style.borderColor = esOscuro ? '#e5dfd3' : 'rgba(255,255,255,0.22)';
+    } else {
+      prev.style.background = esHome ? bgHex : '#ffffff';
+      prev.style.color = esHome ? '#ffffff' : '#0f2744';
+      prev.style.borderColor = '#e5dfd3';
+    }
+
+    const titleEl = prev.querySelector('[data-prev-title]');
+    const descEl = prev.querySelector('[data-prev-desc]');
+    const ctaEl = prev.querySelector('[data-prev-cta]');
+    const badgeEl = prev.querySelector('[data-prev-badge]');
+    if (titleEl) titleEl.textContent = item.titulo || cardId;
+    if (descEl) descEl.textContent = item.descripcion || '';
+    if (ctaEl) ctaEl.textContent = `${item.cta_texto || 'Ingresar'} →`;
+    if (badgeEl) {
+      badgeEl.textContent = item.badge || '';
+      badgeEl.style.display = item.badge ? 'inline-block' : 'none';
+    }
+    prev.style.opacity = item.oculto ? '0.45' : '1';
+  }
+
+  async function onSelectImagenBannerServicioMpMvp(sec, cardId, ev) {
+    const file = ev && ev.target && ev.target.files ? ev.target.files[0] : null;
+    if (ev && ev.target) ev.target.value = '';
+    if (!file) return;
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (file.type && !allowed.includes(file.type.toLowerCase())) {
+      toast('⚠️ Formato no admitido. Usá JPG, PNG o WEBP.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast('⚠️ La imagen supera el límite de 8 MB.');
+      return;
+    }
+    state.bannersServiciosUploadingKey = `${sec}:${cardId}`;
+    renderPanelBannersServicios();
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await apiMvp(
+        `/admin/banners-servicios/${encodeURIComponent(sec)}/${encodeURIComponent(cardId)}/imagen`,
+        { method: 'POST', body: fd }
+      );
+      if (state.bannersServicios && state.bannersServicios[sec] && state.bannersServicios[sec][cardId]) {
+        state.bannersServicios[sec][cardId].imagen_url = (res && res.imagen_url) || '';
+      }
+      toast('✅ Imagen subida correctamente.');
+    } catch (err) {
+      toast(`⚠️ Error subiendo imagen: ${err.message}`);
+    } finally {
+      state.bannersServiciosUploadingKey = '';
+      renderPanelBannersServicios();
+    }
+  }
+
+  async function eliminarImagenBannerServicioMpMvp(sec, cardId) {
+    state.bannersServiciosUploadingKey = `${sec}:${cardId}`;
+    renderPanelBannersServicios();
+    try {
+      await apiMvp(
+        `/admin/banners-servicios/${encodeURIComponent(sec)}/${encodeURIComponent(cardId)}/imagen`,
+        { method: 'DELETE' }
+      );
+      if (state.bannersServicios && state.bannersServicios[sec] && state.bannersServicios[sec][cardId]) {
+        state.bannersServicios[sec][cardId].imagen_url = '';
+      }
+      toast('🗑️ Imagen eliminada. Se usará el fondo por defecto.');
+    } catch (err) {
+      toast(`⚠️ Error eliminando imagen: ${err.message}`);
+    } finally {
+      state.bannersServiciosUploadingKey = '';
+      renderPanelBannersServicios();
+    }
+  }
+
+  function restaurarDefaultBannerServicioMpMvp(sec, cardId) {
+    if (!state.bannersServicios || !state.bannersServicios.defaults) return;
+    const def = (state.bannersServicios.defaults[sec] || {})[cardId];
+    if (!def) return;
+    state.bannersServicios[sec][cardId] = Object.assign({}, def);
+    renderPanelBannersServicios();
+    toast('↩️ Valores restaurados localmente. Hacé clic en "Guardar cambios" para publicar.');
+  }
+
+  async function guardarBannersServiciosMpMvp() {
+    if (!state.bannersServicios || state.bannersServiciosSaving) return;
+    state.bannersServiciosSaving = true;
+    renderPanelBannersServicios();
+    try {
+      const res = await apiMvp('/admin/banners-servicios', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          home_cards: state.bannersServicios.home_cards || {},
+          mas_servicios_cards: state.bannersServicios.mas_servicios_cards || {},
+        }),
+      });
+      state.bannersServicios = {
+        home_cards: (res && res.home_cards) || state.bannersServicios.home_cards,
+        mas_servicios_cards: (res && res.mas_servicios_cards) || state.bannersServicios.mas_servicios_cards,
+        defaults: state.bannersServicios.defaults || { home_cards: {}, mas_servicios_cards: {} },
+      };
+      toast('✅ Banners de servicios guardados y publicados en la App.');
+    } catch (err) {
+      toast(`⚠️ No se pudo guardar: ${err.message}`);
+    } finally {
+      state.bannersServiciosSaving = false;
+      renderPanelBannersServicios();
+    }
+  }
+
+  function renderPanelBannersServicios() {
+    const box = document.getElementById('mpMvpBannersServiciosBox');
+    if (!box) return;
+    if (!esAdminMvp()) {
+      box.innerHTML = '';
+      return;
+    }
+
+    if (!state.bannersServicios && !state.bannersServiciosLoading) {
+      cargarBannersServiciosMpMvp(false);
+      return;
+    }
+
+    if (state.bannersServiciosLoading && !state.bannersServicios) {
+      box.innerHTML = `
+        <div class="mpmvp-form-card" style="margin-bottom:1rem;border:1.5px solid #cbd5e1;">
+          <p style="margin:0;font-size:0.84rem;color:#64748b;">⏳ Cargando configuración de banners de servicios...</p>
+        </div>
+      `;
+      return;
+    }
+
+    const sec = state.bannersServiciosSubtab === 'mas_servicios_cards' ? 'mas_servicios_cards' : 'home_cards';
+    const esHome = sec === 'home_cards';
+    const mapCards = (state.bannersServicios && state.bannersServicios[sec]) || {};
+    const items = Object.values(mapCards).sort((a, b) => Number(a.orden || 99) - Number(b.orden || 99));
+
+    const cardsHtml = items.map((item) => {
+      const cid = String(item.id || '');
+      const imgUrl = item.imagen_url ? resolverUrlMediaPromoMpMvp(item.imagen_url) : '';
+      const esOscuro = item.tema_texto === 'oscuro';
+      const isUp = state.bannersServiciosUploadingKey === `${sec}:${cid}`;
+      const bgHex = item.color_fondo || '#0F2744';
+      const scrim = esOscuro
+        ? 'linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 45%, rgba(255,255,255,0.08) 100%)'
+        : 'linear-gradient(180deg, rgba(11,31,56,0.86) 0%, rgba(15,39,68,0.56) 48%, rgba(15,39,68,0.12) 100%)';
+      const prevBg = imgUrl
+        ? `${scrim}, url('${esc(imgUrl)}') center / cover no-repeat`
+        : (esHome ? bgHex : '#ffffff');
+      const prevColor = imgUrl ? (esOscuro ? '#111827' : '#ffffff') : (esHome ? '#ffffff' : '#0f2744');
+
+      return `
+        <div style="border:1px solid #e2e8f0;border-radius:14px;padding:0.9rem;background:#fff;display:grid;grid-template-columns:minmax(210px,260px) 1fr;gap:1rem;align-items:start;">
+          <div style="display:flex;flex-direction:column;gap:0.55rem;">
+            <div
+              id="mpMvpBannerPrev_${esc(sec)}_${esc(cid)}"
+              style="position:relative;border-radius:18px;overflow:hidden;min-height:${esHome ? '170px' : '136px'};padding:0.9rem;display:flex;flex-direction:column;justify-content:space-between;border:1px solid #e5dfd3;box-shadow:0 6px 16px rgba(15,39,68,0.1);background:${prevBg};color:${prevColor};opacity:${item.oculto ? '0.45' : '1'};"
+            >
+              <div>
+                <div data-prev-title style="font-size:${esHome ? '1.02rem' : '0.92rem'};font-weight:900;line-height:1.15;">${esc(item.titulo || cid)}</div>
+                <div data-prev-desc style="font-size:0.74rem;opacity:0.9;margin-top:0.25rem;line-height:1.25;">${esc(item.descripcion || '')}</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;margin-top:0.65rem;">
+                <span data-prev-cta style="font-size:0.76rem;font-weight:800;">${esc(item.cta_texto || 'Ingresar')} →</span>
+                ${!esHome ? `<span data-prev-badge style="font-size:0.66rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#0f2744;color:#fff;${item.badge ? '' : 'display:none;'}">${esc(item.badge || '')}</span>` : ''}
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+              <label class="mp-btn mp-btn-secondary" style="font-size:0.74rem;padding:0.35rem 0.65rem;cursor:pointer;margin:0;">
+                ${isUp ? '⏳ Subiendo...' : '📷 Subir imagen'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="window.onSelectImagenBannerServicioMpMvp('${esc(sec)}','${esc(cid)}',event)" ${isUp ? 'disabled' : ''} />
+              </label>
+              ${imgUrl ? `
+                <button type="button" class="mp-btn mp-btn-ghost" style="font-size:0.74rem;padding:0.35rem 0.6rem;color:#b91c1c;" onclick="window.eliminarImagenBannerServicioMpMvp('${esc(sec)}','${esc(cid)}')" ${isUp ? 'disabled' : ''}>
+                  Quitar foto
+                </button>
+              ` : ''}
+              <button type="button" class="mp-btn mp-btn-ghost" style="font-size:0.74rem;padding:0.35rem 0.6rem;" onclick="window.restaurarDefaultBannerServicioMpMvp('${esc(sec)}','${esc(cid)}')">
+                Restaurar
+              </button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.6rem;">
+            <label style="display:flex;flex-direction:column;gap:3px;font-size:0.74rem;font-weight:700;color:#334155;">
+              Título
+              <input type="text" value="${esc(item.titulo || '')}" oninput="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','titulo',this.value)" style="padding:0.42rem 0.55rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:3px;font-size:0.74rem;font-weight:700;color:#334155;">
+              Botón de acción (CTA)
+              <input type="text" value="${esc(item.cta_texto || '')}" oninput="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','cta_texto',this.value)" style="padding:0.42rem 0.55rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:3px;font-size:0.74rem;font-weight:700;color:#334155;grid-column:1/-1;">
+              Descripción breve
+              <input type="text" value="${esc(item.descripcion || '')}" oninput="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','descripcion',this.value)" style="padding:0.42rem 0.55rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:3px;font-size:0.74rem;font-weight:700;color:#334155;grid-column:1/-1;">
+              URL de imagen de fondo (opcional o subida desde PC)
+              <input type="text" value="${esc(item.imagen_url || '')}" placeholder="https://... (dejar vacío para usar color)" oninput="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','imagen_url',this.value)" style="padding:0.42rem 0.55rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:3px;font-size:0.74rem;font-weight:700;color:#334155;">
+              Contraste de texto sobre foto
+              <select onchange="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','tema_texto',this.value)" style="padding:0.42rem 0.55rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;background:#fff;">
+                <option value="claro" ${!esOscuro ? 'selected' : ''}>Texto Claro (foto oscura)</option>
+                <option value="oscuro" ${esOscuro ? 'selected' : ''}>Texto Oscuro (foto clara)</option>
+              </select>
+            </label>
+            ${!esHome ? `
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:0.74rem;font-weight:700;color:#334155;">
+                Etiqueta / Badge
+                <input type="text" value="${esc(item.badge || '')}" oninput="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','badge',this.value)" style="padding:0.42rem 0.55rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;" />
+              </label>
+            ` : `
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:0.74rem;font-weight:700;color:#334155;">
+                Color de respaldo (sin foto)
+                <input type="color" value="${esc(bgHex)}" oninput="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','color_fondo',this.value)" style="height:34px;width:100%;padding:2px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;" />
+              </label>
+            `}
+            <div style="display:flex;align-items:center;gap:0.75rem;padding-top:0.35rem;">
+              <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.76rem;font-weight:700;color:#334155;cursor:pointer;">
+                <input type="checkbox" ${item.oculto ? '' : 'checked'} onchange="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','oculto',!this.checked)" />
+                Visible en la App
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.74rem;font-weight:700;color:#64748b;">
+                Orden:
+                <input type="number" min="1" max="99" value="${esc(item.orden || 1)}" oninput="window._actualizarCampoBannerServicioMpMvp('${esc(sec)}','${esc(cid)}','orden',Number(this.value)||1)" style="width:54px;padding:0.25rem 0.4rem;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;" />
+              </label>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    box.innerHTML = `
+      <div class="mpmvp-form-card" style="margin-bottom:1rem;border:1.5px solid #cbd5e1;">
+        <div class="mpmvp-form-head" style="flex-wrap:wrap;gap:0.75rem;">
+          <div>
+            <h4 style="margin:0;">Personalización de Banners de Servicios (Inicio y Más Servicios)</h4>
+            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">
+              Subí imágenes de fondo, ajustá el contraste de texto (claro u oscuro), editá títulos, descripciones y botones de acción manteniendo las tarjetas apilables de Inicio y las 2 columnas de Más Servicios.
+            </p>
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:center;">
+            <button type="button" class="mp-btn mp-btn-ghost" onclick="window.cargarBannersServiciosMpMvp(true)" ${state.bannersServiciosLoading ? 'disabled' : ''}>
+              ↻ Recargar
+            </button>
+            <button type="button" class="mp-btn mp-btn-primary" onclick="window.guardarBannersServiciosMpMvp()" ${state.bannersServiciosSaving ? 'disabled' : ''}>
+              ${state.bannersServiciosSaving ? 'Guardando...' : '💾 Guardar cambios'}
+            </button>
+          </div>
+        </div>
+
+        <div class="mpmvp-push-subtabs" style="margin:0.85rem 0;">
+          <button type="button" class="mpmvp-push-subtab ${esHome ? 'active' : ''}" onclick="window.cambiarSubtabBannersServiciosMpMvp('home_cards')">
+            Tarjetas de Inicio (Apilables)
+          </button>
+          <button type="button" class="mpmvp-push-subtab ${!esHome ? 'active' : ''}" onclick="window.cambiarSubtabBannersServiciosMpMvp('mas_servicios_cards')">
+            Grilla "Más Servicios" (2 columnas)
+          </button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0.75rem;">
+          ${cardsHtml || '<p style="font-size:0.82rem;color:#64748b;">No hay tarjetas configuradas en esta sección.</p>'}
+        </div>
+      </div>
+    `;
+  }
+
+  global.cargarBannersServiciosMpMvp = cargarBannersServiciosMpMvp;
+  global.cambiarSubtabBannersServiciosMpMvp = cambiarSubtabBannersServiciosMpMvp;
+  global._actualizarCampoBannerServicioMpMvp = _actualizarCampoBannerServicioMpMvp;
+  global.onSelectImagenBannerServicioMpMvp = onSelectImagenBannerServicioMpMvp;
+  global.eliminarImagenBannerServicioMpMvp = eliminarImagenBannerServicioMpMvp;
+  global.restaurarDefaultBannerServicioMpMvp = restaurarDefaultBannerServicioMpMvp;
+  global.guardarBannersServiciosMpMvp = guardarBannersServiciosMpMvp;
   global.guardarGestionSolicitudAyudaMpMvp = guardarGestionSolicitudAyudaMpMvp;
   global.revertirSolicitudAyudaCuadMpMvp = revertirSolicitudAyudaCuadMpMvp;
   global.abrirAltaCuadDesdeVentaMpMvp = abrirAltaCuadDesdeVentaMpMvp;

@@ -1351,14 +1351,14 @@
                 <input id="scNuevoAgenteNombre" type="text" class="sc-hub-input" placeholder="PC-OFICINA-1" />
               </div>
               <button type="button" class="mp-btn mp-btn-primary" style="min-height:38px;" onclick="window.sidecreerHubCrearAgente()">Generar y Bajar Config</button>
-              <a href="downloads/ammer-sidecreer-agent.zip?v=10" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">2. Bajar Instalador (.zip v1.8)</a>
+              <a href="downloads/ammer-sidecreer-agent.zip?v=11" download="ammer-sidecreer-agent.zip" class="mp-btn" style="min-height:38px;text-decoration:none;">2. Bajar Instalador (.zip v1.8.1)</a>
             </div>
             <div style="font-size:11.5px;color:#475569;margin-top:8px;">
               <strong>3.</strong> Descomprimí el <code>.zip</code> en la PC Windows y hacé doble clic en <code>INSTALAR_AGENTE.bat</code>. Instala automáticamente todo lo necesario (incluyendo Node.js si falta, sin permisos de administrador), te pide usuario/clave de Sidecreer Pagos una sola vez y queda corriendo oculto al iniciar Windows.
             </div>
-            ${state.agentes.some((a) => a.online && a.version_agente && String(a.version_agente) < '1.8.0')
+            ${state.agentes.some((a) => a.online && a.version_agente && String(a.version_agente) < '1.8.1')
               ? `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;font-size:12px;color:#92400e;">
-                   ⚠️ <strong>Actualización disponible (v1.8.0):</strong> tenés al menos una PC conectada con una versión anterior del agente. Descargá el nuevo <code>.zip v1.8</code> y ejecutá <code>INSTALAR_AGENTE.bat</code> para corregir la apertura de Mis Operaciones, el control anti rate-limit y la paginación completa (conserva tu configuración actual).
+                   ⚠️ <strong>Actualización disponible (v1.8.1):</strong> tenés al menos una PC conectada con una versión anterior del agente. Descargá el nuevo <code>.zip v1.8.1</code> y ejecutá <code>INSTALAR_AGENTE.bat</code> para incluir el 100% de las operaciones del día actual y todos los Links Enviados (conserva tu configuración actual).
                  </div>`
               : ''}
             ${recienCreado}

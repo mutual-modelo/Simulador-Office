@@ -1,5 +1,5 @@
 /**
- * AMMER — Agente Silencioso Sidecreer Pagos (v1.8.0)
+ * AMMER — Agente Silencioso Sidecreer Pagos (v1.8.1)
  *
  * Corre oculto en segundo plano en una o varias PCs de la oficina (IP Argentina).
  * - Envía heartbeat y consulta cola de trabajos cada 10 s (HTTPS saliente, sin abrir puertos).
@@ -9,14 +9,14 @@
  *   * Interactive Grid (.a-GV con .a-GV-w-frozen + .a-GV-w-scroll y/o modelo JS APEX)
  *   * Sticky Header (.t-fht-wrapper)
  *   * Interactive Report / Classic Report (<table>)
- *   * Paginación completa 1..N + scroll/Cargar más, APEX Date Picker y control anti rate-limit.
+ *   * Paginación completa 1..N + model.fetchAll()/scroll, APEX Date Picker inclusivo (hoy+1) y anti rate-limit.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.8.1';
 export const DEFAULT_FECHA_DESDE_AR = '01/01/2025';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
@@ -480,9 +480,25 @@ export function resolverFechaHastaDinamica(fechaHastaParam, forzar = false, ahor
   return raw;
 }
 
+/**
+ * Suma `dias` a una fecha en formato DD/MM/YYYY y devuelve DD/MM/YYYY.
+ * Se usa con +1 día en filtros Oracle APEX donde `TO_DATE(:HASTA, 'DD/MM/YYYY')`
+ * trunca a las 00:00:00 y excluye las operaciones/links creados durante el día actual.
+ */
+export function sumarDiasFechaAr(fechaAr, dias = 1) {
+  const m = String(fechaAr || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return String(fechaAr || '').trim();
+  const d = new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]) + Number(dias || 0)));
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = String(d.getUTCFullYear());
+  return `${dd}/${mm}/${yyyy}`;
+}
+
 async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta = '', tipoTabla = '') {
   const fDesde = String(fechaDesdeAr || DEFAULT_FECHA_DESDE_AR).trim() || DEFAULT_FECHA_DESDE_AR;
-  const fHasta = String(fechaHastaAr || formatearFechaHoyAr()).trim() || formatearFechaHoyAr();
+  const fHastaBase = String(fechaHastaAr || formatearFechaHoyAr()).trim() || formatearFechaHoyAr();
+  const fHasta = sumarDiasFechaAr(fHastaBase, 1);
   const fDesdeIso = fechaArAIso(fDesde);
   const fHastaIso = fechaArAIso(fHasta);
 
@@ -633,6 +649,36 @@ async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta
         }
       } else {
         await page.waitForTimeout(800);
+      }
+      if (matchedFrame) {
+        const hayErrorFecha = await matchedFrame
+          .evaluate(() => {
+            const errs = Array.from(document.querySelectorAll('.t-Form-error, .a-Notification--error, #APEX_ERROR_MESSAGE'));
+            return errs.some((el) => {
+              const st = window.getComputedStyle(el);
+              return st && st.display !== 'none' && st.visibility !== 'hidden' && String(el.textContent || '').trim().length > 0;
+            });
+          })
+          .catch(() => false);
+        if (hayErrorFecha) {
+          log(`Aviso APEX al filtrar con Fecha Hasta ${fHasta}: reintentando con Fecha Hasta vacía para incluir el día actual.`);
+          await matchedFrame
+            .evaluate(() => {
+              const visibles = Array.from(document.querySelectorAll('input')).filter((el) => !el.disabled && !el.readOnly);
+              const inpHasta = visibles.find((el) => /hasta|f_has|fhas|fecha_h/i.test(`${el.id} ${el.name}`));
+              if (inpHasta) {
+                if (window.apex && window.apex.item && inpHasta.id) {
+                  try { window.apex.item(inpHasta.id.replace(/_input$/i, '')).setValue(''); } catch (_) {}
+                }
+                inpHasta.value = '';
+                inpHasta.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            })
+            .catch(() => {});
+          await pulsarBotonFiltrarSiExiste(page, matchedFrame);
+          await page.waitForLoadState('networkidle', { timeout: 9000 }).catch(() => {});
+          await esperarSpinnerApex(page, matchedFrame, 8000);
+        }
       }
     }
   }
@@ -860,14 +906,30 @@ async function clickSiguientePaginaEnFrame(frame) {
           return true;
         }
       }
-      const scrollContainers = Array.from(document.querySelectorAll('.a-GV-bdy .a-GV-w-scroll, .a-GV-bdy'));
+      const scrollContainers = Array.from(
+        document.querySelectorAll('.a-GV-bdy .a-GV-w-scroll, .a-GV-bdy, .a-IG-body, .t-Body-main, .t-Body-content')
+      );
       for (const sc of scrollContainers) {
         if (!sc || sc.scrollHeight <= sc.clientHeight + 20) continue;
         const antesTop = sc.scrollTop;
         const maxTop = sc.scrollHeight - sc.clientHeight;
         if (antesTop + 10 < maxTop) {
-          sc.scrollTop = Math.min(maxTop, antesTop + Math.max(sc.clientHeight, 600));
+          sc.scrollTop = Math.min(maxTop, antesTop + Math.max(sc.clientHeight, 700));
           sc.dispatchEvent(new Event('scroll', { bubbles: true }));
+          return true;
+        }
+      }
+      // Último recurso para scroll virtual: llevar al viewport la última fila visible + scroll de ventana
+      const trs = Array.from(document.querySelectorAll('.a-GV-bdy tbody tr, table tbody tr')).filter((tr) => tr.querySelector('td'));
+      if (trs.length >= 10) {
+        const lastTr = trs[trs.length - 1];
+        const prevWinY = window.scrollY || document.documentElement.scrollTop || 0;
+        const maxWinY = Math.max(0, (document.documentElement.scrollHeight || 0) - window.innerHeight);
+        try {
+          lastTr.scrollIntoView({ block: 'end' });
+        } catch (_) {}
+        if (prevWinY + 10 < maxWinY) {
+          window.scrollBy(0, Math.max(window.innerHeight, 700));
           return true;
         }
       }
@@ -876,6 +938,128 @@ async function clickSiguientePaginaEnFrame(frame) {
     });
   } catch (_) {
     return false;
+  }
+}
+
+/**
+ * Para Interactive Grids de Oracle APEX con paginación por scroll ("Total 450"),
+ * solicita al modelo JS nativo de APEX (`model.fetchAll`) cargar todos los registros
+ * y los devuelve ya normalizados (descartando URLs `javascript:`).
+ */
+async function intentarCargarTodoModeloApex(frame, tipoObjetivo, timeoutMs = 25000) {
+  if (!frame) return [];
+  try {
+    return await frame.evaluate(
+      ({ tipo, maxMs }) =>
+        new Promise((resolve) => {
+          const norm = (s) =>
+            String(s || '')
+              .trim()
+              .toLowerCase()
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .replace(/\s+/g, ' ');
+          const coincideTipo = (headers) => {
+            const joined = norm((headers || []).join(' | '));
+            if (!joined) return false;
+            if (tipo === 'links') {
+              return (
+                (joined.includes('referencia') && (joined.includes('fecha de venc') || joined.includes('e-mail') || joined.includes('email'))) ||
+                (joined.includes('link') && (joined.includes('referencia') || joined.includes('producto') || joined.includes('venc')))
+              );
+            }
+            return (
+              (joined.includes('transaccion') && joined.includes('resultado')) ||
+              ((joined.includes('transaccion') || joined.includes('autorizacion') || joined.includes('tarjeta')) &&
+                (joined.includes('importe') || joined.includes('resultado')))
+            );
+          };
+
+          if (!window.apex || typeof window.apex.region !== 'function') {
+            resolve([]);
+            return;
+          }
+
+          let targetModel = null;
+          let targetCols = [];
+          let targetHeaders = [];
+          for (const igEl of Array.from(document.querySelectorAll('.a-IG[id], [id$="_ig"]'))) {
+            try {
+              const rid = igEl.id.replace(/_ig$/, '');
+              const reg = window.apex.region(rid) || window.apex.region(igEl.id);
+              const widget = reg && typeof reg.widget === 'function' ? reg.widget() : null;
+              const gridView = widget && typeof widget.interactiveGrid === 'function' ? widget.interactiveGrid('getViews', 'grid') : null;
+              const model = gridView && gridView.model;
+              const cols = gridView && gridView.getColumns ? gridView.getColumns() : [];
+              if (!model || !Array.isArray(cols) || !cols.length) continue;
+              const visCols = cols.filter((c) => c && c.heading && !c.hidden);
+              const headers = visCols.map((c) => String(c.heading || '').replace(/<[^>]+>/g, '').trim());
+              if (!coincideTipo(headers)) continue;
+              targetModel = model;
+              targetCols = visCols;
+              targetHeaders = headers;
+              break;
+            } catch (_) {}
+          }
+
+          if (!targetModel) {
+            resolve([]);
+            return;
+          }
+
+          const extraerDelModelo = () => {
+            const rows = [];
+            try {
+              targetModel.forEach((rec) => {
+                const obj = {};
+                targetCols.forEach((c, idx) => {
+                  const key = targetHeaders[idx];
+                  const rawVal = targetModel.getValue(rec, c.property || c.name);
+                  let val = rawVal && typeof rawVal === 'object' ? (rawVal.d ?? rawVal.v ?? '') : rawVal;
+                  let str = String(val == null ? '' : val).trim();
+                  if (/link/i.test(key)) {
+                    const mHref = str.match(/href\s*=\s*["'](https?:\/\/[^"']+)["']/i);
+                    if (mHref) str = mHref[1];
+                    else if (!/^https?:\/\//i.test(str)) str = '';
+                  } else if (/<[^>]+>/.test(str)) {
+                    str = str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                  }
+                  obj[key] = str;
+                });
+                if (Object.values(obj).some((v) => String(v || '').trim() !== '')) rows.push(obj);
+              });
+            } catch (_) {}
+            return rows;
+          };
+
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            resolve(extraerDelModelo());
+          };
+          const timer = setTimeout(finish, maxMs);
+          if (typeof targetModel.fetchAll === 'function') {
+            try {
+              targetModel.fetchAll((status) => {
+                if (status && status.done) {
+                  clearTimeout(timer);
+                  finish();
+                }
+              });
+            } catch (_) {
+              clearTimeout(timer);
+              finish();
+            }
+          } else {
+            clearTimeout(timer);
+            finish();
+          }
+        }),
+      { tipo: tipoObjetivo, maxMs: timeoutMs }
+    );
+  } catch (_) {
+    return [];
   }
 }
 
@@ -931,6 +1115,26 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
 
     const mFin = String(res.rangeText || '').match(/(\d+)\s*[-–]\s*(\d+)\s+(?:de|of)\s+(\d+)/i);
     const mTotal = String(res.rangeText || '').match(/\btotal\s+(\d+)\b/i);
+
+    // Si es un Interactive Grid con scroll virtual ("Total 450") y pág 1 solo trajo un bloque parcial,
+    // intentar cargar el total vía API nativa `model.fetchAll()` de Oracle APEX antes de caer al scroll.
+    if (pag === 0 && mTotal && acum.length < Number(mTotal[1]) && res.frame) {
+      const modelRows = await intentarCargarTodoModeloApex(res.frame, tipoObjetivo, 25000);
+      if (Array.isArray(modelRows) && modelRows.length > acum.length) {
+        for (const mf of modelRows) {
+          const mk = JSON.stringify(mf);
+          if (!vistas.has(mk)) {
+            vistas.add(mk);
+            acum.push(mf);
+          }
+        }
+        log(`${tipoObjetivo}: carga completa vía apex-ig-model-fetchall (${acum.length} filas de Total ${mTotal[1]})`);
+        if (acum.length >= Number(mTotal[1])) {
+          break;
+        }
+      }
+    }
+
     const faltanSegunRango = Boolean(
       (mFin && Number(mFin[2]) < Number(mFin[3])) ||
       (mTotal && acum.length < Number(mTotal[1]))

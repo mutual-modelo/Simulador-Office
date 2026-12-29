@@ -117,7 +117,7 @@ test('extension-ammer v4.1 manifest, helper y portal mock están completos y vá
   assert.ok(hubSrc.includes('sidecreerHubExportarOpsCsv'));
 });
 
-test('Agente v1.8 y Helper v4.2 extraen Oracle APEX Interactive Grid (.a-GV con .a-GV-w-frozen vacío + .a-GV-w-scroll)', async () => {
+test('Agente v1.8.1 y Helper v4.2 extraen Oracle APEX Interactive Grid (.a-GV con .a-GV-w-frozen vacío + .a-GV-w-scroll)', async () => {
   process.env.AMMER_AGENT_NO_AUTOSTART = '1';
   const {
     extraerTablaSidecreerEnDocumento,
@@ -126,11 +126,14 @@ test('Agente v1.8 y Helper v4.2 extraen Oracle APEX Interactive Grid (.a-GV con 
     resolverFechaHastaDinamica,
     formatearFechaHoyAr,
     esTextoRateLimitSidecreer,
+    sumarDiasFechaAr,
   } = await import('../sidecreer-sync-agent/agent.mjs');
-  assert.equal(VERSION, '1.8.0');
+  assert.equal(VERSION, '1.8.1');
   assert.equal(DEFAULT_FECHA_DESDE_AR, '01/01/2025');
   assert.equal(esTextoRateLimitSidecreer('Demasiadas peticiones en poco tiempo. Espere.'), true);
   assert.equal(esTextoRateLimitSidecreer('Medios de Pago Online'), false);
+  assert.equal(sumarDiasFechaAr('29/12/2026', 1), '30/12/2026');
+  assert.equal(sumarDiasFechaAr('31/12/2026', 1), '01/01/2027');
 
   const refDate = new Date('2026-12-29T15:00:00Z');
   assert.equal(formatearFechaHoyAr(refDate), '29/12/2026');

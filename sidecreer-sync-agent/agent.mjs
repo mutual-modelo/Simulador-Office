@@ -1,5 +1,5 @@
 /**
- * AMMER — Agente Silencioso Sidecreer Pagos (v1.7.0)
+ * AMMER — Agente Silencioso Sidecreer Pagos (v1.8.0)
  *
  * Corre oculto en segundo plano en una o varias PCs de la oficina (IP Argentina).
  * - Envía heartbeat y consulta cola de trabajos cada 10 s (HTTPS saliente, sin abrir puertos).
@@ -9,14 +9,14 @@
  *   * Interactive Grid (.a-GV con .a-GV-w-frozen + .a-GV-w-scroll y/o modelo JS APEX)
  *   * Sticky Header (.t-fht-wrapper)
  *   * Interactive Report / Classic Report (<table>)
- *   * Paginación completa 1..N (hasta 250 páginas) + filtro de fechas APEX Date Picker y botón Filtrar.
+ *   * Paginación completa 1..N + scroll/Cargar más, APEX Date Picker y control anti rate-limit.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 export const DEFAULT_FECHA_DESDE_AR = '01/01/2025';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
@@ -649,21 +649,77 @@ async function esperarTablaEnFrames(page, tipoObjetivo, timeoutMs = 12000) {
   return { frame: null, rows: [], rangeText: '', source: '' };
 }
 
-async function clickearMenuPorTexto(page, regexTextos, timeoutMs = 9000) {
+export function esTextoRateLimitSidecreer(texto) {
+  return /demasiadas\s+peticiones|too\s+many\s+requests|en\s+poco\s+tiempo\.\s*espere/i.test(String(texto || ''));
+}
+
+async function verificarRateLimitSidecreer(page, permitirReintento = true) {
+  const leerBody = async () => {
+    try {
+      return await page.evaluate(() => String((document.body && document.body.innerText) || '').trim());
+    } catch (_) {
+      return '';
+    }
+  };
+  let txt = await leerBody();
+  if (!esTextoRateLimitSidecreer(txt)) return false;
+
+  log('Rate-limit detectado en Sidecreer Pagos: "Demasiadas peticiones en poco tiempo. Espere."');
+  if (permitirReintento) {
+    log('Esperando 20 s antes de recargar una vez para superar el límite temporal...');
+    await page.waitForTimeout(20000);
+    await page.reload({ waitUntil: 'networkidle', timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    txt = await leerBody();
+    if (!esTextoRateLimitSidecreer(txt)) {
+      log('Recarga tras pausa de rate-limit exitosa.');
+      return false;
+    }
+  }
+  await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
+  throw new Error(
+    'Sidecreer Pagos limitó temporalmente las peticiones ("Demasiadas peticiones en poco tiempo. Espere."). Reintentá en 2 minutos.'
+  );
+}
+
+async function clickearMenuPorTexto(page, regexTextos, timeoutMs = 10000, verificarAperturaFn = null) {
+  const intentarClickItem = async (item) => {
+    try {
+      await item.click({ timeout: 3500 });
+      return true;
+    } catch (_) {}
+    try {
+      await item.click({ force: true, timeout: 2500 });
+      return true;
+    } catch (_) {}
+    try {
+      await item.evaluate((el) => {
+        if (typeof el.click === 'function') el.click();
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
   const intentarEnFrames = async () => {
     for (const fr of page.frames()) {
       for (const rx of regexTextos) {
         const candidates = [
-          fr.locator('a, button, .t-Card-wrap, .t-Card, .a-TreeView-label, [role="treeitem"], [role="menuitem"], [role="button"]').filter({ hasText: rx }),
+          fr.locator('a, button, .a-TreeView-label, .t-Card-wrap, .t-Card, [role="treeitem"], [role="menuitem"], [role="button"]').filter({ hasText: rx }),
           fr.getByText(rx),
         ];
         for (const loc of candidates) {
           const count = await loc.count().catch(() => 0);
           for (let i = 0; i < Math.min(count, 8); i++) {
             const item = loc.nth(i);
-            if (await item.isVisible().catch(() => false)) {
-              await item.click({ timeout: 5000 }).catch(() => {});
-              return true;
+            if (!(await item.isVisible().catch(() => false))) continue;
+            const okClick = await intentarClickItem(item);
+            if (!okClick) continue;
+            if (!verificarAperturaFn) return true;
+            for (let w = 0; w < 6; w++) {
+              await page.waitForTimeout(300);
+              if (await verificarAperturaFn().catch(() => false)) return true;
             }
           }
         }
@@ -680,8 +736,8 @@ async function clickearMenuPorTexto(page, regexTextos, timeoutMs = 9000) {
       intentoNav = true;
       const navBtn = page.locator('#t_Button_navControl, button.t-Button--headerTree, button[aria-label*="Menu" i], button[title*="Menu" i]').first();
       if ((await navBtn.count().catch(() => 0)) && (await navBtn.isVisible().catch(() => false))) {
-        await navBtn.click().catch(() => {});
-        await page.waitForTimeout(700);
+        await navBtn.click({ timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(900);
         if (await intentarEnFrames()) return true;
       }
     }
@@ -696,14 +752,15 @@ async function esperarHomeRenderizado(page, timeoutMs = 15000) {
   await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
   const fin = Date.now() + timeoutMs;
   while (Date.now() < fin) {
-    const listo = await page
+    const estado = await page
       .evaluate(() => {
         const txt = (document.body && document.body.innerText ? document.body.innerText : '').trim();
         const clicks = document.querySelectorAll('a, button, .t-Card, .a-TreeView-label').length;
-        return txt.length > 30 && clicks > 0;
+        return { txt, clicks };
       })
-      .catch(() => false);
-    if (listo) return true;
+      .catch(() => ({ txt: '', clicks: 0 }));
+    if (esTextoRateLimitSidecreer(estado.txt)) return false;
+    if (estado.txt.length > 30 && estado.clicks > 0) return true;
     await page.waitForTimeout(500);
   }
   return false;
@@ -783,6 +840,38 @@ async function clickSiguientePaginaEnFrame(frame) {
         }
       }
 
+      // 4) APEX Interactive Grid con "Cargar más filas" o scroll virtual (ej. Links Enviados "Total 450")
+      const loadMoreSels = [
+        '.a-GV-loadMore button',
+        'button.a-GV-loadMoreButton',
+        'button[data-action="load-more"]',
+      ];
+      for (const sel of loadMoreSels) {
+        const el = document.querySelector(sel);
+        if (el && estaHabilitado(el)) {
+          el.click();
+          return true;
+        }
+      }
+      for (const el of allBtns) {
+        const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (/cargar\s+m[aá]s|load\s+more/.test(txt) && estaHabilitado(el)) {
+          el.click();
+          return true;
+        }
+      }
+      const scrollContainers = Array.from(document.querySelectorAll('.a-GV-bdy .a-GV-w-scroll, .a-GV-bdy'));
+      for (const sc of scrollContainers) {
+        if (!sc || sc.scrollHeight <= sc.clientHeight + 20) continue;
+        const antesTop = sc.scrollTop;
+        const maxTop = sc.scrollHeight - sc.clientHeight;
+        if (antesTop + 10 < maxTop) {
+          sc.scrollTop = Math.min(maxTop, antesTop + Math.max(sc.clientHeight, 600));
+          sc.dispatchEvent(new Event('scroll', { bubbles: true }));
+          return true;
+        }
+      }
+
       return false;
     });
   } catch (_) {
@@ -841,7 +930,11 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
     }
 
     const mFin = String(res.rangeText || '').match(/(\d+)\s*[-–]\s*(\d+)\s+(?:de|of)\s+(\d+)/i);
-    const faltanSegunRango = Boolean(mFin && Number(mFin[2]) < Number(mFin[3]));
+    const mTotal = String(res.rangeText || '').match(/\btotal\s+(\d+)\b/i);
+    const faltanSegunRango = Boolean(
+      (mFin && Number(mFin[2]) < Number(mFin[3])) ||
+      (mTotal && acum.length < Number(mTotal[1]))
+    );
 
     if (nuevas === 0 && pag > 0) {
       paginasSinNuevas += 1;
@@ -855,8 +948,11 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
     }
     ultimaFirmaFilas = firmaActualFilas;
 
-    // Verificar si ya alcanzamos el final según rango "396 - 399 de 399"
+    // Verificar si ya alcanzamos el final según rango "396 - 399 de 399" o "Total 450"
     if (mFin && Number(mFin[2]) >= Number(mFin[3])) {
+      break;
+    }
+    if (mTotal && acum.length >= Number(mTotal[1])) {
       break;
     }
 
@@ -866,6 +962,8 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
 
     let avanzo = false;
     for (const fr of framesOrdenados) {
+      // Pausa amable anti rate-limit antes de solicitar la siguiente página a Sidecreer
+      await page.waitForTimeout(450);
       const clicked = await clickSiguientePaginaEnFrame(fr);
       if (!clicked) continue;
 
@@ -1064,9 +1162,15 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
     if (/zona no autorizada/i.test(bodyText || '')) {
       throw new Error('Sidecreer Pagos respondió Zona no autorizada desde esta conexión.');
     }
+    await verificarRateLimitSidecreer(page, true);
 
     await hacerLoginApex(page, cfg);
-    await esperarHomeRenderizado(page, 15000);
+    const homeOk = await esperarHomeRenderizado(page, 15000);
+    await verificarRateLimitSidecreer(page, true);
+    if (!homeOk) {
+      await esperarHomeRenderizado(page, 10000);
+      await verificarRateLimitSidecreer(page, false);
+    }
     const homeUrl = page.url();
     log(`Login OK y Home renderizado -> ${homeUrl}`);
 
@@ -1079,13 +1183,20 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_OPERACIONES') {
       let yaVisible = await extraerTablasEnFrames(page, 'operaciones');
       if (!yaVisible.rows.length) {
-        const abrio = await clickearMenuPorTexto(page, [/mis\s+operaciones/i, /^operaciones$/i], 9000);
-        log(`Click Mis Operaciones: ${abrio ? 'OK' : 'NO ENCONTRADO'} -> ${page.url()}`);
+        const abrioModalOps = async () => {
+          if (page.frames().length > 1) return true;
+          if ((await page.locator('.ui-dialog:visible').count().catch(() => 0)) > 0) return true;
+          const t = await extraerTablasEnFrames(page, 'operaciones');
+          return t.rows.length > 0;
+        };
+        const abrio = await clickearMenuPorTexto(page, [/mis\s+operaciones/i, /^operaciones$/i], 14000, abrioModalOps);
+        log(`Click Mis Operaciones: ${abrio ? 'OK' : 'NO ENCONTRADO'} (frames=${page.frames().length}) -> ${page.url()}`);
         if (abrio) {
           await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-          await page.waitForTimeout(900);
+          await page.waitForTimeout(1000);
         }
       }
+      await verificarRateLimitSidecreer(page, false);
       const rangoOps = await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Mis Operaciones', 'operaciones');
       yaVisible = await esperarTablaEnFrames(page, 'operaciones', 10000);
       if (!yaVisible.rows.length && rangoOps.modificados === 0) {
@@ -1109,7 +1220,7 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
       for (const fr of page.frames()) {
         const btnCerrar = fr.locator('button.ui-dialog-titlebar-close:visible, button:visible:has-text("Cerrar")').first();
         if (await btnCerrar.count().catch(() => 0)) {
-          await btnCerrar.click().catch(() => {});
+          await btnCerrar.click({ timeout: 3000 }).catch(() => {});
           await page.waitForTimeout(700);
           break;
         }
@@ -1120,11 +1231,21 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
     if (tipoJob === 'SYNC_TODO' || tipoJob === 'AUTO_SYNC' || tipoJob === 'SYNC_LINKS') {
       let yaVisible = await extraerTablasEnFrames(page, 'links');
       if (!yaVisible.rows.length) {
-        let abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i], 5000);
+        let abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i], 6000);
         if (!abrio && page.url() !== homeUrl) {
           await page.goto(homeUrl, { waitUntil: 'networkidle' }).catch(() => {});
           await esperarHomeRenderizado(page, 10000);
           abrio = await clickearMenuPorTexto(page, [/links?\s+enviados?/i, /ver\s+links?/i], 6000);
+        }
+        // Respaldo directo a la ruta conocida de Sidecreer Pagos conservando el session token
+        if (!abrio) {
+          const mSess = String(homeUrl || page.url()).match(/^(https?:\/\/[^/]+\/ords\/r\/[^/]+\/sidecreerpagos)\/[^?]*(\?session=\d+)/i);
+          if (mSess) {
+            const directLinksUrl = `${mSess[1]}/links-enviados${mSess[2]}`;
+            log(`Fallback navegación directa a Links Enviados -> ${directLinksUrl}`);
+            await page.goto(directLinksUrl, { waitUntil: 'networkidle' }).catch(() => {});
+            abrio = true;
+          }
         }
         log(`Click Links Enviados: ${abrio ? 'OK' : 'NO ENCONTRADO'} -> ${page.url()}`);
         if (abrio) {
@@ -1132,6 +1253,7 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
           await page.waitForTimeout(900);
         }
       }
+      await verificarRateLimitSidecreer(page, false);
       await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Links Enviados', 'links');
       await esperarTablaEnFrames(page, 'links', 14000);
       const resLinks = await extraerTodasLasPaginas(page, 'links', 80, deadlineMs, cfg);
@@ -1140,6 +1262,7 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
     }
 
     if (operaciones.length === 0 && links.length === 0) {
+      await verificarRateLimitSidecreer(page, false);
       await page.screenshot({ path: DEBUG_SHOT_PATH, fullPage: true }).catch(() => {});
       const diag = await diagnosticarPagina(page);
       log(`DIAGNÓSTICO 0 FILAS: ${JSON.stringify(diag)}`);

@@ -1121,6 +1121,10 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
     if (pag === 0 && mTotal && acum.length < Number(mTotal[1]) && res.frame) {
       const modelRows = await intentarCargarTodoModeloApex(res.frame, tipoObjetivo, 25000);
       if (Array.isArray(modelRows) && modelRows.length > acum.length) {
+        // Reemplazar las filas parciales del DOM con el conjunto completo del modelo JS APEX
+        // para no sumar las 35 filas iniciales del DOM + las 447 del modelo (evita 482 en lugar de 447).
+        acum.length = 0;
+        vistas.clear();
         for (const mf of modelRows) {
           const mk = JSON.stringify(mf);
           if (!vistas.has(mk)) {

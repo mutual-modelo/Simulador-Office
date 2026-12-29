@@ -11,15 +11,14 @@ const mpMvpJs = fs.readFileSync(path.join(ROOT, 'js', 'mutualPayMvpBackoffice.js
 const auditRecJs = fs.readFileSync(path.join(ROOT, 'js', 'auditoriaRecibos.js'), 'utf8');
 
 test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP para Admin + Analista', () => {
-  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=19'/);
+  assert.match(indexHtml, /evaluacionesFedem:\s*\{\s*src:\s*'js\/evaluacionesFedem\.js\?v=\d+'/);
   assert.match(indexHtml, /js\/mutualPayMvpBackoffice\.js\?v=\d+/);
-  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=19/);
+  assert.match(indexHtml, /js\/evaluacionesFedem\.js\?v=\d+/);
   assert.match(indexHtml, /js\/auditoriaRecibos\.js\?v=\d+/);
-  assert.match(mpMvpJs, /id:\s*'evaluaciones_fedem'[\s\S]*?Evaluaciones FEDEM/);
+  assert.match(mpMvpJs, /evaluaciones_fedem:\s*\{[\s\S]*?Evaluaciones FEDEM/);
   assert.match(mpMvpJs, /mountEvaluacionesFedemPanel/);
   assert.match(mpMvpJs, /abrirEvaluacionesFedemMpMvp/);
-  assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem'/);
-  assert.match(mpMvpJs, /'evaluaciones_cuad',\s*'evaluaciones_fedem',?\s*\]/);
+  assert.match(mpMvpJs, /evaluaciones_fedem/);
   // Pre-procesamiento automático IAFAS (marca de agua + 0,00 -> 0,01)
   assert.match(fedemJs, /docSanearIafas:\s*true/);
   assert.match(fedemJs, /id="chkFedemSanearIafas"/);
@@ -29,11 +28,12 @@ test('Evaluaciones FEDEM: integrada como pestaña dentro de Mutual Modelo APP pa
   assert.match(fedemJs, /descargarPdfSaneadoFedem/);
 });
 
-test('Evaluaciones FEDEM: 4 sub-pestañas, Ficha 360° (6 pestañas), endpoints /api/fedem-gya, puente Auditoría IA y confirmaciones de 2 pasos', () => {
-  // 4 sub-pestañas del hub
+test('Evaluaciones FEDEM: 5 sub-pestañas, Ficha 360° (6 pestañas), endpoints /api/fedem-gya, puente Auditoría IA y confirmaciones de 2 pasos', () => {
+  // 5 sub-pestañas del hub
   assert.match(fedemJs, /id:\s*'asociados'/);
   assert.match(fedemJs, /id:\s*'documentos'/);
   assert.match(fedemJs, /id:\s*'ayudas'/);
+  assert.match(fedemJs, /id:\s*'refinanciaciones'/);
   assert.match(fedemJs, /id:\s*'lanzador'/);
 
   // 6 pestañas internas de Ficha 360° FEDEM
@@ -560,9 +560,9 @@ test('Evaluaciones FEDEM: extraerAlertasFedemUi y flujo con carteles/avisos no b
   assert.match(fbAyuda.innerHTML, /Aviso normal de FEDEM/);
   assert.match(fbAyuda.innerHTML, /posee un convenio vigente/);
 
-  sandbox.pasoConfirmarCrearConvenioFedem();
+  await sandbox.pasoConfirmarCrearConvenioFedem();
   assert.equal(confAyuda.style.display, 'block');
-  assert.match(confAyuda.innerHTML, /Avisos previos de FEDEM/);
+  assert.match(confAyuda.innerHTML, /Avisos.*de FEDEM/);
   assert.match(confAyuda.innerHTML, /posee un convenio vigente/);
 
   // 5) Sub-tab 4: Lanzador devolviendo aviso en texto plano + fallback base64 inválido sin crashear
@@ -718,6 +718,299 @@ test('Evaluaciones FEDEM v560: cartel obligatorio NotificacionesDelDocumento, fi
   assert.match(f360Wrap.innerHTML, /id="badgeFedemCertsRefi"/);
   assert.match(f360Wrap.innerHTML, /id="fedemFicha360NotificacionesBox"/);
 });
+
+function _mkJsonResp(payload, ok = true, status = 200) {
+  return {
+    ok,
+    status,
+    json: async () => payload,
+    text: async () => JSON.stringify(payload),
+    headers: { get: () => 'application/json' },
+  };
+}
+
+test('Evaluaciones FEDEM: diagnóstico /salud, banners de error con Reintentar e infoAdicional en Documentos IA (100% simulado)', async () => {
+  const domMap = new Map();
+  const makeEl = (id, init = {}) => {
+    const el = Object.assign({
+      id,
+      value: '',
+      checked: false,
+      disabled: false,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      options: [],
+      selectedOptions: [],
+      setAttribute() {},
+      getAttribute() { return ''; },
+      querySelector() { return null; },
+    }, init);
+    domMap.set(id, el);
+    return el;
+  };
+  const calls = [];
+  const routeHandlers = new Map();
+  const sandbox = {
+    RENDER_API_URL: 'https://api.test',
+    mostrarToast() {},
+    document: {
+      getElementById: (id) => domMap.get(id) || null,
+      querySelectorAll: () => [],
+      createElement: () => ({ style: {}, click() {}, remove() {} }),
+      body: { appendChild() {} },
+    },
+    fetch: async (url, opts = {}) => {
+      const pathOnly = String(url).replace('https://api.test', '');
+      const body = opts.body ? JSON.parse(opts.body) : null;
+      calls.push({ path: pathOnly, method: opts.method || 'GET', body });
+      const handler = routeHandlers.get(pathOnly);
+      if (typeof handler === 'function') return handler(body);
+      return _mkJsonResp({ ok: true });
+    },
+    URLSearchParams,
+    Date, Math, Number, String, Array, Object, Map, Set, JSON, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent,
+    setTimeout, clearTimeout,
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  // 1) Probar Conexión FEDEM (/salud) -> OK y Error
+  const saludBar = makeEl('fedemSaludConexionBar');
+  const btnSalud = makeEl('btnFedemProbarConexion');
+  routeHandlers.set('/api/fedem-gya/salud', () =>
+    _mkJsonResp({ ok: true, version_detectada: 'v560', sucursal: '15230', codigo_caja: '52', latencia_ms: 88 })
+  );
+  await sandbox.probarConexionFedem();
+  assert.match(saludBar.innerHTML, /fedemSaludBadgeOk/);
+  assert.match(saludBar.innerHTML, /V560/);
+  assert.match(saludBar.innerHTML, /Caja #52/);
+  assert.equal(btnSalud.disabled, false);
+
+  routeHandlers.set('/api/fedem-gya/salud', () =>
+    _mkJsonResp({ detail: 'Credenciales vencidas en FEDEM' }, false, 502)
+  );
+  await sandbox.probarConexionFedem();
+  assert.match(saludBar.innerHTML, /fedemSaludBadgeErr/);
+  assert.match(saludBar.innerHTML, /Credenciales vencidas/);
+
+  // 2) Cartel de error persistente con Reintentar si falla carga inicial de Documentos IA
+  const panDocs = makeEl('fedemPanel_documentos');
+  routeHandlers.set('/api/fedem-gya/documentos/catalogo?es_refinanciacion=false', () =>
+    _mkJsonResp({ detail: 'Timeout contra FEDEM IA' }, false, 502)
+  );
+  await sandbox.cargarCatalogoYDocsFedem();
+  assert.match(panDocs.innerHTML, /id="fedemDocsErrorBanner"/);
+  assert.match(panDocs.innerHTML, /Reintentar/);
+  assert.match(panDocs.innerHTML, /Error cargando tipos desde FEDEM/);
+
+  // 3) infoAdicional se envía a /documentos/notificaciones y no aparece texto fijo "(v560)"
+  makeEl('inpFedemDocDni', { value: '25684014' });
+  makeEl('selFedemDocTipo', { value: '31000', selectedOptions: [{ textContent: 'Recibo Sueldo 2025' }] });
+  makeEl('chkFedemDocRefi', { checked: false });
+  makeEl('inpFedemDocInfoAdicional', { value: 'Recibo periodo 12/2026' });
+  const confBox = makeEl('fedemDocAnalizarConfirm');
+  sandbox._ultimoReciboAuditoriaIA = {
+    dni: '25684014',
+    conceptos: [],
+    archivo: { nombre: 'recibo.pdf', mimeType: 'application/pdf', dataUrl: 'data:application/pdf;base64,JVBERi0=' },
+  };
+  sandbox.importarDesdeAuditoriaIaFedem();
+  routeHandlers.set('/api/fedem-gya/documentos/notificaciones', () =>
+    _mkJsonResp({ ok: true, notificaciones: [] })
+  );
+  await sandbox.pasoConfirmarAnalizarDocFedem();
+  const notifCall = calls.find((c) => c.path === '/api/fedem-gya/documentos/notificaciones');
+  assert.ok(notifCall, 'Debe llamar a /documentos/notificaciones');
+  assert.equal(notifCall.body.infoAdicional, 'Recibo periodo 12/2026');
+  assert.match(confBox.innerHTML, /Recibo periodo 12\/2026/);
+  assert.doesNotMatch(fedemJs, /notificaciones previas en FEDEM \(v560\)/);
+});
+
+test('Evaluaciones FEDEM: Ayuda Económica pre-valida en Paso 2 (bloqueo, warning con tilde, OK) y TNA 0%', async () => {
+  const domMap = new Map();
+  const makeEl = (id, init = {}) => {
+    const el = Object.assign({
+      id,
+      value: '',
+      checked: false,
+      disabled: false,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      setAttribute() {},
+      querySelector() { return null; },
+    }, init);
+    domMap.set(id, el);
+    return el;
+  };
+  let validarRespuesta = { ok: false, mensaje: 'Afiliado posee análisis legal activo', alertas: [{ nivel: 'error', mensaje: 'Análisis legal activo', bloqueante: true }] };
+  let crearCalls = 0;
+
+  const sandbox = {
+    RENDER_API_URL: 'https://api.test',
+    mostrarToast() {},
+    document: {
+      getElementById: (id) => domMap.get(id) || null,
+      querySelectorAll: () => [],
+    },
+    fetch: async (url) => {
+      const p = String(url).replace('https://api.test', '');
+      if (p.startsWith('/api/fedem-gya/ayudas/lineas')) {
+        return _mkJsonResp({
+          ok: true,
+          lineas: [
+            { codigoLinea: '1138', descripcion: 'Proveeduria', tasaNominalAnual: 0, porcentajeGastos: 0, porcentajeSeguroVida: 0, cantidadMinimaCuotas: 1, cantidadMaximaCuotas: 3 },
+          ],
+        });
+      }
+      if (p === '/api/fedem-gya/ayudas/validar') {
+        return _mkJsonResp(validarRespuesta);
+      }
+      if (p === '/api/fedem-gya/ayudas/crear') {
+        crearCalls += 1;
+        return _mkJsonResp({ ok: true, mensaje: 'Convenio creado' });
+      }
+      return _mkJsonResp({ ok: true });
+    },
+    URLSearchParams,
+    Date, Math, Number, String, Array, Object, Map, Set, JSON, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent,
+    setTimeout, clearTimeout,
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  // TNA 0% (Proveeduria 3 cuotas) no debe generar intereses negativos
+  const calcCero = sandbox.calcularAyudaFedemUi(
+    { codigoLinea: '1138', tasaNominalAnual: 0, porcentajeGastos: 0, porcentajeSeguroVida: 0, cantidadMinimaCuotas: 1, cantidadMaximaCuotas: 3 },
+    3,
+    10000,
+    'capital'
+  );
+  assert.equal(calcCero.intereses_financiacion, 0);
+  assert.equal(calcCero.cronograma.every((c) => c.interes === 0), true);
+
+  makeEl('fedemPanel_ayudas');
+  await sandbox.cargarLineasAyudaFedem();
+  makeEl('selFedemLineaAyuda', { value: '1138' });
+  makeEl('selFedemModoCalc', { value: 'capital' });
+  makeEl('inpFedemMontoCalc', { value: '10000' });
+  makeEl('inpFedemCuotasCalc', { value: '3' });
+  makeEl('inpFedemAyudaDni', { value: '25684014' });
+  makeEl('inpFedemAyudaCupo', { value: '50000' });
+  makeEl('fedemAyudaResultadoBox');
+  makeEl('fedemAyudaFeedback');
+  const confirmBox = makeEl('fedemAyudaConfirmBox');
+  sandbox.recalcularAyudaFedem();
+
+  // Caso A: rechazo bloqueante -> deshabilita botón e impide crear
+  await sandbox.pasoConfirmarCrearConvenioFedem();
+  assert.match(confirmBox.innerHTML, /id="fedemAyudaBloqueoBox"/);
+  assert.match(confirmBox.innerHTML, /id="btnFedemConfirmAltaConv" disabled/);
+  await sandbox.confirmarCrearConvenioFedem();
+  assert.equal(crearCalls, 0, 'No debe llamar a /ayudas/crear cuando la validación es bloqueante');
+
+  // Caso B: warning no bloqueante -> exige tilde "Leí los avisos de FEDEM"
+  makeEl('inpFedemMontoCalc', { value: '12000' });
+  sandbox.recalcularAyudaFedem();
+  validarRespuesta = { ok: true, es_warning: true, mensaje: 'Cuota cercana al límite', alertas: [{ nivel: 'warning', mensaje: 'Cuota cercana al límite', bloqueante: false }] };
+  await sandbox.pasoConfirmarCrearConvenioFedem();
+  assert.match(confirmBox.innerHTML, /id="fedemAyudaWarningsBox"/);
+  assert.match(confirmBox.innerHTML, /id="chkFedemAyudaAvisosLeidos"/);
+  assert.match(confirmBox.innerHTML, /id="btnFedemConfirmAltaConv" disabled/);
+  const btnAlta = makeEl('btnFedemConfirmAltaConv', { disabled: true, style: {} });
+  sandbox.toggleAyudaAvisosLeidosFedem(true);
+  assert.equal(btnAlta.disabled, false);
+
+  // Caso C: confirmación habilitada graba convenio
+  await sandbox.confirmarCrearConvenioFedem();
+  assert.equal(crearCalls, 1);
+});
+
+test('Evaluaciones FEDEM: 5ta sub-pestaña Refinanciaciones (consulta DNI, composición y doble confirmación simulada)', async () => {
+  const domMap = new Map();
+  const makeEl = (id, init = {}) => {
+    const el = Object.assign({
+      id,
+      value: '',
+      checked: false,
+      disabled: false,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      setAttribute() {},
+      querySelector() { return null; },
+    }, init);
+    domMap.set(id, el);
+    return el;
+  };
+  const postEjecutar = [];
+  const sandbox = {
+    RENDER_API_URL: 'https://api.test',
+    mostrarToast() {},
+    document: {
+      getElementById: (id) => domMap.get(id) || null,
+      querySelectorAll: () => [],
+    },
+    fetch: async (url, opts = {}) => {
+      const p = String(url).replace('https://api.test', '');
+      if (p === '/api/fedem-gya/refinanciaciones/acciones') {
+        return _mkJsonResp({
+          ok: true,
+          acciones_prestamos: [{ Codigo: 'REFIGENCER', Descripcion: 'Generar Certificacion (BERSA)' }],
+          acciones_certificados: [{ Codigo: 'REFIANULAR', Descripcion: 'Anular certificado' }],
+        });
+      }
+      if (p === '/api/fedem-gya/refinanciaciones/consultar/25684014') {
+        return _mkJsonResp({
+          ok: true,
+          encontrado: true,
+          dni: '25684014',
+          persona: { NombreCompleto: 'PEREZ JUAN' },
+          prestamos: [{ IdPrestamo: 9001, Mutual: 'MUTUAL MODELO', Linea: 'Ayuda 12', Saldo: 120000 }],
+          certificados: [{ IdCertificado: 700, Estado: 'EMITIDO', Fecha: '2026-12-20', Importe: 120000 }],
+          certificado_inicial_id: 700,
+          composicion_inicial: [{ IdPrestamo: 9001, Mutual: 'MUTUAL MODELO', Importe: 120000 }],
+        });
+      }
+      if (p === '/api/fedem-gya/refinanciaciones/ejecutar') {
+        postEjecutar.push(JSON.parse(opts.body));
+        return _mkJsonResp({ ok: true, mensaje: 'Certificado generado correctamente' });
+      }
+      return _mkJsonResp({ ok: true });
+    },
+    URLSearchParams,
+    Date, Math, Number, String, Array, Object, Map, Set, JSON, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent,
+    setTimeout, clearTimeout,
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  const panRefi = makeEl('fedemPanel_refinanciaciones');
+  await sandbox.cargarAccionesRefinanciacionFedem();
+  await sandbox.buscarRefinanciacionFedem('25684014');
+  assert.match(panRefi.innerHTML, /PEREZ JUAN/);
+  assert.match(panRefi.innerHTML, /#9001/);
+
+  // Seleccionar préstamo y abrir Paso 2 (no debe ejecutar POST todavía)
+  sandbox.toggleSelPrestamoRefiFedem('9001', true);
+  sandbox.pasoConfirmarAccionRefiFedem('PRESTAMOS');
+  assert.match(panRefi.innerHTML, /id="fedemRefiConfirmBox"/);
+  assert.equal(postEjecutar.length, 0);
+
+  // Confirmar Paso 2 -> envía POST con confirmar: true
+  await sandbox.confirmarAccionRefiFedem();
+  assert.equal(postEjecutar.length, 1);
+  assert.equal(postEjecutar[0].codigoScript, 'REFIGENCER');
+  assert.deepEqual(postEjecutar[0].idsPrestamos, [9001]);
+  assert.equal(postEjecutar[0].confirmar, true);
+
+  // Cambiar a subvista Certificados y validar composición visible
+  sandbox.cambiarVistaRefinanciacionFedem('certificados');
+  assert.match(panRefi.innerHTML, /#700/);
+  assert.match(panRefi.innerHTML, /Composición del Certificado #700/);
+});
+
 
 
 

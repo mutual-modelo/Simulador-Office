@@ -1,5 +1,5 @@
 /**
- * AMMER — Agente Silencioso Sidecreer Pagos (v1.5.0)
+ * AMMER — Agente Silencioso Sidecreer Pagos (v1.7.0)
  *
  * Corre oculto en segundo plano en una o varias PCs de la oficina (IP Argentina).
  * - Envía heartbeat y consulta cola de trabajos cada 10 s (HTTPS saliente, sin abrir puertos).
@@ -9,14 +9,14 @@
  *   * Interactive Grid (.a-GV con .a-GV-w-frozen + .a-GV-w-scroll y/o modelo JS APEX)
  *   * Sticky Header (.t-fht-wrapper)
  *   * Interactive Report / Classic Report (<table>)
- *   * Paginación completa 1..N (hasta 250 páginas) + botón Filtrar en modales iframe.
+ *   * Paginación completa 1..N (hasta 250 páginas) + filtro de fechas APEX Date Picker y botón Filtrar.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 export const DEFAULT_FECHA_DESDE_AR = '01/01/2025';
 const POLL_MS = 10000;
 const PORTAL_URL = 'https://pagos.sidecreer.com.ar/ords/r/inth1150/sidecreerpagos/login';
@@ -117,7 +117,12 @@ export function extraerTablaSidecreerEnDocumento(tipo, docOverride) {
     const a = td.querySelector('a[href]');
     const btnUrl = td.querySelector('[data-link-url]');
     if (/link/i.test(String(key || '')) && (a || btnUrl)) {
-      return (a && a.href) || (btnUrl && btnUrl.getAttribute('data-link-url')) || String(td.textContent || '').trim();
+      const rawHref = a && a.href ? String(a.href).trim() : '';
+      const rawData = btnUrl && btnUrl.getAttribute('data-link-url') ? String(btnUrl.getAttribute('data-link-url')).trim() : '';
+      if (/^https?:\/\//i.test(rawHref)) return rawHref;
+      if (/^https?:\/\//i.test(rawData)) return rawData;
+      const txt = String(td.textContent || '').replace(/\s+/g, ' ').trim();
+      return /^https?:\/\//i.test(txt) ? txt : '';
     }
     return String(td.textContent || '').replace(/\s+/g, ' ').trim();
   };
@@ -370,14 +375,62 @@ async function intentarMaximizarFilasPorPagina(page) {
   return false;
 }
 
-async function pulsarBotonFiltrarSiExiste(page) {
-  for (const fr of page.frames()) {
+async function esperarSpinnerApex(page, frame, timeoutMs = 8000) {
+  const scope = frame || page;
+  const fin = Date.now() + timeoutMs;
+  while (Date.now() < fin) {
+    const cargando = await scope
+      .evaluate(() => {
+        const sels = ['.u-Processing', '.a-GV-loading', '.apex-page-loading', '.a-IRR-loading'];
+        for (const s of sels) {
+          for (const el of Array.from(document.querySelectorAll(s))) {
+            const st = window.getComputedStyle(el);
+            if (st && st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0') {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 || r.height > 0) return true;
+            }
+          }
+        }
+        return false;
+      })
+      .catch(() => false);
+    if (!cargando) return;
+    await page.waitForTimeout(200);
+  }
+}
+
+async function pulsarBotonFiltrarSiExiste(page, targetFrame = null) {
+  const frames = targetFrame
+    ? [targetFrame, ...page.frames().filter((f) => f !== targetFrame)]
+    : page.frames();
+
+  // 1) Prioridad estricta: botón "Filtrar" (no confundir con "Buscar" del toolbar del Interactive Grid)
+  const filtrarSel =
+    'button:visible:has-text("Filtrar"), input[type="button"][value*="Filtrar" i]:visible, input[type="submit"][value*="Filtrar" i]:visible, a.t-Button:visible:has-text("Filtrar")';
+  for (const fr of frames) {
     try {
-      const btn = fr.locator('button:visible:has-text("Filtrar"), button:visible:has-text("Buscar"), input[type="button"][value*="Filtrar" i]:visible, input[type="submit"][value*="Filtrar" i]:visible, input[type="button"][value*="Buscar" i]:visible').first();
+      const btn = fr.locator(filtrarSel).first();
       if (await btn.count().catch(() => 0)) {
         await btn.click({ timeout: 5000 }).catch(() => {});
-        log('Click automático en botón «Filtrar/Buscar» dentro del modal APEX.');
-        await page.waitForTimeout(1400);
+        log('Click automático en botón «Filtrar» dentro del modal APEX.');
+        await page.waitForTimeout(600);
+        await esperarSpinnerApex(page, fr, 8000);
+        return true;
+      }
+    } catch (_) {}
+  }
+
+  // 2) Fallback: botón "Buscar" solo si no existía "Filtrar" en ningún frame
+  const buscarSel =
+    'button:visible:has-text("Buscar"), input[type="button"][value*="Buscar" i]:visible, input[type="submit"][value*="Buscar" i]:visible';
+  for (const fr of frames) {
+    try {
+      const btn = fr.locator(buscarSel).first();
+      if (await btn.count().catch(() => 0)) {
+        await btn.click({ timeout: 5000 }).catch(() => {});
+        log('Click automático en botón fallback «Buscar» dentro del modal APEX.');
+        await page.waitForTimeout(600);
+        await esperarSpinnerApex(page, fr, 8000);
         return true;
       }
     } catch (_) {}
@@ -410,13 +463,36 @@ export function fechaArAIso(fechaAr) {
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
-async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta = '') {
+/**
+ * Garantiza que fecha_hasta nunca quede congelada en una fecha pasada salvo
+ * que el job solicite explícitamente `forzar_fecha_hasta: true`.
+ */
+export function resolverFechaHastaDinamica(fechaHastaParam, forzar = false, ahora = new Date()) {
+  const hoyAr = formatearFechaHoyAr(ahora);
+  const raw = String(fechaHastaParam || '').trim();
+  if (!raw) return hoyAr;
+  if (forzar) return raw;
+  const isoRaw = fechaArAIso(raw);
+  const isoHoy = fechaArAIso(hoyAr);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoRaw) && isoRaw < isoHoy) {
+    return hoyAr;
+  }
+  return raw;
+}
+
+async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta = '', tipoTabla = '') {
   const fDesde = String(fechaDesdeAr || DEFAULT_FECHA_DESDE_AR).trim() || DEFAULT_FECHA_DESDE_AR;
   const fHasta = String(fechaHastaAr || formatearFechaHoyAr()).trim() || formatearFechaHoyAr();
   const fDesdeIso = fechaArAIso(fDesde);
   const fHastaIso = fechaArAIso(fHasta);
 
+  const antes = tipoTabla ? await extraerTablasEnFrames(page, tipoTabla) : { rows: [], rangeText: '' };
+  const firmaAntes = antes.rows.length
+    ? `${antes.rangeText}|${JSON.stringify(antes.rows[0])}|${antes.rows.length}`
+    : '';
+
   let modificados = 0;
+  let matchedFrame = null;
   for (const fr of page.frames()) {
     try {
       const resFrame = await fr.evaluate(({ fDesde, fHasta, fDesdeIso, fHastaIso }) => {
@@ -432,17 +508,29 @@ async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta
 
         const textoDe = (el) => {
           const id = el.id || '';
-          const lbl = id ? document.querySelector(`label[for="${CSS.escape(id)}"]`) : null;
-          const wrap = el.closest('.t-Form-fieldContainer, .apex-item-wrapper, td, div');
-          const wrapLbl = wrap ? wrap.querySelector('label') : null;
-          return `${id} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''} ${lbl?.textContent || ''} ${wrapLbl?.textContent || ''}`.toLowerCase();
+          const baseId = id.replace(/_input$/i, '');
+          const picker = el.closest('a-date-picker, .apex-item-datepicker-jet');
+          const pickerId = (picker && picker.id) || '';
+          const lbl =
+            (id && document.querySelector(`label[for="${CSS.escape(id)}"]`)) ||
+            (baseId && document.querySelector(`label[for="${CSS.escape(baseId)}"]`)) ||
+            (pickerId && document.querySelector(`label[for="${CSS.escape(pickerId)}"]`)) ||
+            null;
+          const fieldWrap = el.closest('.t-Form-fieldContainer, .apex-item-wrapper, .t-Form-inputContainer, td');
+          const wrapLbl = fieldWrap ? fieldWrap.querySelector('label, .t-Form-label') : null;
+          return `${id} ${baseId} ${pickerId} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''} ${lbl?.textContent || ''} ${wrapLbl?.textContent || ''}`.toLowerCase();
         };
 
         const esFecha = (el) => {
           const t = String(el.type || '').toLowerCase();
           if (t === 'date') return true;
+          if (el.closest('a-date-picker, .apex-item-datepicker-jet, .apex-item-group--date-picker')) return true;
           const cls = String(el.className || '').toLowerCase();
           if (cls.includes('date') || cls.includes('calendar') || cls.includes('hasdatepicker')) return true;
+          const fieldWrap = el.closest('.t-Form-fieldContainer, .apex-item-wrapper, td');
+          if (fieldWrap && fieldWrap.querySelector('button.a-Button--calendar, .ui-datepicker-trigger, button[aria-label*="calendar" i], button[title*="fecha" i]')) {
+            return true;
+          }
           const val = String(el.value || '').trim();
           if (/^\d{2}[/-]\d{2}[/-]\d{4}$/.test(val) || /^\d{4}-\d{2}-\d{2}$/.test(val)) return true;
           const meta = textoDe(el);
@@ -458,30 +546,70 @@ async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta
         }
 
         const setInput = (el, valAr, valIso) => {
-          if (!el) return false;
+          if (!el) return { ok: false, id: '', val: '' };
           const targetVal = String(el.type || '').toLowerCase() === 'date' ? valIso : valAr;
+          const picker = el.closest('a-date-picker, .apex-item-datepicker-jet');
+          const baseId = (picker && picker.id) || (el.id ? el.id.replace(/_input$/i, '') : '');
+          let setViaApex = false;
           try {
-            if (window.apex && window.apex.item && el.id && typeof window.apex.item(el.id).setValue === 'function') {
-              window.apex.item(el.id).setValue(targetVal);
+            if (window.apex && window.apex.item) {
+              const tryIds = Array.from(new Set([baseId, el.id].filter(Boolean)));
+              for (const aid of tryIds) {
+                const it = window.apex.item(aid);
+                if (it && it.node && typeof it.setValue === 'function') {
+                  it.setValue(targetVal);
+                  setViaApex = true;
+                  break;
+                }
+              }
             }
           } catch (_) {}
-          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-          if (setter) setter.call(el, targetVal);
-          else el.value = targetVal;
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-          el.dispatchEvent(new Event('blur', { bubbles: true }));
-          return true;
+
+          const curVal = String(el.value || '').trim();
+          if (!setViaApex || (curVal !== targetVal && curVal !== valIso && curVal !== valAr)) {
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            if (setter) setter.call(el, targetVal);
+            else el.value = targetVal;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            el.dispatchEvent(new Event('blur', { bubbles: true }));
+          }
+          return { ok: true, id: el.id || el.name || '', val: String(el.value || '').trim() };
         };
 
-        let cnt = 0;
-        if (setInput(inpDesde, fDesde, fDesdeIso)) cnt += 1;
-        if (setInput(inpHasta, fHasta, fHastaIso)) cnt += 1;
-        return { cnt, desdeId: inpDesde?.id || inpDesde?.name || '', hastaId: inpHasta?.id || inpHasta?.name || '' };
+        const rDesde = setInput(inpDesde, fDesde, fDesdeIso);
+        const rHasta = setInput(inpHasta, fHasta, fHastaIso);
+        const cnt = (rDesde.ok ? 1 : 0) + (rHasta.ok ? 1 : 0);
+        return {
+          cnt,
+          desdeId: rDesde.id,
+          hastaId: rHasta.id,
+          desdeVal: rDesde.val,
+          hastaVal: rHasta.val,
+        };
       }, { fDesde, fHasta, fDesdeIso, fHastaIso });
 
       if (resFrame && resFrame.cnt > 0) {
         modificados += resFrame.cnt;
+        matchedFrame = fr;
+        // Respaldo Playwright si algún widget APEX rechazó la asignación por DOM
+        const asegurarValor = async (id, esperado) => {
+          if (!id) return;
+          const loc = fr.locator(`[id="${id}"]`).first();
+          if (!(await loc.count().catch(() => 0))) return;
+          const actual = String((await loc.inputValue().catch(() => '')) || '').trim();
+          if (actual !== esperado && actual !== fechaArAIso(esperado)) {
+            await loc.click({ timeout: 3000 }).catch(() => {});
+            await loc.fill(esperado).catch(() => {});
+            await loc.press('Tab').catch(() => {});
+          }
+        };
+        if (resFrame.desdeId && resFrame.desdeVal !== fDesde && resFrame.desdeVal !== fDesdeIso) {
+          await asegurarValor(resFrame.desdeId, fDesde);
+        }
+        if (resFrame.hastaId && resFrame.hastaVal !== fHasta && resFrame.hastaVal !== fHastaIso) {
+          await asegurarValor(resFrame.hastaId, fHasta);
+        }
         log(`Rango fechas APEX (${etiqueta || 'tabla'}) aplicado: ${fDesde} -> ${fHasta} [campos: ${resFrame.desdeId || '-'}, ${resFrame.hastaId || '-'}]`);
         break;
       }
@@ -490,13 +618,25 @@ async function aplicarRangoFechasApex(page, fechaDesdeAr, fechaHastaAr, etiqueta
 
   if (modificados > 0) {
     await page.waitForTimeout(350);
-    const clickOk = await pulsarBotonFiltrarSiExiste(page);
+    const clickOk = await pulsarBotonFiltrarSiExiste(page, matchedFrame);
     if (clickOk) {
       await page.waitForLoadState('networkidle', { timeout: 9000 }).catch(() => {});
-      await page.waitForTimeout(900);
+      await esperarSpinnerApex(page, matchedFrame, 8000);
+      if (tipoTabla && firmaAntes) {
+        for (let w = 0; w < 16; w++) {
+          await page.waitForTimeout(300);
+          const desp = await extraerTablasEnFrames(page, tipoTabla);
+          const firmaDesp = desp.rows.length
+            ? `${desp.rangeText}|${JSON.stringify(desp.rows[0])}|${desp.rows.length}`
+            : '';
+          if (firmaDesp && firmaDesp !== firmaAntes) break;
+        }
+      } else {
+        await page.waitForTimeout(800);
+      }
     }
   }
-  return { modificados, fechaDesde: fDesde, fechaHasta: fHasta };
+  return { modificados, fechaDesde: fDesde, fechaHasta: fHasta, frame: matchedFrame };
 }
 
 async function esperarTablaEnFrames(page, tipoObjetivo, timeoutMs = 12000) {
@@ -654,10 +794,16 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
   await intentarMaximizarFilasPorPagina(page);
   const acum = [];
   const vistas = new Set();
-  let ultimaFirma = '';
+  let ultimaFirmaFilas = '';
   let ultimoRango = '';
   let paginasLeidas = 0;
+  let paginasSinNuevas = 0;
   let lastHeartbeatAt = Date.now();
+
+  const firmaDeFilas = (rows) => {
+    if (!rows || !rows.length) return '';
+    return `${rows.length}|${JSON.stringify(rows[0])}|${JSON.stringify(rows[rows.length - 1])}`;
+  };
 
   for (let pag = 0; pag < maxPaginas; pag++) {
     if (Date.now() > deadlineMs) {
@@ -665,7 +811,7 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
       break;
     }
 
-    // Renovar heartbeat y lease cada 45 s durante paginaciones largas (ej. 73 páginas)
+    // Renovar heartbeat y lease cada 45 s durante paginaciones largas (ej. 80 páginas)
     if (cfg && Date.now() - lastHeartbeatAt >= 45000) {
       lastHeartbeatAt = Date.now();
       apiPost(cfg, '/api/sidecreer/agent/poll', {
@@ -678,7 +824,7 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
     const res = await extraerTablasEnFrames(page, tipoObjetivo);
     const filas = res.rows;
     if (res.rangeText) ultimoRango = res.rangeText;
-    const firmaActual = filas.length ? `${res.rangeText}|${JSON.stringify(filas[0])}|${filas.length}` : '';
+    const firmaActualFilas = firmaDeFilas(filas);
 
     let nuevas = 0;
     for (const f of filas) {
@@ -693,11 +839,23 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
     if (pag === 0 && filas.length) {
       log(`${tipoObjetivo}: pág 1 detectada vía ${res.source || 'dom'} (${filas.length} filas · rango="${res.rangeText || '-'}")`);
     }
-    if (!nuevas && pag > 0) break;
-    ultimaFirma = firmaActual;
 
-    // Verificar si ya alcanzamos el final según rango "361 - 362 de 362"
     const mFin = String(res.rangeText || '').match(/(\d+)\s*[-–]\s*(\d+)\s+(?:de|of)\s+(\d+)/i);
+    const faltanSegunRango = Boolean(mFin && Number(mFin[2]) < Number(mFin[3]));
+
+    if (nuevas === 0 && pag > 0) {
+      paginasSinNuevas += 1;
+      const limiteSinNuevas = faltanSegunRango ? 3 : 2;
+      if (paginasSinNuevas >= limiteSinNuevas) {
+        log(`${tipoObjetivo}: paginación detenida tras ${paginasSinNuevas} págs sin novedades (rango="${res.rangeText || '-'}").`);
+        break;
+      }
+    } else {
+      paginasSinNuevas = 0;
+    }
+    ultimaFirmaFilas = firmaActualFilas;
+
+    // Verificar si ya alcanzamos el final según rango "396 - 399 de 399"
     if (mFin && Number(mFin[2]) >= Number(mFin[3])) {
       break;
     }
@@ -711,15 +869,15 @@ async function extraerTodasLasPaginas(page, tipoObjetivo, maxPaginas, deadlineMs
       const clicked = await clickSiguientePaginaEnFrame(fr);
       if (!clicked) continue;
 
-      // Esperar cambio efectivo de rango o de primera fila (máx 6 s, chequeo cada 250 ms)
+      await esperarSpinnerApex(page, fr, 6000);
+
+      // Esperar cambio efectivo de filas visibles (máx 7 s, chequeo cada 250 ms)
       let cambioDetectado = false;
-      for (let w = 0; w < 24; w++) {
+      for (let w = 0; w < 28; w++) {
         await page.waitForTimeout(250);
         const check = await extraerTablasEnFrames(page, tipoObjetivo);
-        const firmaNueva = check.rows.length
-          ? `${check.rangeText}|${JSON.stringify(check.rows[0])}|${check.rows.length}`
-          : '';
-        if (firmaNueva && firmaNueva !== ultimaFirma) {
+        const firmaNuevaFilas = firmaDeFilas(check.rows);
+        if (firmaNuevaFilas && firmaNuevaFilas !== ultimaFirmaFilas) {
           cambioDetectado = true;
           break;
         }
@@ -874,7 +1032,10 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
   }
 
   const fechaDesde = String((jobParams && jobParams.fecha_desde) || cfg.fecha_desde || DEFAULT_FECHA_DESDE_AR).trim() || DEFAULT_FECHA_DESDE_AR;
-  const fechaHasta = String((jobParams && jobParams.fecha_hasta) || formatearFechaHoyAr()).trim() || formatearFechaHoyAr();
+  const fechaHasta = resolverFechaHastaDinamica(
+    jobParams && jobParams.fecha_hasta,
+    Boolean(jobParams && jobParams.forzar_fecha_hasta)
+  );
   log(`Rango objetivo de sincronización Sidecreer: ${fechaDesde} -> ${fechaHasta}`);
 
   const { chromium } = await import('playwright-core');
@@ -925,10 +1086,10 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
           await page.waitForTimeout(900);
         }
       }
-      const rangoOps = await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Mis Operaciones');
+      const rangoOps = await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Mis Operaciones', 'operaciones');
       yaVisible = await esperarTablaEnFrames(page, 'operaciones', 10000);
       if (!yaVisible.rows.length && rangoOps.modificados === 0) {
-        const filtroClick = await pulsarBotonFiltrarSiExiste(page);
+        const filtroClick = await pulsarBotonFiltrarSiExiste(page, rangoOps.frame || null);
         if (filtroClick) {
           await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
           yaVisible = await esperarTablaEnFrames(page, 'operaciones', 12000);
@@ -971,7 +1132,7 @@ async function sincronizarPortalReal(cfg, tipoJob, jobParams = {}) {
           await page.waitForTimeout(900);
         }
       }
-      await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Links Enviados');
+      await aplicarRangoFechasApex(page, fechaDesde, fechaHasta, 'Links Enviados', 'links');
       await esperarTablaEnFrames(page, 'links', 14000);
       const resLinks = await extraerTodasLasPaginas(page, 'links', 80, deadlineMs, cfg);
       links = resLinks.rows;

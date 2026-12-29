@@ -50,7 +50,12 @@
     const a = td.querySelector('a[href]');
     const btnUrl = td.querySelector('[data-link-url]');
     if (/link/i.test(String(header || '')) && (a || btnUrl)) {
-      return (a && a.href) || (btnUrl && btnUrl.getAttribute('data-link-url')) || String(td.textContent || '').trim();
+      const rawHref = a && a.href ? String(a.href).trim() : '';
+      const rawData = btnUrl && btnUrl.getAttribute('data-link-url') ? String(btnUrl.getAttribute('data-link-url')).trim() : '';
+      if (/^https?:\/\//i.test(rawHref)) return rawHref;
+      if (/^https?:\/\//i.test(rawData)) return rawData;
+      const txt = String(td.textContent || '').trim();
+      return /^https?:\/\//i.test(txt) ? txt : '';
     }
     return String(td.textContent || '').trim();
   }

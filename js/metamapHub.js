@@ -961,7 +961,56 @@
                 <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Ver historial</span>
               </summary>
               <div style="margin-top:10px;font-size:0.76rem;display:grid;gap:8px;">
-                <div><strong>Boletín Oficial ER:</strong> ${fusion.boletin_alerta ? '<span style="color:#b91c1c;font-weight:800;">Con menciones críticas</span>' : '<span style="color:#166534;font-weight:700;">Sin alertas</span>'}</div>
+                ${(() => {
+                  const bo = fusion.boletin_oficial_er || null;
+                  const boRes = (bo && Array.isArray(bo.resultados)) ? bo.resultados : [];
+                  const boCnt = bo ? Number(bo.total_resultados != null ? bo.total_resultados : boRes.length) : 0;
+                  const boAlerta = Boolean(fusion.boletin_alerta || (bo && bo.tiene_alerta_critica));
+                  const boConsultado = Boolean((bo && (bo.consultado || bo.mensaje || bo.total_resultados != null || bo.encontrado != null)) || fusion.boletin_alerta);
+                  const boCob = (bo && bo.cobertura && typeof bo.cobertura === 'object') ? bo.cobertura : null;
+                  const boBadge = boAlerta
+                    ? `<span style="color:#b91c1c;font-weight:800;">⚠️ ${boCnt > 0 ? `${boCnt} mención(es) crítica(s)` : 'Con menciones críticas'} · Revisión manual</span>`
+                    : (boCnt > 0
+                      ? `<span style="color:#b45309;font-weight:700;">${boCnt} mención(es) informativa(s)</span>`
+                      : (boConsultado
+                        ? '<span style="color:#166534;font-weight:700;">Sin alertas (0 menciones)</span>'
+                        : '<span style="color:#166534;font-weight:700;">Sin alertas</span>'));
+                  const boEstadoTxt = boAlerta ? 'ALERTA_CRITICA' : (boCnt > 0 ? 'CON_MENCIONES' : 'SIN_MENCIONES');
+                  const boNivelTxt = boAlerta ? 'ALTO' : (boCnt > 0 ? 'MEDIO' : 'BAJO');
+                  const boCobTxt = (boCob && boCob.total_boletines)
+                    ? `${boCob.total_boletines} ediciones${boCob.fecha_primera && boCob.fecha_ultima ? ` (${boCob.fecha_primera} al ${boCob.fecha_ultima})` : ''}`
+                    : '';
+                  return `
+                    <div style="background:${boAlerta ? '#fef2f2' : '#f8fafc'};border:1px solid ${boAlerta ? '#fecaca' : '#e2e8f0'};border-radius:10px;padding:8px 10px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <div><strong>Boletín Oficial ER:</strong> ${boBadge}</div>
+                        ${bo && bo.url_dateas ? `<a href="${_esc(bo.url_dateas)}" target="_blank" rel="noopener" style="font-size:0.7rem;color:#135596;font-weight:700;text-decoration:underline;">Ver en Dateas ↗</a>` : ''}
+                      </div>
+                      <details style="margin-top:6px;">
+                        <summary style="cursor:pointer;font-size:0.72rem;font-weight:700;color:#135596;">Ver más detalle de la consulta Boletín Oficial ER</summary>
+                        <div style="margin-top:6px;padding:7px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;display:grid;gap:4px;font-size:0.72rem;color:#334155;">
+                          <div><strong>Estado análisis:</strong> ${_esc(boEstadoTxt)} · <strong>Nivel alerta:</strong> ${_esc(boNivelTxt)}${boCobTxt ? ` · <strong>Cobertura:</strong> ${_esc(boCobTxt)}` : ''}</div>
+                          ${bo && bo.mensaje ? `<div><strong>Detalle:</strong> ${_esc(bo.mensaje)}</div>` : ''}
+                          ${bo && bo.resumen_ia ? `<div><strong>Resumen IA:</strong> ${_esc(bo.resumen_ia)}</div>` : ''}
+                          ${boRes.length > 0 ? `
+                            <div style="margin-top:3px;display:grid;gap:4px;">
+                              ${boRes.map((it) => {
+                                const cat = it.categoria || 'Mención';
+                                const fch = it.fecha || '';
+                                const ed = it.numero_edicion || it.edicion || it.boletin || '';
+                                const txt = it.extracto || it.fragmento || it.resumen || it.texto || '';
+                                const esCrit = cat === 'Alerta Judicial / Patrimonial' || cat === 'Edicto Sucesorio';
+                                return `<div style="padding:5px 7px;background:#faf8f5;border:1px solid #e5dfd3;border-radius:6px;">
+                                  <strong style="color:${esCrit ? '#b91c1c' : '#0f2744'};">${_esc(cat)}</strong>${ed ? ` · <span style="color:#475569;font-weight:700;">Ed. ${_esc(ed)}</span>` : ''}${fch ? ` · <span style="color:#64748b;">${_esc(fch)}</span>` : ''}
+                                  ${txt ? `<div style="color:#475569;margin-top:2px;">${_esc(String(txt).slice(0, 260))}</div>` : ''}
+                                </div>`;
+                              }).join('')}
+                            </div>
+                          ` : '<div style="color:#64748b;">Sin menciones registradas en el Boletín Oficial de Entre Ríos para este DNI.</div>'}
+                        </div>
+                      </details>
+                    </div>`;
+                })()}
                 ${(() => {
                   const cj = fusion.cajajper || null;
                   const cjCnt = cj ? Number(cj.cantidad_expedientes || 0) : 0;

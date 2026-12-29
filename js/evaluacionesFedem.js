@@ -278,8 +278,54 @@
       .trim();
   }
 
-  function sugerirTipoDocFedemDesdeAuditoria(tiposDoc, auditSnap) {
+  function esTipoDocIdentidadFedemUi(tipoDoc) {
+    if (!tipoDoc) return false;
+    const txt = _normTxt(`${tipoDoc.descripcion || ''} ${tipoDoc.nombre || ''} ${tipoDoc.codigo || ''}`);
+    if (!txt) return false;
+    if (/RECIBO|SUELDO|HABER|JUBIL|PENSION|PASIV|CAJA|MUNICIP|DOCENT|CGE|IAFAS|LIQUIDAC/.test(txt)) {
+      return false;
+    }
+    return /\bDNI\b|DOCUMENTO\s+DE\s+IDENTIDAD|DOCUMENTO\s+NACIONAL|ALTA\s+(DE\s+)?AFILIAD|ALTA\s+(DE\s+)?ASOCIAD|IDENTIDAD|FRENTE\s*Y\s*DORSO|CEDULA|PASAPORTE/.test(txt);
+  }
+
+  function filtrarTiposReciboFedemUi(tiposDoc) {
     const lista = Array.isArray(tiposDoc) ? tiposDoc : [];
+    if (!lista.length) return [];
+    const recibos = lista.filter((t) => !esTipoDocIdentidadFedemUi(t));
+    return recibos.length ? recibos : lista;
+  }
+
+  function esResultadoProcesadorDniFedemUi(renglones, cabecera) {
+    const rows = Array.isArray(renglones) ? renglones : [];
+    if (!rows.length) return false;
+    const cab = cabecera || {};
+    const tieneCabeceraRecibo = cab.total_haberes != null || cab.total_descuentos != null || cab.liquido != null;
+    if (tieneCabeceraRecibo) return false;
+    let tieneCampoDni = false;
+    let tieneSeccionRecibo = false;
+    for (const r of rows) {
+      const sec = _normTxt((r && r.dato3) || '');
+      const cmp = _normTxt((r && r.campo) || '');
+      const val = _normTxt((r && r.renglon) || '');
+      if (sec.includes('HABER') || sec.includes('DESCUENTO') || sec.includes('CABECERA') || sec.includes('LIQUIDO') || sec.includes('DISPONIBLE')) {
+        tieneSeccionRecibo = true;
+      }
+      if (
+        sec === 'DOCUMENTO'
+        || cmp === 'NUMERO_DOCUMENTO'
+        || cmp === 'FECHA_NACIMIENTO'
+        || cmp.includes('FECHA NACIMIENTO')
+        || val.includes('FECHA_NACIMIENTO')
+        || val.includes('FECHA DE NACIMIENTO')
+      ) {
+        tieneCampoDni = true;
+      }
+    }
+    return tieneCampoDni && !tieneSeccionRecibo;
+  }
+
+  function sugerirTipoDocFedemDesdeAuditoria(tiposDoc, auditSnap) {
+    const lista = filtrarTiposReciboFedemUi(tiposDoc);
     if (!lista.length) return '';
     const ctx = _normTxt(
       `${(auditSnap && auditSnap.organismo) || ''} ${(auditSnap && auditSnap.regimen) || ''} ${(auditSnap && auditSnap.titular) || ''}`
@@ -2532,8 +2578,16 @@
     const pan = document.getElementById('fedemPanel_documentos');
     if (!pan) return;
     const snap = _getAuditSnap();
-    const tiposOpts = state.tiposDocumento.length
-      ? state.tiposDocumento.map((t) => `<option value="${_esc(t.codigo)}" data-proc="${_esc(t.idProcesador || '')}" ${String(state.docTipoSel) === String(t.codigo) ? 'selected' : ''}>${_esc(t.descripcion || t.codigo)}</option>`).join('')
+    const tiposRecibo = filtrarTiposReciboFedemUi(state.tiposDocumento);
+    if (tiposRecibo.length) {
+      const selValida = state.docTipoSel && tiposRecibo.some((t) => String(t.codigo) === String(state.docTipoSel));
+      if (!selValida) {
+        const sug = sugerirTipoDocFedemDesdeAuditoria(tiposRecibo, snap);
+        if (sug) state.docTipoSel = sug;
+      }
+    }
+    const tiposOpts = tiposRecibo.length
+      ? tiposRecibo.map((t) => `<option value="${_esc(t.codigo)}" data-proc="${_esc(t.idProcesador || '')}" ${String(state.docTipoSel) === String(t.codigo) ? 'selected' : ''}>${_esc(t.descripcion || t.codigo)}</option>`).join('')
       : (state.docsCatalogoError
         ? '<option value="">Error cargando tipos desde FEDEM (tocá Reintentar)</option>'
         : '<option value="">Cargando tipos de recibo desde FEDEM...</option>');
@@ -2550,25 +2604,9 @@
       ? `<div style="margin-bottom:12px;">${_renderAlertasFedemHtml(state.docsCatalogoAlertas, { id: 'fedemDocsCatAlertas', titulo: '🔔 Avisos del catálogo FEDEM IA' })}</div>`
       : '';
 
-    const bannerAuditoriaHtml = snap
-      ? `<div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid #0284c7;background:var(--bg-subtle,#f0f9ff);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div style="font-size:0.8rem;color:var(--text-main,#0f172a);">
-            <strong>Recibo disponible desde Auditoría IA (AMMER):</strong>
-            ${_esc(snap.titular || 'Asociado')} · DNI <strong class="tabular-nums">${_esc(snap.dni || '—')}</strong> ·
-            ${_esc(snap.organismo || 'Organismo')} · <strong>${Array.isArray(snap.conceptos) ? snap.conceptos.length : 0} conceptos</strong>
-            ${snap.archivo ? ` · 📎 ${_esc(snap.archivo.nombre)}` : ' · (sin archivo adjunto en memoria)'}
-          </div>
-          <button type="button" id="btnFedemTraerAuditoriaIa" onclick="window.importarDesdeAuditoriaIaFedem && window.importarDesdeAuditoriaIaFedem()" style="min-height:36px;padding:0.4rem 0.9rem;border-radius:9px;border:none;background:#0369a1;color:#ffffff;font-size:0.79rem;font-weight:700;cursor:pointer;">Traer último recibo de Auditoría IA</button>
-        </div>`
-      : `<div style="margin-bottom:14px;padding:10px 14px;border-radius:12px;border:1px dashed var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span style="font-size:0.78rem;color:var(--text-muted,#475569);">Tip: Si primero escaneás el recibo en <strong>Auditoría IA</strong>, podés traerlo acá en 1 clic y auto-completar códigos que el OCR de FEDEM deje en <code>(MODIFIQUE)</code>.</span>
-          <button type="button" id="btnFedemTraerAuditoriaIa" onclick="window.importarDesdeAuditoriaIaFedem && window.importarDesdeAuditoriaIaFedem()" style="min-height:34px;padding:0.35rem 0.8rem;border-radius:8px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.76rem;font-weight:700;cursor:pointer;">Traer último recibo de Auditoría IA</button>
-        </div>`;
-
     pan.innerHTML = `
       ${errorDocsHtml}
       ${alertasCatHtml}
-      ${bannerAuditoriaHtml}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px;">
         <div style="background:var(--bg-surface,#ffffff);border:1px solid var(--border-color,#cbd5e1);border-radius:14px;padding:16px;">
           <h4 style="margin:0 0 10px;font-size:0.95rem;font-weight:800;color:var(--text-main,#0f172a);">Subir y Analizar Recibo de Sueldo en FEDEM IA</h4>
@@ -3051,7 +3089,8 @@
     const cab = det.cabecera || {};
     const cabKeys = Object.keys(cab);
     const renglones = state.docRenglonesEdit;
-    const pendientesAhora = _contarPendientesEdit();
+    const esResultadoDni = esResultadoProcesadorDniFedemUi(renglones, cab);
+    const pendientesAhora = esResultadoDni ? 0 : _contarPendientesEdit();
     const snap = _getAuditSnap();
     const previewMatch = autocompletarRenglonesDesdeAuditoriaUi(renglones, (snap && snap.conceptos) || [], snap);
     const faltantesAmmer = state.docAutoMatchInfo
@@ -3073,15 +3112,23 @@
       id: 'fedemDocAlertasBanner',
       titulo: '🔔 Avisos y Validaciones de FEDEM IA (no frenan el reproceso)'
     });
+    const alertaProcesadorDniHtml = esResultadoDni
+      ? `<div id="fedemDocProcesadorDniBanner" style="margin-bottom:12px;padding:11px 13px;border-radius:10px;border:1.5px solid #f59e0b;background:#fffbeb;color:#78350f;font-size:0.8rem;">
+          <strong>⚠️ FEDEM analizó este archivo como DNI / Documento de Identidad (Alta de Afiliado), no como Recibo de Haberes.</strong>
+          <div style="margin-top:4px;font-size:0.75rem;color:#92400e;">Por eso exige <code>fecha_nacimiento</code> y devuelve solo <code>numero_documento</code>, <code>nombre</code> y <code>apellido</code> sin haberes ni descuentos. Seleccioná un tipo de <strong>Recibo de Haberes</strong> en <strong>Clasificación / Tipo de Recibo</strong> y volvé a analizar el PDF.</div>
+        </div>`
+      : '';
 
     box.innerHTML = `
       <div style="border:1px solid var(--border-color,#cbd5e1);border-radius:12px;padding:14px;background:var(--bg-subtle,#f8fafc);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <h5 style="margin:0;font-size:0.9rem;font-weight:800;color:var(--text-main,#0f172a);">Resultado de Análisis IA — Transacción #${_esc(det.id_transaccion || 'Nueva')} (${renglones.length} renglones)</h5>
-            ${pendientesAhora > 0
-              ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fee2e2;color:#991b1b;">⚠️ ${pendientesAhora} ítem(s) sin código (MODIFIQUE)</span>`
-              : `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;">✅ Todos los ítems con código</span>`}
+            ${esResultadoDni
+              ? `<span id="badgeFedemProcesadorDni" style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">⚠️ Procesado como DNI (no Recibo)</span>`
+              : (pendientesAhora > 0
+                ? `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fee2e2;color:#991b1b;">⚠️ ${pendientesAhora} ítem(s) sin código (MODIFIQUE)</span>`
+                : `<span style="font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;">✅ Todos los ítems con código</span>`)}
             ${state.docAutoReprocesoInfo && state.docAutoReprocesoInfo.ok
               ? `<span id="badgeFedemAutoReprocesado" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;">Reprocesado vía Auditoría IA</span>`
               : (state.docAutoReprocesoInfo && !state.docAutoReprocesoInfo.ok
@@ -3095,6 +3142,8 @@
           </div>
           <button type="button" onclick="window.cerrarDetalleDocFedem && window.cerrarDetalleDocFedem()" style="min-height:30px;padding:0.2rem 0.6rem;border-radius:7px;border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#ffffff);color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:700;cursor:pointer;">Cerrar</button>
         </div>
+
+        ${alertaProcesadorDniHtml}
 
         ${state.docSaneamientoInfo && state.docSaneamientoInfo.aplicado ? `
           <div id="fedemSaneamientoIafasBanner" style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid #5eead4;background:#f0fdfa;color:#115e59;font-size:0.79rem;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -3484,10 +3533,15 @@
       state.docsTotal = Number(lista.total || state.docsLista.length);
       state.docsCatalogoCargado = true;
       state.docsCatalogoError = '';
+      const tiposRecibo = filtrarTiposReciboFedemUi(state.tiposDocumento);
+      const selActualValida = state.docTipoSel && tiposRecibo.some((t) => String(t.codigo) === String(state.docTipoSel));
       if (state.pendienteImportarAuditoria && _getAuditSnap()) {
-        const sug = sugerirTipoDocFedemDesdeAuditoria(state.tiposDocumento, _getAuditSnap());
+        const sug = sugerirTipoDocFedemDesdeAuditoria(tiposRecibo, _getAuditSnap());
         if (sug) state.docTipoSel = sug;
         state.pendienteImportarAuditoria = false;
+      } else if (!selActualValida && tiposRecibo.length) {
+        const sug = sugerirTipoDocFedemDesdeAuditoria(tiposRecibo, _getAuditSnap());
+        if (sug) state.docTipoSel = sug;
       }
       _renderSubtabDocumentos();
     } catch (err) {
@@ -5662,6 +5716,9 @@
   global.extraerAlertasFedemUi = extraerAlertasFedemUi;
   global.descartarAvisoFicha360Fedem = descartarAvisoFicha360Fedem;
   global.descartarResultadoProcesarDocsFedem = descartarResultadoProcesarDocsFedem;
+  global.esTipoDocIdentidadFedemUi = esTipoDocIdentidadFedemUi;
+  global.filtrarTiposReciboFedemUi = filtrarTiposReciboFedemUi;
+  global.esResultadoProcesadorDniFedemUi = esResultadoProcesadorDniFedemUi;
   global.sugerirTipoDocFedemDesdeAuditoria = sugerirTipoDocFedemDesdeAuditoria;
   global.compararAuditoriaConFedemUi = compararAuditoriaConFedemUi;
   global.autocompletarRenglonesDesdeAuditoriaUi = autocompletarRenglonesDesdeAuditoriaUi;

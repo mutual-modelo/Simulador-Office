@@ -72,11 +72,12 @@ test('Evaluaciones FEDEM: 5 sub-pestañas, Ficha 360° (6 pestañas), endpoints 
   assert.match(fedemJs, /\/lanzador\/catalogo/);
   assert.match(fedemJs, /\/lanzador\/ejecutar/);
 
-  // Puente 1-clic Auditoría IA -> FEDEM IA + Comparador + Auto-completado
+  // Soporte automático Auditoría IA -> FEDEM IA (análisis dual, comparador y auto-completado; sin botón obsoleto "Traer último recibo")
   assert.match(auditRecJs, /window\._ultimoReciboAuditoriaIA\s*=/);
   assert.match(auditRecJs, /id="btnEnviarReciboAuditoriaAFedem"/);
   assert.match(auditRecJs, /function enviarReciboAuditoriaAFedem/);
-  assert.match(fedemJs, /id="btnFedemTraerAuditoriaIa"/);
+  assert.doesNotMatch(fedemJs, /id="btnFedemTraerAuditoriaIa"/);
+  assert.match(fedemJs, /id="chkFedemDualAuditoria"/);
   assert.match(fedemJs, /id="fedemComparadorAuditoriaBox"/);
   assert.match(fedemJs, /id="btnFedemAutoCompletarAuditoria"/);
   assert.doesNotMatch(fedemJs, /Cotizar en FEDEM con Cuota AMMER/i);
@@ -1010,6 +1011,90 @@ test('Evaluaciones FEDEM: 5ta sub-pestaña Refinanciaciones (consulta DNI, compo
   assert.match(panRefi.innerHTML, /#700/);
   assert.match(panRefi.innerHTML, /Composición del Certificado #700/);
 });
+
+test('Evaluaciones FEDEM: filtra tipos DNI del selector de Recibos, preselecciona Recibo y detecta análisis erróneo de DNI', async () => {
+  const els = new Map();
+  const makeEl = (id) => {
+    const el = { id, innerHTML: '', value: '', textContent: '', style: {}, disabled: false, checked: false };
+    els.set(id, el);
+    return el;
+  };
+  const sandbox = {
+    window: {},
+    console,
+    document: {
+      getElementById: (id) => els.get(id) || null,
+      querySelectorAll: () => [],
+    },
+    fetch: async (url) => {
+      const p = String(url);
+      if (p.includes('/api/fedem-gya/documentos/catalogo')) {
+        return _mkJsonResp({
+          ok: true,
+          tipos_documento: [
+            { codigo: '56', descripcion: 'DNI Frente y Dorso (Alta Afiliado)', idProcesador: 'proc-dni' },
+            { codigo: '140', descripcion: 'Recibo de Sueldo 2025 Provincia', idProcesador: 'proc-recibo' },
+            { codigo: '145', descripcion: 'Recibo Jubilados Caja', idProcesador: 'proc-jubil' },
+          ],
+          tipos_operacion: [{ codigo: '58', descripcion: 'Alta de afiliado con DNI' }],
+          alertas: [],
+        });
+      }
+      if (p.includes('/api/fedem-gya/documentos/listar')) {
+        return _mkJsonResp({ ok: true, items: [], total: 0 });
+      }
+      if (p.includes('/api/fedem-gya/documentos/103791')) {
+        return _mkJsonResp({
+          ok: true,
+          id_transaccion: 103791,
+          cabecera: {},
+          renglones: [
+            { dato3: 'documento', codigo: '', campo: 'numero_documento', renglon: '30782469', permite_editar: 1, marca: 1 },
+            { dato3: 'documento', codigo: '', campo: 'nombre', renglon: 'LUCAS SEBASTIAN', permite_editar: 1, marca: 1 },
+            { dato3: 'documento', codigo: '', campo: 'apellido', renglon: 'ROLON', permite_editar: 1, marca: 1 },
+            { dato3: 'validacion', codigo: '', campo: 'Validación Fecha Nacimiento', renglon: 'No se encontró fecha_nacimiento', permite_editar: 0, marca: 0 },
+            { dato3: 'validacion', codigo: '', campo: 'Validación General', renglon: 'Advertencia: No se encontró fecha de nacimiento', permite_editar: 0, marca: 0 },
+          ],
+          alertas: [],
+        });
+      }
+      return _mkJsonResp({ ok: true });
+    },
+    URLSearchParams,
+    Date, Math, Number, String, Array, Object, Map, Set, JSON, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent,
+    setTimeout, clearTimeout,
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(fedemJs, sandbox);
+
+  // 1) Helpers unitarios de clasificación DNI vs Recibo
+  assert.equal(sandbox.esTipoDocIdentidadFedemUi({ codigo: '56', descripcion: 'DNI Frente y Dorso' }), true);
+  assert.equal(sandbox.esTipoDocIdentidadFedemUi({ codigo: '57', descripcion: 'Alta de Afiliado con DNI' }), true);
+  assert.equal(sandbox.esTipoDocIdentidadFedemUi({ codigo: '140', descripcion: 'Recibo de Sueldo 2025 Provincia' }), false);
+
+  const filtrados = sandbox.filtrarTiposReciboFedemUi([
+    { codigo: '56', descripcion: 'DNI Frente y Dorso' },
+    { codigo: '140', descripcion: 'Recibo de Sueldo 2025 Provincia' },
+  ]);
+  assert.equal(filtrados.length, 1);
+  assert.equal(filtrados[0].codigo, '140');
+
+  // 2) Al cargar el catálogo directo (sin Auditoría previa), excluye DNI, preselecciona Recibo y no renderiza botón obsoleto
+  const panDocs = makeEl('fedemPanel_documentos');
+  await sandbox.cargarCatalogoYDocsFedem();
+  assert.doesNotMatch(panDocs.innerHTML, /DNI Frente y Dorso/);
+  assert.match(panDocs.innerHTML, /<option value="140"[^>]*selected/);
+  assert.doesNotMatch(panDocs.innerHTML, /btnFedemTraerAuditoriaIa/);
+  assert.doesNotMatch(panDocs.innerHTML, /Traer último recibo de Auditoría IA/);
+
+  // 3) Detección defensiva si una transacción histórica vino del procesador de DNI
+  const boxDet = makeEl('fedemDocDetalleBox');
+  await sandbox.verResultadoDocFedem(103791, '56', '30782469');
+  assert.match(boxDet.innerHTML, /id="fedemDocProcesadorDniBanner"/);
+  assert.match(boxDet.innerHTML, /id="badgeFedemProcesadorDni"/);
+  assert.doesNotMatch(boxDet.innerHTML, /3 ítem\(s\) sin código \(MODIFIQUE\)/);
+});
+
 
 
 

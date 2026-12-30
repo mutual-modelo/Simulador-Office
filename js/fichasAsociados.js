@@ -1214,7 +1214,10 @@
           '<div class="fv-info-block" style="margin-bottom:1rem;">' +
             '<div class="fv-info-block-head">' +
               '<h4 class="fv-info-block-title">Historial Completo de Documentación Cargada (' + docsLegajo.length + ')</h4>' +
-              '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">Nueva Documentación</button>' +
+              '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+                '<button type="button" id="btnSyncDriveLegajo360" class="audit20-btn audit20-btn--ghost" onclick="sincronizarDocumentosDriveFicha360(\'' + sanitizeHTML(dniClean) + '\')" title="Buscar en las carpetas de Drive y vincular enlaces faltantes">Sincronizar Drive</button>' +
+                '<button type="button" class="audit20-btn audit20-btn--emerald" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">Nueva Documentación</button>' +
+              '</div>' +
             '</div>' +
             '<div style="overflow-x:auto;max-height:360px;overflow-y:auto;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">' +
@@ -2968,6 +2971,47 @@
     }
   }
 
+  async function sincronizarDocumentosDriveFicha360(dni) {
+    const dniClean = String(dni || '').replace(/\D/g, '');
+    if (!dniClean) return;
+    const btn = document.getElementById('btnSyncDriveLegajo360');
+    const prevTxt = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Sincronizando...';
+    }
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/sincronizar-drive-legajo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      }, 60000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.detail || data.error || `HTTP ${resp.status}`);
+      }
+      const totAct = (Number(data.documentos_actualizados) || 0) + (Number(data.expedientes_actualizados) || 0);
+      if (typeof showToast === 'function') {
+        if (totAct > 0) {
+          showToast(`✅ Drive sincronizado: ${data.archivos_en_drive || 0} archivo(s) escaneados, ${totAct} registro(s) vinculados.`);
+        } else if (data.mensaje) {
+          showToast(data.mensaje);
+        } else {
+          showToast(`Drive escaneado (${data.archivos_en_drive || 0} archivo(s) en ${data.carpetas_escaneadas || 0} carpeta(s)). Sin enlaces nuevos pendientes.`);
+        }
+      }
+      await cargarFichaDetalleAsociado(dniClean);
+    } catch (err) {
+      if (typeof showToast === 'function') {
+        showToast(`⚠️ No se pudo sincronizar Drive: ${err.message || err}`);
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = prevTxt || 'Sincronizar Drive';
+      }
+    }
+  }
+
   global.ejecutarAnalisis360Background = ejecutarAnalisis360Background;
   global.consultarEvaluacionInPlace360 = consultarEvaluacionInPlace360;
   global.abrirModalSincronizarExternos360 = abrirModalSincronizarExternos360;
@@ -2978,5 +3022,6 @@
   global.solicitarRevalidacionMutualPayFicha360 = solicitarRevalidacionMutualPayFicha360;
   global.previsualizarDocumentoFicha360 = previsualizarDocumentoFicha360;
   global.descargarDocumentoFicha360 = descargarDocumentoFicha360;
+  global.sincronizarDocumentosDriveFicha360 = sincronizarDocumentosDriveFicha360;
 })(window);
 

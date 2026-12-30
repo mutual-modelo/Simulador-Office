@@ -193,6 +193,9 @@ function doPost(e) {
       case 'descargarArchivoDrive':
         return crearRespuestaJSON(descargarArchivoDriveBackend_(payload));
 
+      case 'listarArchivosCarpetaDrive':
+        return crearRespuestaJSON(listarArchivosCarpetaDriveBackend_(payload));
+
       case 'privatizarDriveHistorico':
         return crearRespuestaJSON(privatizarDriveHistoricoBackend_(payload));
 
@@ -268,6 +271,63 @@ function descargarArchivoDriveBackend_(payload) {
       ok: false,
       status: 404,
       error: 'No se pudo leer el archivo en Drive: ' + (err && err.message ? err.message : String(err))
+    };
+  }
+}
+
+function listarArchivosCarpetaDriveBackend_(payload) {
+  const auth = verificarGasSharedSecret_(payload);
+  if (!auth.ok) return auth;
+
+  let folderId = String((payload && (payload.folderId || payload.carpetaId)) || '').trim();
+  const folderUrl = String((payload && (payload.folderUrl || payload.carpetaDriveUrl)) || '').trim();
+  if (!folderId && folderUrl) {
+    const m = folderUrl.match(/\/folders\/([a-zA-Z0-9_-]{10,120})/) || folderUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,120})/);
+    if (m && m[1]) folderId = m[1];
+  }
+  if (!/^[a-zA-Z0-9_-]{10,120}$/.test(folderId)) {
+    return { ok: false, status: 400, error: 'Identificador de carpeta Drive inválido.' };
+  }
+
+  try {
+    const rootFolder = DriveApp.getFolderById(folderId);
+    const archivos = [];
+    const maxArchivos = Math.min(300, Math.max(20, Number(payload && payload.limit) || 200));
+
+    function recorrer_(folder, depth) {
+      if (archivos.length >= maxArchivos || depth > 2) return;
+      const files = folder.getFiles();
+      while (files.hasNext() && archivos.length < maxArchivos) {
+        const f = files.next();
+        const fid = f.getId();
+        archivos.push({
+          fileId: fid,
+          nombre: f.getName() || '',
+          mimeType: f.getMimeType() || 'application/octet-stream',
+          urlDrive: 'https://drive.google.com/file/d/' + fid + '/view',
+          fecha: f.getLastUpdated ? f.getLastUpdated().toISOString() : ''
+        });
+      }
+      if (depth < 2 && archivos.length < maxArchivos) {
+        const subs = folder.getFolders();
+        while (subs.hasNext() && archivos.length < maxArchivos) {
+          recorrer_(subs.next(), depth + 1);
+        }
+      }
+    }
+
+    recorrer_(rootFolder, 0);
+    return {
+      ok: true,
+      folderId: folderId,
+      total: archivos.length,
+      archivos: archivos
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'No se pudo listar la carpeta en Drive: ' + (err && err.message ? err.message : String(err))
     };
   }
 }

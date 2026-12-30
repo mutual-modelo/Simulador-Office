@@ -656,6 +656,27 @@
       .replace(/[\u0300-\u036f]/g, '');
   }
 
+  function _coincideBusquedaNumerica(qNorm, valores, tarjetaEnmascarada) {
+    if (/[a-z]/.test(qNorm)) return false;
+    const qDigits = qNorm.replace(/\D+/g, '');
+    if (qDigits.length < 3) return false;
+    for (const v of valores) {
+      const d = String(v == null ? '' : v).replace(/\D+/g, '');
+      if (d && d.includes(qDigits)) return true;
+    }
+    if (qDigits.length >= 12 && qDigits.length <= 16 && tarjetaEnmascarada) {
+      const maskDigits = String(tarjetaEnmascarada).replace(/\D+/g, '');
+      if (
+        maskDigits.length >= 8 &&
+        maskDigits.startsWith(qDigits.slice(0, 4)) &&
+        maskDigits.endsWith(qDigits.slice(-4))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function _filtrarYOrdenarOperaciones(opsInput) {
     const ops = Array.isArray(opsInput) ? opsInput : state.operaciones;
     const mesesSet = new Set();
@@ -698,7 +719,11 @@
           [
             op.nro_transaccion,
             op.nro_autorizacion,
+            op.numero_tarjeta,
+            op.tarjeta_completa,
             op.tarjeta_enmascarada,
+            op.ultimos_4,
+            op.comercio_asociado,
             op.asociado_nombre,
             op.asociado_dni,
             op.origen_pago,
@@ -708,9 +733,27 @@
             op.resultado,
             op.importe,
             op.alerta_motivo,
+            op.fuente,
+            op.sincronizado_por,
           ].join(' ')
         );
-        if (!hay.includes(q)) return false;
+        const matchNum =
+          !hay.includes(q) &&
+          _coincideBusquedaNumerica(
+            q,
+            [
+              op.numero_tarjeta,
+              op.tarjeta_completa,
+              op.tarjeta_enmascarada,
+              op.ultimos_4,
+              op.asociado_dni,
+              op.nro_transaccion,
+              op.nro_autorizacion,
+              op.importe,
+            ],
+            op.tarjeta_enmascarada
+          );
+        if (!hay.includes(q) && !matchNum) return false;
       }
       return true;
     });
@@ -773,8 +816,30 @@
         if (!f || f.ym !== mes) return false;
       }
       if (q) {
-        const hay = _normBusq([l.nro_referencia, l.producto, l.email_destino, l.importe, l.fecha_emision, l.fecha_vencimiento].join(' '));
-        if (!hay.includes(q)) return false;
+        const hay = _normBusq(
+          [
+            l.nro_referencia,
+            l.producto,
+            l.asociado_nombre,
+            l.asociado_dni,
+            l.email_destino,
+            l.cod_area,
+            l.telefono,
+            l.importe,
+            l.fecha_emision,
+            l.fecha_vencimiento,
+            l.operacion_tx,
+            l.operacion_tarjeta,
+          ].join(' ')
+        );
+        const matchNum =
+          !hay.includes(q) &&
+          _coincideBusquedaNumerica(
+            q,
+            [l.asociado_dni, l.operacion_tarjeta, l.operacion_tx, l.telefono, l.importe],
+            l.operacion_tarjeta
+          );
+        if (!hay.includes(q) && !matchNum) return false;
       }
       return true;
     });
@@ -2135,6 +2200,7 @@
     parsearCsvTarjetas: _parsearCsvTarjetas,
     parseFechaPortal: _parseFechaPortal,
     filtrarYOrdenarOperaciones: _filtrarYOrdenarOperaciones,
+    filtrarYOrdenarLinks: _filtrarYOrdenarLinks,
     setState: (patch) => Object.assign(state, patch || {}),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

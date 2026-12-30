@@ -271,6 +271,97 @@ test('Portal Sidecreer Pagos filtra por mes, búsqueda, resultado, cuotas y orde
   const r2 = api.filtrarYOrdenarOperaciones();
   assert.equal(r2.filtradas.length, 1);
   assert.equal(r2.filtradas[0].nro_transaccion, '103');
+
+  // Búsqueda por número de tarjeta completo, parcial, con espacios/guiones y fallback enmascarado
+  const opsTarjetas = [
+    {
+      nro_transaccion: '58613',
+      nro_autorizacion: '6148907',
+      fecha_operacion: '29/12/2026',
+      importe: 3335874,
+      cuotas: 24,
+      resultado: 'AUTORIZADO',
+      numero_tarjeta: '5049621348025144',
+      tarjeta_enmascarada: '5049 **** **** 5144',
+      ultimos_4: '5144',
+      es_prueba: false,
+    },
+    {
+      nro_transaccion: '58607',
+      nro_autorizacion: '6148894',
+      fecha_operacion: '29/12/2026',
+      importe: 7728000,
+      cuotas: 24,
+      resultado: 'AUTORIZADO',
+      numero_tarjeta: '5049623686020109',
+      tarjeta_enmascarada: '5049 **** **** 0109',
+      ultimos_4: '0109',
+      es_prueba: false,
+    },
+    {
+      nro_transaccion: '58500',
+      nro_autorizacion: '6140001',
+      fecha_operacion: '28/12/2026',
+      importe: 100000,
+      cuotas: 12,
+      resultado: 'AUTORIZADO',
+      numero_tarjeta: null,
+      tarjeta_enmascarada: '5049 **** **** 7158',
+      ultimos_4: '7158',
+      es_prueba: false,
+    },
+  ];
+
+  api.setState({ operaciones: opsTarjetas, filtroOpsQ: '5049621348025144' });
+  assert.deepEqual(
+    api.filtrarYOrdenarOperaciones().filtradas.map((o) => o.nro_transaccion),
+    ['58613']
+  );
+
+  api.setState({ filtroOpsQ: '5049 6213 4802 5144' });
+  assert.deepEqual(
+    api.filtrarYOrdenarOperaciones().filtradas.map((o) => o.nro_transaccion),
+    ['58613']
+  );
+
+  api.setState({ filtroOpsQ: '5049-6236-8602-0109' });
+  assert.deepEqual(
+    api.filtrarYOrdenarOperaciones().filtradas.map((o) => o.nro_transaccion),
+    ['58607']
+  );
+
+  api.setState({ filtroOpsQ: '5049621201317158' });
+  assert.deepEqual(
+    api.filtrarYOrdenarOperaciones().filtradas.map((o) => o.nro_transaccion),
+    ['58500']
+  );
+
+  api.setState({ filtroOpsQ: '0109' });
+  assert.deepEqual(
+    api.filtrarYOrdenarOperaciones().filtradas.map((o) => o.nro_transaccion),
+    ['58607']
+  );
+
+  // Links Enviados también filtra por asociado, DNI y tarjeta de operación conciliada
+  api.setState({
+    links: [
+      {
+        nro_referencia: 'AYUDA ECONÓMICA',
+        producto: '24',
+        asociado_nombre: 'PEREZ JUAN',
+        asociado_dni: '30111222',
+        operacion_tarjeta: '5049 **** **** 5144',
+        fecha_emision: '29/12/2026',
+        es_prueba: false,
+      },
+    ],
+    filtroLinksQ: '30.111.222',
+    filtroLinksMes: '',
+  });
+  assert.equal(api.filtrarYOrdenarLinks().filtradas.length, 1);
+
+  api.setState({ filtroLinksQ: '5049621348025144' });
+  assert.equal(api.filtrarYOrdenarLinks().filtradas.length, 1);
 });
 
 test('Agente v1.5 ejecuta CREAR_LINK_PAGO en Sandbox y UI expone generador automático + Ficha 360°', async () => {

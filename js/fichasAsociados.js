@@ -1011,23 +1011,29 @@
         if (st.includes('RECHAZ') || st.includes('VENCID') || st.includes('BAJA')) return '#dc2626';
         return '#cbd5e1';
       };
+      const esMunicipalFicha = /MUNICIP|PARAN[AÁ]|SAN BENITO/i.test(String(orgLimpia || ''));
       const pilaresDocKeys = new Set(['SERVICIO', 'RECIBO', 'INTEGRAL']);
       const pilaresDocHtml = PILARES_CONFIG.filter((p) => pilaresDocKeys.has(p.key)).map((p) => {
         const ev = vig[p.key];
         const accent = _pilarAccent360(ev ? ev.estado_resultado : 'NO_EVALUADO');
         const fechaEv = ev && ev.created_at ? formatearFechaHoraAR(ev.created_at) : '';
-        const btnSrv = p.key === 'SERVICIO'
-          ? '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true, modulos: [\'servicio\'] })">Analizar SERVICIO.PDF</button>'
-          : '';
+        let btnAccionDoc = '';
+        if (p.key === 'SERVICIO') {
+          btnAccionDoc = '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true, modulos: [\'servicio\'] })">Re-consultar</button>';
+        } else if (p.key === 'RECIBO') {
+          btnAccionDoc = esMunicipalFicha
+            ? '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true, modulos: [\'recibo_cuad\'] })">Re-consultar</button>'
+            : '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 9px;font-size:0.71rem;" onclick="if(window.asociadoHub360 && typeof window.asociadoHub360.irEvaluacion===\'function\'){window.asociadoHub360.irEvaluacion(\'fedem\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'evaluaciones-fedem\');}">Analizar recibo (FEDEM)</button>';
+        }
         return '<div style="padding:0.7rem 0.85rem;border-radius:10px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">' +
           '<div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
               '<span style="font-size:0.76rem;font-weight:800;color:#0f172a;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
               _badgeEstadoFichaHtml(ev ? ev.estado_resultado : 'NO_EVALUADO', true) +
             '</div>' +
-            '<div style="font-size:0.73rem;color:#475569;margin-top:4px;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
+            '<div style="font-size:0.73rem;color:#475569;margin-top:4px;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : (p.key === 'RECIBO' && esMunicipalFicha ? 'Consultando disponible CUAD…' : 'Sin evaluación vigente')) + '</div>' +
           '</div>' +
-          ((fechaEv || btnSrv) ? ('<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:5px;border-top:1px dashed #e2e8f0;font-size:0.68rem;color:#94a3b8;"><span class="tabular-nums">' + sanitizeHTML(fechaEv) + '</span>' + btnSrv + '</div>') : '') +
+          ((fechaEv || btnAccionDoc) ? ('<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:5px;border-top:1px dashed #e2e8f0;font-size:0.68rem;color:#94a3b8;"><span class="tabular-nums">' + sanitizeHTML(fechaEv) + '</span>' + btnAccionDoc + '</div>') : '') +
         '</div>';
       }).join('');
 
@@ -2610,15 +2616,24 @@
     global._ficha360BgModulosCache = mods;
 
     // Refrescar tarjetas de Documentos del Legajo (SERVICIO, RECIBO, INTEGRAL) si llegaron datos frescos
-    if (docGrid && (Object.keys(pilDocs).length > 0 || mods.servicio)) {
+    if (docGrid && (Object.keys(pilDocs).length > 0 || mods.servicio || mods.recibo_cuad)) {
       const cache = global._fichaAsociadoActivoCache || {};
       const vigCache = cache.vigentes_por_tipo || {};
+      const orgAsoc = String((cache.asociado && cache.asociado.organismo) || '');
+      const esMun = /MUNICIP|PARAN[AÁ]|SAN BENITO/i.test(orgAsoc) || Boolean(mods.recibo_cuad && mods.recibo_cuad.es_municipal);
       const mergedDocs = Object.assign({}, vigCache, pilDocs);
       if (mods.servicio && mods.servicio.estado) {
         mergedDocs.SERVICIO = {
           estado_resultado: mods.servicio.estado,
           resumen: mods.servicio.resumen,
           created_at: mods.servicio.fecha,
+        };
+      }
+      if (esMun && mods.recibo_cuad && mods.recibo_cuad.estado && mods.recibo_cuad.estado !== 'NO_APLICA') {
+        mergedDocs.RECIBO = {
+          estado_resultado: mods.recibo_cuad.estado,
+          resumen: mods.recibo_cuad.resumen,
+          created_at: mods.recibo_cuad.fecha,
         };
       }
       const docKeys = new Set(['SERVICIO', 'RECIBO', 'INTEGRAL']);
@@ -2629,9 +2644,14 @@
           : ((stU.includes('OBSERV') || stU.includes('PEND')) ? '#d97706'
           : ((stU.includes('RECHAZ') || stU.includes('VENCID') || stU.includes('BAJA')) ? '#dc2626' : '#cbd5e1'));
         const fechaEv = ev && ev.created_at ? formatearFechaHoraAR(ev.created_at) : '';
-        const btnSrv = p.key === 'SERVICIO'
-          ? '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dni) + '\', { forzar: true, modulos: [\'servicio\'] })">Analizar SERVICIO.PDF</button>'
-          : '';
+        let btnAccDoc = '';
+        if (p.key === 'SERVICIO') {
+          btnAccDoc = '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dni) + '\', { forzar: true, modulos: [\'servicio\'] })">Re-consultar</button>';
+        } else if (p.key === 'RECIBO') {
+          btnAccDoc = esMun
+            ? '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dni) + '\', { forzar: true, modulos: [\'recibo_cuad\'] })">Re-consultar</button>'
+            : '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 9px;font-size:0.71rem;" onclick="if(window.asociadoHub360 && typeof window.asociadoHub360.irEvaluacion===\'function\'){window.asociadoHub360.irEvaluacion(\'fedem\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'evaluaciones-fedem\');}">Analizar recibo (FEDEM)</button>';
+        }
         return '<div style="padding:0.7rem 0.85rem;border-radius:10px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">' +
           '<div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
@@ -2640,7 +2660,7 @@
             '</div>' +
             '<div style="font-size:0.73rem;color:#475569;margin-top:4px;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
           '</div>' +
-          ((fechaEv || btnSrv) ? ('<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:5px;border-top:1px dashed #e2e8f0;font-size:0.68rem;color:#94a3b8;"><span class="tabular-nums">' + sanitizeHTML(fechaEv) + '</span>' + btnSrv + '</div>') : '') +
+          ((fechaEv || btnAccDoc) ? ('<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:5px;border-top:1px dashed #e2e8f0;font-size:0.68rem;color:#94a3b8;"><span class="tabular-nums">' + sanitizeHTML(fechaEv) + '</span>' + btnAccDoc + '</div>') : '') +
         '</div>';
       }).join('');
     }
@@ -2669,6 +2689,11 @@
       const alertas = Array.isArray(m.alertas) ? m.alertas : [];
 
       let resumenTexto = m.resumen || 'Sin observaciones.';
+      if (def.key === 'renaper') {
+        if (/WORKER_RPA|Split View Chrome|Worker RPA/i.test(resumenTexto) || m.estado === 'PENDIENTE_VALIDACION') {
+          resumenTexto = 'RENAPER pendiente de validación (podés validar con MetaMap).';
+        }
+      }
       if (def.key === 'cajajper' && (!m.resumen || m.resumen === 'Sin observaciones.')) {
         const detCj = (m.detalle && typeof m.detalle === 'object') ? m.detalle : {};
         const expsCj = Array.isArray(detCj.expedientes) ? detCj.expedientes : [];
@@ -2685,13 +2710,11 @@
 
       let bloqueDniUnificado = '';
       if (def.key === 'renaper' && evDniDoc) {
+        const resDniLimpio = String(evDniDoc.resumen || 'DNI verificado').replace(/\s*·\s*Dictamen:\s*APROBADO/i, '').trim();
         bloqueDniUnificado =
-          '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.72rem;color:#334155;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">' +
-              '<strong style="color:#0f2744;">Análisis Documento DNI (QR/Datos)</strong>' +
-              _badgeEstadoFichaHtml(evDniDoc.estado_resultado || 'APTO', true) +
-            '</div>' +
-            '<div>' + sanitizeHTML(evDniDoc.resumen || 'DNI analizado.') + '</div>' +
+          '<div style="margin-top:5px;font-size:0.73rem;color:#0f2744;line-height:1.35;">' +
+            '<span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:#059669;margin-right:5px;vertical-align:middle;"></span>' +
+            '<strong>DNI aprobado:</strong> ' + sanitizeHTML(resDniLimpio) +
           '</div>';
       }
 
@@ -2699,7 +2722,7 @@
       if (def.key === 'renaper' && (m.estado === 'DATOS_INCOMPLETOS' || m.estado === 'PENDIENTE_VALIDACION')) {
         extraAccion =
           '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.71rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Completar datos DNI</button>' +
+            (m.estado === 'DATOS_INCOMPLETOS' ? '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.71rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Completar datos DNI</button>' : '') +
             '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.71rem;" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dni) + '\');}})()">Validar vía MetaMap</button>' +
           '</div>';
       }

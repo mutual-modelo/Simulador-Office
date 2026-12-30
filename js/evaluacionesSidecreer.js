@@ -391,6 +391,11 @@
       ? `<span class="mpmvp-badge mpmvp-badge--ok tabular-nums" style="margin-left:4px;">${agOn} en línea</span>`
       : `<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">Sin PCs</span>`;
 
+    const obsLiq =
+      global.SidecreerLiquidacionMensual && typeof global.SidecreerLiquidacionMensual.obtenerCantidadObservadas === 'function'
+        ? global.SidecreerLiquidacionMensual.obtenerCantidadObservadas()
+        : 0;
+
     const tabsHtml = `
       <div class="sc-hub-tabs" style="justify-content:space-between;align-items:center;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -399,6 +404,8 @@
           <button type="button" class="mp-btn ${state.subtab === 'portal' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('portal')">Portal Sidecreer Pagos ${state.resumenOps.duplicados_sospechosos > 0 ? '<span class="mpmvp-badge mpmvp-badge--err" style="margin-left:4px;">' + state.resumenOps.duplicados_sospechosos + '</span>' : ''}
           </button>
           <button type="button" class="mp-btn ${state.subtab === 'link_pago' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('link_pago')">Asistente Link de Pago
+          </button>
+          <button type="button" class="mp-btn ${state.subtab === 'liquidacion_mensual' ? 'mp-btn-primary' : ''}" onclick="window.sidecreerHubSubtab('liquidacion_mensual')">Liquidación Mensual ${obsLiq > 0 ? '<span class="mpmvp-badge mpmvp-badge--warn" style="margin-left:4px;">' + obsLiq + '</span>' : ''}
           </button>
         </div>
         <button type="button" class="mp-btn" onclick="window.sidecreerHubAbrirModalAgente()" title="Instalar o administrar PCs con el Agente Silencioso de sincronización en segundo plano">Agente Silencioso ${badgeAg}
@@ -409,7 +416,13 @@
     let bodyHtml = '';
     if (state.subtab === 'evaluaciones') bodyHtml = _renderSubtabEvaluaciones();
     else if (state.subtab === 'portal') bodyHtml = _renderSubtabPortal();
-    else bodyHtml = _renderSubtabLinkPago();
+    else if (state.subtab === 'liquidacion_mensual') {
+      if (global.SidecreerLiquidacionMensual && typeof global.SidecreerLiquidacionMensual.renderSubtabHtml === 'function') {
+        bodyHtml = global.SidecreerLiquidacionMensual.renderSubtabHtml();
+      } else {
+        bodyHtml = '<div class="sc-hub-card"><p style="margin:0;color:#475569;">Cargando módulo Liquidación Mensual...</p></div>';
+      }
+    } else bodyHtml = _renderSubtabLinkPago();
 
     const modalHtml =
       (state.modalAgenteAbierto ? _renderModalAgenteSilencioso() : '') +
@@ -1450,8 +1463,15 @@
   // ==========================================================================
   global.mountEvaluacionesSidecreerPanel = async function (containerOrId) {
     state.containerId = containerOrId || 'mpMvpPanel_evaluaciones_sidecreer';
+    if (global.SidecreerLiquidacionMensual && typeof global.SidecreerLiquidacionMensual.init === 'function') {
+      global.SidecreerLiquidacionMensual.init(render);
+    }
     await cargarConfig();
-    await Promise.all([cargarEvaluaciones(false), cargarPortalData(), cargarAgentes()]);
+    const tareas = [cargarEvaluaciones(false), cargarPortalData(), cargarAgentes()];
+    if (global.SidecreerLiquidacionMensual && typeof global.SidecreerLiquidacionMensual.cargarHistorial === 'function') {
+      tareas.push(global.SidecreerLiquidacionMensual.cargarHistorial(true));
+    }
+    await Promise.all(tareas);
     const act = await _apiFetch('/api/sidecreer/lotes/activo').catch(() => null);
     if (act && act.lote) {
       state.loteActivo = act.lote;
@@ -1552,6 +1572,14 @@
   global.sidecreerHubSubtab = async function (tab) {
     state.subtab = tab;
     if (tab === 'portal') await cargarPortalData();
+    if (tab === 'liquidacion_mensual' && global.SidecreerLiquidacionMensual) {
+      if (typeof global.SidecreerLiquidacionMensual.init === 'function') {
+        global.SidecreerLiquidacionMensual.init(render);
+      }
+      if (typeof global.SidecreerLiquidacionMensual.cargarHistorial === 'function') {
+        await global.SidecreerLiquidacionMensual.cargarHistorial(false);
+      }
+    }
     render();
   };
 

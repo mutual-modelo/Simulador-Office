@@ -1709,16 +1709,66 @@
                   <button type="button" id="btnLimpiarBusquedaPadron" class="fv-search-clear" style="display:none;" onclick="limpiarBusquedaPadron()" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">×</button>
                   <div id="padronSugerenciasDropdown" class="fv-suggestions-dropdown" style="display:none;" role="listbox" aria-label="Sugerencias de asociados"></div>
                 </div>
-                <select id="selectFiltroEstadoFichaPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:auto;min-width:155px;" aria-label="Filtrar estado en padrón">
+                <select id="selectFiltroEstadoFichaPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:auto;min-width:145px;" aria-label="Filtrar estado en padrón">
                   <option value="TODOS">Todos los perfiles</option>
                   <option value="APTO">Apto</option>
                   <option value="OBSERVADO">Observado</option>
                   <option value="RECHAZADO">Rechazado</option>
                   <option value="PENDIENTE">Pendiente</option>
                 </select>
+                <button type="button" id="btnToggleFiltrosPadron" onclick="if(typeof toggleFiltrosAvanzadosPadron==='function')toggleFiltrosAvanzadosPadron()" class="audit20-btn audit20-btn--secondary" style="display:inline-flex;align-items:center;gap:5px;" title="Mostrar u ocultar filtros avanzados">Filtros <span id="badgeCountFiltrosPadron" style="display:none;padding:1px 6px;border-radius:999px;background:#1d4ed8;color:#fff;font-size:0.68rem;font-weight:800;">0</span> <span style="font-size:0.7rem;opacity:0.75;">▾</span></button>
                 <button type="button" id="btnSincronizarPadronDesdeExpedientes" onclick="if(typeof sincronizarAsociadosDesdeExpedientes==='function')sincronizarAsociadosDesdeExpedientes(true)" class="audit20-btn audit20-btn--secondary audit20-btn--lg v6-btn-normal" title="Analizar expedientes cargados y completar datos faltantes del padrón">Sincronizar Expedientes</button>
                 <button type="button" id="btnNuevoAsociadoPadron" class="audit20-btn btn-primary audit20-btn--lg" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">+ Nuevo Asociado</button>
                 <button type="button" id="btnLimpiarPadronPruebasAdmin" onclick="limpiarDatosPruebaSistema('all')" class="audit20-btn audit20-btn--secondary audit20-btn--lg v6-moved-to-tools" style="display:none;" title="Eliminar registros de prueba del padrón y gestiones">Limpiar Pruebas</button>
+              </div>
+            </div>
+
+            <div id="panelFiltrosAvanzadosPadron" style="display:none;margin:-0.35rem 0 1rem 0;padding:0.75rem 0.9rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.55rem;align-items:end;">
+                <div>
+                  <label for="selectFiltroOrganismoPadron" style="display:block;font-size:0.69rem;font-weight:700;color:#475569;margin-bottom:3px;text-transform:uppercase;">Organismo</label>
+                  <select id="selectFiltroOrganismoPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;">
+                    <option value="TODOS">Todos</option>
+                    <option value="PROVINCIAL">Provincial</option>
+                    <option value="MUNICIPAL">Municipal (Paraná / S. Benito)</option>
+                    <option value="JUBILADO">Jubilado / Pensionado</option>
+                    <option value="NACIONAL">Nacional</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="inputFiltroLocalidadPadron" style="display:block;font-size:0.69rem;font-weight:700;color:#475569;margin-bottom:3px;text-transform:uppercase;">Localidad / Domicilio</label>
+                  <input id="inputFiltroLocalidadPadron" type="text" placeholder="Ej: Paraná, Concordia..." oninput="buscarSugerenciasPadron((document.getElementById('inputBuscarFichaPadron')||{}).value||'')" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarPadronFichasAsociados();}" class="audit20-input" style="width:100%;" />
+                </div>
+                <div>
+                  <label for="selectFiltroCondicionPadron" style="display:block;font-size:0.69rem;font-weight:700;color:#475569;margin-bottom:3px;text-transform:uppercase;">Condición</label>
+                  <select id="selectFiltroCondicionPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;">
+                    <option value="TODOS">Todas</option>
+                    <option value="ACTIVO">Activo</option>
+                    <option value="JUBILADO">Jubilado</option>
+                    <option value="PENSIONADO">Pensionado</option>
+                    <option value="CONTRATADO">Contratado</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="selectFiltroDisponiblePadron" style="display:block;font-size:0.69rem;font-weight:700;color:#475569;margin-bottom:3px;text-transform:uppercase;">Disponible</label>
+                  <select id="selectFiltroDisponiblePadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;">
+                    <option value="TODOS">Todos</option>
+                    <option value="CON_DISPONIBLE">Con disponible (&gt; $0)</option>
+                    <option value="SIN_DISPONIBLE">Sin disponible / sin analizar</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="selectFiltroSexoPadron" style="display:block;font-size:0.69rem;font-weight:700;color:#475569;margin-bottom:3px;text-transform:uppercase;">Sexo</label>
+                  <select id="selectFiltroSexoPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;">
+                    <option value="TODOS">Todos</option>
+                    <option value="M">Masculino (M)</option>
+                    <option value="F">Femenino (F)</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:0.4rem;">
+                  <button type="button" onclick="buscarPadronFichasAsociados()" class="audit20-btn btn-primary" style="flex:1;padding:0.48rem 0.7rem;font-size:0.76rem;">Buscar</button>
+                  <button type="button" onclick="if(typeof limpiarFiltrosAvanzadosPadron==='function')limpiarFiltrosAvanzadosPadron()" class="audit20-btn audit20-btn--secondary" style="padding:0.48rem 0.7rem;font-size:0.76rem;">Limpiar</button>
+                </div>
               </div>
             </div>
 
@@ -8508,7 +8558,7 @@
     const MODULOS_LAZY_AMMER = {
       boletin: { src: 'js/boletinER.js?v=6', check: () => typeof window.cargarEstadoBoletinOficialAuditoria === 'function' },
       auditoria20: { src: 'js/auditoria20.js?v=20', check: () => typeof window.ejecutarValidacionDniAudit20 === 'function' },
-      fichas: { src: 'js/fichasAsociados.js?v=17', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
+      fichas: { src: 'js/fichasAsociados.js?v=18', check: () => typeof window.buscarPadronFichasAsociados === 'function' },
       firmas: { src: 'js/firmasAmmer.js?v=82', check: () => typeof window.initFirmasAmmerView === 'function' },
       historialTeleprom: { src: 'js/historialTeleprom.js?v=6', check: () => typeof window.initHistorialTelepromView === 'function' },
       evaluacionesCuad: { src: 'js/evaluacionesCuad.js?v=10', check: () => typeof window.mountEvaluacionesCuadPanel === 'function' },

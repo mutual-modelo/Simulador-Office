@@ -316,10 +316,33 @@
     }
 
     try {
+      const fOrg = String((document.getElementById('selectFiltroOrganismoPadron') || {}).value || 'TODOS').trim();
+      const fLoc = String((document.getElementById('inputFiltroLocalidadPadron') || {}).value || '').trim();
+      const fCond = String((document.getElementById('selectFiltroCondicionPadron') || {}).value || 'TODOS').trim();
+      const fDisp = String((document.getElementById('selectFiltroDisponiblePadron') || {}).value || 'TODOS').trim();
+      const fSexo = String((document.getElementById('selectFiltroSexoPadron') || {}).value || 'TODOS').trim();
+
+      let activeFiltersCount = 0;
+      if (fOrg && fOrg !== 'TODOS') activeFiltersCount++;
+      if (fLoc) activeFiltersCount++;
+      if (fCond && fCond !== 'TODOS') activeFiltersCount++;
+      if (fDisp && fDisp !== 'TODOS') activeFiltersCount++;
+      if (fSexo && fSexo !== 'TODOS') activeFiltersCount++;
+      const badgeEl = document.getElementById('badgeCountFiltrosPadron');
+      if (badgeEl) {
+        badgeEl.textContent = String(activeFiltersCount);
+        badgeEl.style.display = activeFiltersCount > 0 ? 'inline-block' : 'none';
+      }
+
       const params = new URLSearchParams();
       if (q) params.set('q', q);
       if (est && est !== 'TODOS') params.set('estado_perfil', est);
-      params.set('limit', '12');
+      if (fOrg && fOrg !== 'TODOS') params.set('organismo', fOrg);
+      if (fLoc) params.set('localidad', fLoc);
+      if (fCond && fCond !== 'TODOS') params.set('condicion', fCond);
+      if (fDisp && fDisp !== 'TODOS') params.set('con_disponible', fDisp);
+      if (fSexo && fSexo !== 'TODOS') params.set('sexo', fSexo);
+      params.set('limit', activeFiltersCount > 0 ? '30' : '12');
       const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/buscar?${params.toString()}`, { method: 'GET' }, 20000);
       if (seq !== _padronSearchAbortSeq) return;
       const data = await resp.json().catch(() => ({}));
@@ -329,7 +352,7 @@
 
       const rows = Array.isArray(data.asociados) ? [...data.asociados] : [];
       const seenDnis = new Set(rows.map((r) => String(r.dni || '').replace(/\D/g, '').trim()).filter(Boolean));
-      if (!est || est === 'TODOS' || est === 'PENDIENTE') {
+      if (activeFiltersCount === 0 && (!est || est === 'TODOS' || est === 'PENDIENTE')) {
         const qNorm = q.toLowerCase();
         const expsMem = _obtenerTodosExpedientesMemoria();
         for (const ex of expsMem) {
@@ -361,8 +384,8 @@
         dd.style.display = 'block';
         dd.innerHTML =
           '<div style="padding:0.9rem;text-align:center;">' +
-            '<div style="font-weight:700;color:#334155;font-size:0.8rem;">Sin sugerencias' + (q ? (' para "' + sanitizeHTML(q) + '"') : '') + '</div>' +
-            '<div style="font-size:0.73rem;color:#64748b;margin-top:3px;">Probá con otro DNI, apellido o creá un nuevo asociado.</div>' +
+            '<div style="font-weight:700;color:#334155;font-size:0.8rem;">Sin resultados' + (q ? (' para "' + sanitizeHTML(q) + '"') : ' con los filtros seleccionados') + '</div>' +
+            '<div style="font-size:0.73rem;color:#64748b;margin-top:3px;">Probá ajustando los filtros, otro DNI/apellido o creá un nuevo asociado.</div>' +
             (cleanDig.length >= 7
               ? ('<button type="button" onclick="seleccionarAsociadoDesdeSugerencia(\'' + sanitizeHTML(cleanDig) + '\', \'\')" style="margin-top:0.55rem;padding:0.38rem 0.78rem;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#135596;font-size:0.75rem;font-weight:700;cursor:pointer;">Consultar DNI ' + sanitizeHTML(cleanDig) + ' →</button>')
               : '') +
@@ -371,7 +394,7 @@
       }
 
       const headerInfo = '<div style="padding:0.42rem 0.85rem;font-size:0.69rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">' +
-        '<span>Sugerencias (' + rows.length + ')</span>' +
+        '<span>Resultados (' + rows.length + ')' + (activeFiltersCount > 0 ? (' · ' + activeFiltersCount + ' filtro(s)') : '') + '</span>' +
         '<span style="font-weight:600;color:#94a3b8;">Esc para cerrar</span>' +
       '</div>';
 
@@ -379,6 +402,7 @@
         const dniVal = String(a.dni || '');
         const nombreVal = String(a.apellido_nombres || ('Asociado DNI ' + (dniVal || '—')));
         const orgLabel = _limpiarTextoFicha(a.organismo, 'Organismo sin especificar');
+        const locLabel = _limpiarTextoFicha(a.localidad, '');
         const disp = a.ultimo_disponible !== null && a.ultimo_disponible !== undefined
           ? ('$' + Number(a.ultimo_disponible).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
           : '';
@@ -389,7 +413,7 @@
         return '<button type="button" role="option" aria-selected="' + (activo ? 'true' : 'false') + '" class="fv-suggestion-item" onclick="seleccionarAsociadoDesdeSugerencia(\'' + dniEsc + '\', \'' + nomEscAttr + '\')" style="' + (activo ? 'background:#eff6ff;' : '') + '">' +
           '<div style="min-width:0;flex:1;">' +
             '<div style="font-weight:800;font-size:0.84rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + sanitizeHTML(nombreVal) + '</div>' +
-            '<div style="font-size:0.73rem;color:#475569;margin-top:2px;">DNI <strong class="tabular-nums" style="color:#0f172a;">' + sanitizeHTML(dniVal || '—') + '</strong> · ' + sanitizeHTML(orgLabel) + '</div>' +
+            '<div style="font-size:0.73rem;color:#475569;margin-top:2px;">DNI <strong class="tabular-nums" style="color:#0f172a;">' + sanitizeHTML(dniVal || '—') + '</strong> · ' + sanitizeHTML(orgLabel) + (locLabel ? (' · ' + sanitizeHTML(locLabel)) : '') + '</div>' +
           '</div>' +
           '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;">' +
             _badgeEstadoFichaHtml(a.perfil_validacion_estado || 'PENDIENTE', true) +
@@ -3264,8 +3288,32 @@
   global.previsualizarDocumentoFicha360 = previsualizarDocumentoFicha360;
   global.descargarDocumentoFicha360 = descargarDocumentoFicha360;
   global.sincronizarDocumentosDriveFicha360 = sincronizarDocumentosDriveFicha360;
+  function toggleFiltrosAvanzadosPadron() {
+    const panel = document.getElementById('panelFiltrosAvanzadosPadron');
+    if (!panel) return;
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function limpiarFiltrosAvanzadosPadron() {
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    setVal('selectFiltroEstadoFichaPadron', 'TODOS');
+    setVal('selectFiltroOrganismoPadron', 'TODOS');
+    setVal('inputFiltroLocalidadPadron', '');
+    setVal('selectFiltroCondicionPadron', 'TODOS');
+    setVal('selectFiltroDisponiblePadron', 'TODOS');
+    setVal('selectFiltroSexoPadron', 'TODOS');
+    const badgeEl = document.getElementById('badgeCountFiltrosPadron');
+    if (badgeEl) {
+      badgeEl.textContent = '0';
+      badgeEl.style.display = 'none';
+    }
+    buscarPadronFichasAsociados();
+  }
+
   global.cambiarSubTabEcosistema360 = cambiarSubTabEcosistema360;
   global.toggleMenuHerramientas360 = toggleMenuHerramientas360;
   global.verDetalleBoletinER360 = verDetalleBoletinER360;
+  global.toggleFiltrosAvanzadosPadron = toggleFiltrosAvanzadosPadron;
+  global.limpiarFiltrosAvanzadosPadron = limpiarFiltrosAvanzadosPadron;
 })(window);
 

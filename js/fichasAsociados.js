@@ -1011,18 +1011,23 @@
         if (st.includes('RECHAZ') || st.includes('VENCID') || st.includes('BAJA')) return '#dc2626';
         return '#cbd5e1';
       };
-      const pilaresDocKeys = new Set(['DNI', 'SERVICIO', 'RECIBO', 'INTEGRAL']);
+      const pilaresDocKeys = new Set(['SERVICIO', 'RECIBO', 'INTEGRAL']);
       const pilaresDocHtml = PILARES_CONFIG.filter((p) => pilaresDocKeys.has(p.key)).map((p) => {
         const ev = vig[p.key];
         const accent = _pilarAccent360(ev ? ev.estado_resultado : 'NO_EVALUADO');
         const fechaEv = ev && ev.created_at ? formatearFechaHoraAR(ev.created_at) : '';
+        const btnSrv = p.key === 'SERVICIO'
+          ? '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true, modulos: [\'servicio\'] })">Analizar SERVICIO.PDF</button>'
+          : '';
         return '<div style="padding:0.7rem 0.85rem;border-radius:10px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
-            '<span style="font-size:0.76rem;font-weight:800;color:#0f172a;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
-            _badgeEstadoFichaHtml(ev ? ev.estado_resultado : 'NO_EVALUADO', true) +
+          '<div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
+              '<span style="font-size:0.76rem;font-weight:800;color:#0f172a;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
+              _badgeEstadoFichaHtml(ev ? ev.estado_resultado : 'NO_EVALUADO', true) +
+            '</div>' +
+            '<div style="font-size:0.73rem;color:#475569;margin-top:4px;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
           '</div>' +
-          '<div style="font-size:0.73rem;color:#475569;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
-          (fechaEv ? ('<div class="tabular-nums" style="font-size:0.68rem;color:#94a3b8;">' + sanitizeHTML(fechaEv) + '</div>') : '') +
+          ((fechaEv || btnSrv) ? ('<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:5px;border-top:1px dashed #e2e8f0;font-size:0.68rem;color:#94a3b8;"><span class="tabular-nums">' + sanitizeHTML(fechaEv) + '</span>' + btnSrv + '</div>') : '') +
         '</div>';
       }).join('');
 
@@ -2531,17 +2536,123 @@
     return { bg: '#eff6ff', fg: '#1e40af', border: '#bfdbfe', label: estadoRaw || 'Informativo' };
   }
 
+  function verDetalleBoletinER360() {
+    const mods = global._ficha360BgModulosCache || {};
+    const bol = mods.boletin_er || null;
+    if (!bol) {
+      if (typeof showToast === 'function') showToast('No hay detalle de Boletín Oficial ER disponible.');
+      return;
+    }
+    const det = (bol.detalle && typeof bol.detalle === 'object') ? bol.detalle : {};
+    const apariciones = Array.isArray(det.apariciones)
+      ? det.apariciones
+      : (Array.isArray(det.resultados) ? det.resultados : (Array.isArray(det.matches) ? det.matches : []));
+    const alertas = Array.isArray(bol.alertas) ? bol.alertas : [];
+
+    let modal = document.getElementById('modalDetalleBoletinER360');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalDetalleBoletinER360';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.55);display:none;align-items:center;justify-content:center;padding:16px;';
+      modal.onclick = function (e) { if (e.target === modal) modal.style.display = 'none'; };
+      document.body.appendChild(modal);
+    }
+
+    const itemsHtml = apariciones.length > 0
+      ? apariciones.map(function (ap, idx) {
+          const fechaAp = ap.fecha || ap.fecha_boletin || ap.edicion_fecha || '';
+          const edicionAp = ap.edicion || ap.numero_boletin || ap.boletin || '';
+          const seccionAp = ap.seccion || ap.tipo || '';
+          const extractoAp = ap.extracto || ap.fragmento || ap.texto || ap.resumen || ap.contexto || '';
+          const urlAp = _safeUrl(ap.url || ap.link || ap.pdf_url);
+          return '<div style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;margin-bottom:8px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<strong style="font-size:0.78rem;color:#0f2744;">Aparición #' + (idx + 1) + (edicionAp ? (' · Boletín ' + sanitizeHTML(String(edicionAp))) : '') + (seccionAp ? (' · ' + sanitizeHTML(String(seccionAp))) : '') + '</strong>' +
+              '<span class="tabular-nums" style="font-size:0.72rem;color:#64748b;">' + sanitizeHTML(String(fechaAp || 'Sin fecha')) + '</span>' +
+            '</div>' +
+            (extractoAp ? ('<div style="font-size:0.75rem;color:#334155;margin-top:6px;line-height:1.4;white-space:pre-wrap;">' + sanitizeHTML(String(extractoAp)) + '</div>') : '') +
+            (urlAp ? ('<div style="margin-top:6px;"><a href="' + urlAp + '" target="_blank" rel="noopener noreferrer" style="font-size:0.73rem;font-weight:700;color:#1d4ed8;text-decoration:none;">Abrir publicación en Boletín Oficial ↗</a></div>') : '') +
+          '</div>';
+        }).join('')
+      : '<div style="padding:12px;border-radius:10px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:0.78rem;color:#475569;">' + sanitizeHTML(bol.resumen || 'Sin apariciones detalladas registradas.') + '</div>';
+
+    const alertasHtml = alertas.length > 0
+      ? '<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;font-size:0.74rem;color:#92400e;"><strong>Alertas detectadas:</strong><ul style="margin:4px 0 0 16px;padding:0;">' +
+          alertas.map(function (a) { return '<li>' + sanitizeHTML(String(a)) + '</li>'; }).join('') +
+        '</ul></div>'
+      : '';
+
+    modal.innerHTML =
+      '<div style="background:#ffffff;border-radius:14px;max-width:720px;width:100%;max-height:84vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,0.28);">' +
+        '<div style="padding:14px 18px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+          '<div>' +
+            '<h3 style="margin:0;font-size:0.98rem;font-weight:800;color:#0f2744;">Detalle de Análisis — Boletín Oficial ER</h3>' +
+            '<div style="font-size:0.74rem;color:#64748b;margin-top:2px;">' + sanitizeHTML(bol.resumen || '') + '</div>' +
+          '</div>' +
+          '<button type="button" onclick="document.getElementById(\'modalDetalleBoletinER360\').style.display=\'none\'" style="border:none;background:#f1f5f9;color:#334155;width:30px;height:30px;border-radius:8px;font-size:1rem;font-weight:700;cursor:pointer;">✕</button>' +
+        '</div>' +
+        '<div style="padding:14px 18px;overflow-y:auto;">' +
+          itemsHtml +
+          alertasHtml +
+        '</div>' +
+      '</div>';
+    modal.style.display = 'flex';
+  }
+
   function _renderizarPanelAnalisis360Bg(dni, data) {
     const grid = document.getElementById('ficha360BgChecksGrid');
+    const docGrid = document.getElementById('ficha360DocPilaresGrid');
     const badge = document.getElementById('ficha360BgStatusBadge');
     if (!grid) return;
 
     const mods = (data && data.modulos) || {};
+    const pilDocs = (data && data.pilares_documentales) || {};
+    global._ficha360BgModulosCache = mods;
+
+    // Refrescar tarjetas de Documentos del Legajo (SERVICIO, RECIBO, INTEGRAL) si llegaron datos frescos
+    if (docGrid && (Object.keys(pilDocs).length > 0 || mods.servicio)) {
+      const cache = global._fichaAsociadoActivoCache || {};
+      const vigCache = cache.vigentes_por_tipo || {};
+      const mergedDocs = Object.assign({}, vigCache, pilDocs);
+      if (mods.servicio && mods.servicio.estado) {
+        mergedDocs.SERVICIO = {
+          estado_resultado: mods.servicio.estado,
+          resumen: mods.servicio.resumen,
+          created_at: mods.servicio.fecha,
+        };
+      }
+      const docKeys = new Set(['SERVICIO', 'RECIBO', 'INTEGRAL']);
+      docGrid.innerHTML = PILARES_CONFIG.filter(function (p) { return docKeys.has(p.key); }).map(function (p) {
+        const ev = mergedDocs[p.key];
+        const stU = String((ev && ev.estado_resultado) || 'NO_EVALUADO').toUpperCase();
+        const accent = (stU.includes('APTO') || stU.includes('APROB') || stU.includes('VIGENTE')) ? '#059669'
+          : ((stU.includes('OBSERV') || stU.includes('PEND')) ? '#d97706'
+          : ((stU.includes('RECHAZ') || stU.includes('VENCID') || stU.includes('BAJA')) ? '#dc2626' : '#cbd5e1'));
+        const fechaEv = ev && ev.created_at ? formatearFechaHoraAR(ev.created_at) : '';
+        const btnSrv = p.key === 'SERVICIO'
+          ? '<button type="button" style="border:none;background:transparent;color:#135596;font-size:0.71rem;font-weight:700;cursor:pointer;padding:0;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dni) + '\', { forzar: true, modulos: [\'servicio\'] })">Analizar SERVICIO.PDF</button>'
+          : '';
+        return '<div style="padding:0.7rem 0.85rem;border-radius:10px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">' +
+          '<div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
+              '<span style="font-size:0.76rem;font-weight:800;color:#0f172a;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
+              _badgeEstadoFichaHtml(ev ? ev.estado_resultado : 'NO_EVALUADO', true) +
+            '</div>' +
+            '<div style="font-size:0.73rem;color:#475569;margin-top:4px;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
+          '</div>' +
+          ((fechaEv || btnSrv) ? ('<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:5px;border-top:1px dashed #e2e8f0;font-size:0.68rem;color:#94a3b8;"><span class="tabular-nums">' + sanitizeHTML(fechaEv) + '</span>' + btnSrv + '</div>') : '') +
+        '</div>';
+      }).join('');
+    }
+
+    const cacheFicha = global._fichaAsociadoActivoCache || {};
+    const evDniDoc = pilDocs.DNI || (cacheFicha.vigentes_por_tipo && cacheFicha.vigentes_por_tipo.DNI) || null;
+
     const defs = [
+      { key: 'renaper', titulo: '🪪 DNI / Identidad y RENAPER', pilar: 'RENAPER' },
       { key: 'boletin_er', titulo: 'Boletín Oficial ER', pilar: 'BOLETIN_ER' },
       { key: 'cajajper', titulo: 'Caja de Jubilaciones (CAJAJPER)', pilar: 'CAJAJPER' },
       { key: 'listas_uif', titulo: 'Listas Gubernamentales (UIF / PEP / RePET)', pilar: 'LISTAS_UIF' },
-      { key: 'renaper', titulo: 'RENAPER / Identidad', pilar: 'RENAPER' },
     ];
 
     const cardsHtml = defs.map(function (def) {
@@ -2557,12 +2668,45 @@
       const origenTag = m.desde_cache ? 'caché 7d' : 'en vivo';
       const alertas = Array.isArray(m.alertas) ? m.alertas : [];
 
+      let resumenTexto = m.resumen || 'Sin observaciones.';
+      if (def.key === 'cajajper' && (!m.resumen || m.resumen === 'Sin observaciones.')) {
+        const detCj = (m.detalle && typeof m.detalle === 'object') ? m.detalle : {};
+        const expsCj = Array.isArray(detCj.expedientes) ? detCj.expedientes : [];
+        if (expsCj.length === 0) {
+          resumenTexto = 'No registra trámites de jubilación ni pensión en CajaJper.';
+        } else {
+          const p0 = expsCj[0] || {};
+          const extra = [p0.beneficio, p0.area_actual ? ('Área: ' + p0.area_actual) : '', p0.ultimoMovimiento ? ('Últ. mov.: ' + p0.ultimoMovimiento) : ''].filter(Boolean).join(' · ');
+          resumenTexto = detCj.tiene_tramites_en_curso
+            ? ('Hay trámite de jubilación EN CURSO (' + expsCj.length + '): ' + extra + '.')
+            : ('Hubo trámite histórico de jubilación (' + expsCj.length + ', sin trámite activo): ' + extra + '.');
+        }
+      }
+
+      let bloqueDniUnificado = '';
+      if (def.key === 'renaper' && evDniDoc) {
+        bloqueDniUnificado =
+          '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:0.72rem;color:#334155;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">' +
+              '<strong style="color:#0f2744;">Análisis Documento DNI (QR/Datos)</strong>' +
+              _badgeEstadoFichaHtml(evDniDoc.estado_resultado || 'APTO', true) +
+            '</div>' +
+            '<div>' + sanitizeHTML(evDniDoc.resumen || 'DNI analizado.') + '</div>' +
+          '</div>';
+      }
+
       let extraAccion = '';
       if (def.key === 'renaper' && (m.estado === 'DATOS_INCOMPLETOS' || m.estado === 'PENDIENTE_VALIDACION')) {
         extraAccion =
           '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' +
             '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.71rem;" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Completar datos DNI</button>' +
             '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.71rem;" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dni) + '\');}})()">Validar vía MetaMap</button>' +
+          '</div>';
+      }
+      if (def.key === 'boletin_er' && m.estado !== 'ERROR') {
+        extraAccion =
+          '<div style="margin-top:6px;">' +
+            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 9px;font-size:0.71rem;" onclick="verDetalleBoletinER360()">Ver detalle del análisis</button>' +
           '</div>';
       }
 
@@ -2578,7 +2722,8 @@
             '<strong style="font-size:0.78rem;color:#0f2744;line-height:1.25;">' + sanitizeHTML(def.titulo) + '</strong>' +
             '<span class="badge-status" style="flex-shrink:0;padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;background:' + sem.bg + ';color:' + sem.fg + ';">' + sanitizeHTML(sem.label) + '</span>' +
           '</div>' +
-          '<div style="font-size:0.74rem;color:#334155;margin-top:5px;line-height:1.35;">' + sanitizeHTML(m.resumen || 'Sin observaciones.') + '</div>' +
+          bloqueDniUnificado +
+          '<div style="font-size:0.74rem;color:#334155;margin-top:5px;line-height:1.35;">' + sanitizeHTML(resumenTexto) + '</div>' +
           extraAccion +
           detalleHtml +
         '</div>' +
@@ -3098,5 +3243,6 @@
   global.sincronizarDocumentosDriveFicha360 = sincronizarDocumentosDriveFicha360;
   global.cambiarSubTabEcosistema360 = cambiarSubTabEcosistema360;
   global.toggleMenuHerramientas360 = toggleMenuHerramientas360;
+  global.verDetalleBoletinER360 = verDetalleBoletinER360;
 })(window);
 

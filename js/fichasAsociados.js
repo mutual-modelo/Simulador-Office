@@ -719,18 +719,19 @@
         .map(_normalizarSolicitudLocalParaPanel);
       const sols = [...solsSupa, ...solsLocalesExtra];
 
+      const _esUuid360 = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || '').trim());
       const _extraerDriveIdDoc360 = (obj) => {
         if (!obj || typeof obj !== 'object') return '';
-        const idCands = [obj.drive_file_id, obj.file_id, obj.fileId, obj.driveFileId, obj.id_drive, obj.id];
+        const idCands = [obj.drive_file_id, obj.file_id, obj.fileId, obj.driveFileId, obj.id_drive];
         for (let i = 0; i < idCands.length; i++) {
           const v = String(idCands[i] || '').trim();
-          if (/^[A-Za-z0-9_-]{15,120}$/.test(v)) return v;
+          if (v && !_esUuid360(v) && /^[A-Za-z0-9_-]{15,120}$/.test(v)) return v;
         }
         const urlCands = [obj.drive_url, obj.urlDrive, obj.driveUrl, obj.url, obj.webViewLink, obj.previewUrl];
         for (let i = 0; i < urlCands.length; i++) {
           const u = String(urlCands[i] || '').trim();
           const m = u.match(/\/file\/d\/([A-Za-z0-9_-]{15,120})/) || u.match(/[?&]id=([A-Za-z0-9_-]{15,120})/);
-          if (m && m[1]) return m[1];
+          if (m && m[1] && !_esUuid360(m[1])) return m[1];
         }
         return '';
       };
@@ -2872,14 +2873,15 @@
 
   function _extraerFileIdDoc360(doc) {
     if (!doc) return '';
-    const cands = [doc.drive_file_id, doc.file_id, doc.fileId, doc.driveFileId, doc.id];
+    const isUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || '').trim());
+    const cands = [doc.drive_file_id, doc.file_id, doc.fileId, doc.driveFileId, doc.id_drive];
     for (let i = 0; i < cands.length; i++) {
       const v = String(cands[i] || '').trim();
-      if (/^[A-Za-z0-9_-]{15,120}$/.test(v)) return v;
+      if (v && !isUuid(v) && /^[A-Za-z0-9_-]{15,120}$/.test(v)) return v;
     }
     const u = String(doc.drive_url || doc.urlDrive || doc.url || '').trim();
     const m = u.match(/\/file\/d\/([A-Za-z0-9_-]{15,120})/) || u.match(/[?&]id=([A-Za-z0-9_-]{15,120})/);
-    return (m && m[1]) ? m[1] : '';
+    return (m && m[1] && !isUuid(m[1])) ? m[1] : '';
   }
 
   function previsualizarDocumentoFicha360(docIdx) {

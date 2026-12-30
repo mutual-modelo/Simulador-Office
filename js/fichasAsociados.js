@@ -2832,16 +2832,30 @@
         { 'Content-Type': 'application/json' },
         (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {}
       );
+      const cacheAct = global._fichaAsociadoActivoCache || {};
+      const docsHint = Array.isArray(cacheAct.documentos_legajo)
+        ? cacheAct.documentos_legajo
+            .filter((d) => d && (d.drive_file_id || d.drive_url || d.url))
+            .slice(0, 30)
+            .map((d) => ({
+              tipo_documento: d.tipo_documento,
+              nombre_archivo: d.nombre_archivo,
+              drive_file_id: d.drive_file_id || d.file_id || d.fileId || null,
+              drive_url: d.drive_url || d.url || null,
+              mime_type: d.mime_type || 'application/pdf',
+            }))
+        : [];
       const bodyPayload = {
         forzar: Boolean(options.forzar),
         ttl_dias: options.ttl_dias != null ? Number(options.ttl_dias) : 7,
-        modulos: Array.isArray(options.modulos) ? options.modulos : ['boletin_er', 'cajajper', 'listas_uif', 'renaper'],
+        modulos: Array.isArray(options.modulos) ? options.modulos : ['boletin_er', 'cajajper', 'listas_uif', 'renaper', 'servicio', 'recibo_cuad'],
         incluir_resumen_ia: true,
+        documentos_hint: docsHint,
       };
       const resp = await fetchConTimeout(
         `${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/analisis-360`,
         { method: 'POST', headers, body: JSON.stringify(bodyPayload) },
-        45000
+        65000
       );
       const data = await resp.json().catch(() => ({}));
       if (myToken !== _analisis360ReqToken) return;

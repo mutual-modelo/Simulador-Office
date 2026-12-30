@@ -12,12 +12,9 @@
   'use strict';
 
   const ESTADOS_GESTION = [
-    { value: 'PROCESADA', label: 'Procesada' },
-    { value: 'EN_REVISION', label: 'En revisión' },
-    { value: 'ENVIADA', label: 'Enviada' },
-    { value: 'ACREDITADA', label: 'Acreditada' },
-    { value: 'OBSERVADA', label: 'Observada' },
-    { value: 'ANULADA', label: 'Anulada' },
+    { value: 'EN_REVISION', label: 'Borrador' },
+    { value: 'ACREDITADA', label: 'Aprobado' },
+    { value: 'ANULADA', label: 'Descartado' },
   ];
 
   const liqState = {
@@ -188,14 +185,14 @@
   }
 
   function _badgeEstadoGestion(estado) {
-    const e = String(estado || 'PROCESADA').toUpperCase();
-    if (e === 'ACREDITADA') return '<span class="mpmvp-badge mpmvp-badge--ok">Acreditada</span>';
-    if (e === 'ENVIADA') return '<span class="mpmvp-badge mpmvp-badge--ok">Enviada</span>';
-    if (e === 'PROCESADA') return '<span class="mpmvp-badge" style="background:#e8f1fa;color:#0f2744;border:1px solid #bfd7f2;">Procesada</span>';
-    if (e === 'EN_REVISION') return '<span class="mpmvp-badge mpmvp-badge--warn">En revisión</span>';
-    if (e === 'OBSERVADA') return '<span class="mpmvp-badge mpmvp-badge--warn">Observada</span>';
-    if (e === 'ANULADA') return '<span class="mpmvp-badge mpmvp-badge--err">Anulada</span>';
-    return '<span class="mpmvp-badge">' + _esc(e) + '</span>';
+    const e = String(estado || 'EN_REVISION').toUpperCase();
+    if (e === 'ACREDITADA' || e === 'ENVIADA' || e === 'PROCESADA' || e === 'APROBADO') {
+      return '<span class="mpmvp-badge mpmvp-badge--ok">Aprobado</span>';
+    }
+    if (e === 'ANULADA' || e === 'DESCARTADO') {
+      return '<span class="mpmvp-badge mpmvp-badge--err">Descartado</span>';
+    }
+    return '<span class="mpmvp-badge mpmvp-badge--warn">Borrador</span>';
   }
 
   function _badgeCuadre(cuadreOk, estadoCuadre, huerfanos) {
@@ -253,8 +250,14 @@
         font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 11.5px;
         overflow-x: auto; line-height: 1.5; white-space: pre;
       }
-      .sc-liq-actions-cell { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; }
-      .sc-liq-btn-inline { display: inline-flex; align-items: center; gap: 5px; }
+      .sc-liq-actions-cell { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; white-space: nowrap; }
+      .sc-liq-actions-cell .mp-btn, .sc-liq-btn-inline {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        white-space: nowrap !important; flex-shrink: 0; width: auto !important;
+      }
+      .sc-liq-actions-cell .mp-btn svg, .sc-liq-btn-inline svg { flex-shrink: 0; }
+      .sc-liq-table td, .sc-liq-table th { vertical-align: middle; }
+      .sc-liq-col-actions { width: 1%; white-space: nowrap; }
       [data-theme="dark"] .sc-liq-dropzone { background: rgba(255,255,255,0.03); border-color: #475569; }
       [data-theme="dark"] .sc-liq-dropzone:hover, [data-theme="dark"] .sc-liq-dropzone--drag { background: rgba(59,130,246,0.14); border-color: #60a5fa; }
       [data-theme="dark"] .sc-liq-stat { background: rgba(255,255,255,0.03); border-color: #334155; }
@@ -602,20 +605,6 @@
 
         ${liqState.previsualizacion ? _renderResumenControlCard(liqState.previsualizacion, { esPreview: true }) : ''}
         ${liqState.ultimaProcesada ? _renderResumenControlCard(liqState.ultimaProcesada, { esPreview: false, liqId: liqState.ultimaProcesada.id }) : ''}
-
-        <details class="ui-accordion" style="margin-top:14px;">
-          <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#0f2744;padding:6px 0;">
-            Especificación técnica de limpieza y validaciones aplicadas (130 chars / CRLF)
-          </summary>
-          <div style="font-size:12px;color:#475569;padding:8px 0 4px;line-height:1.55;">
-            <ul style="margin:0;padding-left:18px;">
-              <li><strong>Pies eliminados:</strong> registros con pos. 1 (<span class="sc-liq-mono">[0]</span>) igual a <span class="sc-liq-mono">2</span>, <span class="sc-liq-mono">3</span> o <span class="sc-liq-mono">4</span> (se toma tipo <span class="sc-liq-mono">2</span> para control).</li>
-              <li><strong>Cruce 1 a 1 (<span class="sc-liq-mono">AD -</span> ↔ <span class="sc-liq-mono">AP +</span>, pos. 82 <span class="sc-liq-mono">[81]</span>):</strong> clave compuesta por Cupón <span class="sc-liq-mono">[50:64]</span>, Nro. cuota <span class="sc-liq-mono">[66:68]</span>, Importe <span class="sc-liq-mono">[68:81]</span> y Tarjeta <span class="sc-liq-mono">[88:107]</span>.</li>
-              <li><strong>Excluidos de la clave:</strong> <span class="sc-liq-mono">cant_cuotas [64:66]</span> y <span class="sc-liq-mono">fecha_orig [31:39]</span>.</li>
-              <li><strong>Salida estricta:</strong> orden original preservado, 130 caracteres exactos por línea sin recortar relleno, saltos <span class="sc-liq-mono">CRLF (\r\n)</span>, sin línea en blanco final y sufijo <span class="sc-liq-mono">_limpio.txt</span>.</li>
-            </ul>
-          </div>
-        </details>
       </div>
     `;
   }
@@ -687,7 +676,7 @@
                   <div>${_fechaAr(item.creado_en)}</div>
                   <div>${_esc(item.creado_por || 'operador')}</div>
                 </td>
-                <td>
+                <td class="sc-liq-col-actions">
                   <div class="sc-liq-actions-cell">
                     <button
                       type="button"
@@ -720,8 +709,8 @@
                     </button>
                     <button
                       type="button"
-                      class="mp-btn"
-                      style="min-height:32px;padding:4px 8px;font-size:12px;color:#991b1b;border-color:#fecaca;"
+                      class="mp-btn sc-liq-btn-inline"
+                      style="min-height:32px;padding:4px 10px;font-size:12px;color:#991b1b;border-color:#fecaca;"
                       title="Eliminar liquidación del historial"
                       aria-label="Eliminar liquidación ${_esc(item.nro_liquidacion)}"
                       onclick="window.sidecreerLiqAbrirEliminar('${_esc(item.id)}')"
@@ -1130,7 +1119,6 @@
   function renderSubtabHtml() {
     _asegurarEstilosLiq();
     return (
-      _renderKpis() +
       _renderPanelNuevaLiquidacion() +
       _renderHistorialAbm() +
       _renderModalDetalle() +

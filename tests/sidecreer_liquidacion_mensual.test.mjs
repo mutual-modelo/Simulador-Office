@@ -130,9 +130,14 @@ test('Liquidación Mensual SIDECREER: extracción de nro, nombre _limpio.txt y r
   });
 
   const html = mod.renderSubtabHtml();
-  // Exactamente 3 KPIs visibles (regla DESIGN.md)
+  // KPIs superiores removidos a pedido del usuario
   const kpiMatches = html.match(/class="sc-liq-kpi"/g) || [];
-  assert.equal(kpiMatches.length, 3, 'La vista debe mostrar exactamente 3 KPIs ejecutivos');
+  assert.equal(kpiMatches.length, 0, 'No deben mostrarse los KPIs superiores');
+  // Sin acordeón técnico y con estados simplificados
+  assert.ok(!html.includes('Especificación técnica de limpieza y validaciones aplicadas'));
+  assert.ok(html.includes('Borrador'));
+  assert.ok(html.includes('Aprobado'));
+  assert.ok(html.includes('Descartado'));
   // Validaciones obligatorias, historial y acciones ABM
   assert.ok(html.includes('1. Formato 130 caracteres + CRLF'));
   assert.ok(html.includes('2. Sin pies (2/3/4) ni AD - emparejados'));

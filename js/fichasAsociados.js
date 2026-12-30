@@ -595,8 +595,51 @@
     return '$' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  function cambiarSubTabEcosistema360(subKey) {
+    const sub = ['ecosistema', 'sidecreer', 'timeline'].includes(String(subKey || '').trim())
+      ? String(subKey).trim()
+      : 'ecosistema';
+    global._fichaSubTabEcosistema360 = sub;
+    document.querySelectorAll('#fichaAsociadoDetalleContainer [data-fv-eco-subtab]').forEach((btn) => {
+      const isAct = btn.getAttribute('data-fv-eco-subtab') === sub;
+      btn.classList.toggle('is-active', isAct);
+      btn.style.background = isAct ? '#0f2744' : '#ffffff';
+      btn.style.color = isAct ? '#ffffff' : '#334155';
+      btn.style.borderColor = isAct ? '#0f2744' : '#cbd5e1';
+    });
+    document.querySelectorAll('#fichaAsociadoDetalleContainer [data-fv-eco-subpanel]').forEach((panel) => {
+      const isAct = panel.getAttribute('data-fv-eco-subpanel') === sub;
+      panel.style.display = isAct ? 'block' : 'none';
+    });
+    if (sub === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
+      const cache = global._fichaAsociadoActivoCache || {};
+      const asoc = cache.asociado || {};
+      const dni = String(global._fichaPadronDniActivo || asoc.dni || '').replace(/\D/g, '').trim();
+      global.asociadoHub360.renderHistorialSidecreerEn('padronSidecreer360Body', dni, asoc.apellido_nombres || '');
+    }
+  }
+
+  function toggleMenuHerramientas360(ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    const menu = document.getElementById('fvHerramientasPopover');
+    if (!menu) return;
+    const willOpen = menu.style.display !== 'block';
+    menu.style.display = willOpen ? 'block' : 'none';
+    if (willOpen && !global._fvHerramientasDocListener) {
+      global._fvHerramientasDocListener = function () {
+        const m = document.getElementById('fvHerramientasPopover');
+        if (m) m.style.display = 'none';
+      };
+      document.addEventListener('click', global._fvHerramientasDocListener);
+    }
+  }
+
   function cambiarTabFichaAsociado360(tabKey) {
-    const tab = String(tabKey || 'completa').trim();
+    let tab = String(tabKey || 'completa').trim();
+    if (tab === 'sidecreer' || tab === 'timeline') {
+      global._fichaSubTabEcosistema360 = tab;
+      tab = 'ecosistema';
+    }
     global._fichaTabActiva360 = tab;
     document.querySelectorAll('#fichaAsociadoDetalleContainer [data-fv-inner-tab]').forEach((btn) => {
       const isAct = btn.getAttribute('data-fv-inner-tab') === tab;
@@ -607,11 +650,8 @@
       const isAct = panel.getAttribute('data-fv-inner-panel') === tab;
       panel.style.display = isAct ? 'block' : 'none';
     });
-    if (tab === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
-      const cache = global._fichaAsociadoActivoCache || {};
-      const asoc = cache.asociado || {};
-      const dni = String(global._fichaPadronDniActivo || asoc.dni || '').replace(/\D/g, '').trim();
-      global.asociadoHub360.renderHistorialSidecreerEn('padronSidecreer360Body', dni, asoc.apellido_nombres || '');
+    if (tab === 'ecosistema') {
+      cambiarSubTabEcosistema360(global._fichaSubTabEcosistema360 || 'ecosistema');
     }
   }
 
@@ -908,35 +948,38 @@
         '</div>';
 
       const actionsBarHtml =
-        '<div class="fv-actions-bar" role="toolbar" aria-label="Acciones rápidas del asociado">' +
-          '<button type="button" id="btnFvAccionSolicitudNueva" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">Solicitud Nueva</button>' +
-          '<button type="button" id="btnFvAccionSyncExternos" class="audit20-btn audit20-btn--navy" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\')">Sincronizar Datos (FEDEM / CUAD)</button>' +
-          '<button type="button" id="btnFvAccionRefrescar360" class="audit20-btn audit20-btn--secondary" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true })">Actualizar Análisis 360°</button>' +
-          '<button type="button" id="btnFvAccionModificarDatos" class="audit20-btn audit20-btn--secondary" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Modificar Datos</button>' +
-          '<button type="button" id="btnFvAccionNuevaDoc" class="audit20-btn audit20-btn--secondary" onclick="abrirModalSubirDocumentoAsociado(\'libre\')">Nueva Documentación</button>' +
-          '<details class="ui-accordion" style="display:inline-block;margin:0;border:none;background:transparent;">' +
-            '<summary class="audit20-btn audit20-btn--secondary" style="list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">Derivaciones y herramientas ▾</summary>' +
-            '<div style="margin-top:6px;padding:8px;border-radius:10px;background:#ffffff;border:1px solid #cbd5e1;display:flex;flex-wrap:wrap;gap:6px;">' +
-              '<button type="button" id="btnFvAccionAnalizarReciboFedem" class="audit20-btn audit20-btn--secondary" onclick="if(window.asociadoHub360 && typeof window.asociadoHub360.irEvaluacion===\'function\'){window.asociadoHub360.irEvaluacion(\'fedem\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'evaluaciones-fedem\');}">Analizar Recibo (FEDEM)</button>' +
-              '<button type="button" id="btnFvAccionNuevaFirma" class="audit20-btn audit20-btn--secondary" onclick="irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')">Nueva Validación / Firma</button>' +
-              '<button type="button" id="btnFvAccionMetamapHub" class="audit20-btn audit20-btn--secondary" onclick="(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}else if(typeof window.cargarModuloOnDemand===\'function\'){await window.cargarModuloOnDemand(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dniClean) + '\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'metamap-hub\');}} )()">Legajo Digital Mutual Modelo</button>' +
-              '<button type="button" id="btnFvAccionDatuar" class="audit20-btn audit20-btn--secondary" onclick="if(typeof window.abrirConsultaDatuarAudit20===\'function\'){window.abrirConsultaDatuarAudit20(\'' + sanitizeHTML(dniClean) + '\');}else{window.open(\'https://www.datuar.com.ar/\',\'_blank\',\'noopener\');}">Datuar</button>' +
+        '<div class="fv-actions-bar" role="toolbar" aria-label="Acciones rápidas del asociado" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+            '<button type="button" id="btnFvAccionSolicitudNueva" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(window._fichaAsociadoActivoCache.asociado || \'' + sanitizeHTML(dniClean) + '\')">Solicitud Nueva</button>' +
+            '<button type="button" id="btnFvAccionSyncExternos" class="audit20-btn audit20-btn--navy" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\')">Sincronizar Datos (FEDEM / CUAD)</button>' +
+            '<button type="button" id="btnFvAccionModificarDatos" class="audit20-btn audit20-btn--secondary" onclick="abrirModalEditarAsociadoUnificado(\'personales\')">Modificar Datos</button>' +
+          '</div>' +
+          '<div style="position:relative;display:inline-block;">' +
+            '<button type="button" id="btnFvAccionHerramientas" class="audit20-btn audit20-btn--secondary" onclick="toggleMenuHerramientas360(event)" aria-haspopup="true" style="display:inline-flex;align-items:center;gap:6px;">Herramientas <span style="font-size:0.7rem;opacity:0.75;">▾</span></button>' +
+            '<div id="fvHerramientasPopover" onclick="event.stopPropagation()" style="display:none;position:absolute;right:0;top:calc(100% + 6px);min-width:250px;padding:6px;border-radius:12px;background:#ffffff;border:1px solid #cbd5e1;box-shadow:0 12px 28px rgba(15,23,42,0.14);z-index:45;">' +
+              '<button type="button" id="btnFvAccionAnalizarReciboFedem" onclick="toggleMenuHerramientas360();if(window.asociadoHub360 && typeof window.asociadoHub360.irEvaluacion===\'function\'){window.asociadoHub360.irEvaluacion(\'fedem\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'evaluaciones-fedem\');}" style="width:100%;text-align:left;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:#0f172a;font-size:0.78rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'transparent\'">Analizar Recibo (FEDEM)</button>' +
+              '<button type="button" id="btnFvAccionNuevaFirma" onclick="toggleMenuHerramientas360();irAFirmasDesdeFicha(\'' + sanitizeHTML(dniClean) + '\')" style="width:100%;text-align:left;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:#0f172a;font-size:0.78rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'transparent\'">Nueva Validación / Firma</button>' +
+              '<button type="button" id="btnFvAccionMetamapHub" onclick="toggleMenuHerramientas360();(async()=>{if(typeof window.ensureLazyModuleReady===\'function\'){await window.ensureLazyModuleReady(\'metamapHub\');}else if(typeof window.cargarModuloOnDemand===\'function\'){await window.cargarModuloOnDemand(\'metamapHub\');}if(typeof window.abrirCentroMetamapConDni===\'function\'){window.abrirCentroMetamapConDni(\'' + sanitizeHTML(dniClean) + '\');}else if(typeof window.cambiarVistaPrincipal===\'function\'){window.cambiarVistaPrincipal(\'metamap-hub\');}} )()" style="width:100%;text-align:left;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:#0f172a;font-size:0.78rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'transparent\'">Legajo Digital Mutual Modelo</button>' +
+              '<button type="button" id="btnFvAccionDatuar" onclick="toggleMenuHerramientas360();if(typeof window.abrirConsultaDatuarAudit20===\'function\'){window.abrirConsultaDatuarAudit20(\'' + sanitizeHTML(dniClean) + '\');}else{window.open(\'https://www.datuar.com.ar/\',\'_blank\',\'noopener\');}" style="width:100%;text-align:left;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:#0f172a;font-size:0.78rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'transparent\'">Consultar Datuar ↗</button>' +
             '</div>' +
-          '</details>' +
+          '</div>' +
         '</div>';
 
       const mpOrdenesCount = Array.isArray(dataMpExp && dataMpExp.ordenes_compra) ? dataMpExp.ordenes_compra.length : 0;
-      const tabAct = global._fichaTabActiva360 || 'completa';
+      let tabAct = global._fichaTabActiva360 || 'completa';
+      if (tabAct === 'sidecreer' || tabAct === 'timeline') {
+        global._fichaSubTabEcosistema360 = tabAct;
+        tabAct = 'ecosistema';
+      }
+      const subTabEco = global._fichaSubTabEcosistema360 || 'ecosistema';
       const innerTabsHtml =
-        '<div class="fv-inner-tabs" role="tablist" aria-label="Secciones de la ficha del asociado">' +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'completa' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'completa' ? ' is-active' : ''}" data-fv-inner-tab="completa" onclick="cambiarTabFichaAsociado360('completa')">Ficha Completa</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'ayudas' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ayudas' ? ' is-active' : ''}" data-fv-inner-tab="ayudas" onclick="cambiarTabFichaAsociado360('ayudas')">💼 Ayudas Económicas (${sols.length})</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'mutualpay' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'mutualpay' ? ' is-active' : ''}" data-fv-inner-tab="mutualpay" onclick="cambiarTabFichaAsociado360('mutualpay')">💳 Expedientes Mutual Pay (${mpOrdenesCount})</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'documentacion' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'documentacion' ? ' is-active' : ''}" data-fv-inner-tab="documentacion" onclick="cambiarTabFichaAsociado360('documentacion')">📄 Documentación y Auditoría (${docsLegajo.length})</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'validaciones' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'validaciones' ? ' is-active' : ''}" data-fv-inner-tab="validaciones" onclick="cambiarTabFichaAsociado360('validaciones')">🛡️ Validaciones de Identidad (${firmasDni.length})</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'sidecreer' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'sidecreer' ? ' is-active' : ''}" data-fv-inner-tab="sidecreer" onclick="cambiarTabFichaAsociado360('sidecreer')">💳 Historial SIDECREER</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'ecosistema' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ecosistema' ? ' is-active' : ''}" data-fv-inner-tab="ecosistema" onclick="cambiarTabFichaAsociado360('ecosistema')">⚡ Evaluaciones y Ecosistema</button>` +
-          `<button type="button" role="tab" aria-selected="${tabAct === 'timeline' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'timeline' ? ' is-active' : ''}" data-fv-inner-tab="timeline" onclick="cambiarTabFichaAsociado360('timeline')">Timeline 360°</button>` +
+        '<div class="fv-inner-tabs" role="tablist" aria-label="Secciones de la ficha del asociado" style="display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0.35rem;scrollbar-width:thin;">' +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'completa' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'completa' ? ' is-active' : ''}" data-fv-inner-tab="completa" style="white-space:nowrap;" onclick="cambiarTabFichaAsociado360('completa')">Resumen 360°</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'documentacion' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'documentacion' ? ' is-active' : ''}" data-fv-inner-tab="documentacion" style="white-space:nowrap;" onclick="cambiarTabFichaAsociado360('documentacion')">📄 Documentación (${docsLegajo.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'ayudas' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ayudas' ? ' is-active' : ''}" data-fv-inner-tab="ayudas" style="white-space:nowrap;" onclick="cambiarTabFichaAsociado360('ayudas')">💼 Ayudas Económicas (${sols.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'mutualpay' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'mutualpay' ? ' is-active' : ''}" data-fv-inner-tab="mutualpay" style="white-space:nowrap;" onclick="cambiarTabFichaAsociado360('mutualpay')">💳 Mutual Pay (${mpOrdenesCount})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'validaciones' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'validaciones' ? ' is-active' : ''}" data-fv-inner-tab="validaciones" style="white-space:nowrap;" onclick="cambiarTabFichaAsociado360('validaciones')">🛡️ Identidad y Firmas (${firmasDni.length})</button>` +
+          `<button type="button" role="tab" aria-selected="${tabAct === 'ecosistema' ? 'true' : 'false'}" class="fv-inner-tab-btn${tabAct === 'ecosistema' ? ' is-active' : ''}" data-fv-inner-tab="ecosistema" style="white-space:nowrap;" onclick="cambiarTabFichaAsociado360('ecosistema')">⚡ Ecosistema y Timeline</button>` +
         '</div>';
 
       // PANEL 1: FICHA COMPLETA (Centro de Análisis Automático 360° + Personales | Laborales | Económicos | Bancarios)
@@ -961,20 +1004,49 @@
           }).join('') + '</div>')
         : '<div style="padding:0.65rem;border-radius:9px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:0.76rem;color:#64748b;">Sin integrantes cargados en Grupo Familiar.</div>';
 
+      const _pilarAccent360 = (estRaw) => {
+        const st = String(estRaw || '').toUpperCase();
+        if (st.includes('APTO') || st.includes('APROB') || st.includes('VIGENTE')) return '#059669';
+        if (st.includes('OBSERV') || st.includes('PEND')) return '#d97706';
+        if (st.includes('RECHAZ') || st.includes('VENCID') || st.includes('BAJA')) return '#dc2626';
+        return '#cbd5e1';
+      };
+      const pilaresDocKeys = new Set(['DNI', 'SERVICIO', 'RECIBO', 'INTEGRAL']);
+      const pilaresDocHtml = PILARES_CONFIG.filter((p) => pilaresDocKeys.has(p.key)).map((p) => {
+        const ev = vig[p.key];
+        const accent = _pilarAccent360(ev ? ev.estado_resultado : 'NO_EVALUADO');
+        const fechaEv = ev && ev.created_at ? formatearFechaHoraAR(ev.created_at) : '';
+        return '<div style="padding:0.7rem 0.85rem;border-radius:10px;border:1px solid #e2e8f0;border-left:3.5px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
+            '<span style="font-size:0.76rem;font-weight:800;color:#0f172a;">' + p.icon + ' ' + sanitizeHTML(p.label) + '</span>' +
+            _badgeEstadoFichaHtml(ev ? ev.estado_resultado : 'NO_EVALUADO', true) +
+          '</div>' +
+          '<div style="font-size:0.73rem;color:#475569;line-height:1.35;">' + sanitizeHTML(ev ? (ev.resumen || 'Validación registrada') : 'Sin evaluación vigente') + '</div>' +
+          (fechaEv ? ('<div class="tabular-nums" style="font-size:0.68rem;color:#94a3b8;">' + sanitizeHTML(fechaEv) + '</div>') : '') +
+        '</div>';
+      }).join('');
+
       const bloqueAnalisisBg =
         '<div id="ficha360BgChecksWrap" class="fv-info-block" style="margin-bottom:1rem;border-color:#cbd5e1;">' +
           '<div class="fv-info-block-head" style="flex-wrap:wrap;gap:8px;">' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-              '<h4 class="fv-info-block-title" style="margin:0;">Análisis Automático en Segundo Plano (360°)</h4>' +
+              '<h4 class="fv-info-block-title" style="margin:0;">Centro de Validaciones Automáticas (360°)</h4>' +
               '<span id="ficha360BgStatusBadge" class="badge-status" style="font-size:0.7rem;padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Analizando en segundo plano…</span>' +
             '</div>' +
-            '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true })">Actualizar análisis ahora</button>' +
+            '<button type="button" id="btnFvAccionRefrescar360" class="audit20-btn audit20-btn--secondary" style="padding:4px 10px;font-size:0.74rem;" onclick="ejecutarAnalisis360Background(\'' + sanitizeHTML(dniClean) + '\', { forzar: true })">Actualizar todo</button>' +
           '</div>' +
-          '<div id="ficha360BgChecksGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px;">' +
-            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
-            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
-            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
-            '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+          '<div style="margin-top:8px;">' +
+            '<div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;margin-bottom:6px;">Documentos del Legajo (Auditoría IA y Extracción)</div>' +
+            '<div id="ficha360DocPilaresGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">' + pilaresDocHtml + '</div>' +
+          '</div>' +
+          '<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #e2e8f0;">' +
+            '<div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;margin-bottom:6px;">Fuentes Oficiales y Riesgo (Segundo Plano)</div>' +
+            '<div id="ficha360BgChecksGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">' +
+              '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+              '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+              '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+              '<div class="ui-skeleton" style="height:86px;border-radius:10px;background:#f1f5f9;"></div>' +
+            '</div>' +
           '</div>' +
         '</div>';
 
@@ -1226,10 +1298,6 @@
               '</table>' +
             '</div>' +
           '</div>' +
-          '<div class="fv-info-block" style="margin-bottom:1rem;">' +
-            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">Resumen de Validaciones por Pilar (Auditoría IA)</h4></div>' +
-            '<div class="padron-pilares-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:0.6rem;">' + pilaresHtml + '</div>' +
-          '</div>' +
           '<details class="ui-accordion" open>' +
             '<summary>Bitácora Histórica de Auditoría IA (' + hist.length + ')</summary>' +
             '<div class="ui-accordion-body"><div style="max-height:340px;overflow-y:auto;padding-right:4px;">' + timelineHtml + '</div></div>' +
@@ -1470,68 +1538,73 @@
         '</div>';
       })();
 
-      // PANEL SIDECREER (Historial completo unificado)
-      const panelSidecreerHtml =
-        `<div data-fv-inner-panel="sidecreer" style="display:${tabAct === 'sidecreer' ? 'block' : 'none'};">` +
-          '<div class="fv-info-block">' +
-            '<div id="padronSidecreer360Body" style="padding:4px 0;">Cargando historial SIDECREER...</div>' +
-          '</div>' +
-        '</div>';
-
-      // PANEL EVALUACIONES Y ECOSISTEMA (Consultas in-place + accesos secundarios)
+      // PANEL UNIFICADO: ECOSISTEMA, SIDECREER Y TIMELINE 360°
+      const _ecoSubBtnStyle = (k) => (
+        'padding:6px 12px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;border:1px solid ' +
+        (subTabEco === k ? '#0f2744;background:#0f2744;color:#ffffff;' : '#cbd5e1;background:#ffffff;color:#334155;')
+      );
       const panelEcosistemaHtml =
         `<div data-fv-inner-panel="ecosistema" style="display:${tabAct === 'ecosistema' ? 'block' : 'none'};">` +
-          '<div class="fv-info-block">' +
-            '<div class="fv-info-block-head" style="flex-wrap:wrap;gap:8px;">' +
-              '<h4 class="fv-info-block-title">Evaluaciones In-Place y Ecosistema (DNI ' + sanitizeHTML(dniClean) + ')</h4>' +
-              '<button type="button" class="audit20-btn audit20-btn--navy" style="padding:5px 12px;font-size:0.76rem;" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\', [\'fedem\',\'cuad\'])">Sincronizar datos desde FEDEM / CUAD</button>' +
-            '</div>' +
-            '<div class="asoc360-subpanel-grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;">' +
-              '<div class="asoc360-module-card" style="display:flex;flex-direction:column;gap:8px;">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-                  '<h4 style="margin:0;">Evaluación CUAD (Paraná)</h4>' +
-                  '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.72rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'cuad\')">Módulo completo ↗</button>' +
-                '</div>' +
-                '<p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá disponible municipal, legajo y elegibilidad de plazos (12/24 cuotas) sin salir de esta ficha.</p>' +
-                '<div id="fvInPlaceCuadResult" style="font-size:0.76rem;color:#475569;padding:8px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;">Sin consulta en vivo en esta sesión.</div>' +
-                '<div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" onclick="consultarEvaluacionInPlace360(\'cuad\', \'' + sanitizeHTML(dniClean) + '\')">Consultar disponible CUAD ahora</button></div>' +
+          '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.85rem;">' +
+            '<button type="button" data-fv-eco-subtab="ecosistema" style="' + _ecoSubBtnStyle('ecosistema') + '" onclick="cambiarSubTabEcosistema360(\'ecosistema\')">⚡ Evaluaciones (CUAD / FEDEM)</button>' +
+            '<button type="button" data-fv-eco-subtab="sidecreer" style="' + _ecoSubBtnStyle('sidecreer') + '" onclick="cambiarSubTabEcosistema360(\'sidecreer\')">💳 Historial SIDECREER</button>' +
+            '<button type="button" data-fv-eco-subtab="timeline" style="' + _ecoSubBtnStyle('timeline') + '" onclick="cambiarSubTabEcosistema360(\'timeline\')">🕒 Timeline 360°</button>' +
+          '</div>' +
+          `<div data-fv-eco-subpanel="ecosistema" style="display:${subTabEco === 'ecosistema' ? 'block' : 'none'};">` +
+            '<div class="fv-info-block">' +
+              '<div class="fv-info-block-head" style="flex-wrap:wrap;gap:8px;">' +
+                '<h4 class="fv-info-block-title">Evaluaciones In-Place y Ecosistema (DNI ' + sanitizeHTML(dniClean) + ')</h4>' +
+                '<button type="button" class="audit20-btn audit20-btn--navy" style="padding:5px 12px;font-size:0.76rem;" onclick="abrirModalSincronizarExternos360(\'' + sanitizeHTML(dniClean) + '\', [\'fedem\',\'cuad\'])">Sincronizar datos desde FEDEM / CUAD</button>' +
               '</div>' +
-              '<div class="asoc360-module-card" style="display:flex;flex-direction:column;gap:8px;">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-                  '<h4 style="margin:0;">Evaluación FEDEM GyA</h4>' +
-                  '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.72rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'fedem\')">Analizar recibo ↗</button>' +
+              '<div class="asoc360-subpanel-grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;">' +
+                '<div class="asoc360-module-card" style="display:flex;flex-direction:column;gap:8px;">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                    '<h4 style="margin:0;">Evaluación CUAD (Paraná)</h4>' +
+                    '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.72rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'cuad\')">Módulo completo ↗</button>' +
+                  '</div>' +
+                  '<p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá disponible municipal, legajo y elegibilidad de plazos (12/24 cuotas) sin salir de esta ficha.</p>' +
+                  '<div id="fvInPlaceCuadResult" style="font-size:0.76rem;color:#475569;padding:8px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;">Sin consulta en vivo en esta sesión.</div>' +
+                  '<div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" onclick="consultarEvaluacionInPlace360(\'cuad\', \'' + sanitizeHTML(dniClean) + '\')">Consultar disponible CUAD ahora</button></div>' +
                 '</div>' +
-                '<p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá estado en padrón FEDEM, código de asociado y convenios activos en vivo.</p>' +
-                '<div id="fvInPlaceFedemResult" style="font-size:0.76rem;color:#475569;padding:8px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;">Sin consulta en vivo en esta sesión.</div>' +
-                '<div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" onclick="consultarEvaluacionInPlace360(\'fedem\', \'' + sanitizeHTML(dniClean) + '\')">Consultar padrón FEDEM ahora</button></div>' +
+                '<div class="asoc360-module-card" style="display:flex;flex-direction:column;gap:8px;">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                    '<h4 style="margin:0;">Evaluación FEDEM GyA</h4>' +
+                    '<button type="button" class="audit20-btn audit20-btn--secondary" style="padding:3px 8px;font-size:0.72rem;" onclick="window.asociadoHub360 && window.asociadoHub360.irEvaluacion(\'fedem\')">Analizar recibo ↗</button>' +
+                  '</div>' +
+                  '<p style="margin:0;font-size:0.76rem;color:#64748b;">Consultá estado en padrón FEDEM, código de asociado y convenios activos en vivo.</p>' +
+                  '<div id="fvInPlaceFedemResult" style="font-size:0.76rem;color:#475569;padding:8px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;">Sin consulta en vivo en esta sesión.</div>' +
+                  '<div><button type="button" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" onclick="consultarEvaluacionInPlace360(\'fedem\', \'' + sanitizeHTML(dniClean) + '\')">Consultar padrón FEDEM ahora</button></div>' +
+                '</div>' +
               '</div>' +
-            '</div>' +
-            '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed #e2e8f0;">' +
-              '<div style="font-size:0.76rem;font-weight:700;color:#475569;margin-bottom:8px;">Accesos rápidos del Ecosistema Mutual Modelo</div>' +
-              '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="cambiarTabFichaAsociado360(\'sidecreer\')">Historial SIDECREER</button>' +
-                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'mutual-pay\')">Mutual Modelo APP ↗</button>' +
-                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'puntos-mutual\')">Puntos Mutual ↗</button>' +
-                '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-whatsapp-bot\')">WhatsApp y Teleprom ↗</button>' +
+              '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed #e2e8f0;">' +
+                '<div style="font-size:0.76rem;font-weight:700;color:#475569;margin-bottom:8px;">Accesos rápidos del Ecosistema Mutual Modelo</div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+                  '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="cambiarSubTabEcosistema360(\'sidecreer\')">Historial SIDECREER</button>' +
+                  '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'mutual-pay\')">Mutual Modelo APP ↗</button>' +
+                  '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarVistaPrincipal && window.cambiarVistaPrincipal(\'puntos-mutual\')">Puntos Mutual ↗</button>' +
+                  '<button type="button" class="v6-btn-normal" style="padding:6px 12px;font-size:0.78rem;" onclick="window.cambiarPestana && window.cambiarPestana(\'view-whatsapp-bot\')">WhatsApp y Teleprom ↗</button>' +
+                '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
-        '</div>';
-
-      // PANEL TIMELINE 360°
-      const panelTimelineHtml =
-        `<div data-fv-inner-panel="timeline" style="display:${tabAct === 'timeline' ? 'block' : 'none'};">` +
-          '<div class="fv-info-block">' +
-            '<div class="fv-info-block-head"><h4 class="fv-info-block-title">Timeline Unificado 360° (Hora Argentina)</h4></div>' +
-            '<div id="padronTimeline360Body">' +
-              _renderizarTimeline360PadronHtml(rawTimeline360, sols, hist, firmasDni, 'todos') +
+          `<div data-fv-eco-subpanel="sidecreer" style="display:${subTabEco === 'sidecreer' ? 'block' : 'none'};">` +
+            '<div class="fv-info-block">' +
+              '<div id="padronSidecreer360Body" style="padding:4px 0;">Cargando historial SIDECREER...</div>' +
+            '</div>' +
+          '</div>' +
+          `<div data-fv-eco-subpanel="timeline" style="display:${subTabEco === 'timeline' ? 'block' : 'none'};">` +
+            '<div class="fv-info-block">' +
+              '<div class="fv-info-block-head"><h4 class="fv-info-block-title">Timeline Unificado 360° (Hora Argentina)</h4></div>' +
+              '<div id="padronTimeline360Body">' +
+                _renderizarTimeline360PadronHtml(rawTimeline360, sols, hist, firmasDni, 'todos') +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>';
 
       global._padronTimeline360Cache = { rawTimeline360, sols, hist, firmasDni };
-      detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelMutualPayHtml + panelDocumentacionHtml + panelValidacionesHtml + panelSidecreerHtml + panelEcosistemaHtml + panelTimelineHtml;
-      if (tabAct === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
+      detEl.innerHTML = summaryHtml + actionsBarHtml + innerTabsHtml + panelCompletaHtml + panelAyudasHtml + panelMutualPayHtml + panelDocumentacionHtml + panelValidacionesHtml + panelEcosistemaHtml;
+      if (tabAct === 'ecosistema' && subTabEco === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
         global.asociadoHub360.renderHistorialSidecreerEn('padronSidecreer360Body', dniClean, asoc.apellido_nombres || '');
       }
       // Disparar análisis automáticos en segundo plano (sin bloquear la carga inicial)
@@ -3023,5 +3096,7 @@
   global.previsualizarDocumentoFicha360 = previsualizarDocumentoFicha360;
   global.descargarDocumentoFicha360 = descargarDocumentoFicha360;
   global.sincronizarDocumentosDriveFicha360 = sincronizarDocumentosDriveFicha360;
+  global.cambiarSubTabEcosistema360 = cambiarSubTabEcosistema360;
+  global.toggleMenuHerramientas360 = toggleMenuHerramientas360;
 })(window);
 

@@ -719,29 +719,82 @@
         .map(_normalizarSolicitudLocalParaPanel);
       const sols = [...solsSupa, ...solsLocalesExtra];
 
-      const docsLegajo = Array.isArray(data.documentos_legajo) ? [...data.documentos_legajo] : [];
+      const _extraerDriveIdDoc360 = (obj) => {
+        if (!obj || typeof obj !== 'object') return '';
+        const idCands = [obj.drive_file_id, obj.file_id, obj.fileId, obj.driveFileId, obj.id_drive, obj.id];
+        for (let i = 0; i < idCands.length; i++) {
+          const v = String(idCands[i] || '').trim();
+          if (/^[A-Za-z0-9_-]{15,120}$/.test(v)) return v;
+        }
+        const urlCands = [obj.drive_url, obj.urlDrive, obj.driveUrl, obj.url, obj.webViewLink, obj.previewUrl];
+        for (let i = 0; i < urlCands.length; i++) {
+          const u = String(urlCands[i] || '').trim();
+          const m = u.match(/\/file\/d\/([A-Za-z0-9_-]{15,120})/) || u.match(/[?&]id=([A-Za-z0-9_-]{15,120})/);
+          if (m && m[1]) return m[1];
+        }
+        return '';
+      };
+      const _resolverDriveUrlDoc360 = (obj, fid) => {
+        const urlCands = [obj && obj.drive_url, obj && obj.urlDrive, obj && obj.driveUrl, obj && obj.url, obj && obj.webViewLink, obj && obj.previewUrl];
+        for (let i = 0; i < urlCands.length; i++) {
+          const safe = _safeUrl(urlCands[i]);
+          if (safe) return safe;
+        }
+        return fid ? ('https://drive.google.com/file/d/' + encodeURIComponent(fid) + '/view') : '';
+      };
+
+      const docsLegajo = Array.isArray(data.documentos_legajo)
+        ? data.documentos_legajo.map((d) => {
+            const copy = Object.assign({}, d);
+            const fid = _extraerDriveIdDoc360(copy);
+            if (fid) copy.drive_file_id = fid;
+            const durl = _resolverDriveUrlDoc360(copy, fid);
+            if (durl) copy.drive_url = durl;
+            return copy;
+          })
+        : [];
       if (expsLocales.length > 0) {
-        const seenDocNames = new Set(docsLegajo.map((d) => String(d.nombre_archivo || '').trim().toUpperCase()).filter(Boolean));
+        const docsByName = new Map();
+        docsLegajo.forEach((d) => {
+          const k = String(d.nombre_archivo || '').trim().toUpperCase();
+          if (k && !docsByName.has(k)) docsByName.set(k, d);
+        });
         expsLocales.forEach((ex) => {
           const expRef = ex.id_definitivo || ex.idDefinitivoExpediente || ex.id_provisorio || ex.id || '';
+          const carpUrl = _safeUrl(ex.carpetaDriveUrl || ex.carpeta_drive_url || ex.drive_folder_url);
           const adjArr = ex.archivosAdjuntos || ex.adjuntos || ex.archivos || [];
           if (Array.isArray(adjArr)) {
             adjArr.forEach((adj) => {
               if (!adj || typeof adj !== 'object') return;
               const nom = String(adj.nombre || adj.nombreArchivo || adj.name || '').trim().toUpperCase();
-              if (!nom || seenDocNames.has(nom)) return;
-              seenDocNames.add(nom);
-              docsLegajo.push({
-                id: adj.fileId || adj.id || ('locdoc-' + nom),
+              if (!nom) return;
+              const fid = _extraerDriveIdDoc360(adj);
+              const durl = _resolverDriveUrlDoc360(adj, fid);
+              const localDataUrl = adj.dataUrl || adj.base64 || null;
+              const existing = docsByName.get(nom);
+              if (existing) {
+                if (!existing.drive_file_id && fid) existing.drive_file_id = fid;
+                if (!existing.drive_url && durl) existing.drive_url = durl;
+                if (!existing.dataUrl && localDataUrl) existing.dataUrl = localDataUrl;
+                if (!existing.carpeta_drive_url && carpUrl) existing.carpeta_drive_url = carpUrl;
+                return;
+              }
+              const nuevoDoc = {
+                id: fid || adj.id || ('locdoc-' + nom),
                 tipo_documento: String(adj.tipo || adj.tipoDocumento || 'ADJUNTO EXPEDIENTE').toUpperCase(),
                 nombre_archivo: nom,
                 origen: expRef ? ('Expediente ' + expRef) : 'Expediente',
                 expediente_id: expRef || null,
-                estado: (adj.fileId || adj.urlDrive) ? 'VERIFICADO' : 'LOCAL',
-                drive_url: adj.urlDrive || adj.url || null,
-                mime_type: adj.mimeType || 'application/pdf',
+                estado: (fid || durl) ? 'VERIFICADO' : 'LOCAL',
+                drive_file_id: fid || null,
+                drive_url: durl || null,
+                carpeta_drive_url: carpUrl || null,
+                dataUrl: localDataUrl,
+                mime_type: adj.mimeType || adj.tipoMime || 'application/pdf',
                 created_at: adj.fecha || ex.fecha || ex.created_at || '',
-              });
+              };
+              docsByName.set(nom, nuevoDoc);
+              docsLegajo.push(nuevoDoc);
             });
           }
         });
@@ -1091,11 +1144,26 @@
         '</div>';
       }).join('');
 
+      const carpAsociadoFallback = _safeUrl(asoc && (asoc.carpeta_drive_url || asoc.carpetaDriveUrl));
       const docsRowsHtml = docsLegajo.length > 0
-        ? docsLegajo.map((docItem) => {
+        ? docsLegajo.map((docItem, docIdx) => {
             const docUrl = _safeUrl(docItem.drive_url || docItem.url);
+            const docFileId = String(docItem.drive_file_id || docItem.file_id || docItem.fileId || '').trim();
+            const tieneArchivo = Boolean(docUrl || docFileId || docItem.dataUrl);
+            const carpetaFallback = _safeUrl(docItem.carpeta_drive_url) || carpAsociadoFallback;
             const expVinc = _limpiarTextoFicha(docItem.expediente_id, 'Sin asignar (General)');
             const fechaDocTxt = formatearFechaAR(docItem.created_at);
+            const accionesHtml = tieneArchivo
+              ? (
+                  '<div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;">' +
+                    '<button type="button" onclick="previsualizarDocumentoFicha360(' + docIdx + ')" title="Vista previa online sin descargar" style="padding:4px 8px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.71rem;font-weight:700;cursor:pointer;">Ver</button>' +
+                    '<button type="button" onclick="descargarDocumentoFicha360(' + docIdx + ')" title="Descargar archivo" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.71rem;font-weight:700;cursor:pointer;">Descargar</button>' +
+                    (docUrl ? ('<a href="' + docUrl + '" target="_blank" rel="noopener noreferrer" title="Abrir en Google Drive" style="padding:4px 7px;border-radius:7px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:0.71rem;font-weight:700;text-decoration:none;">↗</a>') : '') +
+                  '</div>'
+                )
+              : (carpetaFallback
+                  ? ('<a href="' + carpetaFallback + '" target="_blank" rel="noopener noreferrer" title="Abrir carpeta del legajo en Drive" style="padding:4px 8px;border-radius:7px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:0.71rem;font-weight:600;text-decoration:none;">Carpeta ↗</a>')
+                  : '<span style="font-size:11px;color:#64748b;">En legajo</span>');
             return '<tr style="border-bottom:1px solid #f1f5f9;">' +
               '<td style="padding:0.55rem 0.75rem;font-weight:700;color:#0f172a;">' + sanitizeHTML(docItem.tipo_documento || 'DOCUMENTO') + '</td>' +
               '<td style="padding:0.55rem 0.75rem;font-family:monospace;font-size:0.74rem;color:#1e40af;word-break:break-all;">' + sanitizeHTML(docItem.nombre_archivo || 'ARCHIVO.PDF') + '</td>' +
@@ -1103,9 +1171,7 @@
               '<td style="padding:0.55rem 0.75rem;color:#334155;" class="tabular-nums">' + sanitizeHTML(expVinc) + '</td>' +
               '<td style="padding:0.55rem 0.75rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(fechaDocTxt) + '</td>' +
               '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(docItem.estado || 'VERIFICADO', true) + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;text-align:right;">' +
-                (docUrl ? ('<a href="' + docUrl + '" target="_blank" rel="noopener noreferrer" style="padding:4px 9px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;text-decoration:none;">Abrir ↗</a>') : '<span style="font-size:11px;color:#64748b;">En legajo</span>') +
-              '</td>' +
+              '<td style="padding:0.55rem 0.75rem;text-align:right;white-space:nowrap;">' + accionesHtml + '</td>' +
             '</tr>';
           }).join('')
         : '<tr><td colspan="7" style="padding:1.15rem;color:#64748b;text-align:center;font-size:0.79rem;">Todavía no hay documentación histórica registrada. Hacé clic en «Nueva Documentación» para agregar archivos.</td></tr>';
@@ -2798,6 +2864,108 @@
     _cargarPreviewSyncExternos360(dniClean);
   }
 
+  function _obtenerDocLegajo360(docIdx) {
+    const cache = global._fichaAsociadoActivoCache;
+    if (!cache || !Array.isArray(cache.documentos_legajo)) return null;
+    return cache.documentos_legajo[docIdx] || null;
+  }
+
+  function _extraerFileIdDoc360(doc) {
+    if (!doc) return '';
+    const cands = [doc.drive_file_id, doc.file_id, doc.fileId, doc.driveFileId, doc.id];
+    for (let i = 0; i < cands.length; i++) {
+      const v = String(cands[i] || '').trim();
+      if (/^[A-Za-z0-9_-]{15,120}$/.test(v)) return v;
+    }
+    const u = String(doc.drive_url || doc.urlDrive || doc.url || '').trim();
+    const m = u.match(/\/file\/d\/([A-Za-z0-9_-]{15,120})/) || u.match(/[?&]id=([A-Za-z0-9_-]{15,120})/);
+    return (m && m[1]) ? m[1] : '';
+  }
+
+  function previsualizarDocumentoFicha360(docIdx) {
+    const doc = _obtenerDocLegajo360(docIdx);
+    if (!doc) {
+      if (typeof showToast === 'function') showToast('No se encontró el documento seleccionado.');
+      return;
+    }
+    const fileId = _extraerFileIdDoc360(doc);
+    const docUrl = _safeUrl(doc.drive_url || doc.url) || (fileId ? ('https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view') : '');
+    if (typeof global.renderizarDocumento === 'function' && typeof global.abrirModal === 'function') {
+      global.renderizarDocumento({
+        nombre: doc.nombre_archivo || 'documento.pdf',
+        tipo: doc.tipo_documento || 'DOCUMENTO',
+        fileId: fileId || undefined,
+        urlDrive: docUrl || undefined,
+        url: docUrl || undefined,
+        dataUrl: doc.dataUrl || undefined,
+        tipoMime: doc.mime_type || 'application/pdf',
+      }, doc.expediente_id || 'Legajo 360°');
+      const btnDescargar = document.getElementById('btnVisorDescargar');
+      if (btnDescargar) {
+        btnDescargar.onclick = function (e) {
+          e.preventDefault();
+          descargarDocumentoFicha360(docIdx);
+        };
+      }
+      global.abrirModal('modalVisorDocumento');
+      return;
+    }
+    if (docUrl) {
+      window.open(docUrl, '_blank', 'noopener,noreferrer');
+    } else if (typeof showToast === 'function') {
+      showToast('Este documento no tiene enlace de vista previa disponible.');
+    }
+  }
+
+  async function descargarDocumentoFicha360(docIdx) {
+    const doc = _obtenerDocLegajo360(docIdx);
+    if (!doc) {
+      if (typeof showToast === 'function') showToast('No se encontró el documento seleccionado.');
+      return;
+    }
+    const nombre = doc.nombre_archivo || 'documento.pdf';
+    if (doc.dataUrl) {
+      const a = document.createElement('a');
+      a.href = doc.dataUrl;
+      a.download = nombre;
+      a.click();
+      return;
+    }
+    const fileId = _extraerFileIdDoc360(doc);
+    if (fileId && typeof RENDER_API_URL === 'string' && RENDER_API_URL && !RENDER_API_URL.includes('[TU_API]') && typeof getApiAuthToken === 'function' && getApiAuthToken()) {
+      try {
+        const urlProxy = `${RENDER_API_URL}/api/drive/archivo/${encodeURIComponent(fileId)}?download=true`;
+        const resp = await fetchConTimeout(urlProxy, { method: 'GET' }, 45000);
+        if (resp && resp.ok) {
+          const blob = await resp.blob();
+          if (blob && blob.size > 0) {
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = nombre;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 15000);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    const dlUrl = fileId
+      ? ('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId))
+      : _safeUrl(doc.drive_url || doc.url);
+    if (dlUrl) {
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.click();
+    } else if (typeof showToast === 'function') {
+      showToast('Este documento no tiene enlace de descarga disponible.');
+    }
+  }
+
   global.ejecutarAnalisis360Background = ejecutarAnalisis360Background;
   global.consultarEvaluacionInPlace360 = consultarEvaluacionInPlace360;
   global.abrirModalSincronizarExternos360 = abrirModalSincronizarExternos360;
@@ -2806,5 +2974,7 @@
   global.sincronizarAsociadosDesdeExpedientes = sincronizarAsociadosDesdeExpedientes;
   global.verComprobanteMutualPayFicha360 = verComprobanteMutualPayFicha360;
   global.solicitarRevalidacionMutualPayFicha360 = solicitarRevalidacionMutualPayFicha360;
+  global.previsualizarDocumentoFicha360 = previsualizarDocumentoFicha360;
+  global.descargarDocumentoFicha360 = descargarDocumentoFicha360;
 })(window);
 

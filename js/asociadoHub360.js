@@ -155,62 +155,175 @@
     }
   }
 
-  function renderDirectoryDashboard() {
-    const box = document.getElementById('asoc360EmptyDashboard');
-    if (!box) return;
-    const items = collectDirectoryItems();
-    const recentsCount = loadRecents().length;
-    const aptosCount = items.filter(function (x) { return /apto|activo|aprob/i.test(String(x.estado || '')); }).length;
-    const obsCount = items.filter(function (x) { return /obs|pend|revis/i.test(String(x.estado || '')); }).length;
+  function _leerFiltrosDirectorio360() {
+    const val = function (id) {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    };
+    const prestSel = val('selectFiltroPrestamosFedemPadron');
+    return {
+      q: val('inputBuscarFichaPadron'),
+      estado_perfil: val('selectFiltroEstadoFichaPadron') || 'TODOS',
+      organismo: val('selectFiltroOrganismoPadron') || 'TODOS',
+      localidad: val('inputFiltroLocalidadPadron'),
+      condicion: val('selectFiltroCondicionPadron') || 'TODOS',
+      con_disponible: val('selectFiltroDisponiblePadron') || 'TODOS',
+      sexo: val('selectFiltroSexoPadron') || 'TODOS',
+      fuente: val('selectFiltroFuentePadron') || 'TODAS',
+      solo_activos_fedem: prestSel === 'ACTIVOS' ? 'true' : '',
+      con_prestamos: prestSel === 'CON_PRESTAMOS' ? 'true' : '',
+    };
+  }
 
-    const sliced = global.uiPagination
-      ? global.uiPagination.slice(items, state.dirPage, state.dirPageSize)
-      : { items: items.slice(0, 15), page: 1, pageSize: 15, total: items.length, totalPages: 1 };
+  function _fmtPesosDir360(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return '—';
+    return '$' + n.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
 
-    const rowsHtml = sliced.items.length
-      ? sliced.items.map(function (it) {
+  function _pillsOrigenDir360(fuentesRaw) {
+    const arr = Array.isArray(fuentesRaw) && fuentesRaw.length ? fuentesRaw : ['LOCAL'];
+    return arr.map(function (f) {
+      const up = String(f || '').toUpperCase();
+      if (up === 'FEDEM') {
+        return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;margin-right:3px;">FEDEM</span>';
+      }
+      if (up === 'CUAD') {
+        return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;margin-right:3px;">CUAD</span>';
+      }
+      return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;margin-right:3px;">' + esc(up || 'LOCAL') + '</span>';
+    }).join('');
+  }
+
+  function _renderDirectorioTableHtml(items, total, page, pageSize, kpis) {
+    const k = kpis || {};
+    const totalPadron = Number(k.total_padron != null ? k.total_padron : total) || 0;
+    const conFedem = Number(k.con_fedem || 0);
+    const conCuad = Number(k.con_cuad || 0);
+    const aptosCount = Number(k.aptos != null ? k.aptos : items.filter(function (x) { return /apto|activo|aprob/i.test(String(x.perfil_validacion_estado || x.estado || '')); }).length) || 0;
+    const conDisp = Number(k.con_disponible || 0);
+
+    const rowsHtml = items.length
+      ? items.map(function (it) {
+          const dni = onlyDigits(it.dni || '');
+          const nombre = it.apellido_nombres || it.nombre || ('DNI ' + dni);
+          const estado = it.perfil_validacion_estado || it.estado || 'PENDIENTE';
+          const org = it.organismo && it.organismo !== 'SIN_ESPECIFICAR' ? it.organismo : '—';
+          const dispTxt = _fmtPesosDir360(it.ultimo_disponible);
+          const prestCant = Number(it.fedem_prestamos_activos || 0);
+          const prestTxt = prestCant > 0 ? (prestCant + ' act.') : (it.fedem_activo === false ? 'Inactivo' : '—');
           return (
             '<tr>' +
-              '<td class="v6-nowrap-cell"><strong>' + esc(it.dni) + '</strong></td>' +
-              '<td>' + esc(it.nombre) + '</td>' +
-              '<td><span class="badge">' + esc(it.estado || 'Activo') + '</span></td>' +
-              '<td class="v6-nowrap-cell">' + esc(it.telefono || '—') + '</td>' +
+              '<td class="v6-nowrap-cell tabular-nums"><strong>' + esc(dni) + '</strong></td>' +
+              '<td><div style="font-weight:700;color:#0f2744;">' + esc(nombre) + '</div>' +
+                (it.localidad ? '<div style="font-size:0.71rem;color:#64748b;">' + esc(it.localidad) + '</div>' : '') +
+              '</td>' +
+              '<td class="v6-nowrap-cell">' + _pillsOrigenDir360(it.fuentes_origen) + '</td>' +
+              '<td style="font-size:0.78rem;color:#334155;">' + esc(org) + '</td>' +
+              '<td class="v6-nowrap-cell tabular-nums" style="font-weight:700;color:#065f46;">' + esc(dispTxt) + '</td>' +
+              '<td class="v6-nowrap-cell tabular-nums" style="font-size:0.77rem;color:#334155;">' + esc(prestTxt) + '</td>' +
+              '<td><span class="badge">' + esc(estado) + '</span></td>' +
               '<td style="text-align:right;">' +
-                '<button type="button" class="v6-btn-normal" style="padding:5px 12px;font-size:0.78rem;" onclick="window.asociadoHub360.abrir(\'' + esc(it.dni) + '\')">Abrir Ficha 360°</button>' +
+                '<button type="button" class="v6-btn-normal" style="padding:5px 12px;font-size:0.78rem;" onclick="window.asociadoHub360.abrir(\'' + esc(dni) + '\')">Abrir Ficha 360°</button>' +
               '</td>' +
             '</tr>'
           );
         }).join('')
-      : '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">Ingresá un DNI o nombre en el buscador superior para consultar o dar de alta un asociado.</td></tr>';
+      : '<tr><td colspan="8" style="text-align:center;padding:24px;color:#64748B;">No se encontraron asociados con los filtros actuales. Usá «Sincronizar FEDEM / CUAD» para importar todo el padrón de Mutual Modelo.</td></tr>';
 
-    const pagerHtml = (global.uiPagination && items.length > state.dirPageSize)
+    const pagerHtml = (global.uiPagination && total > pageSize)
       ? global.uiPagination.renderHtml({
-          total: items.length,
-          page: sliced.page,
-          pageSize: sliced.pageSize,
+          total: total,
+          page: page,
+          pageSize: pageSize,
           onPageFn: 'window.asociadoHub360.goDirPage',
           onSizeFn: 'window.asociadoHub360.setDirPageSize',
-          sizes: [10, 15, 25, 50],
+          sizes: [15, 25, 50, 100],
           itemLabel: 'asociados',
         })
       : '';
 
-    box.innerHTML =
+    return (
       '<div class="asoc360-dashboard">' +
         '<div class="asoc360-ledger">' +
-          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Asociados en vista</div><div class="asoc360-ledger-val">' + items.length.toLocaleString('es-AR') + '</div></div>' +
-          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Perfiles aptos</div><div class="asoc360-ledger-val">' + aptosCount.toLocaleString('es-AR') + '</div></div>' +
-          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Con pendientes</div><div class="asoc360-ledger-val">' + obsCount.toLocaleString('es-AR') + '</div></div>' +
-          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Consultados recientes</div><div class="asoc360-ledger-val">' + recentsCount.toLocaleString('es-AR') + '</div></div>' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Padrón Total (Base 360°)</div><div class="asoc360-ledger-val tabular-nums">' + totalPadron.toLocaleString('es-AR') + '</div></div>' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Sincronizados FEDEM / CUAD</div><div class="asoc360-ledger-val tabular-nums">' + conFedem.toLocaleString('es-AR') + ' / ' + conCuad.toLocaleString('es-AR') + '</div></div>' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Aptos / Con Disponible</div><div class="asoc360-ledger-val tabular-nums">' + aptosCount.toLocaleString('es-AR') + ' · ' + conDisp.toLocaleString('es-AR') + '</div></div>' +
         '</div>' +
         '<div style="overflow-x:auto;">' +
-          '<table class="asoc360-recent-table" aria-label="Directorio rápido de asociados">' +
-            '<thead><tr><th>DNI</th><th>Asociado</th><th>Estado</th><th>Teléfono</th><th style="text-align:right;">Acción</th></tr></thead>' +
+          '<table class="asoc360-recent-table" aria-label="Directorio completo de asociados">' +
+            '<thead><tr><th>DNI</th><th>Asociado</th><th>Origen</th><th>Organismo</th><th>Disp. CUAD</th><th>FEDEM</th><th>Estado</th><th style="text-align:right;">Acción</th></tr></thead>' +
             '<tbody>' + rowsHtml + '</tbody>' +
           '</table>' +
         '</div>' +
         pagerHtml +
-      '</div>';
+      '</div>'
+    );
+  }
+
+  let _dirFetchSeq = 0;
+
+  async function renderDirectoryDashboard() {
+    const box = document.getElementById('asoc360EmptyDashboard');
+    if (!box) return;
+
+    const apiBase = typeof global.RENDER_API_URL === 'string' ? global.RENDER_API_URL : '';
+    const fetchFn = typeof global.fetchConTimeout === 'function' ? global.fetchConTimeout : null;
+
+    if (!apiBase || !fetchFn) {
+      const localItems = collectDirectoryItems();
+      const sliced = global.uiPagination
+        ? global.uiPagination.slice(localItems, state.dirPage, state.dirPageSize)
+        : { items: localItems.slice(0, 15), page: 1, pageSize: 15, total: localItems.length };
+      box.innerHTML = _renderDirectorioTableHtml(sliced.items, localItems.length, sliced.page, sliced.pageSize, null);
+      return;
+    }
+
+    const seq = ++_dirFetchSeq;
+    const f = _leerFiltrosDirectorio360();
+    const qs = new URLSearchParams();
+    if (f.q) qs.set('q', f.q);
+    if (f.estado_perfil && f.estado_perfil !== 'TODOS') qs.set('estado_perfil', f.estado_perfil);
+    if (f.organismo && f.organismo !== 'TODOS') qs.set('organismo', f.organismo);
+    if (f.localidad) qs.set('localidad', f.localidad);
+    if (f.condicion && f.condicion !== 'TODOS') qs.set('condicion', f.condicion);
+    if (f.con_disponible && f.con_disponible !== 'TODOS') qs.set('con_disponible', f.con_disponible);
+    if (f.sexo && f.sexo !== 'TODOS') qs.set('sexo', f.sexo);
+    if (f.fuente && f.fuente !== 'TODAS') qs.set('fuente', f.fuente);
+    if (f.solo_activos_fedem) qs.set('solo_activos_fedem', 'true');
+    if (f.con_prestamos) qs.set('con_prestamos', 'true');
+    qs.set('page', String(state.dirPage || 1));
+    qs.set('page_size', String(state.dirPageSize || 25));
+
+    try {
+      const resp = await fetchFn(apiBase + '/api/asociados/directorio?' + qs.toString(), { method: 'GET' }, 15000);
+      if (seq !== _dirFetchSeq) return;
+      if (resp && resp.ok) {
+        const data = await resp.json().catch(function () { return {}; });
+        if (data && data.ok !== false && Array.isArray(data.items)) {
+          box.innerHTML = _renderDirectorioTableHtml(
+            data.items,
+            Number(data.total || 0),
+            Number(data.page || 1),
+            Number(data.page_size || state.dirPageSize || 25),
+            data.kpis || {}
+          );
+          if (typeof global.verificarSyncPadronActivo360 === 'function') {
+            global.verificarSyncPadronActivo360();
+          }
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('Directorio 360 backend no disponible, usando caché local:', err);
+    }
+
+    if (seq !== _dirFetchSeq) return;
+    const localItems = collectDirectoryItems();
+    const sliced = global.uiPagination
+      ? global.uiPagination.slice(localItems, state.dirPage, state.dirPageSize)
+      : { items: localItems.slice(0, 15), page: 1, pageSize: 15, total: localItems.length };
+    box.innerHTML = _renderDirectorioTableHtml(sliced.items, localItems.length, sliced.page, sliced.pageSize, null);
   }
 
   function renderSubpanel() {

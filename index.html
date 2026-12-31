@@ -1705,6 +1705,7 @@
                   <p style="margin:4px 0 0 0;font-size:0.83rem;color:#64748B;">Buscá por DNI, CUIL, apellido o localidad para centralizar datos, gestiones, evaluaciones, auditoría IA, firmas y ecosistema.</p>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;flex-shrink:0;">
+                  <button type="button" id="btnSincronizarPadronExterno360" onclick="if(typeof abrirModalSyncPadronExterno360==='function')abrirModalSyncPadronExterno360()" class="audit20-btn audit20-btn--navy audit20-btn--lg" style="height:40px;padding:0 1rem;" title="Importar y actualizar todo el padrón de Mutual Modelo desde FEDEM GyA y CUAD">Sincronizar FEDEM / CUAD</button>
                   <button type="button" id="btnSincronizarPadronDesdeExpedientes" onclick="if(typeof sincronizarAsociadosDesdeExpedientes==='function')sincronizarAsociadosDesdeExpedientes(true)" class="audit20-btn audit20-btn--secondary audit20-btn--lg v6-btn-normal" style="height:40px;padding:0 1rem;" title="Analizar expedientes cargados y completar datos faltantes del padrón">Sincronizar Expedientes</button>
                   <button type="button" id="btnNuevoAsociadoPadron" class="audit20-btn btn-primary audit20-btn--lg" style="height:40px;padding:0 1.15rem;" onclick="if(typeof abrirModalAltaAsociado==='function')abrirModalAltaAsociado()">+ Nuevo Asociado</button>
                   <button type="button" id="btnLimpiarPadronPruebasAdmin" onclick="limpiarDatosPruebaSistema('all')" class="audit20-btn audit20-btn--secondary audit20-btn--lg v6-moved-to-tools" style="display:none;height:40px;padding:0 1rem;" title="Eliminar registros de prueba del padrón y gestiones">Limpiar Pruebas</button>
@@ -1730,6 +1731,23 @@
 
             <div id="panelFiltrosAvanzadosPadron" style="display:none;margin:0 0 1.2rem 0;padding:1rem 1.2rem;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:0.9rem 1rem;">
+                <div>
+                  <label for="selectFiltroFuentePadron" style="display:block;font-size:0.7rem;font-weight:700;color:#475569;margin-bottom:5px;letter-spacing:0.03em;text-transform:uppercase;">Fuente / Origen</label>
+                  <select id="selectFiltroFuentePadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;height:38px;">
+                    <option value="TODAS">Todas las fuentes</option>
+                    <option value="FEDEM">FEDEM GyA</option>
+                    <option value="CUAD">CUAD (Paraná)</option>
+                    <option value="LOCAL">Carga local / Expediente</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="selectFiltroPrestamosFedemPadron" style="display:block;font-size:0.7rem;font-weight:700;color:#475569;margin-bottom:5px;letter-spacing:0.03em;text-transform:uppercase;">Estado / Préstamos FEDEM</label>
+                  <select id="selectFiltroPrestamosFedemPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;height:38px;">
+                    <option value="TODOS">Todos</option>
+                    <option value="ACTIVOS">Solo activos FEDEM</option>
+                    <option value="CON_PRESTAMOS">Con préstamos activos</option>
+                  </select>
+                </div>
                 <div>
                   <label for="selectFiltroOrganismoPadron" style="display:block;font-size:0.7rem;font-weight:700;color:#475569;margin-bottom:5px;letter-spacing:0.03em;text-transform:uppercase;">Organismo</label>
                   <select id="selectFiltroOrganismoPadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;height:38px;">
@@ -1775,6 +1793,18 @@
                 <button type="button" onclick="if(typeof limpiarFiltrosAvanzadosPadron==='function')limpiarFiltrosAvanzadosPadron()" class="audit20-btn audit20-btn--secondary" style="height:36px;padding:0 1rem;font-size:0.78rem;">Limpiar filtros</button>
                 <button type="button" onclick="buscarPadronFichasAsociados()" class="audit20-btn btn-primary" style="height:36px;padding:0 1.25rem;font-size:0.78rem;">Aplicar búsqueda</button>
               </div>
+            </div>
+
+            <!-- BARRA DE PROGRESO EN VIVO: SINCRONIZACIÓN MASIVA DE PADRÓN (FEDEM / CUAD) -->
+            <div id="padronSyncMasivoProgressWrap" style="display:none;margin:0 0 1rem 0;padding:0.85rem 1rem;border-radius:12px;background:#f8fafc;border:1px solid #bfdbfe;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+                <div id="padronSyncMasivoProgressText" class="tabular-nums" style="font-size:0.8rem;font-weight:700;color:#0f2744;">Sincronizando padrón...</div>
+                <button type="button" id="btnDetenerSyncPadronMasivo" onclick="if(typeof detenerSincronizacionPadronMasivo360==='function')detenerSincronizacionPadronMasivo360()" style="padding:4px 10px;border-radius:7px;border:1px solid #fecdd3;background:#fff1f2;color:#9f1239;font-size:0.72rem;font-weight:700;cursor:pointer;">Detener</button>
+              </div>
+              <div style="width:100%;height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;">
+                <div id="padronSyncMasivoProgressBar" style="width:0%;height:100%;background:#135596;transition:width 0.3s ease;"></div>
+              </div>
+              <div id="padronSyncMasivoMeta" class="tabular-nums" style="font-size:0.72rem;color:#475569;margin-top:0.4rem;"></div>
             </div>
 
             <div id="asoc360ContextShell" style="display:none;"></div>
@@ -5891,6 +5921,47 @@
           <button type="button" id="btnReauditarDoc360Modal" class="audit20-btn audit20-btn--secondary" onclick="window.reauditarDocumentoActivoModal360 && window.reauditarDocumentoActivoModal360()">Re-auditar completo</button>
           <button type="button" class="audit20-btn audit20-btn--navy" onclick="cerrarModal('modalAuditoriaDocumento360')">Cerrar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SINCRONIZACIÓN MASIVA DE PADRÓN (FEDEM GyA + CUAD) -->
+  <div id="modalSyncPadronExterno360" class="modal-backdrop modal-backdrop-elevated" role="dialog" aria-modal="true" aria-labelledby="modalSyncPadronTitle" aria-hidden="true" tabindex="-1">
+    <div class="modal-window" style="max-width:540px;">
+      <div class="modal-header-bar">
+        <div class="modal-header-title">
+          <span id="modalSyncPadronTitle">Sincronizar Padrón Completo (FEDEM GyA + CUAD)</span>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="cerrarModal('modalSyncPadronExterno360')" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p style="margin:0 0 0.85rem 0;font-size:0.8rem;color:#475569;line-height:1.45;">
+          Importa y actualiza en segundo plano todos los asociados de <strong>Mutual Modelo</strong> hacia la base local <strong>Asociados 360°</strong> sin sobrescribir datos manuales ni auditorías existentes. Al abrir cada ficha individual, el sistema completará automáticamente los datos faltantes (CBU, banco, nacimiento) desde FEDEM/CUAD.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:0.65rem;">
+          <label style="display:flex;align-items:flex-start;gap:0.55rem;padding:0.65rem 0.8rem;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;">
+            <input type="checkbox" id="chkSyncPadronFedem" checked style="margin-top:2px;width:16px;height:16px;accent-color:#135596;" />
+            <span style="font-size:0.79rem;color:#0f2744;line-height:1.4;">
+              <strong>FEDEM GyA (Padrón paginado rápido)</strong><br />
+              <span style="font-size:0.72rem;color:#475569;">Trae DNI, CUIL, apellido y nombre, legajo, contacto, estado activo y cantidad/monto de préstamos vigentes.</span>
+            </span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:0.55rem;padding:0.65rem 0.8rem;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;">
+            <input type="checkbox" id="chkSyncPadronCuad" checked style="margin-top:2px;width:16px;height:16px;accent-color:#135596;" />
+            <span style="font-size:0.79rem;color:#0f2744;line-height:1.4;">
+              <strong>CUAD Paraná (Evaluaciones registradas)</strong><br />
+              <span style="font-size:0.72rem;color:#475569;">Incorpora asociados municipales evaluados en CUAD con su último disponible, bruto, neto y legajo.</span>
+            </span>
+          </label>
+          <label style="display:flex;align-items:center;gap:0.55rem;padding:0.55rem 0.8rem;border-radius:10px;border:1px dashed #cbd5e1;background:#ffffff;cursor:pointer;">
+            <input type="checkbox" id="chkSyncPadronSoloActivosFedem" style="width:15px;height:15px;accent-color:#135596;" />
+            <span style="font-size:0.76rem;color:#334155;">Limitar FEDEM únicamente a afiliados activos (desmarcado = importar todos: activos e históricos)</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn-restore" onclick="cerrarModal('modalSyncPadronExterno360')">Cancelar</button>
+        <button type="button" id="btnConfirmarSyncPadronExterno" class="audit20-btn audit20-btn--emerald audit20-btn--lg" onclick="if(typeof iniciarSincronizacionPadronMasivo360==='function')iniciarSincronizacionPadronMasivo360()">Iniciar Sincronización</button>
       </div>
     </div>
   </div>

@@ -502,7 +502,10 @@
     if (!_usuarioPuedeVerPadronFichas()) return;
     initVistaFichasAsociados();
     const q = String((document.getElementById('inputBuscarFichaPadron') || {}).value || '').trim();
-    await _ejecutarFetchSugerenciasPadron(q, { forceOpen: true, selectExactIfSingle: true });
+    if (global.asociadoHub360 && typeof global.asociadoHub360.refreshDashboard === 'function') {
+      global.asociadoHub360.goDirPage(1);
+    }
+    await _ejecutarFetchSugerenciasPadron(q, { forceOpen: Boolean(q), selectExactIfSingle: Boolean(q) });
   }
 
   function _parseFechaPartes(raw) {
@@ -1666,10 +1669,13 @@
       if (tabAct === 'ecosistema' && subTabEco === 'sidecreer' && global.asociadoHub360 && typeof global.asociadoHub360.renderHistorialSidecreerEn === 'function') {
         global.asociadoHub360.renderHistorialSidecreerEn('padronSidecreer360Body', dniClean, asoc.apellido_nombres || '');
       }
-      // Disparar análisis automáticos en segundo plano (sin bloquear la carga inicial)
+      // Disparar análisis automáticos y auto-enriquecimiento de campos faltantes en segundo plano
       setTimeout(function () {
         if (typeof ejecutarAnalisis360Background === 'function') {
           ejecutarAnalisis360Background(dniClean, { forzar: false });
+        }
+        if (typeof _autoEnriquecerFichaFaltantesBackground === 'function') {
+          _autoEnriquecerFichaFaltantesBackground(dniClean, asoc);
         }
       }, 60);
     } catch (err) {
@@ -3354,6 +3360,8 @@
   function limpiarFiltrosAvanzadosPadron() {
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
     setVal('selectFiltroEstadoFichaPadron', 'TODOS');
+    setVal('selectFiltroFuentePadron', 'TODAS');
+    setVal('selectFiltroPrestamosFedemPadron', 'TODOS');
     setVal('selectFiltroOrganismoPadron', 'TODOS');
     setVal('inputFiltroLocalidadPadron', '');
     setVal('selectFiltroCondicionPadron', 'TODOS');
@@ -3366,6 +3374,216 @@
     }
     buscarPadronFichasAsociados();
   }
+
+  // ============================================================================
+  // SINCRONIZACIÓN MASIVA DEL PADRÓN (FEDEM GyA + CUAD) + AUTO-ENRIQUECIMIENTO
+  // ============================================================================
+  let _padronSyncPollTimer = null;
+  let _padronSyncPollInFlight = false;
+  let _padronSyncUltimoProc = -1;
+  const _autoEnrichDnisDone = new Set();
+
+  function _renderBarraProgresoSyncPadron(estado) {
+    const wrap = document.getElementById('padronSyncMasivoProgressWrap');
+    const txt = document.getElementById('padronSyncMasivoProgressText');
+    const bar = document.getElementById('padronSyncMasivoProgressBar');
+    const meta = document.getElementById('padronSyncMasivoMeta');
+    const btnStop = document.getElementById('btnDetenerSyncPadronMasivo');
+    if (!wrap || !estado) return;
+
+    const running = Boolean(estado.running);
+    const fase = String(estado.fase || 'INACTIVO').toUpperCase();
+    if (!running && fase === 'INACTIVO') {
+      wrap.style.display = 'none';
+      return;
+    }
+
+    wrap.style.display = 'block';
+    const pct = Number(estado.porcentaje || 0);
+    const proc = Number(estado.procesados || 0);
+    const tot = Number(estado.total_estimado || 0);
+    const cre = Number(estado.creados || 0);
+    const act = Number(estado.actualizados || 0);
+    const err = Number(estado.errores || 0);
+
+    if (bar) {
+      bar.style.width = (running ? Math.max(6, Math.min(98, pct || 15)) : 100) + '%';
+      bar.style.background = fase === 'COMPLETADO' ? '#065f46' : (fase === 'CANCELADO' ? '#92400e' : '#135596');
+    }
+    if (txt) {
+      const totLabel = tot > 0 ? (' / ' + tot.toLocaleString('es-AR')) : '';
+      txt.textContent = 'Sincronización Padrón [' + fase + '] · Procesados: ' + proc.toLocaleString('es-AR') + totLabel + ' · Nuevos: ' + cre + ' · Actualizados: ' + act + (err ? (' · Errores: ' + err) : '');
+    }
+    if (meta) {
+      const pf = estado.por_fuente || {};
+      const fMeta = pf.fedem ? ('FEDEM: ' + (pf.fedem.leidos || 0) + ' (pág. ' + (pf.fedem.paginas || 0) + ')') : '';
+      const cMeta = pf.cuad ? ('CUAD: ' + (pf.cuad.leidos || 0)) : '';
+      const ultDni = estado.ultimo_dni ? ('Último DNI: ' + estado.ultimo_dni) : '';
+      const errTxt = estado.ultimo_error ? (' · Aviso: ' + estado.ultimo_error) : '';
+      meta.textContent = [fMeta, cMeta, ultDni].filter(Boolean).join(' · ') + errTxt;
+    }
+    if (btnStop) {
+      btnStop.style.display = running ? 'inline-flex' : 'none';
+      btnStop.disabled = Boolean(estado.cancel_requested);
+    }
+  }
+
+  function _detenerPollingSyncPadronLocal() {
+    if (_padronSyncPollTimer) {
+      clearInterval(_padronSyncPollTimer);
+      _padronSyncPollTimer = null;
+    }
+    _padronSyncPollInFlight = false;
+  }
+
+  async function _consultarEstadoSyncPadron360() {
+    if (_padronSyncPollInFlight) return;
+    _padronSyncPollInFlight = true;
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/sincronizar-padron-masivo/estado`, { method: 'GET' }, 10000);
+      if (!resp || !resp.ok) return;
+      const data = await resp.json().catch(() => ({}));
+      const est = data && data.estado;
+      if (!est) return;
+      _renderBarraProgresoSyncPadron(est);
+      const procNow = Number(est.procesados || 0);
+      if (est.running) {
+        if (procNow > _padronSyncUltimoProc && global.asociadoHub360 && typeof global.asociadoHub360.refreshDashboard === 'function') {
+          _padronSyncUltimoProc = procNow;
+          global.asociadoHub360.refreshDashboard();
+        }
+      } else {
+        _detenerPollingSyncPadronLocal();
+        if (global.asociadoHub360 && typeof global.asociadoHub360.refreshDashboard === 'function') {
+          global.asociadoHub360.refreshDashboard();
+        }
+        if (_padronSyncUltimoProc >= 0 && typeof showToast === 'function') {
+          showToast('Sincronización de padrón ' + String(est.fase || 'COMPLETADA').toLowerCase() + ': ' + (est.creados || 0) + ' nuevo(s), ' + (est.actualizados || 0) + ' actualizado(s).');
+        }
+        _padronSyncUltimoProc = -1;
+      }
+    } catch (_e) {
+      // Silencioso en polling
+    } finally {
+      _padronSyncPollInFlight = false;
+    }
+  }
+
+  function _iniciarPollingSyncPadron360() {
+    _detenerPollingSyncPadronLocal();
+    _padronSyncUltimoProc = 0;
+    _padronSyncPollTimer = setInterval(_consultarEstadoSyncPadron360, 2500);
+  }
+
+  async function verificarSyncPadronActivo360() {
+    if (_padronSyncPollTimer) return;
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/sincronizar-padron-masivo/estado`, { method: 'GET' }, 8000);
+      if (!resp || !resp.ok) return;
+      const data = await resp.json().catch(() => ({}));
+      if (data && data.estado && data.estado.running) {
+        _renderBarraProgresoSyncPadron(data.estado);
+        _iniciarPollingSyncPadron360();
+      }
+    } catch (_e) {
+      // No bloquear render
+    }
+  }
+
+  function abrirModalSyncPadronExterno360() {
+    if (typeof abrirModal === 'function') abrirModal('modalSyncPadronExterno360');
+  }
+
+  async function iniciarSincronizacionPadronMasivo360() {
+    const chkFedem = document.getElementById('chkSyncPadronFedem');
+    const chkCuad = document.getElementById('chkSyncPadronCuad');
+    const chkSoloAct = document.getElementById('chkSyncPadronSoloActivosFedem');
+    const fuentes = [];
+    if (!chkFedem || chkFedem.checked) fuentes.push('fedem');
+    if (!chkCuad || chkCuad.checked) fuentes.push('cuad');
+    if (fuentes.length === 0) {
+      if (typeof showToast === 'function') showToast('Seleccioná al menos una fuente (FEDEM GyA o CUAD).');
+      return;
+    }
+    const btn = document.getElementById('btnConfirmarSyncPadronExterno');
+    if (btn) btn.disabled = true;
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/sincronizar-padron-masivo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fuentes,
+          solo_activos_fedem: Boolean(chkSoloAct && chkSoloAct.checked),
+          sobreescribir_existentes: false,
+        }),
+      }, 20000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || ('HTTP ' + resp.status));
+      }
+      if (typeof cerrarModal === 'function') cerrarModal('modalSyncPadronExterno360');
+      if (data.estado) _renderBarraProgresoSyncPadron(data.estado);
+      _iniciarPollingSyncPadron360();
+      if (typeof showToast === 'function') showToast(data.mensaje || 'Sincronización masiva iniciada en segundo plano.');
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('Error iniciando sincronización masiva: ' + (err.message || String(err)));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function detenerSincronizacionPadronMasivo360() {
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/sincronizar-padron-masivo/detener`, { method: 'POST' }, 10000);
+      const data = await resp.json().catch(() => ({}));
+      if (data && data.estado) _renderBarraProgresoSyncPadron(data.estado);
+      if (typeof showToast === 'function') showToast('Se solicitó detener la sincronización masiva.');
+    } catch (_e) {
+      // Silencioso
+    }
+  }
+
+  async function _autoEnriquecerFichaFaltantesBackground(dniClean, asoc) {
+    if (!dniClean || _autoEnrichDnisDone.has(dniClean) || !asoc) return;
+    const faltaDetalle = !asoc.cbu || !asoc.banco || !asoc.fecha_nacimiento || !asoc.sexo;
+    if (!faltaDetalle) return;
+    _autoEnrichDnisDone.add(dniClean);
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/enriquecer-preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fuentes: ['fedem', 'cuad'], nro_legajo: asoc.legajo || null }),
+      }, 25000);
+      if (!resp || !resp.ok) return;
+      const data = await resp.json().catch(() => ({}));
+      const campos = Array.isArray(data.campos) ? data.campos : [];
+      const patch = {};
+      campos.forEach((c) => {
+        if (c && c.estado === 'NUEVO' && c.campo && c.valor_propuesto !== null && c.valor_propuesto !== undefined && String(c.valor_propuesto).trim() !== '') {
+          patch[c.campo] = c.valor_propuesto;
+        }
+      });
+      if (Object.keys(patch).length === 0) return;
+      const respPatch = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      }, 15000);
+      if (respPatch && respPatch.ok && global._fichaPadronDniActivo === dniClean) {
+        if (typeof showToast === 'function') {
+          showToast('Ficha completada automáticamente con ' + Object.keys(patch).length + ' dato(s) faltante(s) desde FEDEM / CUAD.');
+        }
+        cargarFichaDetalleAsociado(dniClean);
+      }
+    } catch (_err) {
+      // Silencioso en segundo plano
+    }
+  }
+
+  global.abrirModalSyncPadronExterno360 = abrirModalSyncPadronExterno360;
+  global.iniciarSincronizacionPadronMasivo360 = iniciarSincronizacionPadronMasivo360;
+  global.detenerSincronizacionPadronMasivo360 = detenerSincronizacionPadronMasivo360;
+  global.verificarSyncPadronActivo360 = verificarSyncPadronActivo360;
 
   // ============================================================================
   // AUDITORÍA INDIVIDUAL DE DOCUMENTACIÓN (FICHA 360°)

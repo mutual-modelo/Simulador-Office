@@ -691,6 +691,36 @@
       '<div style="overflow-x:auto;"><table class="asoc360-recent-table"><thead><tr><th>Fecha</th><th>Tarjeta</th><th>Saldo Cuotas</th><th>Cuota Sugerida</th><th>Estado</th></tr></thead><tbody>' + evalsRows + '</tbody></table></div>';
   }
 
+  function tieneFichaAbierta() {
+    if (state.current && state.current.dni) return true;
+    if (global._fichaPadronDniActivo) return true;
+    const detail = document.getElementById('fichaAsociadoDetalleContainer');
+    if (!detail) return false;
+    const hasEmptyMarker = !!detail.querySelector('.padron-empty-detail');
+    return !hasEmptyMarker && Boolean((detail.textContent || '').trim());
+  }
+
+  function _syncAsociadoBackControls() {
+    const abierta = tieneFichaAbierta();
+    const btnLocal = document.getElementById('btnVolverIndiceAsociados360');
+    if (btnLocal) {
+      btnLocal.style.display = abierta ? 'inline-flex' : 'none';
+    }
+    const crumb = document.getElementById('asoc360BreadcrumbActual');
+    if (crumb) {
+      if (abierta && state.current && state.current.dni) {
+        crumb.textContent = (state.current.nombre ? state.current.nombre + ' · ' : '') + 'DNI ' + state.current.dni;
+      } else if (abierta && global._fichaPadronDniActivo) {
+        crumb.textContent = 'Ficha DNI ' + global._fichaPadronDniActivo;
+      } else {
+        crumb.textContent = 'Índice General de Asociados';
+      }
+    }
+    if (typeof global.actualizarBarraNavegacionAtras === 'function') {
+      global.actualizarBarraNavegacionAtras();
+    }
+  }
+
   function renderStickyShell() {
     const shell = document.getElementById('asoc360ContextShell');
     const panel = document.getElementById('asoc360SubpanelContainer');
@@ -703,14 +733,16 @@
       panel.style.display = 'none';
       panel.innerHTML = '';
     }
-    if (!state.current) {
+    if (!state.current && !tieneFichaAbierta()) {
       if (emptyDash) {
         emptyDash.style.display = 'block';
         renderDirectoryDashboard();
       }
+      _syncAsociadoBackControls();
       return;
     }
     if (emptyDash) emptyDash.style.display = 'none';
+    _syncAsociadoBackControls();
   }
 
   function detectLoadedAssociateFromDom() {
@@ -729,8 +761,11 @@
     const inp = document.getElementById('inputBuscarFichaPadron');
     const txt = detail.textContent || '';
     const dniMatch = txt.match(/\bDNI[:\s]*(\d{7,8})\b/i) || (inp && onlyDigits(inp.value).length >= 7 ? [null, onlyDigits(inp.value)] : null);
-    const dni = dniMatch ? dniMatch[1] : '';
-    if (!dni) return;
+    const dni = dniMatch ? dniMatch[1] : onlyDigits(global._fichaPadronDniActivo || '');
+    if (!dni) {
+      renderStickyShell();
+      return;
+    }
 
     const hEl = detail.querySelector('h2, h3, .ficha-asoc-nombre, strong');
     const nombre = hEl ? String(hEl.textContent || '').trim().slice(0, 80) : ('Asociado ' + dni);
@@ -739,6 +774,8 @@
       state.activeTab = 'resumen';
       saveRecent(state.current);
       renderStickyShell();
+    } else {
+      _syncAsociadoBackControls();
     }
   }
 
@@ -757,6 +794,7 @@
   global.asociadoHub360 = {
     init: initObserver,
     abrir: abrirAsociadoPorDni,
+    tieneFichaAbierta: tieneFichaAbierta,
     setTab: function (tabId) {
       state.activeTab = tabId || 'resumen';
       renderStickyShell();
@@ -764,14 +802,45 @@
     volverListado: function () {
       state.current = null;
       state.activeTab = 'resumen';
-      if (typeof global.limpiarBusquedaPadron === 'function') {
-        global.limpiarBusquedaPadron();
+      global._fichaPadronDniActivo = '';
+      global._fichaAsociadoActivoCache = null;
+
+      const inp = document.getElementById('inputBuscarFichaPadron');
+      if (inp) inp.value = '';
+      const btnClear = document.getElementById('btnLimpiarBusquedaPadron');
+      if (btnClear) btnClear.style.display = 'none';
+      if (typeof global.cerrarSugerenciasPadron === 'function') {
+        global.cerrarSugerenciasPadron();
+      } else {
+        const dd = document.getElementById('padronSugerenciasDropdown');
+        if (dd) dd.style.display = 'none';
       }
+
+      const shell = document.getElementById('asoc360ContextShell');
       const panel = document.getElementById('asoc360SubpanelContainer');
       const detail = document.getElementById('fichaAsociadoDetalleContainer');
-      if (panel) panel.style.display = 'none';
-      if (detail) detail.style.display = 'block';
-      renderStickyShell();
+      const emptyDash = document.getElementById('asoc360EmptyDashboard');
+
+      if (shell) {
+        shell.style.display = 'none';
+        shell.innerHTML = '';
+      }
+      if (panel) {
+        panel.style.display = 'none';
+        panel.innerHTML = '';
+      }
+      if (detail) {
+        detail.innerHTML = '<div class="padron-empty-detail" style="display:none;"></div>';
+        detail.style.display = 'block';
+      }
+      if (emptyDash) {
+        emptyDash.style.display = 'block';
+      }
+      renderDirectoryDashboard();
+      _syncAsociadoBackControls();
+
+      const workspace = document.getElementById('mainWorkspaceContent');
+      if (workspace) workspace.scrollTop = 0;
     },
     irEvaluacion: function (tipo) {
       const dni = state.current ? state.current.dni : '';

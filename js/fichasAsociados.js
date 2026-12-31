@@ -740,7 +740,11 @@
     if (!detEl || dniClean.length < 7) return;
     global._fichaPadronDniActivo = dniClean;
 
-    detEl.innerHTML = '<div style="padding:1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;">Cargando ficha 360° del asociado DNI ' + sanitizeHTML(dniClean) + '...</div>';
+    detEl.innerHTML =
+      '<div style="padding:1.25rem 1.5rem;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:0.82rem;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">' +
+        '<span>Cargando ficha 360° del asociado DNI ' + sanitizeHTML(dniClean) + '...</span>' +
+        '<button type="button" class="audit20-btn audit20-btn--secondary" style="height:32px;padding:0 0.75rem;font-size:0.76rem;" onclick="window.asociadoHub360 && window.asociadoHub360.volverListado()">← Volver al índice general</button>' +
+      '</div>';
 
     try {
       const mpHeaders = (typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}) || {};
@@ -767,6 +771,7 @@
             '<div style="font-weight:800;color:#0f172a;font-size:0.95rem;">Sin registros previos para el DNI ' + sanitizeHTML(dniClean) + '</div>' +
             '<p style="font-size:0.8rem;color:#64748b;margin:6px 0 14px 0;">Podés auditar su documentación en Auditoría IA, cargar sus datos o crear directamente una solicitud.</p>' +
             '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" onclick="window.asociadoHub360 && window.asociadoHub360.volverListado()">← Volver al índice general</button>' +
               '<button type="button" data-ficha-action="auditar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="" class="audit20-btn audit20-btn--navy">Validar Documentos</button>' +
               '<button type="button" onclick="if(typeof abrirModalAltaSolicitudConAsociado===\'function\')abrirModalAltaSolicitudConAsociado(\'' + sanitizeHTML(dniClean) + '\')" class="audit20-btn audit20-btn--emerald">Solicitud Nueva</button>' +
             '</div>' +
@@ -958,7 +963,7 @@
               '</div>' +
             '</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">' +
-              '<button type="button" class="audit20-btn audit20-btn--secondary" onclick="window.asociadoHub360 && window.asociadoHub360.volverListado()" title="Volver al directorio de asociados">← Volver al directorio</button>' +
+              '<button type="button" class="audit20-btn audit20-btn--secondary" onclick="window.asociadoHub360 && window.asociadoHub360.volverListado()" title="Volver al índice general de asociados">← Volver al índice general</button>' +
               (safeDriveUrl ? ('<a href="' + safeDriveUrl + '" target="_blank" rel="noopener noreferrer" class="audit20-btn audit20-btn--secondary">Carpeta Drive ↗</a>') : '') +
               '<button type="button" data-ficha-action="eliminar" data-dni="' + sanitizeHTML(dniClean) + '" data-nombre="' + sanitizeHTML(nombreEsc) + '" class="audit20-btn audit20-btn--secondary" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" title="Eliminar ficha del padrón">Eliminar</button>' +
             '</div>' +
@@ -1679,7 +1684,11 @@
         }
       }, 60);
     } catch (err) {
-      detEl.innerHTML = '<div style="padding:0.9rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;">Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</div>';
+      detEl.innerHTML =
+        '<div style="padding:0.95rem 1.15rem;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">' +
+          '<span>Error consultando ficha: ' + sanitizeHTML(err.message || String(err)) + '</span>' +
+          '<button type="button" class="audit20-btn audit20-btn--secondary" style="height:32px;padding:0 0.75rem;font-size:0.76rem;" onclick="window.asociadoHub360 && window.asociadoHub360.volverListado()">← Volver al índice general</button>' +
+        '</div>';
     }
   }
 

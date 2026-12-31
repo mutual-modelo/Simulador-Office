@@ -369,6 +369,25 @@
       <!-- ÁREA DE TRABAJO CON SCROLL INDEPENDIENTE -->
       <main class="main-workspace-content" id="mainWorkspaceContent">
         <div class="workspace-inner-container">
+          <!-- BARRA CONTEXTUAL DE NAVEGACIÓN: VOLVER / PANTALLA PRINCIPAL / ÍNDICE -->
+          <nav id="mmGlobalNavBackBar" aria-label="Navegación rápida de retorno" style="display:none;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;margin:0 0 0.75rem 0;padding:0.45rem 0.75rem;border-radius:10px;background:#ffffff;border:1px solid #E5DFD3;">
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <button type="button" id="btnMmVolverAnterior" onclick="if(typeof volverPantallaAnterior==='function')volverPantallaAnterior()" class="audit20-btn audit20-btn--secondary" style="height:32px;padding:0 0.75rem;font-size:0.78rem;display:inline-flex;align-items:center;gap:6px;" title="Volver a la pantalla anterior">
+                <svg class="ui-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                <span id="lblMmVolverAnterior">Pantalla anterior</span>
+              </button>
+              <button type="button" id="btnMmIrInicio" onclick="if(typeof irPantallaPrincipal==='function')irPantallaPrincipal()" class="audit20-btn audit20-btn--secondary" style="height:32px;padding:0 0.75rem;font-size:0.78rem;display:inline-flex;align-items:center;gap:6px;" title="Ir a la pantalla principal">
+                <svg class="ui-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Pantalla principal</span>
+              </button>
+              <button type="button" id="btnMmVolverIndiceAsociados" onclick="if(window.asociadoHub360&&typeof window.asociadoHub360.volverListado==='function')window.asociadoHub360.volverListado()" class="audit20-btn audit20-btn--navy" style="display:none;height:32px;padding:0 0.8rem;font-size:0.78rem;align-items:center;gap:6px;" title="Volver al índice general de Asociados 360°">
+                <svg class="ui-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                <span>Índice general de Asociados</span>
+              </button>
+            </div>
+            <span id="mmGlobalNavContextHint" style="font-size:0.74rem;color:#64748B;font-weight:500;"></span>
+          </nav>
+
           <!-- BARRA SUPERIOR UNIFICADA: EVALUACIONES Y CARTERAS (INDEPENDIENTE DE MUTUAL APP) -->
           <div id="evaluacionesHubTopBar" class="fv-topbar-shell" style="display:none;">
             <div class="fv-topbar-title">
@@ -1696,7 +1715,17 @@
       <!-- VISTA PRINCIPAL: FICHAS Y VALIDACIONES — ASOCIADOS (HUB FICHA 360°) -->
       <section id="view-ficha-asociado" class="app-view">
         <div style="max-width:100%;margin:0 auto;padding:0.25rem 0 1.5rem 0;">
-          <div class="ui-breadcrumb" aria-label="Ruta actual"><span>Asociados</span> <span>/</span> <strong>Ficha 360° de Asociados</strong></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+            <div class="ui-breadcrumb" aria-label="Ruta actual" style="margin:0;">
+              <button type="button" onclick="if(window.asociadoHub360&&typeof window.asociadoHub360.volverListado==='function')window.asociadoHub360.volverListado()" style="background:none;border:none;padding:0;color:#135596;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px;" title="Volver al índice general de asociados">Asociados (Índice general)</button>
+              <span>/</span>
+              <strong id="asoc360BreadcrumbActual">Ficha 360° de Asociados</strong>
+            </div>
+            <button type="button" id="btnVolverIndiceAsociados360" onclick="if(window.asociadoHub360&&typeof window.asociadoHub360.volverListado==='function')window.asociadoHub360.volverListado()" class="audit20-btn audit20-btn--secondary" style="display:none;height:32px;padding:0 0.8rem;font-size:0.78rem;align-items:center;gap:6px;" title="Cerrar ficha actual y volver al índice general de asociados">
+              <svg class="ui-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              <span>Volver al índice general</span>
+            </button>
+          </div>
           <div class="audit20-card" style="padding:1.25rem 1.35rem;">
             <div style="border-bottom:1px solid #E5DFD3;padding-bottom:1.1rem;margin-bottom:1.1rem;display:flex;flex-direction:column;gap:0.95rem;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
@@ -8313,6 +8342,117 @@
     }
     window.cambiarSubVistaFichasValidaciones = cambiarSubVistaFichasValidaciones;
 
+    window._mmViewHistory = window._mmViewHistory || [];
+    window._mmActiveViewId = window._mmActiveViewId || '';
+
+    function _mmViewDisplayName(viewId) {
+      const labels = {
+        'view-inicio': 'Inicio',
+        'view-simulador': 'Simulador',
+        'view-mutual-propias': 'Mis Gestiones',
+        'view-comercializador': 'Mis Gestiones',
+        'view-mutual': 'Red Comercial',
+        'view-ficha-asociado': 'Asociados',
+        'vistaAuditoriaIA': 'Auditoría IA',
+        'vistaFirmasAMMER': 'Bandeja de Firmas',
+        'view-evaluaciones-cuad': 'Evaluaciones CUAD',
+        'view-evaluaciones-fedem': 'Evaluaciones FEDEM',
+        'view-evaluaciones-sidecreer': 'Evaluaciones SIDECREER',
+        'vistaAnalisisCarteras': 'Análisis de Carteras',
+        'view-mutual-pay': 'Mutual Modelo APP',
+        'view-puntos-mutual': 'Puntos Mutual',
+        'view-metamap-hub': 'Legajo Digital',
+        'view-whatsapp-bot': 'Bot WhatsApp',
+        'view-historial-teleprom': 'Historial Teleprom'
+      };
+      return labels[viewId] || 'Pantalla anterior';
+    }
+
+    function irPantallaPrincipal() {
+      const sess = (typeof getSession === 'function') ? getSession() : null;
+      const esInterno = !!(sess && ['Admin', 'Analista', 'Asesor Mutual'].includes(sess.rol));
+      cambiarPestana(esInterno ? 'view-inicio' : 'view-simulador');
+    }
+
+    function volverPantallaAnterior() {
+      const activeId = window._mmActiveViewId || '';
+      if (
+        activeId === 'view-ficha-asociado' &&
+        window.asociadoHub360 &&
+        typeof window.asociadoHub360.tieneFichaAbierta === 'function' &&
+        window.asociadoHub360.tieneFichaAbierta()
+      ) {
+        window.asociadoHub360.volverListado();
+        return;
+      }
+      const hist = Array.isArray(window._mmViewHistory) ? window._mmViewHistory : [];
+      while (hist.length > 0) {
+        const prev = hist.pop();
+        if (prev && prev !== activeId && prev !== 'view-login') {
+          cambiarPestana(prev, { fromHistory: true });
+          return;
+        }
+      }
+      irPantallaPrincipal();
+    }
+
+    function actualizarBarraNavegacionAtras() {
+      const bar = document.getElementById('mmGlobalNavBackBar');
+      if (!bar) return;
+      const sess = (typeof getSession === 'function') ? getSession() : null;
+      const activeId = window._mmActiveViewId || '';
+      const esInterno = !!(sess && ['Admin', 'Analista', 'Asesor Mutual'].includes(sess.rol));
+      const homeViewId = esInterno ? 'view-inicio' : 'view-simulador';
+
+      if (!sess || !activeId || activeId === 'view-login' || activeId === homeViewId) {
+        bar.style.display = 'none';
+        return;
+      }
+
+      const fichaAbierta = (
+        activeId === 'view-ficha-asociado' &&
+        window.asociadoHub360 &&
+        typeof window.asociadoHub360.tieneFichaAbierta === 'function' &&
+        window.asociadoHub360.tieneFichaAbierta()
+      );
+      const hist = Array.isArray(window._mmViewHistory) ? window._mmViewHistory : [];
+      const prevView = hist.length > 0 ? hist[hist.length - 1] : '';
+
+      const lblBack = document.getElementById('lblMmVolverAnterior');
+      const btnBack = document.getElementById('btnMmVolverAnterior');
+      const btnIndiceGlobal = document.getElementById('btnMmVolverIndiceAsociados');
+      const hintEl = document.getElementById('mmGlobalNavContextHint');
+
+      if (lblBack) {
+        if (fichaAbierta) {
+          lblBack.textContent = 'Volver al índice general';
+        } else if (prevView) {
+          lblBack.textContent = 'Volver a ' + _mmViewDisplayName(prevView);
+        } else {
+          lblBack.textContent = 'Pantalla anterior';
+        }
+      }
+      if (btnBack) {
+        btnBack.title = fichaAbierta
+          ? 'Cerrar la ficha actual y volver al índice general de Asociados'
+          : (prevView ? ('Volver a ' + _mmViewDisplayName(prevView)) : 'Volver a la pantalla anterior');
+      }
+      if (btnIndiceGlobal) {
+        btnIndiceGlobal.style.display = fichaAbierta ? 'inline-flex' : 'none';
+      }
+      if (hintEl) {
+        hintEl.textContent = fichaAbierta
+          ? 'Viendo ficha individual de asociado'
+          : ('Estás en ' + _mmViewDisplayName(activeId));
+      }
+
+      bar.style.display = 'flex';
+    }
+
+    window.irPantallaPrincipal = irPantallaPrincipal;
+    window.volverPantallaAnterior = volverPantallaAnterior;
+    window.actualizarBarraNavegacionAtras = actualizarBarraNavegacionAtras;
+
     function cambiarPestana(viewId, options = {}) {
       const sess = getSession();
       if (!sess && viewId !== 'view-login') {
@@ -8376,12 +8516,45 @@
         if (appLayout) appLayout.style.display = 'flex';
       }
 
+      const prevActiveViewId = window._mmActiveViewId || '';
+      if (
+        prevActiveViewId &&
+        prevActiveViewId !== viewId &&
+        prevActiveViewId !== 'view-login' &&
+        viewId !== 'view-login' &&
+        !(options && options.fromHistory)
+      ) {
+        if (!Array.isArray(window._mmViewHistory)) window._mmViewHistory = [];
+        if (window._mmViewHistory[window._mmViewHistory.length - 1] !== prevActiveViewId) {
+          window._mmViewHistory.push(prevActiveViewId);
+          if (window._mmViewHistory.length > 25) window._mmViewHistory.shift();
+        }
+      }
+      if (viewId === 'view-login') {
+        window._mmViewHistory = [];
+      }
+      window._mmActiveViewId = viewId;
+
       document.querySelectorAll('.app-view').forEach(v => {
         v.classList.remove('active');
         if (v.style && v.style.display === 'none') v.style.display = '';
       });
       const target = document.getElementById(viewId);
       if (target) target.classList.add('active');
+
+      // Si el usuario vuelve a hacer clic en "Asociados" mientras está dentro de una ficha individual, regresar al índice general
+      if (
+        viewId === 'view-ficha-asociado' &&
+        prevActiveViewId === 'view-ficha-asociado' &&
+        !(options && options.keepFichaOpen) &&
+        window.asociadoHub360 &&
+        typeof window.asociadoHub360.tieneFichaAbierta === 'function' &&
+        window.asociadoHub360.tieneFichaAbierta()
+      ) {
+        window.asociadoHub360.volverListado();
+      }
+
+      actualizarBarraNavegacionAtras();
 
       const sidebarActiveKey = (options && options.sidebarActiveView) || viewId;
       document.querySelectorAll('.sidebar-nav-item[data-view]').forEach(b => {

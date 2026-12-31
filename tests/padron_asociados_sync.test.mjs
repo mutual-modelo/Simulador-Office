@@ -34,3 +34,18 @@ test('fichasAsociados.js expone sincronización masiva en segundo plano, exporta
   assert.match(fichasJs, /global\.abrirModalSyncPadronExterno360 = abrirModalSyncPadronExterno360/);
   assert.match(fichasJs, /global\.iniciarSincronizacionPadronMasivo360 = iniciarSincronizacionPadronMasivo360/);
 });
+
+test('Navegación de retorno: barra global Pantalla anterior / Pantalla principal e Índice general de Asociados', () => {
+  assert.match(html, /id="mmGlobalNavBackBar"/);
+  assert.match(html, /id="btnMmVolverAnterior"/);
+  assert.match(html, /id="btnMmIrInicio"/);
+  assert.match(html, /id="btnMmVolverIndiceAsociados"/);
+  assert.match(html, /id="btnVolverIndiceAsociados360"/);
+  assert.match(html, /function volverPantallaAnterior\(\)/);
+  assert.match(html, /function irPantallaPrincipal\(\)/);
+  assert.match(hubJs, /function tieneFichaAbierta\(\)/);
+  assert.match(hubJs, /global\._fichaPadronDniActivo = ''/);
+  assert.match(hubJs, /detail\.innerHTML = '<div class="padron-empty-detail" style="display:none;"><\/div>'/);
+  assert.match(fichasJs, /Volver al índice general/);
+});
+

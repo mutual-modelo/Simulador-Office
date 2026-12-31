@@ -183,13 +183,20 @@
 
   function _pillsOrigenDir360(fuentesRaw) {
     const arr = Array.isArray(fuentesRaw) && fuentesRaw.length ? fuentesRaw : ['LOCAL'];
-    return arr.map(function (f) {
+    const hasCuadModelo = arr.some(function (x) { return String(x || '').toUpperCase() === 'CUAD_MODELO'; });
+    const filtered = hasCuadModelo
+      ? arr.filter(function (x) { return String(x || '').toUpperCase() !== 'CUAD'; })
+      : arr;
+    return filtered.map(function (f) {
       const up = String(f || '').toUpperCase();
       if (up === 'FEDEM') {
-        return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;margin-right:3px;">FEDEM</span>';
+        return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;margin-right:3px;">FEDEM · MODELO</span>';
+      }
+      if (up === 'CUAD_MODELO') {
+        return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;margin-right:3px;">CUAD · MODELO</span>';
       }
       if (up === 'CUAD') {
-        return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;margin-right:3px;">CUAD</span>';
+        return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;margin-right:3px;">CUAD</span>';
       }
       return '<span style="display:inline-flex;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;margin-right:3px;">' + esc(up || 'LOCAL') + '</span>';
     }).join('');

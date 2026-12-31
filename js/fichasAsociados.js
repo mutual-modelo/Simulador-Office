@@ -3562,6 +3562,7 @@
     const chkFedem = document.getElementById('chkSyncPadronFedem');
     const chkCuad = document.getElementById('chkSyncPadronCuad');
     const chkSoloAct = document.getElementById('chkSyncPadronSoloActivosFedem');
+    const chkSoloCuadMod = document.getElementById('chkSyncPadronSoloSociosCuad');
     const fuentes = [];
     if (!chkFedem || chkFedem.checked) fuentes.push('fedem');
     if (!chkCuad || chkCuad.checked) fuentes.push('cuad');
@@ -3578,6 +3579,7 @@
         body: JSON.stringify({
           fuentes,
           solo_activos_fedem: Boolean(chkSoloAct && chkSoloAct.checked),
+          solo_socios_modelo_cuad: Boolean(!chkSoloCuadMod || chkSoloCuadMod.checked),
           sobreescribir_existentes: false,
         }),
       }, 20000);

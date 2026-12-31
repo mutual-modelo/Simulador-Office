@@ -1735,6 +1735,7 @@
                   <label for="selectFiltroFuentePadron" style="display:block;font-size:0.7rem;font-weight:700;color:#475569;margin-bottom:5px;letter-spacing:0.03em;text-transform:uppercase;">Fuente / Origen</label>
                   <select id="selectFiltroFuentePadron" onchange="buscarPadronFichasAsociados()" class="audit20-select" style="width:100%;height:38px;">
                     <option value="TODAS">Todas las fuentes</option>
+                    <option value="MUTUAL_MODELO">Mutual Modelo (FEDEM + CUAD)</option>
                     <option value="FEDEM">FEDEM GyA</option>
                     <option value="CUAD">CUAD (Paraná)</option>
                     <option value="LOCAL">Carga local / Expediente</option>
@@ -5945,8 +5946,8 @@
           <label style="display:flex;align-items:flex-start;gap:0.55rem;padding:0.65rem 0.8rem;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;">
             <input type="checkbox" id="chkSyncPadronFedem" checked style="margin-top:2px;width:16px;height:16px;accent-color:#135596;" />
             <span style="font-size:0.79rem;color:#0f2744;line-height:1.4;">
-              <strong>FEDEM GyA (Padrón paginado rápido)</strong><br />
-              <span style="font-size:0.72rem;color:#475569;">Trae DNI, CUIL, apellido y nombre, legajo, contacto, estado activo y cantidad/monto de préstamos vigentes.</span>
+              <strong>FEDEM GyA — Reporte Padrón Asociados Mutual Modelo (completo)</strong><br />
+              <span style="font-size:0.72rem;color:#475569;">Descarga todo el padrón provincial y jubilados de Mutual Modelo (DNI, CUIT, domicilio, localidad, teléfono, clasificación y estado activo).</span>
             </span>
           </label>
           <label style="display:flex;align-items:flex-start;gap:0.55rem;padding:0.65rem 0.8rem;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;">
@@ -5955,6 +5956,10 @@
               <strong>CUAD Paraná (Evaluaciones registradas)</strong><br />
               <span style="font-size:0.72rem;color:#475569;">Incorpora asociados municipales evaluados en CUAD con su último disponible, bruto, neto y legajo.</span>
             </span>
+          </label>
+          <label style="display:flex;align-items:center;gap:0.55rem;padding:0.55rem 0.8rem;border-radius:10px;border:1px dashed #cbd5e1;background:#ffffff;cursor:pointer;">
+            <input type="checkbox" id="chkSyncPadronSoloSociosCuad" checked style="width:15px;height:15px;accent-color:#135596;" />
+            <span style="font-size:0.76rem;color:#334155;">En CUAD importar únicamente socios confirmados de Mutual Modelo (destildar para incluir evaluados/prospectos)</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.55rem;padding:0.55rem 0.8rem;border-radius:10px;border:1px dashed #cbd5e1;background:#ffffff;cursor:pointer;">
             <input type="checkbox" id="chkSyncPadronSoloActivosFedem" style="width:15px;height:15px;accent-color:#135596;" />

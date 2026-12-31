@@ -4246,6 +4246,9 @@
             </div>
           </div>
 
+          <!-- ALERTA OPERATIVA: DOCUMENTACIÓN RECHAZADA EN FICHA 360° -->
+          <div id="bannerAlertaDocsRechazadosAlta" role="alert" style="display:none;margin-bottom:0.9rem;"></div>
+
           <div class="ficha-tabs-bar" role="tablist" aria-label="Secciones de Nueva Solicitud" style="margin-bottom:0.9rem;">
             <button type="button" class="ficha-tab-btn is-active" data-form-tab="personales" onclick="window.switchModalFormTab('formAltaSolicitud','personales')">Datos Personales</button>
             <button type="button" class="ficha-tab-btn" data-form-tab="laborales" onclick="window.switchModalFormTab('formAltaSolicitud','laborales')">Datos Laborales</button>
@@ -5850,6 +5853,16 @@
               <label class="ds-label" for="subirDocObservacion"><span>Observación (Opcional)</span></label>
               <input type="text" id="subirDocObservacion" class="ds-input" placeholder="Ej: Recibo actualizado Noviembre 2026" />
             </div>
+
+            <div class="ds-field col-12">
+              <label style="display:flex;align-items:flex-start;gap:0.55rem;padding:0.6rem 0.75rem;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;">
+                <input type="checkbox" id="subirDocAutoAuditar" checked style="margin-top:2px;width:16px;height:16px;accent-color:#135596;cursor:pointer;" />
+                <span style="font-size:0.78rem;color:#0f2744;line-height:1.4;">
+                  <strong>Auditar automáticamente al subir</strong><br />
+                  <span style="font-size:0.72rem;color:#475569;">Ejecuta control forense (metadatos, overlays, ELA), vigencia, cruce con Ficha 360° y fuentes externas aplicables.</span>
+                </span>
+              </label>
+            </div>
           </div>
         </div>
         <div class="modal-footer-bar">
@@ -5857,6 +5870,28 @@
           <button type="submit" id="btnSubirDocumentoAsocSubmit" class="audit20-btn audit20-btn--emerald audit20-btn--lg">Guardar Documentación</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL AUDITORÍA INDIVIDUAL DE DOCUMENTACIÓN (FICHA 360°) -->
+  <div id="modalAuditoriaDocumento360" class="modal-backdrop modal-backdrop-elevated" role="dialog" aria-modal="true" aria-labelledby="modalAuditoriaDocTitle" aria-hidden="true" tabindex="-1">
+    <div class="modal-window" style="max-width:780px;">
+      <div class="modal-header-bar">
+        <div class="modal-header-title">
+          <span id="modalAuditoriaDocTitle">Auditoría Individual de Documentación</span>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="cerrarModal('modalAuditoriaDocumento360')" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body-scroll" id="modalAuditoriaDocBody">
+        <div class="ui-skeleton" style="height:120px;border-radius:12px;"></div>
+      </div>
+      <div class="modal-footer-bar" id="modalAuditoriaDocFooter" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+        <div id="modalAuditoriaDocMetaFooter" style="font-size:0.73rem;color:#64748b;" class="tabular-nums"></div>
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <button type="button" id="btnReauditarDoc360Modal" class="audit20-btn audit20-btn--secondary" onclick="window.reauditarDocumentoActivoModal360 && window.reauditarDocumentoActivoModal360()">Re-auditar completo</button>
+          <button type="button" class="audit20-btn audit20-btn--navy" onclick="cerrarModal('modalAuditoriaDocumento360')">Cerrar</button>
+        </div>
+      </div>
     </div>
   </div>
 

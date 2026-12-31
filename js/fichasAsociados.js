@@ -68,6 +68,14 @@
 
   function _nombrePilar(tipoRaw) {
     const up = String(tipoRaw || '').toUpperCase();
+    const extras = {
+      DOCUMENTO_INDIVIDUAL: 'Auditoría Documental Individual',
+      CBU: 'Constancia de CBU',
+      SIDECREER: 'Tarjeta Sidecreer',
+      SAGE: 'Certificado SAGE',
+      BCRA: 'Central de Deudores BCRA'
+    };
+    if (extras[up]) return extras[up];
     const found = PILARES_CONFIG.find(p => p.key === up);
     return found ? (found.icon + ' ' + found.label) : sCapitalize(up);
   }
@@ -1257,28 +1265,44 @@
         ? docsLegajo.map((docItem, docIdx) => {
             const docUrl = _safeUrl(docItem.drive_url || docItem.url);
             const docFileId = String(docItem.drive_file_id || docItem.file_id || docItem.fileId || '').trim();
+            const esUuidDb = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(docItem.id || '').trim());
             const tieneArchivo = Boolean(docUrl || docFileId || docItem.dataUrl);
+            const puedeAuditar = Boolean(tieneArchivo || esUuidDb);
+            const tieneAuditoria = Boolean(docItem.auditoria_json && typeof docItem.auditoria_json === 'object');
+            const estadoMostrar = String(docItem.auditoria_estado || docItem.estado || 'VERIFICADO').toUpperCase();
+            const riesgoForense = String(docItem.auditoria_riesgo_forense || (docItem.auditoria_json && docItem.auditoria_json.forense && docItem.auditoria_json.forense.nivel_riesgo) || '').toUpperCase();
+            const badgeForenseHtml = riesgoForense === 'ALTO'
+              ? '<span title="Riesgo forense alto detectado" style="display:inline-flex;align-items:center;margin-left:4px;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:700;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;white-space:nowrap;">Forense Alto</span>'
+              : (riesgoForense === 'MEDIO'
+                  ? '<span title="Riesgo forense medio detectado" style="display:inline-flex;align-items:center;margin-left:4px;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:700;background:#fffbeb;color:#92400e;border:1px solid #fde68a;white-space:nowrap;">Forense Medio</span>'
+                  : '');
             const carpetaFallback = _safeUrl(docItem.carpeta_drive_url) || carpAsociadoFallback;
             const expVinc = _limpiarTextoFicha(docItem.expediente_id, 'Sin asignar (General)');
             const fechaDocTxt = formatearFechaAR(docItem.created_at);
-            const accionesHtml = tieneArchivo
+            const btnAuditarHtml = puedeAuditar
+              ? (tieneAuditoria
+                  ? '<button type="button" onclick="verAuditoriaDocumentoFicha360(' + docIdx + ')" title="Ver dictamen completo de auditoría individual" style="padding:4px 9px;border-radius:7px;border:1px solid #0f2744;background:#0f2744;color:#ffffff;font-size:0.71rem;font-weight:700;cursor:pointer;">Ver Auditoría</button>'
+                  : '<button type="button" onclick="auditarDocumentoIndividualFicha360(' + docIdx + ')" title="Auditar documento (forense, vigencia, cruce Ficha 360° y fuentes externas)" style="padding:4px 9px;border-radius:7px;border:1px solid #135596;background:#135596;color:#ffffff;font-size:0.71rem;font-weight:700;cursor:pointer;">Auditar</button>')
+              : '';
+            const accionesHtml = (tieneArchivo || puedeAuditar)
               ? (
                   '<div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;">' +
-                    '<button type="button" onclick="previsualizarDocumentoFicha360(' + docIdx + ')" title="Vista previa online sin descargar" style="padding:4px 8px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.71rem;font-weight:700;cursor:pointer;">Ver</button>' +
-                    '<button type="button" onclick="descargarDocumentoFicha360(' + docIdx + ')" title="Descargar archivo" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.71rem;font-weight:700;cursor:pointer;">Descargar</button>' +
+                    btnAuditarHtml +
+                    (tieneArchivo ? '<button type="button" onclick="previsualizarDocumentoFicha360(' + docIdx + ')" title="Vista previa online sin descargar" style="padding:4px 8px;border-radius:7px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:0.71rem;font-weight:700;cursor:pointer;">Ver</button>' : '') +
+                    (tieneArchivo ? '<button type="button" onclick="descargarDocumentoFicha360(' + docIdx + ')" title="Descargar archivo" style="padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.71rem;font-weight:700;cursor:pointer;">Descargar</button>' : '') +
                     (docUrl ? ('<a href="' + docUrl + '" target="_blank" rel="noopener noreferrer" title="Abrir en Google Drive" style="padding:4px 7px;border-radius:7px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:0.71rem;font-weight:700;text-decoration:none;">↗</a>') : '') +
                   '</div>'
                 )
               : (carpetaFallback
                   ? ('<a href="' + carpetaFallback + '" target="_blank" rel="noopener noreferrer" title="Abrir carpeta del legajo en Drive" style="padding:4px 8px;border-radius:7px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:0.71rem;font-weight:600;text-decoration:none;">Carpeta ↗</a>')
                   : '<span style="font-size:11px;color:#64748b;">En legajo</span>');
-            return '<tr style="border-bottom:1px solid #f1f5f9;">' +
+            return '<tr data-doc-row-idx="' + docIdx + '" style="border-bottom:1px solid #f1f5f9;">' +
               '<td style="padding:0.55rem 0.75rem;font-weight:700;color:#0f172a;">' + sanitizeHTML(docItem.tipo_documento || 'DOCUMENTO') + '</td>' +
               '<td style="padding:0.55rem 0.75rem;font-family:monospace;font-size:0.74rem;color:#1e40af;word-break:break-all;">' + sanitizeHTML(docItem.nombre_archivo || 'ARCHIVO.PDF') + '</td>' +
               '<td style="padding:0.55rem 0.75rem;color:#475569;">' + sanitizeHTML(docItem.origen || 'Carga Ficha') + '</td>' +
               '<td style="padding:0.55rem 0.75rem;color:#334155;" class="tabular-nums">' + sanitizeHTML(expVinc) + '</td>' +
               '<td style="padding:0.55rem 0.75rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(fechaDocTxt) + '</td>' +
-              '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(docItem.estado || 'VERIFICADO', true) + '</td>' +
+              '<td style="padding:0.55rem 0.75rem;">' + _badgeEstadoFichaHtml(estadoMostrar, true) + badgeForenseHtml + '</td>' +
               '<td style="padding:0.55rem 0.75rem;text-align:right;white-space:nowrap;">' + accionesHtml + '</td>' +
             '</tr>';
           }).join('')
@@ -2001,6 +2025,9 @@
         ? `Expediente ${expId}`
         : (modo === 'nuevo' ? 'Carga Ficha → Nueva Solicitud' : 'Carga Ficha (Libre)');
 
+      const autoAuditar = Boolean((document.getElementById('subirDocAutoAuditar') || {}).checked);
+      const mimeFinal = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+
       const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/documentos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2008,7 +2035,7 @@
           tipo_documento: tipoDoc,
           nombre_archivo: file.name,
           archivo_base64: b64,
-          mime_type: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+          mime_type: mimeFinal,
           expediente_id: expId || null,
           origen: origenTxt,
           observacion: obs || null,
@@ -2020,7 +2047,7 @@
       }
 
       if (typeof cerrarModal === 'function') cerrarModal('modalSubirDocumentoAsociado');
-      if (typeof showToast === 'function') showToast('📄 Documentación guardada en el legajo del asociado.');
+      if (typeof showToast === 'function') showToast('Documentación guardada en el legajo del asociado.');
       const savedDoc = data.documento || { tipo_documento: tipoDoc, nombre_archivo: String(file.name || '').toUpperCase() };
       const cacheAsoc = (global._fichaAsociadoActivoCache && global._fichaAsociadoActivoCache.asociado) || dniClean;
       await cargarFichaDetalleAsociado(dniClean);
@@ -2029,11 +2056,27 @@
         global.abrirModalAltaSolicitudConAsociado(cacheAsoc, savedDoc);
       } else {
         cambiarTabFichaAsociado360('documentacion');
+        if (autoAuditar) {
+          const docsAct = (global._fichaAsociadoActivoCache && Array.isArray(global._fichaAsociadoActivoCache.documentos_legajo))
+            ? global._fichaAsociadoActivoCache.documentos_legajo
+            : [];
+          const nomSaved = String(savedDoc.nombre_archivo || '').trim().toUpperCase();
+          const idxSaved = docsAct.findIndex(d =>
+            (savedDoc.id && String(d.id || '') === String(savedDoc.id))
+            || (nomSaved && String(d.nombre_archivo || '').trim().toUpperCase() === nomSaved)
+          );
+          if (idxSaved >= 0) {
+            auditarDocumentoIndividualFicha360(idxSaved, {
+              archivoBase64Override: b64,
+              mimeTypeOverride: mimeFinal,
+            });
+          }
+        }
       }
     } catch (err) {
-      if (typeof showToast === 'function') showToast('⚠️ Error subiendo documento: ' + (err.message || String(err)));
+      if (typeof showToast === 'function') showToast('Error subiendo documento: ' + (err.message || String(err)));
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '📤 Guardar Documentación'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Guardar Documentación'; }
     }
   }
 
@@ -3324,6 +3367,427 @@
     buscarPadronFichasAsociados();
   }
 
+  // ============================================================================
+  // AUDITORÍA INDIVIDUAL DE DOCUMENTACIÓN (FICHA 360°)
+  // ============================================================================
+  let _docAuditActivoState = { docIdx: -1, dni: '', resultado: null };
+
+  function _coloresSemaforoDoc360(estadoRaw) {
+    const up = String(estadoRaw || '').toUpperCase();
+    if (up === 'APTO' || up === 'APROBADO' || up === 'VIGENTE' || up === 'COINCIDE' || up === 'OK' || up === 'BAJO' || up === 'SITUACION_NORMAL' || up === 'SIN_REGISTROS') {
+      return { bg: '#ecfdf5', fg: '#065f46', bd: '#a7f3d0' };
+    }
+    if (up === 'RECHAZADO' || up === 'VENCIDO' || up === 'DIFIERE' || up === 'FALLA' || up === 'ALTO') {
+      return { bg: '#fff1f2', fg: '#9f1239', bd: '#fecdd3' };
+    }
+    if (up === 'OBSERVADO' || up === 'POR_VENCER' || up === 'MEDIO' || up === 'SEGUIMIENTO' || up === 'CON_ATRASO_INFORMATIVO' || up === 'PENDIENTE_VALIDACION') {
+      return { bg: '#fffbeb', fg: '#92400e', bd: '#fde68a' };
+    }
+    return { bg: '#f1f5f9', fg: '#475569', bd: '#cbd5e1' };
+  }
+
+  function _pillDoc360(texto, estadoRaw) {
+    const c = _coloresSemaforoDoc360(estadoRaw);
+    return '<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;background:' + c.bg + ';color:' + c.fg + ';border:1px solid ' + c.bd + ';white-space:nowrap;">' + sanitizeHTML(texto) + '</span>';
+  }
+
+  function _renderSkeletonAuditoriaDoc360(docItem, mensajeEstado) {
+    return (
+      '<div style="padding:0.85rem 1rem;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;margin-bottom:0.85rem;">' +
+        '<div style="font-size:0.82rem;font-weight:700;color:#0f2744;">' + sanitizeHTML(mensajeEstado || 'Auditando documento...') + '</div>' +
+        '<div style="font-size:0.74rem;color:#475569;margin-top:4px;">' +
+          sanitizeHTML((docItem && docItem.tipo_documento) || 'DOCUMENTO') + ' · <span style="font-family:monospace;">' + sanitizeHTML((docItem && docItem.nombre_archivo) || '') + '</span>' +
+        '</div>' +
+        '<div style="font-size:0.72rem;color:#64748b;margin-top:4px;">Ejecutando análisis forense (metadatos, revisiones PDF, overlays, ELA), validación por tipo, cruce con Ficha 360° y motores externos aplicables...</div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.65rem;margin-bottom:0.85rem;">' +
+        '<div class="ui-skeleton" style="height:68px;border-radius:10px;"></div>' +
+        '<div class="ui-skeleton" style="height:68px;border-radius:10px;"></div>' +
+        '<div class="ui-skeleton" style="height:68px;border-radius:10px;"></div>' +
+      '</div>' +
+      '<div class="ui-skeleton" style="height:110px;border-radius:12px;"></div>'
+    );
+  }
+
+  function _renderResultadoAuditoriaDocumentoHtml(res, docItem) {
+    if (!res || typeof res !== 'object') {
+      return '<div style="padding:1rem;color:#64748b;font-size:0.82rem;">Sin resultado de auditoría disponible.</div>';
+    }
+    const dictamen = String(res.dictamen || 'OBSERVADO').toUpperCase();
+    const sem = _coloresSemaforoDoc360(dictamen);
+    const score = Number.isFinite(Number(res.score_confianza)) ? Number(res.score_confianza) : null;
+    const forense = res.forense && typeof res.forense === 'object' ? res.forense : {};
+    const riesgoF = String(forense.nivel_riesgo || 'BAJO').toUpperCase();
+    const valTipo = res.validacion_tipo && typeof res.validacion_tipo === 'object' ? res.validacion_tipo : {};
+    const vigencia = String(valTipo.vigencia_estado || 'NO_APLICA').toUpperCase();
+    const cruce = Array.isArray(res.cruce_ficha) ? res.cruce_ficha : [];
+    const alertas = Array.isArray(res.alertas) ? res.alertas : [];
+    const fuentes = res.fuentes_externas && typeof res.fuentes_externas === 'object' ? res.fuentes_externas : {};
+    const motores = Array.isArray(res.motores_utilizados) ? res.motores_utilizados : [];
+
+    const totalCruce = cruce.filter(c => c.estado !== 'SIN_DATO').length;
+    const okCruce = cruce.filter(c => c.estado === 'COINCIDE').length;
+    const diffCruce = cruce.filter(c => c.estado === 'DIFIERE').length;
+    const cruceEstado = diffCruce > 0 ? 'DIFIERE' : (totalCruce > 0 ? 'COINCIDE' : 'SIN_DATO');
+    const cruceTexto = totalCruce > 0 ? (okCruce + ' / ' + totalCruce + ' coinciden') : 'Sin campos cruzados';
+
+    // 1. Banner de supervisión humana IA (DESIGN.md)
+    const bannerSupervision =
+      '<div class="ai-supervision-banner" style="margin-bottom:0.75rem;padding:0.55rem 0.8rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:0.73rem;color:#334155;">' +
+        '<strong>Supervisión humana obligatoria:</strong> Los indicadores forenses (incluyendo ELA) y las extracciones asistidas por IA tienen carácter orientativo y no vinculante. La decisión final corresponde al analista.' +
+      '</div>';
+
+    // 2. Banner de dictamen + alertas priorizadas
+    const alertasListHtml = alertas.length > 0
+      ? '<ul style="margin:0.45rem 0 0 1.1rem;padding:0;font-size:0.76rem;line-height:1.45;">' +
+          alertas.map(a => {
+            const sev = String((a && a.severidad) || 'MEDIA').toUpperCase();
+            const msg = typeof a === 'string' ? a : (a.mensaje || '');
+            return '<li style="margin-bottom:2px;"><strong>[' + sanitizeHTML(sev) + ']</strong> ' + sanitizeHTML(msg) + '</li>';
+          }).join('') +
+        '</ul>'
+      : '<div style="font-size:0.76rem;margin-top:4px;">Sin hallazgos críticos ni discrepancias detectadas.</div>';
+
+    const bannerDictamen =
+      '<div style="border-radius:12px;padding:0.85rem 1rem;background:' + sem.bg + ';border:1px solid ' + sem.bd + ';color:' + sem.fg + ';margin-bottom:0.85rem;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+          '<div style="font-size:0.9rem;font-weight:800;">Dictamen: ' + sanitizeHTML(_etiquetaEstadoHumano(dictamen)) + ' · ' + sanitizeHTML(res.categoria || (docItem && docItem.tipo_documento) || 'DOCUMENTO') + '</div>' +
+          (score !== null ? '<span class="tabular-nums" style="font-size:0.76rem;font-weight:800;padding:2px 9px;border-radius:9999px;background:rgba(255,255,255,0.75);border:1px solid ' + sem.bd + ';">Confianza ' + score + '/100</span>' : '') +
+        '</div>' +
+        alertasListHtml +
+      '</div>';
+
+    // 3. 3 KPIs clave (Regla 3-5-1, tabular-nums)
+    const kpisHtml =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.65rem;margin-bottom:0.85rem;">' +
+        '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem 0.8rem;">' +
+          '<div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">Integridad Forense</div>' +
+          '<div style="margin-top:4px;display:flex;align-items:center;gap:0.4rem;">' + _pillDoc360('Riesgo ' + riesgoF, riesgoF) + '</div>' +
+        '</div>' +
+        '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem 0.8rem;">' +
+          '<div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">Vigencia / Vencimiento</div>' +
+          '<div style="margin-top:4px;display:flex;align-items:center;gap:0.4rem;">' + _pillDoc360(vigencia.replace(/_/g, ' '), vigencia) + '</div>' +
+        '</div>' +
+        '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem 0.8rem;">' +
+          '<div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">Cruce Ficha 360°</div>' +
+          '<div class="tabular-nums" style="margin-top:4px;display:flex;align-items:center;gap:0.4rem;">' + _pillDoc360(cruceTexto, cruceEstado) + '</div>' +
+        '</div>' +
+      '</div>';
+
+    // 4. Botones bajo demanda de motores externos (incluye BCRA opcional)
+    const botonesMotores = [
+      { key: 'renaper', label: 'RENAPER' },
+      { key: 'metamap', label: 'MetaMap' },
+      { key: 'boletin_er', label: 'Boletín ER' },
+      { key: 'cajajper', label: 'CajaJper' },
+      { key: 'cuad', label: 'CUAD' },
+      { key: 'fedem_gya', label: 'FEDEM GyA' },
+      { key: 'bcra', label: 'BCRA (Opcional)' }
+    ];
+    const barraMotoresHtml =
+      '<div style="padding:0.65rem 0.8rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:0.85rem;">' +
+        '<div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:0.45rem;">Consultar / Re-ejecutar motor externo bajo demanda</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' +
+          botonesMotores.map(m => {
+            const yaCorrido = Boolean(fuentes[m.key]);
+            return '<button type="button" onclick="ejecutarMotorExternoDoc360(\'' + m.key + '\')" ' +
+              'style="padding:4px 9px;border-radius:7px;border:1px solid ' + (m.key === 'bcra' ? '#0f2744' : '#cbd5e1') + ';background:' + (yaCorrido ? '#eff6ff' : '#ffffff') + ';color:#0f2744;font-size:0.72rem;font-weight:700;cursor:pointer;">' +
+              sanitizeHTML(m.label) + (yaCorrido ? ' ✓' : '') +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+
+    // 5. Acordeón Forense y Adulteraciones
+    const estPdf = forense.estructura_pdf && typeof forense.estructura_pdf === 'object' ? forense.estructura_pdf : null;
+    const ela = forense.ela && typeof forense.ela === 'object' ? forense.ela : null;
+    const meta = forense.metadatos && typeof forense.metadatos === 'object' ? forense.metadatos : {};
+    const indForenses = Array.isArray(forense.indicadores_edicion) ? forense.indicadores_edicion : [];
+
+    const forenseBody =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:0.5rem;margin-bottom:0.55rem;">' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.5rem;"><div style="font-size:10px;color:#64748b;">Archivo / Tamaño</div><div class="tabular-nums" style="font-size:0.76rem;font-weight:700;color:#0f172a;">' + sanitizeHTML(forense.tipo_archivo || '-') + ' · ' + sanitizeHTML(Math.round((forense.tamano_bytes || 0) / 1024) + ' KB') + '</div></div>' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.5rem;"><div style="font-size:10px;color:#64748b;">SHA-256</div><div class="tabular-nums" style="font-family:monospace;font-size:0.7rem;color:#0f172a;word-break:break-all;">' + sanitizeHTML(String(forense.sha256 || '-').slice(0, 24) + (forense.sha256 ? '...' : '')) + '</div></div>' +
+        (estPdf
+          ? '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.5rem;"><div style="font-size:10px;color:#64748b;">PDF Estructura</div><div class="tabular-nums" style="font-size:0.74rem;font-weight:700;color:#0f172a;">Rev: ' + sanitizeHTML(String(estPdf.revisiones_incrementales || 0)) + ' · Overlays: ' + sanitizeHTML(String(estPdf.anotaciones_overlay_count || 0)) + ' · Firma PAdES: ' + (estPdf.tiene_firma_digital ? 'Sí' : 'No') + '</div></div>'
+          : '') +
+        (ela && ela.ejecutado
+          ? '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.5rem;"><div style="font-size:10px;color:#64748b;">Análisis ELA</div><div class="tabular-nums" style="font-size:0.74rem;font-weight:700;color:#0f172a;">' + (ela.sospechoso ? 'Anomalía localizada' : 'Normal') + ' (ratio ' + sanitizeHTML(String(ela.ratio_p99_mediana || 0)) + ')</div></div>'
+          : '') +
+      '</div>' +
+      (meta.producer || meta.creator ? '<div style="font-size:0.73rem;color:#475569;margin-bottom:4px;"><strong>Software PDF:</strong> ' + sanitizeHTML([meta.producer, meta.creator].filter(Boolean).join(' / ')) + '</div>' : '') +
+      (indForenses.length > 0
+        ? '<ul style="margin:4px 0 0 1.1rem;padding:0;font-size:0.74rem;color:#9f1239;">' + indForenses.map(i => '<li>' + sanitizeHTML(i) + '</li>').join('') + '</ul>'
+        : '<div style="font-size:0.74rem;color:#065f46;">Sin rastros de editores, overlays ni alteraciones estructurales detectadas.</div>');
+
+    const accForense =
+      '<details class="ui-accordion"' + (riesgoF === 'ALTO' ? ' open' : '') + ' style="margin-bottom:0.65rem;">' +
+        '<summary>Análisis Forense y Detección de Adulteraciones (' + sanitizeHTML(riesgoF) + ')</summary>' +
+        '<div class="ui-accordion-body">' + forenseBody + '</div>' +
+      '</details>';
+
+    // 6. Acordeón Datos Extraídos y Reglas del Tipo
+    const extData = valTipo.datos_extraidos && typeof valTipo.datos_extraidos === 'object' ? valTipo.datos_extraidos : {};
+    const reglas = Array.isArray(valTipo.reglas) ? valTipo.reglas : [];
+    const camposMostrar = Object.entries(extData).filter(([k, v]) =>
+      v !== null && v !== undefined && v !== '' && typeof v !== 'object' && !k.startsWith('_')
+    ).slice(0, 14);
+    const datosGridHtml = camposMostrar.length > 0
+      ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;margin-bottom:0.6rem;">' +
+          camposMostrar.map(([k, v]) =>
+            '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.5rem;">' +
+              '<div style="font-size:10px;color:#64748b;text-transform:uppercase;">' + sanitizeHTML(k.replace(/_/g, ' ')) + '</div>' +
+              '<div class="tabular-nums" style="font-size:0.76rem;font-weight:700;color:#0f172a;word-break:break-word;">' + sanitizeHTML(String(v)) + '</div>' +
+            '</div>'
+          ).join('') +
+        '</div>'
+      : '<div style="font-size:0.75rem;color:#64748b;margin-bottom:0.5rem;">Sin campos estructurados extraídos.</div>';
+
+    const reglasHtml = reglas.length > 0
+      ? '<table style="width:100%;border-collapse:collapse;font-size:0.75rem;">' +
+          '<tbody>' +
+            reglas.map(r =>
+              '<tr style="border-top:1px solid #f1f5f9;">' +
+                '<td style="padding:0.4rem 0.5rem;font-weight:600;color:#0f2744;">' + sanitizeHTML(r.regla || '') + '</td>' +
+                '<td style="padding:0.4rem 0.5rem;">' + _pillDoc360(r.estado || 'OK', r.estado || 'OK') + '</td>' +
+                '<td style="padding:0.4rem 0.5rem;color:#475569;" class="tabular-nums">' + sanitizeHTML(r.detalle || '') + '</td>' +
+              '</tr>'
+            ).join('') +
+          '</tbody>' +
+        '</table>'
+      : '';
+
+    const accDatos =
+      '<details class="ui-accordion" style="margin-bottom:0.65rem;">' +
+        '<summary>Datos Extraídos y Validaciones por Tipo (' + reglas.length + ' regla(s))</summary>' +
+        '<div class="ui-accordion-body">' + datosGridHtml + reglasHtml + '</div>' +
+      '</details>';
+
+    // 7. Acordeón Cruce contra Ficha 360°
+    const cruceBody = cruce.length > 0
+      ? '<table style="width:100%;border-collapse:collapse;font-size:0.75rem;">' +
+          '<thead><tr style="background:#f8fafc;color:#475569;font-size:10px;text-transform:uppercase;"><th style="padding:0.45rem;text-align:left;">Campo</th><th style="padding:0.45rem;text-align:left;">Ficha 360°</th><th style="padding:0.45rem;text-align:left;">Documento</th><th style="padding:0.45rem;text-align:right;">Resultado</th></tr></thead>' +
+          '<tbody>' +
+            cruce.map(c =>
+              '<tr style="border-top:1px solid #f1f5f9;">' +
+                '<td style="padding:0.45rem;font-weight:700;color:#0f2744;">' + sanitizeHTML(c.campo || '') + '</td>' +
+                '<td style="padding:0.45rem;color:#334155;" class="tabular-nums">' + sanitizeHTML(c.valor_ficha || '—') + '</td>' +
+                '<td style="padding:0.45rem;color:#334155;" class="tabular-nums">' + sanitizeHTML(c.valor_documento || '—') + '</td>' +
+                '<td style="padding:0.45rem;text-align:right;">' + _pillDoc360(String(c.estado || 'SIN_DATO').replace(/_/g, ' '), c.estado) + '</td>' +
+              '</tr>'
+            ).join('') +
+          '</tbody>' +
+        '</table>'
+      : '<div style="font-size:0.75rem;color:#64748b;">No hubo campos comparables contra la Ficha 360°.</div>';
+
+    const accCruce =
+      '<details class="ui-accordion"' + (diffCruce > 0 ? ' open' : '') + ' style="margin-bottom:0.65rem;">' +
+        '<summary>Cruce contra Datos de la Ficha 360° (' + sanitizeHTML(cruceTexto) + ')</summary>' +
+        '<div class="ui-accordion-body">' + cruceBody + '</div>' +
+      '</details>';
+
+    // 8. Acordeón Fuentes Externas Consultadas (incluyendo BCRA opcional)
+    const keysFuentes = Object.keys(fuentes);
+    const fuentesLabels = {
+      boletin_er: 'Boletín Oficial ER',
+      cajajper: 'Caja de Jubilaciones ER',
+      renaper: 'RENAPER (Mi Ejemplar)',
+      metamap: 'MetaMap Identidad',
+      cuad: 'CUAD Entre Ríos',
+      fedem_gya: 'FEDEM GyA',
+      bcra: 'Central de Deudores BCRA (Informativo)'
+    };
+    const fuentesBody = keysFuentes.length > 0
+      ? keysFuentes.map(k => {
+          const f = fuentes[k] || {};
+          const stF = String(f.estado || (f.ok ? 'APTO' : 'NO_DISPONIBLE')).toUpperCase();
+          let extraBcra = '';
+          if (k === 'bcra' && Array.isArray(f.entidades) && f.entidades.length > 0) {
+            extraBcra = '<div style="margin-top:6px;font-size:0.72rem;color:#334155;">' +
+              f.entidades.map(e =>
+                '<div class="tabular-nums" style="padding:2px 0;border-top:1px dashed #e2e8f0;">' +
+                  '<strong>' + sanitizeHTML(e.entidad || 'Entidad') + '</strong> · Sit. ' + sanitizeHTML(String(e.situacion)) + ' · $' + sanitizeHTML(String(e.monto_miles || 0)) + ' mil' +
+                '</div>'
+              ).join('') +
+            '</div>';
+          }
+          return '<div style="padding:0.6rem 0.75rem;border-radius:9px;border:1px solid #e2e8f0;background:#ffffff;margin-bottom:0.45rem;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+              '<strong style="font-size:0.78rem;color:#0f2744;">' + sanitizeHTML(fuentesLabels[k] || k) + '</strong>' +
+              _pillDoc360(stF.replace(/_/g, ' '), stF) +
+            '</div>' +
+            '<div style="font-size:0.74rem;color:#475569;margin-top:4px;">' + sanitizeHTML(f.resumen || 'Consulta completada.') + '</div>' +
+            extraBcra +
+          '</div>';
+        }).join('')
+      : '<div style="font-size:0.75rem;color:#64748b;">Aún no se consultaron fuentes externas para este archivo.</div>';
+
+    const accFuentes =
+      '<details class="ui-accordion"' + (keysFuentes.includes('bcra') ? ' open' : '') + ' style="margin-bottom:0.65rem;">' +
+        '<summary>Fuentes Externas y Web Consultadas (' + keysFuentes.length + ')</summary>' +
+        '<div class="ui-accordion-body">' + fuentesBody + '</div>' +
+      '</details>';
+
+    // 9. Acordeón JSON Técnico (solo Admin)
+    const accAdmin = _esAdminActual()
+      ? '<details class="ui-accordion">' +
+          '<summary>Detalle Técnico JSON (Solo Admin) · Motores: ' + sanitizeHTML(motores.join(', ')) + '</summary>' +
+          '<div class="ui-accordion-body"><pre style="margin:0;padding:0.6rem;border-radius:8px;background:#0f172a;color:#e2e8f0;font-size:10px;max-height:220px;overflow:auto;">' + sanitizeHTML(JSON.stringify(res, null, 2)) + '</pre></div>' +
+        '</details>'
+      : '';
+
+    return bannerSupervision + bannerDictamen + kpisHtml + barraMotoresHtml + accForense + accDatos + accCruce + accFuentes + accAdmin;
+  }
+
+  function _actualizarCacheYFilaDoc360(docIdx, resultado) {
+    const cache = global._fichaAsociadoActivoCache;
+    if (!cache || !Array.isArray(cache.documentos_legajo) || !cache.documentos_legajo[docIdx]) return;
+    const item = cache.documentos_legajo[docIdx];
+    const dict = String((resultado && resultado.dictamen) || 'OBSERVADO').toUpperCase();
+    const riesgoF = String((resultado && resultado.forense && resultado.forense.nivel_riesgo) || 'BAJO').toUpperCase();
+    item.estado = dict;
+    item.auditoria_estado = dict;
+    item.auditoria_riesgo_forense = riesgoF;
+    item.auditoria_resumen = resultado.resumen || '';
+    item.auditoria_json = resultado;
+    item.auditado_en = resultado.auditado_en || new Date().toISOString();
+
+    const row = document.querySelector('tr[data-doc-row-idx="' + docIdx + '"]');
+    if (row && row.cells && row.cells.length >= 7) {
+      const badgeForenseHtml = riesgoF === 'ALTO'
+        ? '<span title="Riesgo forense alto detectado" style="display:inline-flex;align-items:center;margin-left:4px;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:700;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;white-space:nowrap;">Forense Alto</span>'
+        : (riesgoF === 'MEDIO'
+            ? '<span title="Riesgo forense medio detectado" style="display:inline-flex;align-items:center;margin-left:4px;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:700;background:#fffbeb;color:#92400e;border:1px solid #fde68a;white-space:nowrap;">Forense Medio</span>'
+            : '');
+      row.cells[5].innerHTML = _badgeEstadoFichaHtml(dict, true) + badgeForenseHtml;
+      const btnAud = row.cells[6].querySelector('button[onclick^="auditarDocumentoIndividualFicha360"],button[onclick^="verAuditoriaDocumentoFicha360"]');
+      if (btnAud) {
+        btnAud.textContent = 'Ver Auditoría';
+        btnAud.setAttribute('onclick', 'verAuditoriaDocumentoFicha360(' + docIdx + ')');
+        btnAud.style.background = '#0f2744';
+        btnAud.style.borderColor = '#0f2744';
+      }
+    }
+  }
+
+  function verAuditoriaDocumentoFicha360(docIdx) {
+    const cache = global._fichaAsociadoActivoCache || {};
+    const docs = Array.isArray(cache.documentos_legajo) ? cache.documentos_legajo : [];
+    const docItem = docs[docIdx];
+    if (!docItem) {
+      if (typeof showToast === 'function') showToast('No se encontró el documento seleccionado.');
+      return;
+    }
+    const dniClean = String((cache.asociado && cache.asociado.dni) || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    if (!docItem.auditoria_json) {
+      auditarDocumentoIndividualFicha360(docIdx);
+      return;
+    }
+    _docAuditActivoState = { docIdx, dni: dniClean, resultado: docItem.auditoria_json };
+    const titleEl = document.getElementById('modalAuditoriaDocTitle');
+    const bodyEl = document.getElementById('modalAuditoriaDocBody');
+    const metaEl = document.getElementById('modalAuditoriaDocMetaFooter');
+    if (titleEl) titleEl.textContent = 'Auditoría: ' + (docItem.tipo_documento || 'DOCUMENTO') + ' — ' + (docItem.nombre_archivo || '');
+    if (bodyEl) bodyEl.innerHTML = _renderResultadoAuditoriaDocumentoHtml(docItem.auditoria_json, docItem);
+    if (metaEl) metaEl.textContent = docItem.auditado_en ? ('Última auditoría: ' + formatearFechaHoraAR(docItem.auditado_en)) : '';
+    if (typeof abrirModal === 'function') abrirModal('modalAuditoriaDocumento360');
+  }
+
+  async function auditarDocumentoIndividualFicha360(docIdx, opciones = {}) {
+    const cache = global._fichaAsociadoActivoCache || {};
+    const docs = Array.isArray(cache.documentos_legajo) ? cache.documentos_legajo : [];
+    const docItem = docs[docIdx];
+    const dniClean = String((cache.asociado && cache.asociado.dni) || global._fichaPadronDniActivo || '').replace(/\D/g, '').trim();
+    if (!docItem || !dniClean) {
+      if (typeof showToast === 'function') showToast('No se encontró el documento o DNI activo para auditar.');
+      return;
+    }
+
+    const titleEl = document.getElementById('modalAuditoriaDocTitle');
+    const bodyEl = document.getElementById('modalAuditoriaDocBody');
+    const metaEl = document.getElementById('modalAuditoriaDocMetaFooter');
+    const btnRe = document.getElementById('btnReauditarDoc360Modal');
+
+    _docAuditActivoState = { docIdx, dni: dniClean, resultado: docItem.auditoria_json || null };
+    if (titleEl) titleEl.textContent = 'Auditoría: ' + (docItem.tipo_documento || 'DOCUMENTO') + ' — ' + (docItem.nombre_archivo || '');
+    if (bodyEl) {
+      const msg = Array.isArray(opciones.motoresSolicitados) && opciones.motoresSolicitados.length > 0
+        ? ('Consultando motor externo: ' + opciones.motoresSolicitados.join(', ').toUpperCase() + '...')
+        : 'Ejecutando auditoría integral del documento...';
+      bodyEl.innerHTML = _renderSkeletonAuditoriaDoc360(docItem, msg);
+    }
+    if (metaEl) metaEl.textContent = 'Procesando...';
+    if (btnRe) btnRe.disabled = true;
+    if (typeof abrirModal === 'function') abrirModal('modalAuditoriaDocumento360');
+
+    try {
+      let b64 = opciones.archivoBase64Override || null;
+      if (!b64 && docItem.dataUrl) {
+        const s = String(docItem.dataUrl);
+        b64 = s.includes(',') ? s.split(',')[1] : s;
+      }
+      const payload = {
+        documento_id: docItem.id ? String(docItem.id) : null,
+        tipo_documento: docItem.tipo_documento || 'OTROS DOCUMENTOS',
+        nombre_archivo: docItem.nombre_archivo || 'DOCUMENTO.PDF',
+        drive_file_id: docItem.drive_file_id || docItem.file_id || docItem.fileId || null,
+        drive_url: docItem.drive_url || docItem.url || null,
+        mime_type: opciones.mimeTypeOverride || docItem.mime_type || 'application/pdf',
+        archivo_base64: b64,
+        incluir_bcra: Boolean(opciones.incluirBcra),
+        motores_solicitados: Array.isArray(opciones.motoresSolicitados) ? opciones.motoresSolicitados : null,
+        auditoria_previa: (Array.isArray(opciones.motoresSolicitados) && docItem.auditoria_json) ? docItem.auditoria_json : null,
+        guardar_en_ficha: true,
+      };
+
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/documentos/auditar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }, 90000);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) {
+        throw new Error(data.detail || ('HTTP ' + resp.status));
+      }
+
+      _docAuditActivoState.resultado = data;
+      _actualizarCacheYFilaDoc360(docIdx, data);
+      if (bodyEl) bodyEl.innerHTML = _renderResultadoAuditoriaDocumentoHtml(data, docItem);
+      if (metaEl) metaEl.textContent = 'Auditado: ' + formatearFechaHoraAR(data.auditado_en || new Date().toISOString());
+      if (typeof showToast === 'function') {
+        showToast('Auditoría finalizada (' + _etiquetaEstadoHumano(data.dictamen) + ').');
+      }
+    } catch (err) {
+      if (bodyEl) {
+        bodyEl.innerHTML =
+          '<div style="padding:0.9rem 1rem;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.8rem;">' +
+            '<strong>No se pudo completar la auditoría documental:</strong><br/>' +
+            sanitizeHTML(err.message || String(err)) +
+          '</div>';
+      }
+      if (metaEl) metaEl.textContent = 'Error en auditoría';
+    } finally {
+      if (btnRe) btnRe.disabled = false;
+    }
+  }
+
+  function reauditarDocumentoActivoModal360() {
+    if (_docAuditActivoState.docIdx < 0) return;
+    auditarDocumentoIndividualFicha360(_docAuditActivoState.docIdx, { incluirBcra: false });
+  }
+
+  function ejecutarMotorExternoDoc360(motorKey) {
+    if (_docAuditActivoState.docIdx < 0 || !motorKey) return;
+    auditarDocumentoIndividualFicha360(_docAuditActivoState.docIdx, {
+      motoresSolicitados: [String(motorKey)],
+      incluirBcra: String(motorKey) === 'bcra',
+    });
+  }
+
+  global.auditarDocumentoIndividualFicha360 = auditarDocumentoIndividualFicha360;
+  global.verAuditoriaDocumentoFicha360 = verAuditoriaDocumentoFicha360;
+  global.reauditarDocumentoActivoModal360 = reauditarDocumentoActivoModal360;
+  global.ejecutarMotorExternoDoc360 = ejecutarMotorExternoDoc360;
   global.cambiarSubTabEcosistema360 = cambiarSubTabEcosistema360;
   global.toggleMenuHerramientas360 = toggleMenuHerramientas360;
   global.verDetalleBoletinER360 = verDetalleBoletinER360;

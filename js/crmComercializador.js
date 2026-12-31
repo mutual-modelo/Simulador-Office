@@ -438,6 +438,11 @@
         bannerAud.style.display = 'none';
         bannerAud.innerHTML = '';
       }
+      const bannerRech = document.getElementById('bannerAlertaDocsRechazadosAlta');
+      if (bannerRech) {
+        bannerRech.style.display = 'none';
+        bannerRech.innerHTML = '';
+      }
 
       // Sincronizar con el simulador activo para no perder el Plan Deseado ni el Monto simulado
       const lineaSim = (typeof state !== 'undefined' && state.linea) ? state.linea : 'fedem';
@@ -1662,13 +1667,20 @@
 
       let asoc = (dniOAsoc && typeof dniOAsoc === 'object') ? dniOAsoc : null;
       const dniClean = String(asoc ? (asoc.dni || '') : (dniOAsoc || '')).replace(/\D/g, '').trim();
+      let docsLegajo = [];
 
-      if (!asoc && dniClean.length >= 7 && typeof fetchConTimeout === 'function' && typeof RENDER_API_URL === 'string') {
+      const cacheFicha = window._fichaAsociadoActivoCache;
+      if (cacheFicha && cacheFicha.asociado && String(cacheFicha.asociado.dni || '').replace(/\D/g, '') === dniClean && Array.isArray(cacheFicha.documentos_legajo)) {
+        docsLegajo = cacheFicha.documentos_legajo;
+      }
+
+      if ((!asoc || docsLegajo.length === 0) && dniClean.length >= 7 && typeof fetchConTimeout === 'function' && typeof RENDER_API_URL === 'string') {
         try {
           const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/${encodeURIComponent(dniClean)}/ficha`, { method: 'GET' }, 15000);
           if (resp && resp.ok) {
             const data = await resp.json().catch(() => ({}));
-            if (data && data.asociado) asoc = data.asociado;
+            if (!asoc && data && data.asociado) asoc = data.asociado;
+            if (docsLegajo.length === 0 && data && Array.isArray(data.documentos_legajo)) docsLegajo = data.documentos_legajo;
           }
         } catch (err) {
           console.warn('No se pudo precargar ficha de asociado:', err);
@@ -1727,6 +1739,29 @@
       if (typeof evaluarDocumentacionRequerida === 'function') evaluarDocumentacionRequerida();
       if (typeof window.actualizarLeyendaCamposFaltantes === 'function') window.actualizarLeyendaCamposFaltantes('formAltaSolicitud');
 
+      // Advertencia operativa visible si existen documentos RECHAZADOS en la Ficha 360°
+      const docsRechazados = docsLegajo.filter(d => {
+        const est = String((d && (d.auditoria_estado || d.estado)) || '').toUpperCase();
+        return est === 'RECHAZADO' || est === 'VENCIDO';
+      });
+      const bannerRech = document.getElementById('bannerAlertaDocsRechazadosAlta');
+      if (bannerRech && docsRechazados.length > 0) {
+        const itemsHtml = docsRechazados.slice(0, 6).map(d => {
+          const mot = String(d.auditoria_resumen || 'Revisar dictamen en Ficha 360°').trim();
+          return '<li style="margin-top:3px;"><strong>' + sanitizeHTML(d.tipo_documento || 'DOCUMENTO') + '</strong> (<span style="font-family:monospace;">' + sanitizeHTML(d.nombre_archivo || '') + '</span>): ' + sanitizeHTML(mot) + '</li>';
+        }).join('');
+        bannerRech.style.display = 'block';
+        bannerRech.innerHTML =
+          '<div style="padding:0.75rem 0.95rem;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.78rem;line-height:1.45;">' +
+            '<div style="font-weight:800;margin-bottom:4px;">Atención: este asociado registra ' + docsRechazados.length + ' documento(s) RECHAZADO(S) o VENCIDO(S) en su Ficha 360°</div>' +
+            '<div>Verificá y solicitá documentación actualizada antes de aprobar la ayuda económica:</div>' +
+            '<ul style="margin:4px 0 0 1.1rem;padding:0;font-size:0.74rem;">' + itemsHtml + '</ul>' +
+          '</div>';
+        if (typeof showToast === 'function') {
+          showToast('Atención: el asociado tiene ' + docsRechazados.length + ' documento(s) rechazado(s) o vencido(s) en Ficha 360°.');
+        }
+      }
+
       const bannerAud = document.getElementById('bannerResumenAuditoriaModalAlta');
       if (bannerAud) {
         const msgs = [];
@@ -1734,7 +1769,7 @@
           msgs.push(`✓ Datos personales, laborales y bancarios precargados desde Ficha 360° (DNI ${sanitizeHTML(dniClean || dataAsoc.dni || '')}).`);
         }
         if (docOpcional && docOpcional.nombre_archivo) {
-          msgs.push(`📎 Documentación vinculada: <strong>${sanitizeHTML(docOpcional.nombre_archivo)}</strong> (${sanitizeHTML(docOpcional.tipo_documento || 'DOCUMENTO')}).`);
+          msgs.push(`Documentación vinculada: <strong>${sanitizeHTML(docOpcional.nombre_archivo)}</strong> (${sanitizeHTML(docOpcional.tipo_documento || 'DOCUMENTO')}).`);
           window._docPendienteNuevaSolicitud = docOpcional;
         }
         if (msgs.length > 0) {

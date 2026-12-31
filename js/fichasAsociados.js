@@ -3646,10 +3646,77 @@
     }
   }
 
+  async function exportarPadronAsociadosExcel360() {
+    const btn = document.getElementById('btnExportarPadronExcel360');
+    const prevTxt = btn ? btn.textContent : 'Exportar Excel';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Generando Excel...';
+    }
+    try {
+      const val = (id) => {
+        const el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : '';
+      };
+      const qs = new URLSearchParams();
+      const q = val('inputBuscarFichaPadron');
+      const est = val('selectFiltroEstadoFichaPadron');
+      const org = val('selectFiltroOrganismoPadron');
+      const loc = val('inputFiltroLocalidadPadron');
+      const cond = val('selectFiltroCondicionPadron');
+      const disp = val('selectFiltroDisponiblePadron');
+      const sexo = val('selectFiltroSexoPadron');
+      const fuente = val('selectFiltroFuentePadron');
+      const prest = val('selectFiltroPrestamosFedemPadron');
+
+      if (q) qs.set('q', q);
+      if (est && est !== 'TODOS') qs.set('estado_perfil', est);
+      if (org && org !== 'TODOS') qs.set('organismo', org);
+      if (loc) qs.set('localidad', loc);
+      if (cond && cond !== 'TODOS') qs.set('condicion', cond);
+      if (disp && disp !== 'TODOS') qs.set('con_disponible', disp);
+      if (sexo && sexo !== 'TODOS') qs.set('sexo', sexo);
+      if (fuente && fuente !== 'TODAS') qs.set('fuente', fuente);
+      if (prest === 'ACTIVOS') qs.set('solo_activos_fedem', 'true');
+      if (prest === 'CON_PRESTAMOS') qs.set('con_prestamos', 'true');
+
+      const url = `${RENDER_API_URL}/api/asociados/directorio/exportar-excel` + (qs.toString() ? ('?' + qs.toString()) : '');
+      const resp = await fetchConTimeout(url, { method: 'GET' }, 90000);
+      if (!resp || !resp.ok) {
+        const errData = resp ? await resp.json().catch(() => ({})) : {};
+        throw new Error(errData.detail || ('HTTP ' + (resp ? resp.status : 'ERROR')));
+      }
+      const blob = await resp.blob();
+      const dispHdr = resp.headers.get('content-disposition') || '';
+      const mFn = dispHdr.match(/filename="?([^";]+)"?/i);
+      const filename = (mFn && mFn[1]) ? mFn[1] : ('PADRON_ASOCIADOS_MUTUAL_MODELO_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        try { document.body.removeChild(a); } catch (_e) {}
+        URL.revokeObjectURL(blobUrl);
+      }, 1500);
+      if (typeof showToast === 'function') showToast('Informe Excel descargado (' + filename + ').');
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('No se pudo exportar el Excel del padrón: ' + (err.message || String(err)));
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = prevTxt || 'Exportar Excel';
+      }
+    }
+  }
+
   global.abrirModalSyncPadronExterno360 = abrirModalSyncPadronExterno360;
   global.iniciarSincronizacionPadronMasivo360 = iniciarSincronizacionPadronMasivo360;
   global.detenerSincronizacionPadronMasivo360 = detenerSincronizacionPadronMasivo360;
   global.verificarSyncPadronActivo360 = verificarSyncPadronActivo360;
+  global.exportarPadronAsociadosExcel360 = exportarPadronAsociadosExcel360;
 
   // ============================================================================
   // AUDITORÍA INDIVIDUAL DE DOCUMENTACIÓN (FICHA 360°)

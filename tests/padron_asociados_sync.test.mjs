@@ -23,7 +23,10 @@ test('asociadoHub360.js consulta /api/asociados/directorio con paginación y pil
   assert.match(hubJs, /Disp\. CUAD/);
 });
 
-test('fichasAsociados.js expone sincronización masiva en segundo plano y auto-enriquecimiento al abrir ficha', () => {
+test('fichasAsociados.js expone sincronización masiva en segundo plano, exportación Excel y auto-enriquecimiento al abrir ficha', () => {
+  assert.match(html, /id="btnExportarPadronExcel360"/);
+  assert.match(fichasJs, /\/api\/asociados\/directorio\/exportar-excel/);
+  assert.match(fichasJs, /global\.exportarPadronAsociadosExcel360 = exportarPadronAsociadosExcel360/);
   assert.match(fichasJs, /\/api\/asociados\/sincronizar-padron-masivo/);
   assert.match(fichasJs, /\/api\/asociados\/sincronizar-padron-masivo\/estado/);
   assert.match(fichasJs, /\/api\/asociados\/sincronizar-padron-masivo\/detener/);

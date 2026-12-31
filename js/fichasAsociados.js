@@ -3446,6 +3446,7 @@
       const est = data && data.estado;
       if (!est) return;
       _renderBarraProgresoSyncPadron(est);
+      _renderEstadoModalSyncPadron(est);
       const procNow = Number(est.procesados || 0);
       if (est.running) {
         if (procNow > _padronSyncUltimoProc && global.asociadoHub360 && typeof global.asociadoHub360.refreshDashboard === 'function') {
@@ -3490,8 +3491,71 @@
     }
   }
 
-  function abrirModalSyncPadronExterno360() {
+  function _renderEstadoModalSyncPadron(est) {
+    const box = document.getElementById('modalSyncPadronEstadoBox');
+    const btnStart = document.getElementById('btnConfirmarSyncPadronExterno');
+    if (!box) return;
+    if (!est || typeof est !== 'object') {
+      box.innerHTML = '<div style="color:#64748b;">Sin datos previos de sincronización general del padrón.</div>';
+      if (btnStart) btnStart.disabled = false;
+      return;
+    }
+
+    const running = Boolean(est.running);
+    const fase = String(est.fase || 'INACTIVO').toUpperCase();
+    const ultIso = est.ultima_sincronizacion_general_at || est.finished_at || '';
+    const ultTxt = ultIso ? formatearFechaHoraAR(ultIso) : 'Sin sincronización previa registrada';
+
+    if (running) {
+      const proc = Number(est.procesados || 0);
+      const tot = Number(est.total_estimado || 0);
+      box.style.background = '#eff6ff';
+      box.style.borderColor = '#bfdbfe';
+      box.style.color = '#1e3a8a';
+      box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+          '<strong>Sincronización en curso (' + sanitizeHTML(fase) + ')</strong>' +
+          '<button type="button" onclick="detenerSincronizacionPadronMasivo360()" style="padding:3px 9px;border-radius:7px;border:1px solid #fecdd3;background:#fff1f2;color:#9f1239;font-size:0.71rem;font-weight:700;cursor:pointer;">Detener</button>' +
+        '</div>' +
+        '<div class="tabular-nums" style="margin-top:4px;">Procesados: ' + proc.toLocaleString('es-AR') + (tot > 0 ? (' / ' + tot.toLocaleString('es-AR')) : '') + ' · Nuevos: ' + (est.creados || 0) + ' · Actualizados: ' + (est.actualizados || 0) + '</div>' +
+        '<div class="tabular-nums" style="font-size:0.71rem;color:#475569;margin-top:3px;">Última sincronización general previa: ' + sanitizeHTML(ultTxt) + '</div>';
+      if (btnStart) btnStart.disabled = true;
+      return;
+    }
+
+    box.style.background = '#f8fafc';
+    box.style.borderColor = '#cbd5e1';
+    box.style.color = '#0f2744';
+    const detalleUlt = (est.procesados > 0 && fase !== 'INACTIVO')
+      ? ('<div class="tabular-nums" style="font-size:0.72rem;color:#475569;margin-top:3px;">Última ejecución (' + sanitizeHTML(fase) + '): ' + (est.creados || 0) + ' nuevo(s), ' + (est.actualizados || 0) + ' actualizado(s)' + (est.errores ? (', ' + est.errores + ' error(es)') : '') + (est.iniciado_por ? (' · Por: ' + sanitizeHTML(est.iniciado_por)) : '') + '</div>')
+      : '';
+    box.innerHTML =
+      '<div class="tabular-nums"><strong>Última sincronización general del padrón:</strong> ' + sanitizeHTML(ultTxt) + '</div>' +
+      detalleUlt;
+    if (btnStart) btnStart.disabled = false;
+  }
+
+  async function abrirModalSyncPadronExterno360() {
+    const box = document.getElementById('modalSyncPadronEstadoBox');
+    if (box) box.innerHTML = '<div style="color:#64748b;">Consultando estado de sincronización...</div>';
     if (typeof abrirModal === 'function') abrirModal('modalSyncPadronExterno360');
+    try {
+      const resp = await fetchConTimeout(`${RENDER_API_URL}/api/asociados/sincronizar-padron-masivo/estado`, { method: 'GET' }, 10000);
+      if (resp && resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        if (data && data.estado) {
+          _renderEstadoModalSyncPadron(data.estado);
+          if (data.estado.running) {
+            _renderBarraProgresoSyncPadron(data.estado);
+            _iniciarPollingSyncPadron360();
+          }
+          return;
+        }
+      }
+      _renderEstadoModalSyncPadron(null);
+    } catch (_e) {
+      _renderEstadoModalSyncPadron(null);
+    }
   }
 
   async function iniciarSincronizacionPadronMasivo360() {

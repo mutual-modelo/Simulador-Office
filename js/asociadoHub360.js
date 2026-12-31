@@ -243,11 +243,16 @@
         })
       : '';
 
+    const ultSyncRaw = k.ultima_sincronizacion_general_at || '';
+    const ultSyncTxt = ultSyncRaw
+      ? (typeof global.formatearFechaHoraAR === 'function' ? global.formatearFechaHoraAR(ultSyncRaw) : String(ultSyncRaw).slice(0, 16).replace('T', ' '))
+      : 'Sin sincronizar aún';
+
     return (
       '<div class="asoc360-dashboard">' +
         '<div class="asoc360-ledger">' +
           '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Padrón Total (Base 360°)</div><div class="asoc360-ledger-val tabular-nums">' + totalPadron.toLocaleString('es-AR') + '</div></div>' +
-          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Sincronizados FEDEM / CUAD</div><div class="asoc360-ledger-val tabular-nums">' + conFedem.toLocaleString('es-AR') + ' / ' + conCuad.toLocaleString('es-AR') + '</div></div>' +
+          '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Sincronizados FEDEM / CUAD</div><div class="asoc360-ledger-val tabular-nums">' + conFedem.toLocaleString('es-AR') + ' / ' + conCuad.toLocaleString('es-AR') + '</div><div class="tabular-nums" style="font-size:0.7rem;color:#64748b;margin-top:2px;">Última sync: ' + esc(ultSyncTxt) + '</div></div>' +
           '<div class="asoc360-ledger-item"><div class="asoc360-ledger-label">Aptos / Con Disponible</div><div class="asoc360-ledger-val tabular-nums">' + aptosCount.toLocaleString('es-AR') + ' · ' + conDisp.toLocaleString('es-AR') + '</div></div>' +
         '</div>' +
         '<div style="overflow-x:auto;">' +
